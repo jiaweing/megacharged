@@ -1,0 +1,63 @@
+// Better-T-Stack project metadata
+//
+// Keep this file to use the `add` command.
+// Add addons: bunx create-better-t-stack@latest add
+//
+// Docs: https://better-t-stack.dev/docs
+// Stack Builder: https://better-t-stack.dev/new
+
+{
+  "$schema": "https://r2.better-t-stack.dev/schema.json",
+  "version": "3.49.2",
+  "createdAt": "2026-12-03T12:16:54.685Z",
+  "reproducibleCommand": "bun create better-t-stack@latest mocodb --frontend next native-uniwind --backend hono --runtime bun --database mongodb --orm mongoose --api none --auth better-auth --payments polar --addons biome evlog fumadocs husky mcp opentui pwa skills turborepo ultracite wxt --examples ai --db-setup none --web-deploy none --server-deploy none --git --package-manager bun --install",
+  "addonOptions": {
+    "wxt": {
+      "template": "react",
+    },
+    "fumadocs": {
+      "template": "next-mdx",
+    },
+    "opentui": {
+      "template": "react",
+    },
+    "mcp": {
+      "scope": "project",
+    },
+    "skills": {
+      "scope": "project",
+    },
+    "ultracite": {
+      "linter": "biome",
+      "editors": ["vscode", "cursor", "zed"],
+      "agents": ["claude", "codex"],
+      "hooks": ["claude"],
+    },
+  },
+  "database": "mongodb",
+  "orm": "mongoose",
+  "backend": "hono",
+  "runtime": "bun",
+  "frontend": ["next", "native-uniwind"],
+  "addons": [
+    "biome",
+    "evlog",
+    "fumadocs",
+    "husky",
+    "mcp",
+    "opentui",
+    "pwa",
+    "skills",
+    "turborepo",
+    "ultracite",
+    "wxt",
+  ],
+  "examples": ["ai"],
+  "auth": "better-auth",
+  "payments": "polar",
+  "packageManager": "bun",
+  "dbSetup": "none",
+  "api": "none",
+  "webDeploy": "none",
+  "serverDeploy": "none",
+}
