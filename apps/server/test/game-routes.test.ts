@@ -31,7 +31,8 @@ const NOT_FOUND = 404;
 const HIDDEN = new RegExp(HIDDEN_WORD, "i");
 
 const app = new Hono().route("/api", createGameRoutes());
-let database: TestDatabase;
+/* Undefined when MongoDB could not be reached; beforeAll then reports why. */
+let database: TestDatabase | undefined;
 
 const get = (path: string): Promise<Response> =>
 	Promise.resolve(app.request(`/api${path}`));
@@ -51,7 +52,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-	await database.close();
+	await database?.close();
 });
 
 describe("GET /versions", () => {
