@@ -16,7 +16,8 @@ import { storeVersion } from "../src/import/store";
 const FIRST = "1.9.0";
 const SECOND = "1.10.0";
 
-let database: TestDatabase;
+/* Undefined when MongoDB could not be reached; beforeAll then reports why. */
+let database: TestDatabase | undefined;
 
 const draft = (
 	gameVersion: string,
@@ -61,7 +62,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-	await database.close();
+	await database?.close();
 });
 
 test("stores a version with its counts and hides nothing from the totals", async () => {
