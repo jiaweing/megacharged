@@ -1,0 +1,39 @@
+import { cors } from "hono/cors";
+
+/**
+ * Reads CORS_ORIGIN, a comma-separated list of web origins such as
+ * "https://mocodb.example,http://localhost:3001". Each entry must be a bare
+ * http or https origin (no path, no trailing slash), so a typo fails at startup
+ * instead of silently blocking the site in the browser.
+ */
+export function parseOrigins(value: string): string[] {
+	const origins = value
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter((entry) => entry.length > 0);
+	if (origins.length === 0) {
+		throw new Error("CORS_ORIGIN must name at least one web origin");
+	}
+	for (const origin of origins) {
+		if (!URL.canParse(origin)) {
+			throw new Error(`CORS_ORIGIN entry is not a URL: ${origin}`);
+		}
+		const parsed = new URL(origin);
+		const isHttp = parsed.protocol === "http:" || parsed.protocol === "https:";
+		if (!isHttp || parsed.origin !== origin) {
+			throw new Error(
+				`CORS_ORIGIN entry must be a bare http(s) origin like https://example.com: ${origin}`
+			);
+		}
+	}
+	return [...new Set(origins)];
+}
+
+/** CORS for the web app: only the listed origins, with cookies for auth. */
+export const webCors = (origins: readonly string[]) =>
+	cors({
+		allowHeaders: ["Content-Type", "Authorization"],
+		allowMethods: ["GET", "POST", "OPTIONS"],
+		credentials: true,
+		origin: [...origins],
+	});

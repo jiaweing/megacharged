@@ -16,11 +16,9 @@ import {
 import { createFsDrain } from "evlog/fs";
 import { type EvlogVariables, evlog } from "evlog/hono";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
-
-import { ENV } from "./env.server";
+import { webCors } from "./origins";
 import { createGameRoutes } from "./routes/game";
-import { auth } from "./services";
+import { auth, webOrigins } from "./services";
 
 initLogger({
 	env: { service: "mocodb-server" },
@@ -43,15 +41,7 @@ app.use("*", async (c, next) => {
 	await next();
 });
 
-app.use(
-	"/*",
-	cors({
-		allowHeaders: ["Content-Type", "Authorization"],
-		allowMethods: ["GET", "POST", "OPTIONS"],
-		credentials: true,
-		origin: ENV.CORS_ORIGIN,
-	})
-);
+app.use("/*", webCors(webOrigins));
 
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
