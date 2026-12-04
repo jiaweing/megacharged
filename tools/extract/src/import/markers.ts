@@ -1,0 +1,229 @@
+import type {
+	AreaMap,
+	EntityRef,
+	MapMarker,
+	MarkerLayer,
+	Stat,
+} from "@mocodb/game-data/entity";
+import { displayName } from "@mocodb/game-data/text";
+import { characterGroup, ZONES, zoneCharacter } from "./characters";
+import { statsFrom } from "./entity-factory";
+import type { ExtractedData, ExtractedMap } from "./load";
+
+/** zones.csv columns shown on a spawn marker. */
+export const ZONE_STAT_COLUMNS = [
+	"Level",
+	"NPCSpawnFrequencySec",
+	"SpawnFrequencyOffsetSeconds",
+	"MinimumBlockedSeconds",
+	"NPCCountPercent",
+	"SpawnChancePercent",
+	"EliteChance",
+	"MegaEliteChance",
+	"IsAmbush",
+	"PatrolChance",
+] as const;
+
+/** Legend labels come from the game's own map legend texts. */
+export const LEGEND_TIDS: Record<MarkerLayer, string[]> = {
+	boss: ["TID_MAP_LEGEND_BOSS"],
+	campaignBoss: ["TID_PORTAL_WORLD_TYPE_CAMPAIGN", "TID_MAP_LEGEND_BOSS"],
+	chaosFog: ["TID_MSL_ENCOUNTER_BANNER_NAME"],
+	event: ["TID_MAP_LEGEND_MOCO_EVENT_TARGET"],
+	monster: ["TID_MAP_LEGEND_ENEMY"],
+	poi: ["TID_MAP_LEGEND_NEW_LOCATION_MARKER"],
+};
+
+export const legendFor = (data: ExtractedData): Record<MarkerLayer, string> => {
+	const legend = {} as Record<MarkerLayer, string>;
+	for (const [layer, tids] of Object.entries(LEGEND_TIDS) as [
+		MarkerLayer,
+		string[],
+	][]) {
+		legend[layer] = displayName(
+			tids.map((tid) => data.text(tid) ?? "").join(" ")
+		);
+	}
+	return legend;
+};
+
+/** One monster, boss or event spawn found on a map, used for the creature pages. */
+export interface SpawnFound {
+	character: string;
+	encounter: boolean;
+	group: EntityRef;
+	zone: string;
+}
+
+interface Encounter {
+	code?: number;
+	energyCost?: number;
+	lobby?: number[][];
+	name?: string;
+	nexus?: number[];
+	objective?: string;
+	spawners?: { zone?: string; x?: number; y?: number }[];
+}
+
+const encountersOf = (map: ExtractedMap): Encounter[] =>
+	map.scripts.flatMap((script) => {
+		if (
+			typeof script !== "object" ||
+			script === null ||
+			Array.isArray(script)
+		) {
+			return [];
+		}
+		const list = (script as { encounters?: unknown }).encounters;
+		return Array.isArray(list) ? (list as Encounter[]) : [];
+	});
+
+const layerFor = (group: EntityRef, campaign: boolean): MarkerLayer => {
+	if (group.kind === "event") {
+		return "event";
+	}
+	if (group.kind === "boss") {
+		return campaign ? "campaignBoss" : "boss";
+	}
+	return "monster";
+};
+
+const PREFAB_PREFIX = /^pf_/;
+
+const prefabLabel = (name: string): string =>
+	displayName(name.replace(PREFAB_PREFIX, "").replaceAll("_", " "));
+
+export interface SceneMarkers {
+	map: AreaMap;
+	spawns: SpawnFound[];
+}
+
+/** Builds the markers of one map scene from its zones, encounters and prefabs. */
+export function buildSceneMarkers(
+	data: ExtractedData,
+	map: ExtractedMap,
+	campaign: boolean,
+	tilePixels: number,
+	legend: Record<MarkerLayer, string>
+): SceneMarkers {
+	const markers: MapMarker[] = [];
+	const spawns: SpawnFound[] = [];
+	const zones = data.table(ZONES);
+	const nameOf = (group: EntityRef, character: string): string =>
+		data.text(
+			data.table("csv_logic/characters").row(character)?.[
+				group.kind === "event" ? "EventTID" : "TID"
+			]
+		) ?? character;
+
+	map.zones.forEach((placement, index) => {
+		const character = zoneCharacter(data, placement.zone);
+		const group = characterGroup(data, character);
+		if (!(group && character)) {
+			return;
+		}
+		spawns.push({ character, encounter: false, group, zone: placement.zone });
+		markers.push({
+			bounds:
+				placement.tiles > 1
+					? {
+							maxX: placement.maxX + 1,
+							maxY: placement.maxY + 1,
+							minX: placement.minX,
+							minY: placement.minY,
+							tiles: placement.tiles,
+						}
+					: undefined,
+			id: `z${index}`,
+			label: displayName(nameOf(group, character)),
+			layer: layerFor(group, campaign),
+			ref: group,
+			stats: statsFrom(zones.row(placement.zone), "zones", ZONE_STAT_COLUMNS),
+			x: placement.x,
+			y: placement.y,
+			zone: placement.zone,
+		});
+	});
+
+	const fogLabel = displayName(
+		data.text("TID_MSL_ENCOUNTER_BANNER_NAME") ?? ""
+	);
+	encountersOf(map).forEach((encounter, index) => {
+		const spawners = encounter.spawners ?? [];
+		const [nx, ny] = encounter.nexus ?? encounter.lobby?.[0] ?? [];
+		if (typeof nx === "number" && typeof ny === "number") {
+			const stats: Stat[] = [
+				{
+					label: "Spawners",
+					source: "map script.encounters.spawners",
+					value: spawners.length,
+				},
+			];
+			if (typeof encounter.energyCost === "number") {
+				stats.push({
+					label: "Energy cost",
+					source: "map script.encounters.energyCost",
+					value: encounter.energyCost,
+				});
+			}
+			markers.push({
+				id: `e${encounter.code ?? index}`,
+				label: `${fogLabel} ${encounter.code ?? index + 1}`.trim(),
+				layer: "chaosFog",
+				stats,
+				x: nx + 0.5,
+				y: ny + 0.5,
+			});
+		}
+		spawners.forEach((spawner, spawnerIndex) => {
+			const character = spawner.zone
+				? zoneCharacter(data, spawner.zone)
+				: undefined;
+			const group = characterGroup(data, character);
+			if (!(group && character && spawner.zone)) {
+				return;
+			}
+			spawns.push({ character, encounter: true, group, zone: spawner.zone });
+			if (
+				group.kind !== "boss" ||
+				typeof spawner.x !== "number" ||
+				typeof spawner.y !== "number"
+			) {
+				return;
+			}
+			markers.push({
+				id: `e${encounter.code ?? index}b${spawnerIndex}`,
+				label: displayName(nameOf(group, character)),
+				layer: campaign ? "campaignBoss" : "boss",
+				ref: group,
+				stats: [
+					{
+						label: "Chaos Fog encounter",
+						source: "map script.encounters.code",
+						value: encounter.code ?? index + 1,
+					},
+					...statsFrom(zones.row(spawner.zone), "zones", ZONE_STAT_COLUMNS),
+				],
+				x: spawner.x + 0.5,
+				y: spawner.y + 0.5,
+				zone: spawner.zone,
+			});
+		});
+	});
+
+	map.prefabs.forEach((prefab, index) => {
+		markers.push({
+			id: `p${index}`,
+			label: prefabLabel(prefab.name),
+			layer: "poi",
+			stats: [],
+			x: prefab.x,
+			y: prefab.y,
+		});
+	});
+
+	return {
+		map: { height: map.height, legend, markers, tilePixels, width: map.width },
+		spawns,
+	};
+}

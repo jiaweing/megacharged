@@ -1,0 +1,159 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+	FIXED_ONE,
+	parseMapBin,
+	tileBlocked,
+	tilePassage,
+	tileZone,
+} from "../src/map-bin";
+import { renderMapLayout, TILE_PIXELS } from "../src/map-render";
+import { zonePlacements } from "../src/map-zones";
+import { encodeString, encodeVint } from "./helpers";
+
+const WIDTH = 4;
+const HEIGHT = 3;
+const BLOCKED = 1 << 6;
+const PASSAGE = 1 << 5;
+
+/** High 32 bits of a tile record with a zone index split over bits 44-47 and 32-33. */
+const tileHi = (zone: number, flags = 0): number =>
+	((zone & 0x0f) << 12) | ((zone >> 4) & 0x03) | flags;
+
+function buildMap(zoneNames: string[], his: number[]): Uint8Array {
+	const bytes: number[] = [
+		0x0f,
+		0x23,
+		...encodeVint(WIDTH),
+		...encodeVint(HEIGHT),
+		1,
+	];
+	bytes.push(...encodeVint(WIDTH * HEIGHT));
+	for (const hi of his) {
+		bytes.push(
+			1,
+			0,
+			0,
+			0,
+			hi & 0xff,
+			(hi >>> 8) & 0xff,
+			(hi >>> 16) & 0xff,
+			(hi >>> 24) & 0xff
+		);
+	}
+	bytes.push(
+		...encodeVint(zoneNames.length),
+		...zoneNames.flatMap(encodeString)
+	);
+	bytes.push(...encodeVint(1), ...encodeString("layer-guid"));
+	bytes.push(
+		...encodeVint(1),
+		...encodeVint(1),
+		...encodeVint(2 * FIXED_ONE + 1)
+	);
+	bytes.push(
+		...encodeVint(2),
+		...encodeString("pf_viewpoint"),
+		...encodeString("pf_quest_luna")
+	);
+	const arrays = [
+		[1.5 * FIXED_ONE, 3.5 * FIXED_ONE],
+		[0.5 * FIXED_ONE, 2.5 * FIXED_ONE],
+		[270 * FIXED_ONE, 0],
+		[FIXED_ONE, FIXED_ONE],
+		[1001, 1003],
+	];
+	for (const values of arrays) {
+		bytes.push(...encodeVint(values.length), ...values.flatMap(encodeVint));
+	}
+	bytes.push(0, 0, ...encodeString('[{"type":"quest","msg":"TID_X"}]'), 0);
+	return new Uint8Array(bytes);
+}
+
+describe("map_bin", () => {
+	const names = [
+		"",
+		"zone_a",
+		...Array.from({ length: 16 }, (_, i) => `filler_${i}`),
+		"zone_far",
+	];
+	const his = [
+		tileHi(1),
+		tileHi(1),
+		0,
+		BLOCKED,
+		tileHi(1),
+		0,
+		tileHi(18),
+		BLOCKED,
+		PASSAGE,
+		0,
+		0,
+		tileHi(1),
+	];
+	const map = parseMapBin(buildMap(names, his));
+
+	test("reads the header, zone names, marker layers and prefabs", () => {
+		expect(map.width).toBe(WIDTH);
+		expect(map.height).toBe(HEIGHT);
+		expect(map.zoneNames).toEqual(names);
+		expect(map.markerLayers).toEqual([
+			{ id: "layer-guid", points: [{ x: 2, y: 1 }] },
+		]);
+		expect(map.prefabs).toEqual([
+			{
+				code: 1001,
+				name: "pf_viewpoint",
+				rotation: 270,
+				scale: 1,
+				x: 1.5,
+				y: 0.5,
+			},
+			{
+				code: 1003,
+				name: "pf_quest_luna",
+				rotation: 0,
+				scale: 1,
+				x: 3.5,
+				y: 2.5,
+			},
+		]);
+		expect(map.scripts).toEqual([[{ msg: "TID_X", type: "quest" }]]);
+	});
+
+	test("decodes tile flags and zone indexes above 15", () => {
+		expect(tileBlocked(map, 3)).toBe(true);
+		expect(tileBlocked(map, 0)).toBe(false);
+		expect(tilePassage(map, 8)).toBe(true);
+		expect(tileZone(map, 0)).toBe(1);
+		expect(tileZone(map, 6)).toBe(18);
+	});
+
+	test("groups connected tiles of one zone", () => {
+		const placements = zonePlacements(map);
+		const zoneA = placements.filter((p) => p.zone === "zone_a");
+		expect(zoneA).toHaveLength(2);
+		expect(zoneA[0]).toMatchObject({
+			maxX: 1,
+			maxY: 1,
+			minX: 0,
+			minY: 0,
+			tiles: 3,
+		});
+		expect(zoneA[1]).toMatchObject({ tiles: 1, x: 3.5, y: 2.5 });
+		expect(placements.find((p) => p.zone === "zone_far")?.tiles).toBe(1);
+	});
+
+	test("renders one image pixel block per tile", () => {
+		const png = renderMapLayout(map);
+		const view = new DataView(png.buffer);
+		expect(view.getUint32(16)).toBe(WIDTH * TILE_PIXELS);
+		expect(view.getUint32(20)).toBe(HEIGHT * TILE_PIXELS);
+	});
+
+	test("rejects a tile count that does not match the size", () => {
+		const broken = buildMap(names, his);
+		broken[5] = 0x05;
+		expect(() => parseMapBin(broken)).toThrow("tile count");
+	});
+});

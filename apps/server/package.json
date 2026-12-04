@@ -7,14 +7,16 @@
     "check-types": "tsc --noEmit",
     "compile": "bun build --compile --no-compile-autoload-dotenv --minify --sourcemap --bytecode ./src/index.ts --outfile server",
     "dev": "bun run --hot src/index.ts",
+    "env:generate": "varlock codegen",
     "start": "bun run dist/index.mjs",
-    "env:generate": "varlock codegen"
+    "test": "bun test"
   },
   "dependencies": {
     "@ai-sdk/devtools": "^1.0.73",
     "@ai-sdk/google": "^4.0.118",
     "@mocodb/auth": "workspace:*",
     "@mocodb/db": "workspace:*",
+    "@mocodb/game-data": "workspace:*",
     "ai": "catalog:",
     "better-auth": "catalog:",
     "evlog": "catalog:",

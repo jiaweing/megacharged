@@ -1,0 +1,265 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
+import type {
+	EntityDetail,
+	EntitySummary,
+	SearchResult,
+	SitemapEntry,
+	VersionDiff,
+	VersionInfo,
+} from "@mocodb/game-data/api";
+import type { AreaData, CreatureData } from "@mocodb/game-data/entity";
+import { Hono } from "hono";
+
+import { createGameRoutes } from "../src/routes/game";
+import {
+	HIDDEN_WORD,
+	NEW_VERSION,
+	OLD_VERSION,
+	RELEASED_MAP_PNG,
+	seedGameFixtures,
+} from "./game-fixtures";
+
+/*
+ * The release gate, proven per endpoint: the database holds released and
+ * unreleased records side by side, and no response may show an unreleased one,
+ * a reference to one, or its map image.
+ */
+
+const OK = 200;
+const NOT_FOUND = 404;
+const HIDDEN = new RegExp(HIDDEN_WORD, "i");
+
+const app = new Hono().route("/api", createGameRoutes());
+let database: TestDatabase;
+
+const get = (path: string): Promise<Response> =>
+	Promise.resolve(app.request(`/api${path}`));
+
+const getJson = async <T>(path: string): Promise<T> => {
+	const response = await get(path);
+	expect(response.status).toBe(OK);
+	return (await response.json()) as T;
+};
+
+const keysOf = (items: { key: string }[]): string[] =>
+	items.map((item) => item.key).sort();
+
+beforeAll(async () => {
+	database = await connectTestDatabase("routes");
+	await seedGameFixtures();
+});
+
+afterAll(async () => {
+	await database.close();
+});
+
+describe("GET /versions", () => {
+	test("counts only released records", async () => {
+		const body = await getJson<{ latest: string; versions: VersionInfo[] }>(
+			"/versions"
+		);
+		expect(body.latest).toBe(NEW_VERSION);
+		expect(body.versions.map((version) => version.gameVersion)).toEqual([
+			NEW_VERSION,
+			OLD_VERSION,
+		]);
+		expect(body.versions[0]?.counts).toEqual({
+			area: 1,
+			gadget: 1,
+			monster: 1,
+			weapon: 1,
+		});
+		expect(body.versions[1]?.counts).toEqual({
+			area: 1,
+			monster: 1,
+			passive: 1,
+			upgradeCore: 1,
+			weapon: 1,
+		});
+	});
+});
+
+describe("GET /entities/:kind", () => {
+	test("lists released records only", async () => {
+		const areas = await getJson<{ items: EntitySummary[] }>("/entities/area");
+		expect(keysOf(areas.items)).toEqual(["open_meadow"]);
+		const weapons = await getJson<{ items: EntitySummary[] }>(
+			"/entities/weapon"
+		);
+		expect(keysOf(weapons.items)).toEqual(["plain_blade"]);
+	});
+
+	test("is empty for a kind with only unreleased records", async () => {
+		for (const kind of ["boss", "campaign", "upgradeCore"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: three sequential requests keep the failing kind obvious
+			const body = await getJson<{ items: EntitySummary[] }>(
+				`/entities/${kind}`
+			);
+			expect(body.items).toEqual([]);
+		}
+	});
+
+	test("applies the gate to an older version too", async () => {
+		const gadgets = await getJson<{ items: EntitySummary[] }>(
+			`/entities/gadget?version=${OLD_VERSION}`
+		);
+		expect(gadgets.items).toEqual([]);
+	});
+
+	test("rejects an unknown kind", async () => {
+		expect((await get("/entities/nonsense")).status).toBe(NOT_FOUND);
+	});
+});
+
+describe("GET /entities/:kind/:slug", () => {
+	test("answers 404 for unreleased records", async () => {
+		const paths = [
+			`/entities/area/${HIDDEN_WORD}-vault`,
+			`/entities/boss/${HIDDEN_WORD}-warden`,
+			`/entities/campaign/${HIDDEN_WORD}-campaign`,
+			`/entities/weapon/${HIDDEN_WORD}-cannon`,
+			`/entities/upgradeCore/${HIDDEN_WORD}-faded-ring`,
+			`/entities/gadget/${HIDDEN_WORD}-gadget?version=${OLD_VERSION}`,
+		];
+		const statuses = await Promise.all(
+			paths.map(async (path) => (await get(path)).status)
+		);
+		expect(statuses).toEqual(paths.map(() => NOT_FOUND));
+	});
+
+	test("strips unreleased references from a released area", async () => {
+		const { entity } = await getJson<{ entity: EntityDetail }>(
+			"/entities/area/open-meadow"
+		);
+		const data = entity.data as AreaData;
+		expect(entity.refs.map((item) => item.key)).toEqual(["meadow_grub"]);
+		expect(data.campaign).toBeUndefined();
+		expect(data.map?.markers.map((marker) => marker.id)).toEqual(["z0"]);
+		expect(Object.keys(entity.linked)).toEqual(["monster:meadow_grub"]);
+		expect(entity.mapImageUrl).toBe("/api/maps/area/open-meadow.png");
+		expect(entity).not.toHaveProperty("released");
+		expect(entity).not.toHaveProperty("contentHash");
+		expect(entity).not.toHaveProperty("searchText");
+	});
+
+	test("strips spawn sites on unreleased areas from a released monster", async () => {
+		const { entity } = await getJson<{ entity: EntityDetail }>(
+			"/entities/monster/meadow-grub"
+		);
+		const data = entity.data as CreatureData;
+		expect(data.spawns.map((spawn) => spawn.area.key)).toEqual(["open_meadow"]);
+		expect(entity.refs.map((item) => item.key)).toEqual(["open_meadow"]);
+	});
+});
+
+describe("GET /search", () => {
+	test("never finds unreleased records", async () => {
+		for (const query of [HIDDEN_WORD, "vault", "warden", "cannon", "ring"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: sequential requests keep the failing query obvious
+			const body = await getJson<{ results: SearchResult[] }>(
+				`/search?q=${query}`
+			);
+			expect(body.results).toEqual([]);
+		}
+	});
+
+	test("finds released records", async () => {
+		const body = await getJson<{ results: SearchResult[] }>("/search?q=meadow");
+		expect(keysOf(body.results)).toEqual(["meadow_grub", "open_meadow"]);
+	});
+});
+
+describe("GET /diff/:version", () => {
+	test("compares released records only", async () => {
+		const { diff } = await getJson<{ diff: VersionDiff }>(
+			`/diff/${NEW_VERSION}`
+		);
+		expect(diff.previousVersion).toBe(OLD_VERSION);
+		expect(keysOf(diff.added)).toEqual(["late_gadget"]);
+		expect(keysOf(diff.changed)).toEqual(["plain_blade"]);
+		expect(keysOf(diff.removed)).toEqual(["faded_ring", "old_charm"]);
+	});
+
+	test("has no changes for the first version", async () => {
+		const { diff } = await getJson<{ diff: VersionDiff }>(
+			`/diff/${OLD_VERSION}`
+		);
+		expect(diff.previousVersion).toBeUndefined();
+		expect([diff.added, diff.changed, diff.removed]).toEqual([[], [], []]);
+	});
+
+	test("answers 404 for an unknown version", async () => {
+		expect((await get("/diff/9.9.9")).status).toBe(NOT_FOUND);
+	});
+});
+
+describe("GET /sitemap", () => {
+	test("lists released records of the latest version only", async () => {
+		const body = await getJson<{ entries: SitemapEntry[] }>("/sitemap");
+		expect(
+			body.entries.map((entry) => `${entry.kind}/${entry.slug}`).sort()
+		).toEqual([
+			"area/open-meadow",
+			"gadget/late-gadget",
+			"monster/meadow-grub",
+			"weapon/plain-blade",
+		]);
+	});
+});
+
+describe("GET /maps/:kind/:file", () => {
+	test("serves the map image of a released area", async () => {
+		const response = await get("/maps/area/open-meadow.png");
+		expect(response.status).toBe(OK);
+		expect(response.headers.get("Content-Type")).toBe("image/png");
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+			RELEASED_MAP_PNG
+		);
+	});
+
+	test("answers 404 for the map image of an unreleased area", async () => {
+		const paths = [
+			`/maps/area/${HIDDEN_WORD}-vault.png`,
+			`/maps/boss/${HIDDEN_WORD}-warden.png`,
+			"/maps/area/open-meadow",
+			"/maps/nonsense/open-meadow.png",
+		];
+		const statuses = await Promise.all(
+			paths.map(async (path) => (await get(path)).status)
+		);
+		expect(statuses).toEqual(paths.map(() => NOT_FOUND));
+	});
+});
+
+describe("every endpoint", () => {
+	test("never mentions an unreleased record in its body", async () => {
+		const paths = [
+			"/versions",
+			"/entities/area",
+			"/entities/monster",
+			"/entities/weapon",
+			"/entities/gadget",
+			`/entities/gadget?version=${OLD_VERSION}`,
+			"/entities/area/open-meadow",
+			`/entities/area/open-meadow?version=${OLD_VERSION}`,
+			"/entities/monster/meadow-grub",
+			`/entities/area/${HIDDEN_WORD}-vault`,
+			`/search?q=${HIDDEN_WORD}`,
+			"/search?q=meadow",
+			"/search?q=e",
+			`/diff/${NEW_VERSION}`,
+			`/diff/${OLD_VERSION}`,
+			"/sitemap",
+		];
+		const bodies = await Promise.all(
+			paths.map(async (path) => (await get(path)).text())
+		);
+		for (const [index, body] of bodies.entries()) {
+			const leak = HIDDEN.test(body.replaceAll(`"query":"${HIDDEN_WORD}"`, ""));
+			expect(`${paths[index]} leaks: ${leak}`).toBe(
+				`${paths[index]} leaks: false`
+			);
+		}
+	});
+});

@@ -1,0 +1,51 @@
+/** URL-safe slug from a stable game key. */
+export const slugify = (key: string): string =>
+	key
+		.normalize("NFKD")
+		.replace(/[^\w\s-]/g, "")
+		.replace(/[_\s]+/g, "-")
+		.replace(/-+/g, "-")
+		.replace(/^-|-$/g, "")
+		.toLowerCase();
+
+const WHITESPACE = /\s+/;
+
+/** Turns a column name such as "NPCSpawnFrequencySec" into "NPC spawn frequency sec". */
+export const columnLabel = (column: string): string => {
+	const words = column
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+		.split(WHITESPACE);
+	return words
+		.map((word, index) => {
+			if (word.length > 1 && word === word.toUpperCase()) {
+				return word;
+			}
+			return index === 0
+				? word.charAt(0).toUpperCase() + word.slice(1)
+				: word.toLowerCase();
+		})
+		.join(" ");
+};
+
+/** Supercell texts mark colour with <cRRGGBB>...</c> and line breaks with \n. */
+export const cleanGameText = (text: string): string =>
+	text
+		.replace(/<c[0-9a-fA-F]*>/g, "")
+		.replace(/<\/c>/g, "")
+		.replace(/\\n/g, "\n")
+		.trim();
+
+/** Names in the data are often upper case; show them in title case. */
+export const displayName = (text: string): string => {
+	const clean = cleanGameText(text);
+	if (clean !== clean.toUpperCase()) {
+		return clean;
+	}
+	return clean
+		.toLowerCase()
+		.replace(
+			/(^|[\s\-(])(\p{L})/gu,
+			(_, lead: string, letter: string) => lead + letter.toUpperCase()
+		);
+};

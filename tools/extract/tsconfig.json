@@ -1,0 +1,7 @@
+{
+  "extends": "@mocodb/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
+}

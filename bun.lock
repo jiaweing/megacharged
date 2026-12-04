@@ -122,6 +122,7 @@
         "@ai-sdk/google": "^4.0.118",
         "@mocodb/auth": "workspace:*",
         "@mocodb/db": "workspace:*",
+        "@mocodb/game-data": "workspace:*",
         "ai": "catalog:",
         "better-auth": "catalog:",
         "evlog": "catalog:",
@@ -205,6 +206,7 @@
     "packages/db": {
       "name": "@mocodb/db",
       "dependencies": {
+        "@mocodb/game-data": "workspace:*",
         "mongoose": "^9.12.1",
         "zod": "catalog:",
       },
@@ -212,6 +214,14 @@
         "@mocodb/config": "workspace:*",
         "typescript": "^6.0.3",
         "varlock": "catalog:",
+      },
+    },
+    "packages/game-data": {
+      "name": "@mocodb/game-data",
+      "devDependencies": {
+        "@mocodb/config": "workspace:*",
+        "@types/bun": "catalog:",
+        "typescript": "^6.0.3",
       },
     },
     "packages/ui": {
@@ -236,6 +246,19 @@
         "@types/react": "^19.3.0",
         "@types/react-dom": "catalog:",
         "tailwindcss": "catalog:",
+        "typescript": "^6.0.3",
+      },
+    },
+    "tools/extract": {
+      "name": "@mocodb/extract",
+      "dependencies": {
+        "@mocodb/db": "workspace:*",
+        "@mocodb/game-data": "workspace:*",
+        "mongoose": "^9.12.1",
+      },
+      "devDependencies": {
+        "@mocodb/config": "workspace:*",
+        "@types/bun": "catalog:",
         "typescript": "^6.0.3",
       },
     },
@@ -759,6 +782,10 @@
     "@mocodb/config": ["@mocodb/config@workspace:packages/config"],
 
     "@mocodb/db": ["@mocodb/db@workspace:packages/db"],
+
+    "@mocodb/extract": ["@mocodb/extract@workspace:tools/extract"],
+
+    "@mocodb/game-data": ["@mocodb/game-data@workspace:packages/game-data"],
 
     "@mocodb/ui": ["@mocodb/ui@workspace:packages/ui"],
 

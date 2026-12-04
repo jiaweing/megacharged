@@ -1,0 +1,177 @@
+import { ByteReader } from "./byte-reader";
+
+/** Fixed point used by prefab positions and rotations: 1.0 = 65536. */
+export const FIXED_ONE = 65_536;
+const TILE_RECORD_BYTES = 8;
+const HEADER_FLAG_BYTES = 2;
+const MAX_SCRIPT_LENGTH = 4_000_000;
+
+/** Tile bit fields, counted on the 64-bit little-endian tile record. */
+const HI_BLOCKED_BIT = 38 - 32;
+const HI_PASSAGE_BIT = 37 - 32;
+const HI_EDGE_BIT = 39 - 32;
+const HI_ZONE_LOW_SHIFT = 44 - 32;
+const HI_GROUND_SHIFT = 48 - 32;
+const NIBBLE = 0x0f;
+const ZONE_HIGH_MASK = 0x03;
+
+export interface MapPrefab {
+	/** Entity code, the id quests use to refer to this NPC or object. */
+	code: number;
+	name: string;
+	/** Rotation in degrees. */
+	rotation: number;
+	scale: number;
+	/** Position in tiles (fractional). */
+	x: number;
+	y: number;
+}
+
+export interface MarkerLayer {
+	id: string;
+	points: { x: number; y: number }[];
+}
+
+export interface MapBin {
+	headerFlags: number;
+	height: number;
+	markerLayers: MarkerLayer[];
+	prefabs: MapPrefab[];
+	/** JSON documents embedded in the map (quest scripts, encounters, dialogue). */
+	scripts: unknown[];
+	tileHi: Uint32Array;
+	/** Low and high 32 bits of each 64-bit tile record, row major. */
+	tileLo: Uint32Array;
+	width: number;
+	zoneNames: string[];
+}
+
+export const tileBlocked = (map: MapBin, index: number): boolean =>
+	(((map.tileHi[index] as number) >>> HI_BLOCKED_BIT) & 1) === 1;
+
+export const tilePassage = (map: MapBin, index: number): boolean =>
+	(((map.tileHi[index] as number) >>> HI_PASSAGE_BIT) & 1) === 1;
+
+export const tileEdge = (map: MapBin, index: number): boolean =>
+	(((map.tileHi[index] as number) >>> HI_EDGE_BIT) & 1) === 1;
+
+export const tileGround = (map: MapBin, index: number): number =>
+	((map.tileHi[index] as number) >>> HI_GROUND_SHIFT) & NIBBLE;
+
+/** Index into `zoneNames` (0 is the empty name, meaning no zone). */
+export const tileZone = (map: MapBin, index: number): number => {
+	const hi = map.tileHi[index] as number;
+	return ((hi >>> HI_ZONE_LOW_SHIFT) & NIBBLE) | ((hi & ZONE_HIGH_MASK) << 4);
+};
+
+const readStrings = (reader: ByteReader, count: number): string[] =>
+	Array.from({ length: count }, () => reader.string());
+
+const readVintArray = (reader: ByteReader): number[] => {
+	const count = reader.vint();
+	return Array.from({ length: count }, () => reader.vint());
+};
+
+function readPrefabs(reader: ByteReader): MapPrefab[] {
+	const names = readStrings(reader, reader.vint());
+	const xs = readVintArray(reader);
+	const ys = readVintArray(reader);
+	const rotations = readVintArray(reader);
+	const scales = readVintArray(reader);
+	const codes = readVintArray(reader);
+	return names.map((name, i) => ({
+		code: codes[i] ?? 0,
+		name,
+		rotation: (rotations[i] ?? 0) / FIXED_ONE,
+		scale: (scales[i] ?? FIXED_ONE) / FIXED_ONE,
+		x: (xs[i] ?? 0) / FIXED_ONE,
+		y: (ys[i] ?? 0) / FIXED_ONE,
+	}));
+}
+
+const isJsonStart = (byte: number | undefined): boolean =>
+	byte === 0x5b || byte === 0x7b;
+const isJsonEnd = (byte: number | undefined): boolean =>
+	byte === 0x5d || byte === 0x7d;
+
+/** Finds length-prefixed JSON documents in the rest of the map file. */
+function scanScripts(bytes: Uint8Array, from: number): unknown[] {
+	const found: unknown[] = [];
+	const decoder = new TextDecoder();
+	let i = from;
+	while (i + 5 < bytes.length) {
+		const length =
+			((bytes[i] as number) << 24) |
+			((bytes[i + 1] as number) << 16) |
+			((bytes[i + 2] as number) << 8) |
+			(bytes[i + 3] as number);
+		const end = i + 4 + length;
+		const plausible =
+			length > 1 &&
+			length < MAX_SCRIPT_LENGTH &&
+			end <= bytes.length &&
+			isJsonStart(bytes[i + 4]) &&
+			isJsonEnd(bytes[end - 1]);
+		if (plausible) {
+			try {
+				found.push(JSON.parse(decoder.decode(bytes.subarray(i + 4, end))));
+				i = end;
+				continue;
+			} catch {
+				// Not a JSON document after all; keep scanning byte by byte.
+			}
+		}
+		i += 1;
+	}
+	return found;
+}
+
+export function parseMapBin(bytes: Uint8Array): MapBin {
+	const reader = new ByteReader(bytes, HEADER_FLAG_BYTES);
+	const headerFlags = ((bytes[0] as number) << 8) | (bytes[1] as number);
+	const width = reader.vint();
+	const height = reader.vint();
+	reader.u8();
+	const tileCount = reader.vint();
+	if (tileCount !== width * height) {
+		throw new Error(
+			`tile count ${tileCount} does not match ${width}x${height}`
+		);
+	}
+	const tileLo = new Uint32Array(tileCount);
+	const tileHi = new Uint32Array(tileCount);
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	for (let i = 0; i < tileCount; i += 1) {
+		const at = reader.offset + i * TILE_RECORD_BYTES;
+		tileLo[i] = view.getUint32(at, true);
+		tileHi[i] = view.getUint32(at + 4, true);
+	}
+	reader.offset += tileCount * TILE_RECORD_BYTES;
+
+	const zoneNames = readStrings(reader, reader.vint());
+	const layerIds = readStrings(reader, reader.vint());
+	const layerCount = reader.vint();
+	const markerLayers: MarkerLayer[] = [];
+	for (let n = 0; n < layerCount; n += 1) {
+		const packed = readVintArray(reader);
+		markerLayers.push({
+			id: layerIds[n] ?? "",
+			points: packed.map((value) => ({
+				x: Math.floor(value / FIXED_ONE),
+				y: value % FIXED_ONE,
+			})),
+		});
+	}
+	const prefabs = readPrefabs(reader);
+	return {
+		headerFlags,
+		height,
+		markerLayers,
+		prefabs,
+		scripts: scanScripts(bytes, reader.offset),
+		tileHi,
+		tileLo,
+		width,
+		zoneNames,
+	};
+}

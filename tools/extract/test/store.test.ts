@@ -1,0 +1,111 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import {
+	GameEntityModel,
+	GameVersionModel,
+	MapImageModel,
+} from "@mocodb/db/models/game.model";
+import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
+import type { EntityKind } from "@mocodb/game-data/kinds";
+
+import type { ImportBuild } from "../src/import/build";
+import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
+import { storeVersion } from "../src/import/store";
+
+/* Made-up records; the store is tested against a throwaway database. */
+
+const FIRST = "1.9.0";
+const SECOND = "1.10.0";
+
+let database: TestDatabase;
+
+const draft = (
+	gameVersion: string,
+	kind: EntityKind,
+	key: string,
+	released: boolean
+): DraftEntity =>
+	draftEntity({
+		data: { areas: [] },
+		gameVersion,
+		key,
+		kind,
+		name: key.replaceAll("_", " "),
+		release: { released, rule: released ? "fixture" : "hidden: fixture" },
+	});
+
+const build = (gameVersion: string, keys: string[]): ImportBuild => ({
+	entities: [
+		...keys.map((key) => draft(gameVersion, "weapon", key, true)),
+		draft(gameVersion, "boss", "unfinished_boss", false),
+	],
+	images: new Map([[`scene_${gameVersion}`, new Uint8Array([1, 2, 3])]]),
+});
+
+const seen = async (key: string): Promise<string[]> => {
+	const rows = await GameEntityModel.find({ key })
+		.sort({ gameVersion: 1 })
+		.lean();
+	return rows.map(
+		(row) =>
+			`${row.gameVersion}: ${row.firstSeenVersion} to ${row.lastSeenVersion}`
+	);
+};
+
+beforeAll(async () => {
+	database = await connectTestDatabase("store");
+	await Promise.all([
+		GameEntityModel.init(),
+		GameVersionModel.init(),
+		MapImageModel.init(),
+	]);
+});
+
+afterAll(async () => {
+	await database.close();
+});
+
+test("stores a version with its counts and hides nothing from the totals", async () => {
+	const summary = await storeVersion(
+		build(FIRST, ["old_sword", "steady_bow"]),
+		FIRST,
+		`${FIRST}.1`
+	);
+	expect(summary.counts).toEqual({ boss: 1, weapon: 2 });
+	expect(summary.releasedCounts).toEqual({ weapon: 2 });
+	expect(summary.images).toBe(1);
+	const version = await GameVersionModel.findOne({ gameVersion: FIRST }).lean();
+	expect(version?.contentVersion).toBe(`${FIRST}.1`);
+	expect(version?.releasedCounts).toEqual({ weapon: 2 });
+	const boss = await GameEntityModel.findOne({ key: "unfinished_boss" }).lean();
+	expect(boss?.released).toBe(false);
+});
+
+test("importing a second version keeps the first and tracks first and last seen", async () => {
+	await storeVersion(
+		build(SECOND, ["steady_bow", "new_staff"]),
+		SECOND,
+		`${SECOND}.1`
+	);
+	expect(await GameVersionModel.countDocuments()).toBe(2);
+	expect(await GameEntityModel.countDocuments({ gameVersion: FIRST })).toBe(3);
+	expect(await GameEntityModel.countDocuments({ gameVersion: SECOND })).toBe(3);
+	expect(await MapImageModel.countDocuments()).toBe(2);
+	// 1.10.0 is newer than 1.9.0: versions compare by number, not as text.
+	expect(await seen("steady_bow")).toEqual([
+		`${SECOND}: ${FIRST} to ${SECOND}`,
+		`${FIRST}: ${FIRST} to ${SECOND}`,
+	]);
+	expect(await seen("old_sword")).toEqual([`${FIRST}: ${FIRST} to ${FIRST}`]);
+	expect(await seen("new_staff")).toEqual([
+		`${SECOND}: ${SECOND} to ${SECOND}`,
+	]);
+});
+
+test("importing the same version again replaces its records", async () => {
+	await storeVersion(build(SECOND, ["new_staff"]), SECOND, `${SECOND}.2`);
+	expect(await GameEntityModel.countDocuments({ gameVersion: SECOND })).toBe(2);
+	expect(await GameEntityModel.countDocuments({ gameVersion: FIRST })).toBe(3);
+	expect(await MapImageModel.countDocuments({ gameVersion: SECOND })).toBe(1);
+	expect(await GameVersionModel.countDocuments()).toBe(2);
+	expect(await seen("steady_bow")).toEqual([`${FIRST}: ${FIRST} to ${FIRST}`]);
+});

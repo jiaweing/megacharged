@@ -1,0 +1,19 @@
+{
+  "name": "@mocodb/extract",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@mocodb/db": "workspace:*",
+    "@mocodb/game-data": "workspace:*",
+    "mongoose": "^9.12.1"
+  },
+  "devDependencies": {
+    "@mocodb/config": "workspace:*",
+    "@types/bun": "catalog:",
+    "typescript": "^6.0.3"
+  }
+}

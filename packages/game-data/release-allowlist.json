@@ -1,0 +1,4 @@
+{
+  "$comment": "Entities the game data cannot mark as released on its own. Every entry must name a public official source (Supercell patch notes, the official site or a store listing). When unsure, leave it out: it stays hidden.",
+  "entries": []
+}
