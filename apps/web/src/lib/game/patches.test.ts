@@ -1,0 +1,86 @@
+/// <reference types="bun" />
+import { describe, expect, test } from "bun:test";
+import type { DiffChange, VersionInfo } from "@mocodb/game-data/api";
+
+import {
+	diffSize,
+	groupByKind,
+	importedOn,
+	kindCounts,
+	neighbours,
+	versionTotal,
+} from "./patches";
+
+/* Made-up versions and changes. */
+
+const change = (kind: DiffChange["kind"], name: string): DiffChange => ({
+	key: name.toUpperCase(),
+	kind,
+	name,
+	slug: name.toLowerCase(),
+});
+
+const version = (gameVersion: string, counts: VersionInfo["counts"] = {}) => ({
+	contentVersion: `${gameVersion}.1`,
+	counts,
+	gameVersion,
+	importedAt: "2026-12-03T23:30:00.000Z",
+});
+
+describe("groupByKind", () => {
+	test("groups in shelf order with names A to Z", () => {
+		const groups = groupByKind([
+			change("weapon", "Zapper"),
+			change("boss", "Ogre"),
+			change("weapon", "Axe"),
+			change("boss", "Bell"),
+		]);
+		expect(groups.map((g) => g.kind)).toEqual(["boss", "weapon"]);
+		expect(groups[0]?.items.map((i) => i.name)).toEqual(["Bell", "Ogre"]);
+		expect(groups[1]?.items.map((i) => i.name)).toEqual(["Axe", "Zapper"]);
+	});
+
+	test("is empty for no changes", () => {
+		expect(groupByKind([])).toEqual([]);
+	});
+});
+
+describe("version helpers", () => {
+	test("diffSize adds the three lists", () => {
+		expect(
+			diffSize({
+				added: [change("boss", "A")],
+				changed: [change("boss", "B"), change("boss", "C")],
+				gameVersion: "2.0.0",
+				previousVersion: "1.0.0",
+				removed: [],
+			})
+		).toBe(3);
+	});
+
+	test("totals and per kind counts skip empty kinds", () => {
+		const info = version("1.0.0", { area: 0, boss: 2, weapon: 5 });
+		expect(versionTotal(info)).toBe(7);
+		expect(kindCounts(info)).toEqual([
+			{ count: 2, kind: "boss" },
+			{ count: 5, kind: "weapon" },
+		]);
+	});
+
+	test("neighbours reads a newest-first list", () => {
+		const list = [version("3.0.0"), version("2.0.0"), version("1.0.0")];
+		expect(neighbours(list, "2.0.0")).toEqual({
+			newer: "3.0.0",
+			older: "1.0.0",
+		});
+		expect(neighbours(list, "3.0.0")).toEqual({
+			newer: undefined,
+			older: "2.0.0",
+		});
+		expect(neighbours(list, "9.9.9")).toEqual({});
+	});
+
+	test("the import date is the UTC day", () => {
+		expect(importedOn(version("1.0.0"))).toBe("3 Dec 2026");
+	});
+});
