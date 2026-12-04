@@ -1,0 +1,306 @@
+/*
+ * mocodb theme tokens. One file shared by the web app and the docs.
+ *
+ * The look follows the public UI of mo.co: navy, violet, mint and hot orange,
+ * heavy uppercase headings, slanted tags, speech bubble panels and chunky
+ * buttons with a pressed lip. Everything here is our own drawing. No Supercell
+ * artwork, logo or font is used; the fonts below are free (SIL Open Font
+ * License) stand-ins for the game's own typefaces.
+ */
+@import "@fontsource/bungee/400.css";
+@import "@fontsource-variable/golos-text/wght.css";
+@import "@fontsource-variable/figtree/wght.css";
+
+:root {
+	/* Brand colours, the same in light and dark. */
+	--moco-black: #06000f;
+	--moco-navy: #0b005a;
+	--moco-violet: #7f00d9;
+	--moco-blue: #2b14f5;
+	--moco-mint: #98f7e3;
+	--moco-orange: #ff4301;
+	--moco-amber: #fdaa17;
+
+	--font-moco-body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+	--font-moco-heading:
+		"Golos Text Variable", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+	--font-moco-display:
+		"Bungee", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
+
+	/* Light: the mint office. */
+	--background: #dffbf5;
+	--foreground: #0b005a;
+	--card: #ffffff;
+	--card-foreground: #0b005a;
+	--popover: #ffffff;
+	--popover-foreground: #0b005a;
+	--primary: #7f00d9;
+	--primary-foreground: #ffffff;
+	--secondary: #0b005a;
+	--secondary-foreground: #98f7e3;
+	--muted: #c3f5ea;
+	--muted-foreground: #4b4487;
+	--accent: #98f7e3;
+	--accent-foreground: #0b005a;
+	--destructive: #dc0f3c;
+	--border: rgb(11 0 90 / 12%);
+	--input: #ecebf9;
+	--ring: #7f00d9;
+	--chart-1: #7f00d9;
+	--chart-2: #ff4301;
+	--chart-3: #10b598;
+	--chart-4: #2b14f5;
+	--chart-5: #fdaa17;
+	--radius: 1rem;
+	--sidebar: #ffffff;
+	--sidebar-foreground: #0b005a;
+	--sidebar-primary: #7f00d9;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #c3f5ea;
+	--sidebar-accent-foreground: #0b005a;
+	--sidebar-border: rgb(11 0 90 / 12%);
+	--sidebar-ring: #7f00d9;
+
+	/* Extra roles the game look needs. */
+	--cta: #ff4301;
+	--cta-top: #ff7a1f;
+	--cta-foreground: #ffffff;
+	--cta-lip: #b92c00;
+	--primary-lip: #50008c;
+	--secondary-lip: #04002b;
+	--surface-lip: rgb(11 0 90 / 16%);
+	--heading: #0b005a;
+	--heading-accent: #7f00d9;
+	--band: #0b005a;
+	--band-foreground: #ffffff;
+	--band-accent: #98f7e3;
+}
+
+.dark {
+	/* Dark: the night shift. */
+	--background: #05002e;
+	--foreground: #ffffff;
+	--card: #110670;
+	--card-foreground: #ffffff;
+	--popover: #170a86;
+	--popover-foreground: #ffffff;
+	--primary: #8f1cf0;
+	--primary-foreground: #ffffff;
+	--secondary: #98f7e3;
+	--secondary-foreground: #0b005a;
+	--muted: #1b0d8c;
+	--muted-foreground: #bab3f2;
+	--accent: #2a1ab8;
+	--accent-foreground: #ffffff;
+	--destructive: #ff5274;
+	--border: rgb(255 255 255 / 12%);
+	--input: #1d0f93;
+	--ring: #98f7e3;
+	--chart-1: #b566ff;
+	--chart-2: #ff6a2b;
+	--chart-3: #98f7e3;
+	--chart-4: #6f7bff;
+	--chart-5: #fdaa17;
+	--sidebar: #0b005a;
+	--sidebar-foreground: #ffffff;
+	--sidebar-primary: #8f1cf0;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #1b0d8c;
+	--sidebar-accent-foreground: #ffffff;
+	--sidebar-border: rgb(255 255 255 / 12%);
+	--sidebar-ring: #98f7e3;
+
+	--primary-lip: #4a0090;
+	--secondary-lip: #3fbfa6;
+	--surface-lip: rgb(0 0 0 / 45%);
+	--heading: #ffffff;
+	--heading-accent: #98f7e3;
+	--band: #0b005a;
+	--band-foreground: #ffffff;
+	--band-accent: #98f7e3;
+}
+
+@theme inline {
+	--font-sans: var(--font-moco-body);
+	--font-heading: var(--font-moco-heading);
+	--font-display: var(--font-moco-display);
+	--color-moco-black: var(--moco-black);
+	--color-moco-navy: var(--moco-navy);
+	--color-moco-violet: var(--moco-violet);
+	--color-moco-blue: var(--moco-blue);
+	--color-moco-mint: var(--moco-mint);
+	--color-moco-orange: var(--moco-orange);
+	--color-moco-amber: var(--moco-amber);
+	--color-cta: var(--cta);
+	--color-cta-foreground: var(--cta-foreground);
+	--color-heading: var(--heading);
+	--color-heading-accent: var(--heading-accent);
+	--color-band: var(--band);
+	--color-band-foreground: var(--band-foreground);
+	--color-band-accent: var(--band-accent);
+}
+
+@layer components {
+	/* Heavy uppercase heading, like the game's panel titles. */
+	.moco-heading {
+		font-family: var(--font-moco-heading);
+		font-weight: 900;
+		line-height: 0.98;
+		color: var(--heading);
+		text-transform: uppercase;
+		letter-spacing: -0.015em;
+	}
+
+	/* Blocky display line for the biggest words and the tags. */
+	.moco-display {
+		font-family: var(--font-moco-display);
+		font-weight: 400;
+		line-height: 0.92;
+		text-transform: uppercase;
+		letter-spacing: 0;
+	}
+
+	/* Tag: a label bar with a spike on its top left corner. */
+	.moco-tag {
+		--tag-bg: var(--moco-violet);
+		--tag-fg: #ffffff;
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		padding: 0.36em 0.7em 0.3em 1.25em;
+		font-family: var(--font-moco-display);
+		font-size: 0.8125rem;
+		line-height: 1;
+		color: var(--tag-fg);
+		text-transform: uppercase;
+		white-space: nowrap;
+		background: var(--tag-bg);
+		clip-path: polygon(0 0, 100% 0, 100% 100%, 0.7em 100%, 0.7em 42%);
+	}
+	.moco-tag[data-tone="orange"] {
+		--tag-bg: var(--moco-orange);
+	}
+	.moco-tag[data-tone="mint"] {
+		--tag-bg: var(--moco-mint);
+		--tag-fg: var(--moco-navy);
+	}
+	.moco-tag[data-tone="navy"] {
+		--tag-bg: var(--moco-navy);
+		--tag-fg: var(--moco-mint);
+	}
+	.moco-tag[data-tone="amber"] {
+		--tag-bg: var(--moco-amber);
+		--tag-fg: var(--moco-navy);
+	}
+	.moco-tag[data-tone="blue"] {
+		--tag-bg: var(--moco-blue);
+	}
+
+	/* Small numbered chip with a pointer, like the question numbers in the game's forms. */
+	.moco-chip {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.1em;
+		padding: 0.28em 0.5em 0.24em;
+		font-family: var(--font-moco-heading);
+		font-size: 0.8125rem;
+		font-weight: 900;
+		line-height: 1;
+		color: #ffffff;
+		background: var(--moco-violet);
+		border-radius: 0.4em;
+	}
+	.moco-chip::after {
+		position: absolute;
+		top: 50%;
+		left: calc(100% - 1px);
+		width: 0.38em;
+		height: 0.6em;
+		content: "";
+		background: inherit;
+		clip-path: polygon(0 0, 100% 50%, 0 100%);
+		translate: 0 -50%;
+	}
+
+	/* Speech bubble panel with a sharp tail. */
+	.moco-bubble {
+		--bubble-bg: var(--moco-blue);
+		--bubble-fg: #ffffff;
+		position: relative;
+		padding: 1.1rem 1.35rem;
+		color: var(--bubble-fg);
+		background: var(--bubble-bg);
+	}
+	.moco-bubble::after {
+		position: absolute;
+		top: calc(100% - 1px);
+		left: 2.25rem;
+		width: 2.6rem;
+		height: 1.7rem;
+		content: "";
+		background: var(--bubble-bg);
+		clip-path: polygon(0 0, 100% 0, 78% 100%);
+	}
+	.moco-bubble[data-tail="right"]::after {
+		right: 2.25rem;
+		left: auto;
+		clip-path: polygon(0 0, 100% 0, 22% 100%);
+	}
+	.moco-bubble[data-tone="orange"] {
+		--bubble-bg: linear-gradient(100deg, var(--moco-orange), #ff6a1f);
+	}
+	.moco-bubble[data-tone="orange"]::after {
+		background: var(--moco-orange);
+	}
+	.moco-bubble[data-tone="amber"] {
+		--bubble-bg: var(--moco-amber);
+		--bubble-fg: var(--moco-navy);
+	}
+	.moco-bubble[data-tone="violet"] {
+		--bubble-bg: var(--moco-violet);
+	}
+	.moco-bubble[data-tone="mint"] {
+		--bubble-bg: var(--moco-mint);
+		--bubble-fg: var(--moco-navy);
+	}
+
+	/* Band: a full width block of brand colour. */
+	.moco-band {
+		position: relative;
+		color: var(--band-foreground);
+		background: var(--band);
+		isolation: isolate;
+	}
+
+	/* The stepped slash that cuts between two bands. Put it at the bottom of a
+     band and give it the colour of what comes next. */
+	.moco-slash {
+		position: absolute;
+		inset: auto 0 -1px 0;
+		height: clamp(3rem, 9vw, 8.5rem);
+		pointer-events: none;
+		background: var(--slash, var(--background));
+		clip-path: polygon(0 74%, 37% 34%, 37% 78%, 100% 0, 100% 100%, 0 100%);
+	}
+	.moco-slash[data-flip] {
+		scale: -1 1;
+	}
+
+	/* Chunky lip under buttons and panels. */
+	.moco-lip {
+		box-shadow: 0 0.25rem 0 var(--lip, var(--surface-lip));
+	}
+}
+
+/* Height of the web app's sticky header: two rows on phones, one from md up.
+   Pages that fill the screen, like the chat, subtract it. */
+:root {
+	--moco-header: 6.75rem;
+}
+@media (width >= 48rem) {
+	:root {
+		--moco-header: 4rem;
+	}
+}

@@ -1,0 +1,144 @@
+import type { Stat } from "@mocodb/game-data/entity";
+import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import {
+	BombIcon,
+	CpuIcon,
+	FlagIcon,
+	GlobeIcon,
+	type LucideIcon,
+	MapPinnedIcon,
+	OrbitIcon,
+	PawPrintIcon,
+	ScrollTextIcon,
+	ShieldIcon,
+	SirenIcon,
+	SkullIcon,
+	SwordsIcon,
+} from "lucide-react";
+
+export type Tone = "violet" | "orange" | "mint" | "navy" | "amber" | "blue";
+
+export interface KindStyle {
+	/** One line on what the shelf holds. */
+	blurb: string;
+	icon: LucideIcon;
+	/** Classes for the tilted icon tile. */
+	tile: string;
+	tone: Tone;
+}
+
+const TILE: Record<Tone, string> = {
+	amber: "bg-moco-amber text-moco-navy",
+	blue: "bg-moco-blue text-white",
+	mint: "bg-moco-mint text-moco-navy",
+	navy: "bg-moco-navy text-moco-mint dark:bg-moco-mint dark:text-moco-navy",
+	orange: "bg-moco-orange text-white",
+	violet: "bg-moco-violet text-white",
+};
+
+const style = (tone: Tone, icon: LucideIcon, blurb: string): KindStyle => ({
+	blurb,
+	icon,
+	tile: TILE[tone],
+	tone,
+});
+
+export const KIND_STYLE: Record<EntityKind, KindStyle> = {
+	area: style("mint", MapPinnedIcon, "Open areas with every spawn on the map."),
+	boss: style(
+		"orange",
+		SkullIcon,
+		"The big ones, their health and where they turn up."
+	),
+	campaign: style(
+		"blue",
+		FlagIcon,
+		"Story campaigns and how their areas link up."
+	),
+	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
+	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
+	monster: style("violet", PawPrintIcon, "Every chaos monster and its stats."),
+	passive: style("navy", ShieldIcon, "Passives you can slot in."),
+	questline: style("violet", ScrollTextIcon, "Questlines step by step."),
+	rift: style("blue", OrbitIcon, "Rifts, dojos and arenas."),
+	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
+	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
+	world: style("navy", GlobeIcon, "The worlds and the areas inside them."),
+};
+
+/** Order of the shelves on the home page and the database. */
+export const SHELF_ORDER: EntityKind[] = [
+	"boss",
+	"monster",
+	"area",
+	"rift",
+	"weapon",
+	"gadget",
+	"passive",
+	"upgradeCore",
+	"questline",
+	"event",
+	"world",
+	"campaign",
+];
+
+export const kindHref = (kind: EntityKind) =>
+	`/db/${KIND_INFO[kind].path}` as const;
+
+export const entityHref = (kind: EntityKind, slug: string) =>
+	`/db/${KIND_INFO[kind].path}/${slug}` as const;
+
+const MS_SUFFIX = / ms$/i;
+const SECONDS_SUFFIX = / (in )?sec(onds)?$/i;
+const PERCENT_SUFFIX = / percent$/i;
+
+const number = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+
+export interface ShownStat {
+	label: string;
+	source: string;
+	value: string;
+}
+
+/** A stat as shown on a page: milliseconds become seconds, percents get a sign. */
+export function showStat(stat: Stat): ShownStat {
+	const { label, source, value } = stat;
+	if (typeof value === "boolean") {
+		return { label, source, value: value ? "Yes" : "No" };
+	}
+	if (typeof value === "string") {
+		return { label, source, value };
+	}
+	if (MS_SUFFIX.test(label)) {
+		return {
+			label: label.replace(MS_SUFFIX, ""),
+			source,
+			value: `${number.format(value / 1000)}s`,
+		};
+	}
+	if (SECONDS_SUFFIX.test(label)) {
+		return {
+			label: label.replace(SECONDS_SUFFIX, ""),
+			source,
+			value: `${number.format(value)}s`,
+		};
+	}
+	if (PERCENT_SUFFIX.test(label)) {
+		return {
+			label: label.replace(PERCENT_SUFFIX, ""),
+			source,
+			value: `${number.format(value)}%`,
+		};
+	}
+	return { label, source, value: number.format(value) };
+}
+
+/** The stat to lead with on a card: health for creatures, damage for gear, else the first. */
+export function leadStat(stats: Stat[]): Stat | undefined {
+	return (
+		stats.find((s) => s.label === "Health") ??
+		stats.find((s) => s.label === "Damage") ??
+		stats.find((s) => typeof s.value === "number") ??
+		stats[0]
+	);
+}

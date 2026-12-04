@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3001",
     "build": "next build",
     "check-types": "tsc --noEmit",
-    "start": "next start",
-    "env:generate": "varlock codegen"
+    "dev": "next dev --port 3001",
+    "env:generate": "varlock codegen",
+    "start": "next start"
   },
   "dependencies": {
     "@ai-sdk/react": "catalog:",
+    "@mocodb/game-data": "workspace:*",
     "@mocodb/ui": "workspace:*",
     "@polar-sh/better-auth": "catalog:",
     "@polar-sh/sdk": "catalog:",

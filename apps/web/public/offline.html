@@ -1,30 +1,89 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>You are offline</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        font-family: system-ui, sans-serif;
-      }
-      body {
-        min-height: 90vh;
-        display: grid;
-        place-content: center;
-        padding: 1.5rem;
-      }
-      a {
-        color: inherit;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>You are offline</h1>
-      <p>Reconnect to the internet to load this page.</p>
-      <a href="/">Try again</a>
-    </main>
-  </body>
+	<head>
+		<meta charset="utf-8">
+		<meta content="width=device-width, initial-scale=1" name="viewport">
+		<meta content="#06000f" name="theme-color">
+		<title>You are offline | mocodb</title>
+		<style>
+		:root {
+			font-family: "Segoe UI", system-ui, sans-serif;
+		}
+		body {
+			display: grid;
+			gap: 1rem;
+			place-content: center;
+			justify-items: start;
+			min-height: 100svh;
+			padding: 1.5rem;
+			margin: 0;
+			color: #ffffff;
+			background: #0b005a;
+		}
+		.tag {
+			padding: 0.4em 0.8em 0.35em 1.3em;
+			font-size: 0.8125rem;
+			font-weight: 900;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			background: #ff4301;
+			clip-path: polygon(0 0, 100% 0, 100% 100%, 0.7em 100%, 0.7em 42%);
+		}
+		h1 {
+			margin: 0;
+			font-size: clamp(2.5rem, 11vw, 4.5rem);
+			font-weight: 900;
+			line-height: 0.95;
+			text-transform: uppercase;
+			letter-spacing: -0.02em;
+		}
+		h1 span {
+			display: block;
+			color: #98f7e3;
+		}
+		p {
+			max-width: 26rem;
+			margin: 0;
+			font-size: 1.0625rem;
+			font-weight: 500;
+			line-height: 1.45;
+			color: rgb(255 255 255 / 85%);
+		}
+		a.button {
+			padding: 0.8rem 1.5rem;
+			margin-top: 0.5rem;
+			font-weight: 900;
+			color: #ffffff;
+			text-transform: uppercase;
+			letter-spacing: 0.03em;
+			text-decoration: none;
+			background: linear-gradient(#ff7a1f, #ff4301);
+			border-radius: 1rem;
+			box-shadow: 0 5px 0 #b92c00;
+		}
+		a.button:active {
+			box-shadow: 0 2px 0 #b92c00;
+			translate: 0 3px;
+		}
+		small {
+			max-width: 26rem;
+			margin-top: 1.5rem;
+			font-size: 0.8125rem;
+			line-height: 1.5;
+			color: rgb(255 255 255 / 65%);
+		}
+		</style>
+	</head>
+	<body>
+		<main style="display: contents">
+			<span class="tag">No signal</span>
+			<h1>You are <span>offline</span></h1>
+			<p>Reconnect to the internet to load this page.</p>
+			<a class="button" href="/">Try again</a>
+			<small
+				>mocodb is a fan site. This material is unofficial and is not endorsed
+				by Supercell.</small
+			>
+		</main>
+	</body>
 </html>

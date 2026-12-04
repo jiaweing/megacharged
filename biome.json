@@ -79,6 +79,14 @@
           "suspicious": { "noBitwiseOperators": "off" }
         }
       }
+    },
+    {
+      "includes": ["apps/web/src/**", "packages/ui/src/**"],
+      "linter": {
+        "rules": {
+          "performance": { "noJsxPropsBind": "off" }
+        }
+      }
     }
   ],
   "javascript": {

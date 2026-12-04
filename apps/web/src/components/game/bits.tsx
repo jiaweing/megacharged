@@ -1,0 +1,283 @@
+import type { EntitySummary } from "@mocodb/game-data/api";
+import type { Stat } from "@mocodb/game-data/entity";
+import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import { Shards } from "@mocodb/ui/components/shards";
+import { Tag } from "@mocodb/ui/components/tag";
+import { cn } from "@mocodb/ui/lib/utils";
+import { SearchIcon } from "lucide-react";
+import Link from "next/link";
+import type * as React from "react";
+
+import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
+
+/** Navy hero band with shards behind it and the stepped slash at the bottom. */
+export function PageBand({
+	children,
+	className,
+	slash = true,
+}: {
+	children: React.ReactNode;
+	className?: string;
+	slash?: boolean;
+}) {
+	return (
+		<section className="moco-band overflow-hidden">
+			<Shards />
+			<div
+				className={cn(
+					"mx-auto w-full max-w-6xl px-5 pt-10 md:px-8 md:pt-14",
+					slash ? "pb-24 md:pb-36" : "pb-10",
+					className
+				)}
+			>
+				{children}
+			</div>
+			{slash ? <div className="moco-slash" /> : null}
+		</section>
+	);
+}
+
+/** The tilted icon tile of a kind. */
+export function KindTile({
+	kind,
+	size = "md",
+	className,
+}: {
+	kind: EntityKind;
+	size?: "sm" | "md" | "lg";
+	className?: string;
+}) {
+	const { icon: Icon, tile } = KIND_STYLE[kind];
+	return (
+		<span
+			aria-hidden="true"
+			className={cn(
+				"flex shrink-0 -rotate-6 items-center justify-center",
+				size === "sm" && "size-9 rounded-xl [&_svg]:size-4.5",
+				size === "md" && "size-14 rounded-2xl [&_svg]:size-7",
+				size === "lg" && "size-20 rounded-3xl [&_svg]:size-10",
+				tile,
+				className
+			)}
+		>
+			<Icon className="stroke-[2.5]" />
+		</span>
+	);
+}
+
+export function KindTag({
+	kind,
+	className,
+}: {
+	kind: EntityKind;
+	className?: string;
+}) {
+	return (
+		<Tag className={className} tone={KIND_STYLE[kind].tone}>
+			{KIND_INFO[kind].label}
+		</Tag>
+	);
+}
+
+/** A database entry as a chunky card: kind tile, name, the lead stat. */
+export function EntityCard({
+	item,
+	showKind = false,
+}: {
+	item: EntitySummary;
+	showKind?: boolean;
+}) {
+	const lead = leadStat(item.stats);
+	const shown = lead ? showStat(lead) : undefined;
+	return (
+		<Link
+			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_7px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
+			href={entityHref(item.kind, item.slug)}
+		>
+			<KindTile
+				className="transition-transform group-hover:rotate-0"
+				kind={item.kind}
+			/>
+			<div className="min-w-0 flex-1">
+				{showKind ? (
+					<p className="font-black font-heading text-[0.7rem] text-muted-foreground uppercase tracking-wider">
+						{KIND_INFO[item.kind].label}
+					</p>
+				) : null}
+				<p className="truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
+					{item.name}
+				</p>
+				{shown ? (
+					<p className="mt-0.5 truncate font-semibold text-muted-foreground text-sm">
+						{shown.label}{" "}
+						<span className="font-black font-heading text-heading-accent">
+							{shown.value}
+						</span>
+					</p>
+				) : null}
+			</div>
+		</Link>
+	);
+}
+
+/** Search box that sends the query to the database page. Works without JavaScript. */
+export function SearchBox({
+	defaultValue,
+	className,
+	autoFocus,
+	size = "md",
+}: {
+	defaultValue?: string;
+	className?: string;
+	autoFocus?: boolean;
+	size?: "md" | "lg";
+}) {
+	return (
+		<form
+			action="/db"
+			className={cn(
+				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-navy shadow-[0_5px_0_rgb(0_0_0/30%)]",
+				className
+			)}
+		>
+			<label className="sr-only" htmlFor="db-search">
+				Search the database
+			</label>
+			<SearchIcon
+				aria-hidden="true"
+				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-violet"
+			/>
+			<input
+				// biome-ignore lint/a11y/noAutofocus: the database page is a search page
+				autoFocus={autoFocus}
+				className={cn(
+					"min-w-0 flex-1 bg-transparent font-semibold text-moco-navy outline-none placeholder:text-moco-navy/45",
+					size === "lg" ? "h-11 text-lg" : "h-9 text-base"
+				)}
+				defaultValue={defaultValue}
+				id="db-search"
+				name="q"
+				placeholder="Search bosses, monsters, gear, areas"
+				type="search"
+			/>
+			<button
+				className={cn(
+					"shrink-0 rounded-xl bg-linear-to-b from-(--cta-top) to-cta px-4 font-black font-heading text-white uppercase tracking-wide shadow-[0_4px_0_var(--cta-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-violet/50 active:translate-y-[3px] active:shadow-[0_1px_0_var(--cta-lip)]",
+					size === "lg" ? "h-11 text-base" : "h-9 text-sm"
+				)}
+				type="submit"
+			>
+				Search
+			</button>
+		</form>
+	);
+}
+
+/** Every stat in a two column sheet, with the source column on hover. */
+export function StatSheet({
+	stats,
+	className,
+}: {
+	stats: Stat[];
+	className?: string;
+}) {
+	if (stats.length === 0) {
+		return null;
+	}
+	return (
+		<dl className={cn("grid gap-2 sm:grid-cols-2", className)}>
+			{stats.map((stat) => {
+				const shown = showStat(stat);
+				return (
+					<div
+						className="flex items-baseline justify-between gap-4 rounded-xl bg-muted px-4 py-3"
+						key={`${stat.source}-${stat.label}`}
+						title={`From ${stat.source}`}
+					>
+						<dt className="font-semibold text-muted-foreground text-sm">
+							{shown.label}
+						</dt>
+						<dd className="font-black font-heading text-heading text-lg tabular-nums leading-none">
+							{shown.value}
+						</dd>
+					</div>
+				);
+			})}
+		</dl>
+	);
+}
+
+/** Big stat blocks for a hero band. */
+export function HeroStats({ stats }: { stats: Stat[] }) {
+	if (stats.length === 0) {
+		return null;
+	}
+	return (
+		<dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+			{stats.slice(0, 4).map((stat, index) => {
+				const shown = showStat(stat);
+				return (
+					<div
+						className={cn(
+							"flex flex-col-reverse gap-1.5 rounded-2xl px-4 py-3",
+							index === 0
+								? "bg-moco-orange text-white shadow-[0_5px_0_var(--cta-lip)]"
+								: "bg-white/10 text-white"
+						)}
+						key={`${stat.source}-${stat.label}`}
+					>
+						<dt className="font-bold text-white/75 text-xs uppercase tracking-wide">
+							{shown.label}
+						</dt>
+						<dd className="moco-display text-2xl tabular-nums leading-none md:text-3xl">
+							{shown.value}
+						</dd>
+					</div>
+				);
+			})}
+		</dl>
+	);
+}
+
+/** Section heading with a slanted tag above it. */
+export function SectionHead({
+	tag,
+	tone,
+	title,
+	accent,
+	children,
+}: {
+	tag: string;
+	tone?: React.ComponentProps<typeof Tag>["tone"];
+	title: string;
+	accent?: string;
+	children?: React.ReactNode;
+}) {
+	return (
+		<div className="flex flex-col items-start gap-3">
+			<Tag tone={tone}>{tag}</Tag>
+			<h2 className="text-3xl md:text-5xl">
+				{title}{" "}
+				{accent ? <span className="text-heading-accent">{accent}</span> : null}
+			</h2>
+			{children}
+		</div>
+	);
+}
+
+/** Shown when the game API does not answer. */
+export function Offline({ what = "this page" }: { what?: string }) {
+	return (
+		<div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8">
+			<div className="moco-bubble max-w-xl" data-tone="orange">
+				<p className="font-black font-heading text-3xl uppercase leading-none tracking-tight">
+					The database is napping
+				</p>
+				<p className="mt-3 font-semibold text-base/snug text-white/90">
+					The mocodb API did not answer, so {what} could not load. Try again in
+					a minute.
+				</p>
+			</div>
+		</div>
+	);
+}

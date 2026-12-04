@@ -1,25 +1,26 @@
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
-  return {
-    name: "mocodb",
-    short_name: "mocodb",
-    description: "my pwa app",
-    start_url: "/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#000000",
-    icons: [
-      {
-        src: "/favicon/web-app-manifest-192x192.png",
-        sizes: "192x192",
-        type: "image/png",
-      },
-      {
-        src: "/favicon/web-app-manifest-512x512.png",
-        sizes: "512x512",
-        type: "image/png",
-      },
-    ],
-  };
+	return {
+		background_color: "#0b005a",
+		description:
+			"A fan-made map and database for mo.co. Unofficial and not endorsed by Supercell.",
+		display: "standalone",
+		icons: [
+			{
+				sizes: "192x192",
+				src: "/favicon/web-app-manifest-192x192.png",
+				type: "image/png",
+			},
+			{
+				sizes: "512x512",
+				src: "/favicon/web-app-manifest-512x512.png",
+				type: "image/png",
+			},
+		],
+		name: "mocodb",
+		short_name: "mocodb",
+		start_url: "/",
+		theme_color: "#06000f",
+	};
 }
