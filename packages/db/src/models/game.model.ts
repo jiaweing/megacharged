@@ -1,10 +1,11 @@
+import type { EntityRef, Stat } from "@mocodb/game-data/entity";
 import { ENTITY_KINDS } from "@mocodb/game-data/kinds";
 import type {
 	GameEntityRecord,
 	GameVersionRecord,
 	MapImageRecord,
 } from "@mocodb/game-data/records";
-import mongoose, { type Model, type Schema as SchemaOf } from "mongoose";
+import mongoose, { type Model } from "mongoose";
 
 const { Schema, model, models } = mongoose;
 
@@ -15,6 +16,25 @@ const { Schema, model, models } = mongoose;
  * [Mixed] paths plus the kind enum) and comparing the inferred Schema type with
  * the default one made `tsc --noEmit` on this package use over 20 GB.
  */
+
+/** Link from one entity to another, stored inside the entity. */
+const entityRefSchema = new Schema<EntityRef>(
+	{
+		key: { required: true, type: String },
+		kind: { enum: [...ENTITY_KINDS], required: true, type: String },
+	},
+	{ _id: false }
+);
+
+/** One stat value with the table column it came from. */
+const statSchema = new Schema<Stat>(
+	{
+		label: { required: true, type: String },
+		source: { required: true, type: String },
+		value: { required: true, type: Schema.Types.Mixed },
+	},
+	{ _id: false }
+);
 
 /**
  * One game entity as it was in one game version. The same `kind` + `key`
@@ -33,12 +53,12 @@ const gameEntitySchema = new Schema<GameEntityRecord>(
 		lastSeenVersion: { required: true, type: String },
 		name: { required: true, type: String },
 		nameKey: { type: String },
-		refs: { default: [], type: [Schema.Types.Mixed] },
+		refs: { default: [], type: [entityRefSchema] },
 		released: { default: false, required: true, type: Boolean },
 		releaseRule: { required: true, type: String },
 		searchText: { required: true, type: String },
 		slug: { required: true, type: String },
-		stats: { default: [], type: [Schema.Types.Mixed] },
+		stats: { default: [], type: [statSchema] },
 	},
 	{ collection: "game_entities", minimize: false }
 );
@@ -68,10 +88,13 @@ const mapImageSchema = new Schema<MapImageRecord>(
 );
 mapImageSchema.index({ gameVersion: 1, scene: 1 }, { unique: true });
 
-/** Reuses a model that hot reload already registered. */
-const defineModel = <T>(name: string, schema: SchemaOf<T>): Model<T> =>
-	(models[name] as Model<T> | undefined) ?? model<T>(name, schema);
-
-export const GameEntityModel = defineModel("GameEntity", gameEntitySchema);
-export const GameVersionModel = defineModel("GameVersion", gameVersionSchema);
-export const MapImageModel = defineModel("MapImage", mapImageSchema);
+/* Each model reuses the one hot reload already registered. */
+export const GameEntityModel =
+	(models.GameEntity as Model<GameEntityRecord> | undefined) ??
+	model<GameEntityRecord>("GameEntity", gameEntitySchema);
+export const GameVersionModel =
+	(models.GameVersion as Model<GameVersionRecord> | undefined) ??
+	model<GameVersionRecord>("GameVersion", gameVersionSchema);
+export const MapImageModel =
+	(models.MapImage as Model<MapImageRecord> | undefined) ??
+	model<MapImageRecord>("MapImage", mapImageSchema);

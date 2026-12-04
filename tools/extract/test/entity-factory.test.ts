@@ -45,14 +45,14 @@ test("a draft entity gets a clean name, a slug and search text", () => {
 });
 
 test("the content hash of a draft follows its visible content only", () => {
-	const input = {
+	const input: Parameters<typeof draftEntity>[0] = {
 		data: { areas: [] },
 		gameVersion: "1.0.0",
 		key: "TID_BIG_SWORD",
 		kind: "weapon",
 		name: "Big Sword",
 		release: RELEASED,
-	} as const;
+	};
 	const base = draftEntity(input).contentHash;
 	expect(draftEntity({ ...input, gameVersion: "1.1.0" }).contentHash).toBe(
 		base

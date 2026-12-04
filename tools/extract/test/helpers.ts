@@ -32,7 +32,7 @@ const u64 = (value: number): number[] => [
 /** Builds a zip archive in memory; `beforeDirectory` is inserted before the central directory. */
 export function buildZip(
 	files: ZipInput[],
-	beforeDirectory = new Uint8Array()
+	beforeDirectory: Uint8Array = new Uint8Array()
 ): Uint8Array {
 	const parts: number[] = [];
 	const central: number[] = [];

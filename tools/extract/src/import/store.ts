@@ -4,7 +4,10 @@ import {
 	GameVersionModel,
 	MapImageModel,
 } from "@mocodb/db/models/game.model";
+import type { EntityRef } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
+import type { GameEntityRecord } from "@mocodb/game-data/records";
+import type { AnyBulkWriteOperation } from "mongoose";
 
 import type { ImportBuild } from "./build";
 import { refKey } from "./entity-factory";
@@ -82,17 +85,21 @@ async function recomputeSeenVersions(): Promise<void> {
 		{},
 		{ gameVersion: 1, key: 1, kind: 1 }
 	).lean();
-	const versionsByKey = new Map<string, string[]>();
+	const seen = new Map<string, { ref: EntityRef; versions: string[] }>();
 	for (const row of rows) {
-		const id = refKey({ key: row.key, kind: row.kind as EntityKind });
-		versionsByKey.set(id, [...(versionsByKey.get(id) ?? []), row.gameVersion]);
+		const ref: EntityRef = { key: row.key, kind: row.kind };
+		const id = refKey(ref);
+		const entry = seen.get(id) ?? { ref, versions: [] };
+		entry.versions.push(row.gameVersion);
+		seen.set(id, entry);
 	}
-	const updates = [...versionsByKey.entries()].map(([id, versions]) => {
+	const updates: AnyBulkWriteOperation<GameEntityRecord>[] = [
+		...seen.values(),
+	].map(({ ref, versions }) => {
 		const sorted = versions.sort(compareVersions);
-		const [kind, ...rest] = id.split(":");
 		return {
 			updateMany: {
-				filter: { key: rest.join(":"), kind },
+				filter: { key: ref.key, kind: ref.kind },
 				update: {
 					$set: { firstSeenVersion: sorted[0], lastSeenVersion: sorted.at(-1) },
 				},
