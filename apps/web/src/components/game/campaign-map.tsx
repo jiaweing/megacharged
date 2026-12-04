@@ -3,16 +3,14 @@ import { Chip } from "@mocodb/ui/components/tag";
 import Link from "next/link";
 
 import { apiAsset } from "@/lib/game-api";
-import { entityHref } from "@/lib/kind-style";
-
-import type { MarkerLink } from "./map-view";
+import { type EntryLink, mapHref } from "@/lib/map/model";
 
 const PAD = 24;
 
 /**
  * A campaign drawn as one map: every area at its place on the campaign layout,
  * its ground cut from the game's layout mask, and lines for the paths between
- * areas. Our own drawing of the game's data.
+ * areas. Each area opens on the map. Our own drawing of the game's data.
  */
 export function CampaignMap({
 	data,
@@ -20,7 +18,7 @@ export function CampaignMap({
 	onBand = false,
 }: {
 	data: CampaignData;
-	links: Record<string, MarkerLink>;
+	links: Record<string, EntryLink>;
 	/** Lighter fill when the map sits on a navy band. */
 	onBand?: boolean;
 }) {
@@ -101,7 +99,7 @@ export function CampaignMap({
 					return (
 						<Link
 							className="group absolute outline-none"
-							href={entityHref(link.kind, link.slug)}
+							href={mapHref(link.slug)}
 							key={p.area.key}
 							style={box(p)}
 						>

@@ -1,0 +1,281 @@
+/*
+ * The map canvas: a pannable, zoomable world with pins that keep their size on
+ * screen. The world layer is moved by one transform; pins undo its scale with
+ * --inv, so zooming never re-renders them.
+ */
+
+:root {
+	--map-void: #c3f5ea;
+	--map-dot: rgb(11 0 90 / 16%);
+	--map-ground: #2617c9;
+	--map-grid: rgb(255 255 255 / 9%);
+	--map-lip: #0b005a;
+	--map-art-shade: rgb(11 0 90 / 30%);
+}
+
+.dark {
+	--map-void: #070026;
+	--map-dot: rgb(152 247 227 / 13%);
+	--map-ground: #2a1ab8;
+	--map-grid: rgb(255 255 255 / 8%);
+	--map-lip: #000000;
+	--map-art-shade: rgb(0 0 0 / 55%);
+}
+
+@layer components {
+	.moco-map {
+		--pin-k: 1;
+		position: relative;
+		overflow: hidden;
+		touch-action: none;
+		cursor: grab;
+		user-select: none;
+		background-color: var(--map-void);
+		background-image: radial-gradient(var(--map-dot) 1.5px, transparent 1.6px);
+		background-size: 26px 26px;
+		outline: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.moco-map[data-dragging] {
+		cursor: grabbing;
+	}
+	.moco-map:focus-visible {
+		box-shadow: inset 0 0 0 3px var(--ring);
+	}
+	.moco-map[data-lod="far"] {
+		--pin-k: 0.74;
+	}
+	.moco-map[data-lod="near"] {
+		--pin-k: 1.18;
+	}
+
+	.moco-map-world {
+		--inv: 1;
+		position: absolute;
+		top: 0;
+		left: 0;
+		transform-origin: 0 0;
+	}
+
+	/* Ground: the game's map art when there is one, else our own cut of the layout mask. */
+	.moco-ground-lip,
+	.moco-ground-fill {
+		position: absolute;
+		inset: 0;
+		mask-image: var(--mask);
+		mask-repeat: no-repeat;
+		mask-size: 100% 100%;
+	}
+	.moco-ground-lip {
+		background: var(--map-lip);
+		translate: 0 7px;
+	}
+	.moco-ground-fill {
+		background-color: var(--map-ground);
+		background-image:
+			linear-gradient(var(--map-grid) 1px, transparent 1px),
+			linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+		background-size: 40px 40px;
+	}
+	.moco-ground-art {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		filter: drop-shadow(0 7px 0 var(--map-art-shade));
+	}
+
+	/* A spawn zone, painted in the colour of its pin. */
+	.moco-zone {
+		position: absolute;
+		pointer-events: none;
+		background: color-mix(in srgb, var(--zone) 34%, transparent);
+		border-radius: 5px;
+		box-shadow: inset 0 0 0 calc(2.5px * var(--inv)) var(--zone);
+	}
+
+	.moco-pin {
+		--pin: 22px;
+		--pin-fill: var(--moco-violet);
+		position: absolute;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: calc(var(--pin) * var(--pin-k));
+		height: calc(var(--pin) * var(--pin-k));
+		padding: 0;
+		cursor: pointer;
+		outline: none;
+		background: var(--pin-fill);
+		border: 0;
+		border-radius: 999px;
+		box-shadow:
+			0 0 0 2px #ffffff,
+			0 3px 0 2px rgb(6 0 15 / 55%);
+		scale: var(--inv);
+		translate: -50% -50%;
+	}
+	.moco-pin > svg {
+		width: 58%;
+		height: 58%;
+		pointer-events: none;
+		stroke-width: 2.6;
+	}
+	.moco-pin > img {
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		object-fit: cover;
+		border-radius: inherit;
+	}
+
+	.moco-pin[data-cat="boss"],
+	.moco-pin[data-cat="campaignBoss"] {
+		--pin: 36px;
+		z-index: 6;
+		box-shadow:
+			0 0 0 2.5px #ffffff,
+			0 0 0 5.5px var(--pin-fill),
+			0 4px 0 5.5px rgb(6 0 15 / 55%);
+	}
+	.moco-pin[data-cat="rift"] {
+		--pin: 30px;
+		z-index: 5;
+	}
+	.moco-pin[data-cat="event"],
+	.moco-pin[data-cat="chaosFog"] {
+		--pin: 28px;
+		z-index: 4;
+	}
+	.moco-pin[data-cat="chest"],
+	.moco-pin[data-cat="quest"],
+	.moco-pin[data-cat="travel"] {
+		--pin: 26px;
+		z-index: 3;
+	}
+	.moco-pin[data-cat="landmark"] {
+		--pin: 22px;
+		z-index: 3;
+	}
+
+	/* Seen from far away, the hundreds of monster spawns shrink to dots. */
+	.moco-map[data-lod="far"] .moco-pin[data-cat="monster"] {
+		--pin: 11px;
+		box-shadow:
+			0 0 0 1.5px #ffffff,
+			0 2px 0 1.5px rgb(6 0 15 / 45%);
+	}
+	.moco-map[data-lod="far"] .moco-pin[data-cat="monster"] > * {
+		display: none;
+	}
+
+	.moco-pin:focus-visible,
+	.moco-pin[aria-pressed="true"] {
+		z-index: 9;
+		box-shadow:
+			0 0 0 3px #ffffff,
+			0 0 0 7px var(--moco-mint),
+			0 5px 0 7px rgb(6 0 15 / 60%);
+	}
+	.moco-pin[aria-pressed="true"] {
+		--pin-k: 1.3;
+	}
+
+	/* One thing picked out: everything else steps back. */
+	.moco-map[data-focus] .moco-pin:not([data-hit], [aria-pressed="true"]) {
+		z-index: 1;
+		opacity: 0.2;
+		filter: saturate(0.4);
+	}
+	.moco-map[data-focus] .moco-pin[data-hit] {
+		z-index: 7;
+	}
+	.moco-map[data-focus][data-lod="far"]
+		.moco-pin[data-hit][data-cat="monster"] {
+		--pin: 16px;
+	}
+
+	.moco-map[data-off~="boss"] .moco-pin[data-cat="boss"],
+	.moco-map[data-off~="campaignBoss"] .moco-pin[data-cat="campaignBoss"],
+	.moco-map[data-off~="monster"] .moco-pin[data-cat="monster"],
+	.moco-map[data-off~="event"] .moco-pin[data-cat="event"],
+	.moco-map[data-off~="chaosFog"] .moco-pin[data-cat="chaosFog"],
+	.moco-map[data-off~="rift"] .moco-pin[data-cat="rift"],
+	.moco-map[data-off~="chest"] .moco-pin[data-cat="chest"],
+	.moco-map[data-off~="quest"] .moco-pin[data-cat="quest"],
+	.moco-map[data-off~="travel"] .moco-pin[data-cat="travel"],
+	.moco-map[data-off~="landmark"] .moco-pin[data-cat="landmark"] {
+		display: none;
+	}
+	/* A picked or shared marker stays in sight even when its category is off. */
+	.moco-map .moco-pin[aria-pressed="true"],
+	.moco-map[data-focus] .moco-pin[data-hit] {
+		display: flex;
+	}
+
+	/* The card of the picked marker, standing on its pin. */
+	.moco-map-pop {
+		position: absolute;
+		z-index: 20;
+		padding-bottom: 30px;
+		cursor: default;
+		transform-origin: 50% 100%;
+		scale: var(--inv);
+		translate: -50% -100%;
+	}
+	.moco-map-pop::after {
+		position: absolute;
+		bottom: 13px;
+		left: 50%;
+		width: 26px;
+		height: 18px;
+		content: "";
+		background: var(--card);
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		translate: -50% 0;
+	}
+}
+
+@media (hover: hover) {
+	.moco-pin:hover {
+		z-index: 10;
+		filter: brightness(1.12);
+	}
+	.moco-pin::after {
+		position: absolute;
+		bottom: calc(100% + 9px);
+		left: 50%;
+		padding: 5px 9px 4px;
+		font-family: var(--font-moco-heading);
+		font-size: 12px;
+		font-weight: 900;
+		line-height: 1;
+		color: #ffffff;
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		pointer-events: none;
+		content: attr(data-label);
+		background: var(--moco-black);
+		border-radius: 8px;
+		opacity: 0;
+		translate: -50% 4px;
+		transition:
+			opacity 90ms,
+			translate 90ms;
+	}
+	.moco-pin:hover::after {
+		opacity: 1;
+		translate: -50% 0;
+	}
+	.moco-pin[aria-pressed="true"]::after {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.moco-pin::after {
+		transition: none;
+	}
+}

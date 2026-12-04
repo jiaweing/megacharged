@@ -1,0 +1,217 @@
+import type { EntityKind } from "@mocodb/game-data/kinds";
+
+/**
+ * What the map app shows, in the shape the browser needs. Built on the server
+ * from the game API (see ./atlas.ts) so the page ships no more than it draws.
+ */
+
+/** Marker categories of the side panel, in the order they are listed. */
+export const CATEGORIES = [
+	"boss",
+	"campaignBoss",
+	"monster",
+	"event",
+	"chaosFog",
+	"rift",
+	"chest",
+	"quest",
+	"travel",
+	"landmark",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const isCategory = (value: string): value is Category =>
+	(CATEGORIES as readonly string[]).includes(value);
+
+/** One line of a marker card, already formatted for reading. */
+export interface Fact {
+	label: string;
+	/** The spawn timer leads the card. */
+	lead?: boolean;
+	value: string;
+}
+
+export interface StageMarker {
+	/** Painted spawn zone in tiles: minX, minY, maxX, maxY. */
+	bounds?: [number, number, number, number];
+	cat: Category;
+	/** Index into the stage's fact sheets; markers of one spawn zone share a sheet. */
+	f: number;
+	/** Group id: the entity it spawns ("kind:key"), or "category:label" for landmarks. */
+	g: string;
+	/** Stable within the area, used in shared links. */
+	id: string;
+	label: string;
+	/** Position in tiles from the top left corner. */
+	x: number;
+	y: number;
+}
+
+/** Everything on the map that shares a name: one monster, one kind of landmark. */
+export interface StageGroup {
+	cat: Category;
+	count: number;
+	/** The database entry behind the group, when it has one. */
+	entry?: { kind: EntityKind; slug: string };
+	iconUrl?: string;
+	id: string;
+	name: string;
+}
+
+/** The picture under the markers. */
+export interface Ground {
+	/** Real map art, when the API has it. Drawn over the whole tile grid. */
+	artUrl?: string;
+	/** Layout mask of the walkable ground, cut from the game's tile grid. */
+	maskUrl?: string;
+}
+
+export interface Stage {
+	campaign?: string;
+	/** The database entry of the place itself. */
+	entry: { kind: EntityKind; slug: string };
+	/** Fact sheets, each used by one or more markers. */
+	facts: Fact[][];
+	ground: Ground;
+	groups: StageGroup[];
+	/** Height in tiles. */
+	height: number;
+	/** Category names; the first five come from the game's own map legend. */
+	legend: Record<Category, string>;
+	markers: StageMarker[];
+	name: string;
+	/** Value of the map in the address: an area slug, or "rift:" and a rift slug. */
+	param: string;
+	variant?: string;
+	/** Width in tiles. */
+	width: number;
+	world?: string;
+}
+
+export interface AtlasArea {
+	key: string;
+	name: string;
+	slug: string;
+	thumbUrl: string;
+	/** "Campaign", "Tutorial" and so on, for areas that share a name. */
+	variant?: string;
+}
+
+export interface AtlasWorld {
+	areas: AtlasArea[];
+	name: string;
+	slug: string;
+}
+
+export interface AtlasCampaignStop {
+	area: AtlasArea;
+	code: number;
+	height: number;
+	width: number;
+	x: number;
+	y: number;
+}
+
+export interface AtlasCampaign {
+	/** Pairs of area slugs joined by a path. */
+	links: [string, string][];
+	name: string;
+	slug: string;
+	stops: AtlasCampaignStop[];
+}
+
+export interface Atlas {
+	campaigns: AtlasCampaign[];
+	defaultArea?: string;
+	gameVersion?: string;
+	worlds: AtlasWorld[];
+}
+
+/** The part of a shared link that says where the map looks. */
+export interface ViewState {
+	/** Centre of the screen in tiles. */
+	x: number;
+	y: number;
+	/** Zoom, where 1 fits the whole area on screen. */
+	z: number;
+}
+
+export interface LinkState {
+	area?: string;
+	focus?: string;
+	marker?: string;
+	off: Category[];
+	view?: ViewState;
+}
+
+type Query = Record<string, string | string[] | undefined>;
+
+const first = (value: string | string[] | undefined): string | undefined =>
+	Array.isArray(value) ? value[0] : value;
+
+const finite = (value: string | undefined): number | undefined => {
+	if (value === undefined || value === "") {
+		return;
+	}
+	const parsed = Number(value);
+	return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/** Reads the map state out of the page's query string. */
+export function readLink(query: Query): LinkState {
+	const x = finite(first(query.x));
+	const y = finite(first(query.y));
+	const z = finite(first(query.z));
+	return {
+		area: first(query.a) || undefined,
+		focus: first(query.f) || undefined,
+		marker: first(query.m) || undefined,
+		off: (first(query.off) ?? "").split(",").filter(isCategory),
+		view:
+			x !== undefined && y !== undefined && z !== undefined && z > 0
+				? { x, y, z }
+				: undefined,
+	};
+}
+
+const round = (value: number, digits: number): string =>
+	String(Number(value.toFixed(digits)));
+
+/** The query string of a map view, without the leading question mark. */
+export function writeLink(state: LinkState): string {
+	const params = new URLSearchParams();
+	if (state.area) {
+		params.set("a", state.area);
+	}
+	if (state.focus) {
+		params.set("f", state.focus);
+	}
+	if (state.marker) {
+		params.set("m", state.marker);
+	}
+	if (state.off.length > 0) {
+		params.set("off", state.off.join(","));
+	}
+	if (state.view) {
+		params.set("x", round(state.view.x, 1));
+		params.set("y", round(state.view.y, 1));
+		params.set("z", round(state.view.z, 2));
+	}
+	return params.toString();
+}
+
+/** Link to the map with one area open, and optionally one thing picked out. */
+export const mapHref = (
+	area: string,
+	focus?: string
+): { pathname: "/"; query: Record<string, string> } => ({
+	pathname: "/",
+	query: focus ? { a: area, f: focus } : { a: area },
+});
+
+/** A database entry a page links to. */
+export interface EntryLink {
+	kind: EntityKind;
+	name: string;
+	slug: string;
+}

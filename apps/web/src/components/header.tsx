@@ -1,38 +1,51 @@
 "use client";
+import { Button } from "@mocodb/ui/components/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@mocodb/ui/components/dropdown-menu";
 import { Wordmark } from "@mocodb/ui/components/wordmark";
 import { cn } from "@mocodb/ui/lib/utils";
+import { MenuIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { ModeToggle } from "./mode-toggle";
 import UserMenu from "./user-menu";
 
 const links = [
-	{ label: "Home", to: "/" },
-	{ label: "Map", to: "/map" },
+	{ label: "Map", to: "/" },
 	{ label: "Database", to: "/db" },
 	{ label: "Bosses", to: "/db/bosses" },
+	{ label: "Patches", to: "/patches" },
 	{ label: "AI Chat", to: "/ai" },
 ] as const;
 
-function NavLinks({ className }: { className?: string }) {
+/** The longest link that matches wins, so /db/bosses lights Bosses, not Database. */
+function useActiveLink(): string | undefined {
 	const pathname = usePathname();
+	const [best] = links
+		.filter((l) =>
+			l.to === "/" ? pathname === "/" : pathname.startsWith(l.to)
+		)
+		.sort((a, b) => b.to.length - a.to.length);
+	return best?.to;
+}
+
+function NavLinks({ className }: { className?: string }) {
+	const current = useActiveLink();
 
 	return (
 		<nav aria-label="Main" className={cn("flex items-center gap-1", className)}>
 			{links.map(({ to, label }) => {
-				// The longest link that matches wins, so /db/bosses lights Bosses, not Database.
-				const [best] = links
-					.filter((l) =>
-						l.to === "/" ? pathname === "/" : pathname.startsWith(l.to)
-					)
-					.sort((a, b) => b.to.length - a.to.length);
-				const active = best?.to === to;
+				const active = current === to;
 				return (
 					<Link
 						aria-current={active ? "page" : undefined}
 						className={cn(
-							"relative whitespace-nowrap rounded-lg px-2 py-2 font-black font-heading text-[0.8125rem] uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-moco-mint/60 md:px-3 md:text-sm",
+							"relative whitespace-nowrap rounded-lg px-3 py-2 font-black font-heading text-sm uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-moco-mint/60",
 							active
 								? "text-moco-mint"
 								: "text-white/75 hover:bg-white/10 hover:text-white"
@@ -54,11 +67,51 @@ function NavLinks({ className }: { className?: string }) {
 	);
 }
 
+/** The same links behind one button, so the header stays one row on a phone. */
+function NavMenu({ className }: { className?: string }) {
+	const current = useActiveLink();
+	const router = useRouter();
+
+	return (
+		<div className={className}>
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={
+						<Button
+							className="text-white hover:bg-white/15 hover:text-white aria-expanded:bg-white/15 aria-expanded:text-white"
+							size="icon"
+							variant="ghost"
+						/>
+					}
+				>
+					<MenuIcon className="size-5" />
+					<span className="sr-only">Menu</span>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="min-w-44">
+					{links.map(({ to, label }) => (
+						<DropdownMenuItem
+							className={cn(
+								"font-black font-heading text-sm uppercase tracking-wide",
+								current === to && "text-heading-accent"
+							)}
+							key={to}
+							onClick={() => router.push(to)}
+						>
+							{label}
+						</DropdownMenuItem>
+					))}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		</div>
+	);
+}
+
 export default function Header() {
 	return (
 		<header className="sticky top-0 z-40 bg-moco-black text-white">
-			<div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
-				<div className="flex min-w-0 items-center gap-6">
+			<div className="flex h-16 w-full items-center justify-between gap-3 px-3 md:px-5">
+				<div className="flex min-w-0 items-center gap-1 md:gap-6">
+					<NavMenu className="md:hidden" />
 					<Link
 						aria-label="mocodb home"
 						className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-moco-mint/60"
@@ -72,9 +125,6 @@ export default function Header() {
 					<ModeToggle />
 					<UserMenu />
 				</div>
-			</div>
-			<div className="bg-moco-navy md:hidden">
-				<NavLinks className="mx-auto w-full max-w-6xl overflow-x-auto px-2 py-1" />
 			</div>
 		</header>
 	);

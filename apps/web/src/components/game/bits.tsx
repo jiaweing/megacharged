@@ -8,6 +8,7 @@ import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 
+import { iconUrlOf } from "@/lib/asset";
 import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
 
 /** Navy hero band with shards behind it and the stepped slash at the bottom. */
@@ -37,22 +38,28 @@ export function PageBand({
 	);
 }
 
-/** The tilted icon tile of a kind. */
+/**
+ * The tilted tile of an entry: the game's own icon when the API has one, else
+ * the glyph of its kind.
+ */
 export function KindTile({
 	kind,
 	size = "md",
 	className,
+	iconUrl,
 }: {
 	kind: EntityKind;
 	size?: "sm" | "md" | "lg";
 	className?: string;
+	/** Absolute URL of the entry's game icon. */
+	iconUrl?: string;
 }) {
 	const { icon: Icon, tile } = KIND_STYLE[kind];
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
-				"flex shrink-0 -rotate-6 items-center justify-center",
+				"flex shrink-0 -rotate-6 items-center justify-center overflow-hidden",
 				size === "sm" && "size-9 rounded-xl [&_svg]:size-4.5",
 				size === "md" && "size-14 rounded-2xl [&_svg]:size-7",
 				size === "lg" && "size-20 rounded-3xl [&_svg]:size-10",
@@ -60,7 +67,20 @@ export function KindTile({
 				className
 			)}
 		>
-			<Icon className="stroke-[2.5]" />
+			{iconUrl ? (
+				// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
+				<img
+					alt=""
+					className="size-full rotate-6 scale-110 object-contain"
+					decoding="async"
+					height={256}
+					loading="lazy"
+					src={iconUrl}
+					width={256}
+				/>
+			) : (
+				<Icon className="stroke-[2.5]" />
+			)}
 		</span>
 	);
 }
@@ -96,6 +116,7 @@ export function EntityCard({
 		>
 			<KindTile
 				className="transition-transform group-hover:rotate-0"
+				iconUrl={iconUrlOf(item)}
 				kind={item.kind}
 			/>
 			<div className="min-w-0 flex-1">

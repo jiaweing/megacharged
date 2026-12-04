@@ -294,13 +294,8 @@
 	}
 }
 
-/* Height of the web app's sticky header: two rows on phones, one from md up.
-   Pages that fill the screen, like the chat, subtract it. */
+/* Height of the web app's sticky header, one row at every width. Pages that
+   fill the screen, like the map and the chat, subtract it. */
 :root {
-	--moco-header: 6.75rem;
-}
-@media (width >= 48rem) {
-	:root {
-		--moco-header: 4rem;
-	}
+	--moco-header: 4rem;
 }

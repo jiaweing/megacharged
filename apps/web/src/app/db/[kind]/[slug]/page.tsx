@@ -13,7 +13,9 @@ import {
 	KIND_INFO,
 	kindFromPath,
 } from "@mocodb/game-data/kinds";
+import { buttonVariants } from "@mocodb/ui/components/button";
 import { Chip, Tag } from "@mocodb/ui/components/tag";
+import { MapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -26,12 +28,16 @@ import {
 	StatSheet,
 } from "@/components/game/bits";
 import { CampaignMap } from "@/components/game/campaign-map";
-import { MapView, type MarkerLink } from "@/components/game/map-view";
-import { apiAsset, getEntity } from "@/lib/game-api";
+import { CategoryBadge } from "@/components/map/category-style";
+import { MapEmbed } from "@/components/map/map-embed";
+import { iconUrlOf } from "@/lib/asset";
+import { getEntity } from "@/lib/game-api";
 import { entityHref, KIND_STYLE, kindHref, showStat } from "@/lib/kind-style";
+import { getStage, stageOf } from "@/lib/map/atlas";
+import { type EntryLink as MarkerLink, mapHref } from "@/lib/map/model";
 
 type Params = Promise<{ kind: string; slug: string }>;
-type Search = Promise<{ area?: string; marker?: string }>;
+type Search = Promise<{ area?: string }>;
 
 const CREATURES: EntityKind[] = ["monster", "boss", "event"];
 const PLACES: EntityKind[] = ["area", "rift"];
@@ -71,6 +77,32 @@ const toLinks = (entity: EntityDetail): Record<string, MarkerLink> => {
 	}
 	return out;
 };
+
+/** The address value of a place on the map: areas by slug, rifts with a prefix. */
+const mapParam = (link: MarkerLink): string =>
+	link.kind === "area" ? link.slug : `${link.kind}:${link.slug}`;
+
+/** Where the "Show on map" button of an entry leads, when it is on a map at all. */
+function mapTarget(
+	entity: EntityDetail,
+	links: Record<string, MarkerLink>
+): ReturnType<typeof mapHref> | undefined {
+	const focus = `${entity.kind}:${entity.key}`;
+	if (PLACES.includes(entity.kind)) {
+		return (entity.data as AreaData).map
+			? mapHref(mapParam(entity))
+			: undefined;
+	}
+	if (CREATURES.includes(entity.kind)) {
+		const [busiest] = groupSpawns((entity.data as CreatureData).spawns, links);
+		return busiest ? mapHref(mapParam(busiest.link), focus) : undefined;
+	}
+	if (entity.kind === "questline") {
+		const { area } = entity.data as QuestlineData;
+		const link = area ? links[refId(area)] : undefined;
+		return link ? mapHref(mapParam(link)) : undefined;
+	}
+}
 
 interface SpawnGroup {
 	link: MarkerLink;
@@ -126,6 +158,7 @@ export default async function EntityPage({
 		return <Offline what="this entry" />;
 	}
 	const links = toLinks(entity);
+	const onMap = mapTarget(entity, links);
 
 	return (
 		<>
@@ -149,7 +182,12 @@ export default async function EntityPage({
 				</nav>
 				<div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
 					<div className="flex min-w-0 items-start gap-5 md:gap-7">
-						<KindTile className="hidden sm:flex" kind={kind} size="lg" />
+						<KindTile
+							className="hidden sm:flex"
+							iconUrl={iconUrlOf(entity)}
+							kind={kind}
+							size="lg"
+						/>
 						<div className="flex min-w-0 flex-col items-start gap-3">
 							<Tag tone={KIND_STYLE[kind].tone}>{KIND_INFO[kind].label}</Tag>
 							<h1 className="moco-display break-words text-[clamp(2.2rem,8vw,4.75rem)] text-white">
@@ -159,6 +197,15 @@ export default async function EntityPage({
 								<p className="max-w-2xl whitespace-pre-line font-medium text-lg/relaxed text-white/85">
 									{entity.description}
 								</p>
+							) : null}
+							{onMap ? (
+								<Link
+									className={buttonVariants({ size: "lg", variant: "cta" })}
+									href={onMap}
+								>
+									<MapIcon data-icon="inline-start" />
+									Show on map
+								</Link>
 							) : null}
 						</div>
 					</div>
@@ -178,7 +225,7 @@ export default async function EntityPage({
 					<CreatureSections entity={entity} links={links} pick={query.area} />
 				) : null}
 				{PLACES.includes(kind) ? (
-					<PlaceSections entity={entity} links={links} marker={query.marker} />
+					<PlaceSections entity={entity} links={links} />
 				) : null}
 				{GEAR.includes(kind) ? <GearSections entity={entity} /> : null}
 				{kind === "questline" ? (
@@ -263,10 +310,7 @@ async function CreatureSections({
 	const data = entity.data as CreatureData;
 	const groups = groupSpawns(data.spawns, links);
 	const current = groups.find((g) => g.link.slug === pick) ?? groups[0];
-	const place = current
-		? await getEntity(current.link.kind, current.link.slug)
-		: undefined;
-	const placeMap = place ? (place.data as AreaData).map : undefined;
+	const stage = current ? await getStage(mapParam(current.link)) : undefined;
 	const variants = data.variants.filter((v) => v.stats.length > 0);
 
 	return (
@@ -331,7 +375,7 @@ async function CreatureSections({
 						) : null}
 					</div>
 				) : null}
-				{current && place && placeMap ? (
+				{current && stage ? (
 					<div className="flex flex-col gap-3">
 						<p className="font-black font-heading text-heading text-lg uppercase">
 							<Link
@@ -345,13 +389,10 @@ async function CreatureSections({
 								{current.sites.length === 1 ? "zone" : "zones"}
 							</span>
 						</p>
-						<MapView
-							focusKey={entity.key}
-							imageUrl={apiAsset(place.mapImageUrl ?? "")}
-							key={current.link.slug}
-							links={toLinks(place)}
-							map={placeMap}
-							title={current.link.name}
+						<MapEmbed
+							focus={`${entity.kind}:${entity.key}`}
+							key={stage.param}
+							stage={stage}
 						/>
 					</div>
 				) : null}
@@ -390,37 +431,18 @@ async function CreatureSections({
 function PlaceSections({
 	entity,
 	links,
-	marker,
 }: {
 	entity: EntityDetail;
 	links: Record<string, MarkerLink>;
-	marker?: string;
 }) {
 	const data = entity.data as AreaData;
-	const { map } = data;
-	const residents = new Map<
-		string,
-		{ link: MarkerLink; count: number; layer: string }
-	>();
-	for (const m of map?.markers ?? []) {
-		if (!m.ref) {
-			continue;
-		}
-		const link = links[refId(m.ref)];
-		if (!link) {
-			continue;
-		}
-		const id = refId(m.ref);
-		const entry = residents.get(id) ?? { count: 0, layer: m.layer, link };
-		entry.count += 1;
-		residents.set(id, entry);
-	}
-	const list = [...residents.values()].sort((a, b) => b.count - a.count);
+	const stage = stageOf(entity);
+	const list = (stage?.groups ?? []).filter((group) => group.entry);
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
 
 	return (
 		<>
-			{map && entity.mapImageUrl ? (
+			{stage ? (
 				<section className="flex flex-col gap-8">
 					<SectionHead
 						accent="ground"
@@ -428,13 +450,7 @@ function PlaceSections({
 						title="Know the"
 						tone="mint"
 					/>
-					<MapView
-						imageUrl={apiAsset(entity.mapImageUrl)}
-						initialMarker={marker}
-						links={links}
-						map={map}
-						title={entity.name}
-					/>
+					<MapEmbed stage={stage} />
 				</section>
 			) : null}
 
@@ -447,20 +463,26 @@ function PlaceSections({
 						tone="orange"
 					/>
 					<ul className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
-						{list.map(({ link, count }) => (
-							<li key={`${link.kind}-${link.slug}`}>
-								<Link
-									className="flex items-center gap-3 rounded-2xl bg-card p-3.5 shadow-[0_4px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-									href={entityHref(link.kind, link.slug)}
-								>
-									<KindTile kind={link.kind} size="sm" />
-									<span className="min-w-0 flex-1 truncate font-black font-heading text-heading uppercase">
-										{link.name}
-									</span>
-									<Chip>{count}</Chip>
-								</Link>
-							</li>
-						))}
+						{list.map((group) =>
+							group.entry ? (
+								<li key={group.id}>
+									<Link
+										className="flex items-center gap-3 rounded-2xl bg-card p-3.5 shadow-[0_4px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+										href={entityHref(group.entry.kind, group.entry.slug)}
+									>
+										<CategoryBadge
+											cat={group.cat}
+											className="size-9"
+											iconUrl={group.iconUrl}
+										/>
+										<span className="min-w-0 flex-1 truncate font-black font-heading text-heading uppercase">
+											{group.name}
+										</span>
+										<Chip>{group.count}</Chip>
+									</Link>
+								</li>
+							) : null
+						)}
 					</ul>
 				</section>
 			) : null}
