@@ -117,7 +117,8 @@ scenes of a campaign carry the `battle_scenes.WorldType` of the world its story
 plays in, so `src/import/campaign-names.ts` names a campaign by that text
 (14.4.0: `TID_WORLD_DRAGONLING`, "Dragonling World"). "Campaign N" is the
 fallback when the scenes do not share one WorldType or it has no text. The
-campaign's `data.number` is its `campaignId`. Slugs stay `campaign-N`, and an
+campaign's `data.number` is its `campaignId`, `data.kindLabel` the game's word
+for it (`TID_PORTAL_WORLD_TYPE_CAMPAIGN`). Slugs stay `campaign-N`, and an
 area's campaign copy keeps its `-campaign-N` slug while its variant shows the
 name ("Dragonling World Campaign").
 
