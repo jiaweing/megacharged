@@ -29,7 +29,9 @@ function Wordmark({
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-2 font-black font-heading text-xl lowercase leading-none tracking-tight",
+				// Our own type, never the game's font: the wordmark must not read as
+				// a Supercell logo.
+				"inline-flex items-center gap-2 font-black font-wordmark text-xl lowercase not-italic leading-none tracking-tight",
 				onDark ? "text-white" : "text-heading",
 				className
 			)}

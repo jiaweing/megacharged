@@ -7,12 +7,60 @@
  * NOTES.md in the screenshots folder lists where each value was sampled.
  * The shapes follow the game's menu art (ui.sc, 14.4.0): slanted blocks,
  * small corners, flat fills with a thin darker lip, heavy slanted labels.
- * Everything drawn here is our own. No Supercell artwork, logo or font is
- * used; the fonts are free (SIL Open Font License) stand-ins.
+ * Everything drawn here is our own. No Supercell artwork or logo is used.
+ * The one Supercell asset is the game's font, mocoSans, from Supercell's
+ * official mo.co fan kit (fankit.supercell.com/d/jJRTUnSYjjVX/font, file
+ * moco_fonts.zip), used under the Fan Content Policy. Jia Wei chose it on
+ * 6 Dec 2026. The policy says Supercell assets can't be modified, so the
+ * files in ../fonts/moco-sans are the kit's OTF files byte for byte: no
+ * subsetting, renaming of glyphs or conversion. The fan notice stays on every
+ * page, and our wordmark stays in our own type (Golos Text, SIL Open Font
+ * License), never in mocoSans.
  */
-@import "@fontsource/bungee/400.css";
 @import "@fontsource-variable/golos-text/wght.css";
 @import "@fontsource-variable/figtree/wght.css";
+
+/* Body text: mocoSans Regular and Bold, with their italics for emphasis. */
+@font-face {
+	font-family: "mocoSans";
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url("../fonts/moco-sans/mocoSans-Regular.otf") format("opentype");
+}
+@font-face {
+	font-family: "mocoSans";
+	font-style: italic;
+	font-weight: 400;
+	font-display: swap;
+	src: url("../fonts/moco-sans/mocoSans-RegularItalic.otf") format("opentype");
+}
+@font-face {
+	font-family: "mocoSans";
+	font-style: normal;
+	font-weight: 700;
+	font-display: swap;
+	src: url("../fonts/moco-sans/mocoSans-Bold.otf") format("opentype");
+}
+@font-face {
+	font-family: "mocoSans";
+	font-style: italic;
+	font-weight: 700;
+	font-display: swap;
+	src: url("../fonts/moco-sans/mocoSans-BoldItalic.otf") format("opentype");
+}
+
+/* Titles, buttons and labels: always mocoSans Black Italic. The face covers
+   every weight and both styles, so a label set in any weight or an upright
+   style still gets Black Italic and the browser never fakes a bolder or more
+   slanted copy on top of it. */
+@font-face {
+	font-family: "mocoSans Title";
+	font-style: italic;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fonts/moco-sans/mocoSans-BlackItalic.otf") format("opentype");
+}
 
 :root {
 	/* Game colours, the same in light and dark. */
@@ -50,11 +98,14 @@
 	--moco-knob: #a330e0;
 	--moco-teal: #51c9b6;
 
-	--font-moco-body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+	--font-moco-body:
+		"mocoSans", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
 	--font-moco-heading:
+		"mocoSans Title", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
+	--font-moco-display: var(--font-moco-heading);
+	/* Our own wordmark keeps our own type. */
+	--font-moco-wordmark:
 		"Golos Text Variable", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
-	--font-moco-display:
-		"Bungee", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
 
 	/* Light: the game's news popup, white bodies on a pale ground with plum
      frames. */
@@ -154,6 +205,7 @@
 	--font-sans: var(--font-moco-body);
 	--font-heading: var(--font-moco-heading);
 	--font-display: var(--font-moco-display);
+	--font-wordmark: var(--font-moco-wordmark);
 	--color-moco-night: var(--moco-night);
 	--color-moco-plum: var(--moco-plum);
 	--color-moco-purple: var(--moco-purple);
