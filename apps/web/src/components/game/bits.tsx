@@ -111,10 +111,14 @@ export function KindTile({
 			aria-hidden="true"
 			className={cn(
 				"flex shrink-0 -rotate-6 items-center justify-center overflow-hidden",
-				size === "sm" && "size-9 rounded-xl [&_svg]:size-4.5",
-				size === "md" && "size-14 rounded-2xl [&_svg]:size-7",
-				size === "lg" && "size-20 rounded-3xl [&_svg]:size-10",
-				tile,
+				size === "sm" && "size-9 rounded-md [&_svg]:size-4.5",
+				size === "md" && "size-14 rounded-lg [&_svg]:size-7",
+				size === "lg" && "size-20 rounded-xl [&_svg]:size-10",
+				// Game art sits on the game's dark picture plate; our own signs keep
+				// the colour of their kind.
+				iconUrl || coverUrl
+					? "bg-moco-night shadow-[inset_0_-3px_0_rgb(0_0_0/35%)]"
+					: tile,
 				className
 			)}
 		>
@@ -205,7 +209,7 @@ export function SearchBox({
 		<form
 			action="/db"
 			className={cn(
-				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-plum shadow-[0_3px_0_rgb(0_0_0/30%)]",
+				"flex w-full items-center gap-2 rounded-lg bg-moco-night p-2 text-white shadow-[0_3px_0_rgb(0_0_0/35%)] focus-within:ring-2 focus-within:ring-moco-cyan/70",
 				className
 			)}
 		>
@@ -214,12 +218,12 @@ export function SearchBox({
 			</label>
 			<SearchIcon
 				aria-hidden="true"
-				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-purple"
+				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-cyan"
 			/>
 			<input
 				autoFocus={autoFocus}
 				className={cn(
-					"min-w-0 flex-1 bg-transparent font-semibold text-moco-plum outline-none placeholder:text-moco-plum/45",
+					"min-w-0 flex-1 bg-transparent font-semibold text-white outline-none placeholder:text-white/50",
 					size === "lg" ? "h-11 text-lg" : "h-9 text-base"
 				)}
 				defaultValue={defaultValue}

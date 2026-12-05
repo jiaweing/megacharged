@@ -4,7 +4,7 @@ import { Button, buttonVariants } from "@mocodb/ui/components/button";
 import { cn } from "@mocodb/ui/lib/utils";
 import { MapIcon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import {
 	CATEGORIES,
@@ -67,8 +67,9 @@ export function MapEmbed({
 							<button
 								aria-pressed={!off}
 								className={cn(
-									"inline-flex h-8 items-center gap-2 rounded-lg px-3 font-black font-heading text-xs uppercase tracking-wide outline-none transition-[opacity,translate] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px",
-									off && "bg-muted text-muted-foreground"
+									"moco-slab inline-flex h-8 items-center gap-2 px-3.5 font-black font-heading text-xs uppercase tracking-wide outline-none transition-[opacity,translate] [--slab-lip:rgb(0_0_0/30%)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px",
+									off &&
+										"text-white/60 [--slab-lip:transparent] [--slab:var(--moco-tab-off)]"
 								)}
 								key={cat}
 								onClick={() =>
@@ -79,7 +80,12 @@ export function MapEmbed({
 									)
 								}
 								style={
-									off ? undefined : { background: look.color, color: look.ink }
+									off
+										? undefined
+										: ({
+												"--slab": look.color,
+												color: look.ink,
+											} as CSSProperties)
 								}
 								type="button"
 							>

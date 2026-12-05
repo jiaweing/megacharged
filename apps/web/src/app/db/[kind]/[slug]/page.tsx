@@ -96,7 +96,7 @@ export default async function EntityPage({
 					aria-label="Breadcrumb"
 					className="mb-6 flex items-center gap-2 font-black font-heading text-sm uppercase tracking-wide"
 				>
-					<Link className="text-moco-cyan hover:text-white" href="/db">
+					<Link className="moco-back" href="/db">
 						Database
 					</Link>
 					<span aria-hidden="true" className="text-white/40">

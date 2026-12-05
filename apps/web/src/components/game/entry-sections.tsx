@@ -102,7 +102,7 @@ export async function CreatureSections({
 						</ul>
 						{groups.length > FIRST_PLACES ? (
 							<details className="group/more">
-								<summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-xl bg-muted px-4 font-black font-heading text-heading text-xs uppercase tracking-wide hover:bg-accent [&::-webkit-details-marker]:hidden">
+								<summary className="moco-slab inline-flex h-9 cursor-pointer list-none items-center px-4 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--moco-night)] [--slab:var(--moco-tab-off)] hover:[--slab:var(--moco-row)] [&::-webkit-details-marker]:hidden">
 									<span className="group-open/more:hidden">
 										{groups.length - FIRST_PLACES} more places
 									</span>

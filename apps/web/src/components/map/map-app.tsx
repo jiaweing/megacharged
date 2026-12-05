@@ -399,14 +399,14 @@ export function MapApp({
 					)}
 					<p
 						className={cn(
-							"ml-auto max-w-[14.5rem] rounded-lg bg-moco-night/85 px-2.5 py-1.5 text-right font-semibold text-[0.62rem] text-white/90 leading-snug lg:max-w-[27rem] lg:text-[0.7rem]",
+							"ml-auto min-w-0 max-w-[14.5rem] rounded-lg bg-moco-night/85 px-2.5 py-1.5 text-right font-semibold text-[0.62rem] text-white/90 leading-snug lg:max-w-[27rem] lg:text-[0.7rem]",
 							selected && "max-lg:hidden"
 						)}
 					>
 						This material is unofficial and is not endorsed by Supercell. For
 						more information see Supercell&apos;s Fan Content Policy:{" "}
 						<a
-							className="whitespace-nowrap font-bold text-moco-cyan underline underline-offset-2 hover:text-white"
+							className="font-bold text-moco-cyan underline underline-offset-2 [overflow-wrap:anywhere] hover:text-white lg:whitespace-nowrap"
 							href="https://www.supercell.com/fan-content-policy"
 							rel="noreferrer"
 							target="_blank"

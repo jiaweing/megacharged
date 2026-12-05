@@ -475,6 +475,35 @@
 		font-style: italic;
 	}
 
+	/* Back link: the game's pale cyan strip with a slanted end, the one that
+     holds back and close at the top of its menus. */
+	.moco-back {
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		padding: 0.42em 1.25em 0.36em 0.75em;
+		font-family: var(--font-moco-heading);
+		font-size: 0.875rem;
+		font-style: italic;
+		line-height: 1;
+		color: var(--moco-plate-ink);
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		outline: none;
+		background: var(--moco-plate);
+		box-shadow: inset 0 -0.15em 0 var(--moco-plate-lip);
+		clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%);
+	}
+	.moco-back::before {
+		font-size: 1.3em;
+		line-height: 0.7;
+		content: "\2039";
+	}
+	.moco-back:hover,
+	.moco-back:focus-visible {
+		background: #ffffff;
+	}
+
 	/* Close tab: the red-orange tab cut into the top right corner of the
      game's popups. The parent needs position and overflow hidden. */
 	.moco-close {
