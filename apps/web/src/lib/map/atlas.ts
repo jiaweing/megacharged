@@ -112,6 +112,7 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 		if (resolved) {
 			stops.push({
 				area: toArea(resolved),
+				artUrl: apiAsset(`/api/art/map/area/${resolved.slug}.webp`),
 				code: placed.code,
 				height: placed.height,
 				width: placed.width,

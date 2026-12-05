@@ -123,6 +123,8 @@ export interface AtlasWorld {
 
 export interface AtlasCampaignStop {
 	area: AtlasArea;
+	/** The area's top-down map base in its own colours, from the art API. */
+	artUrl: string;
 	code: number;
 	height: number;
 	width: number;

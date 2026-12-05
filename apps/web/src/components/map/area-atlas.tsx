@@ -7,7 +7,12 @@ import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 
 import { PlacePicture } from "@/components/game/place-picture";
-import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
+import type {
+	Atlas,
+	AtlasArea,
+	AtlasCampaign,
+	AtlasCampaignStop,
+} from "@/lib/map/model";
 
 const ROUTE_PAD = 24;
 
@@ -67,6 +72,51 @@ function AreaCard({
 				) : null}
 			</span>
 		</button>
+	);
+}
+
+/**
+ * One area on the route: the plain ground shape, and over it the area's map
+ * base in the colours of its own art. When the API has no such picture, the
+ * shape is what shows.
+ */
+function StopGround({
+	active,
+	stop,
+}: {
+	active: boolean;
+	stop: AtlasCampaignStop;
+}) {
+	const shape = { ...maskOf(stop.area.thumbUrl), maskSize: "100% 100%" };
+	return (
+		<>
+			<span
+				aria-hidden="true"
+				className="absolute inset-0 translate-y-[3%] bg-moco-black"
+				style={shape}
+			/>
+			<span
+				aria-hidden="true"
+				className={cn(
+					"absolute inset-0",
+					active ? "bg-moco-orange" : "bg-moco-violet"
+				)}
+				style={shape}
+			/>
+			{/* biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size */}
+			<img
+				alt=""
+				className={cn(
+					"absolute inset-0 size-full transition-[filter] group-hover:brightness-125 group-focus-visible:brightness-125 motion-reduce:transition-none",
+					active && "[filter:drop-shadow(0_0_0.2rem_var(--moco-mint))]"
+				)}
+				decoding="async"
+				draggable={false}
+				height={stop.height}
+				src={stop.artUrl}
+				width={stop.width}
+			/>
+		</>
 	);
 }
 
@@ -145,27 +195,16 @@ function CampaignRoute({
 								}}
 								type="button"
 							>
-								<span
-									aria-hidden="true"
-									className="absolute inset-0 translate-y-[3%] bg-moco-black"
-									style={{
-										...maskOf(stop.area.thumbUrl),
-										maskSize: "100% 100%",
-									}}
-								/>
-								<span
-									aria-hidden="true"
-									className={cn(
-										"absolute inset-0 transition-colors group-hover:bg-moco-mint group-focus-visible:bg-moco-mint",
-										active ? "bg-moco-orange" : "bg-moco-violet"
-									)}
-									style={{
-										...maskOf(stop.area.thumbUrl),
-										maskSize: "100% 100%",
-									}}
-								/>
+								<StopGround active={active} stop={stop} />
 								<span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 px-1 text-center">
-									<span className="flex size-6 items-center justify-center rounded-full bg-white font-black font-heading text-moco-navy text-xs">
+									<span
+										className={cn(
+											"flex size-6 items-center justify-center rounded-full font-black font-heading text-xs",
+											active
+												? "bg-moco-orange text-white"
+												: "bg-white text-moco-navy"
+										)}
+									>
 										{stop.code}
 									</span>
 									<span className="hidden rounded-md bg-moco-black/75 px-1.5 py-0.5 font-black font-heading text-white text-xs uppercase leading-tight tracking-wide lg:block">
