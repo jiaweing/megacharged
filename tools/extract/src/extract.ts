@@ -45,7 +45,7 @@ export interface ExtractManifest {
 	worlds: string[];
 }
 
-const sha256File = async (path: string): Promise<string> => {
+export const sha256File = async (path: string): Promise<string> => {
 	const hash = createHash("sha256");
 	for await (const chunk of createReadStream(path)) {
 		hash.update(chunk as Buffer);
@@ -149,7 +149,10 @@ function extractMaps({ source, out, manifest }: Context): void {
 	}
 }
 
-function readFingerprint(source: ApkSource): { version: string; sha: string } {
+export function readFingerprint(source: ApkSource): {
+	version: string;
+	sha: string;
+} {
 	const fingerprint = JSON.parse(
 		text(source.readAsset("fingerprint.json"))
 	) as {

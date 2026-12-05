@@ -3,6 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { spawnSync as spawnMeasured } from "bun";
+
+import { noteChildPeak } from "../child-usage";
 import type { RgbaImage } from "./image";
 
 /**
@@ -151,12 +154,11 @@ export function decodeAstc(
 		const input = join(dir, "in.astc");
 		const output = join(dir, "out.ktx");
 		writeFileSync(input, astcFile(width, height, block, data));
-		const run = spawnSync(astcenc, ["-dl", input, output, "-silent"], {
-			encoding: "utf8",
-		});
-		if (run.status !== 0) {
+		const run = spawnMeasured([astcenc, "-dl", input, output, "-silent"]);
+		noteChildPeak(run.resourceUsage?.maxRSS ?? 0);
+		if (run.exitCode !== 0) {
 			throw new Error(
-				`astcenc failed (${run.status ?? run.error?.message}): ${run.stderr || run.stdout}`
+				`astcenc failed (${run.exitCode}): ${run.stderr.toString() || run.stdout.toString()}`
 			);
 		}
 		return readKtxRgba(new Uint8Array(readFileSync(output)));
