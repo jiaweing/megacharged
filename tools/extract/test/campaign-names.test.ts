@@ -73,6 +73,7 @@ describe("campaign names", () => {
 		expect(campaign.name).toBe("Meadow World");
 		expect(campaign.nameKey).toBe("TID_WORLD_MEADOWLAND");
 		expect((campaign.data as CampaignData).number).toBe(1);
+		expect((campaign.data as CampaignData).kindLabel).toBe("Campaign");
 	});
 
 	test("a campaign of mixed worlds falls back to its number", () => {

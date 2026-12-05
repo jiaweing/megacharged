@@ -1,3 +1,4 @@
+import { KIND_INFO } from "@mocodb/game-data/kinds";
 import { displayName, slugify } from "@mocodb/game-data/text";
 
 import { type ExtractedData, str, type WorldFile } from "./load";
@@ -13,7 +14,12 @@ import { BATTLE_SCENES } from "./scene-release";
  * scenes share; "Campaign N" only when they share none or it has no text.
  */
 
+/** The game's word for the kind: "CAMPAIGN". */
+const CAMPAIGN_WORD_KEY = "TID_PORTAL_WORLD_TYPE_CAMPAIGN";
+
 export interface CampaignName {
+	/** The game's word for a campaign (TID_PORTAL_WORLD_TYPE_CAMPAIGN), "Campaign". */
+	kindLabel: string;
 	name: string;
 	/** The text id the name comes from; unset for the "Campaign N" fallback. */
 	nameKey?: string;
@@ -51,6 +57,9 @@ export function campaignName(
 	world: WorldFile
 ): CampaignName {
 	const number = world.campaignId ?? world.code;
+	const kindLabel = displayName(
+		data.text(CAMPAIGN_WORD_KEY) ?? KIND_INFO.campaign.label
+	);
 	const worldType = sharedWorldType(data, world);
 	const nameKey = worldType
 		? `TID_WORLD_${worldType.toUpperCase()}`
@@ -58,10 +67,9 @@ export function campaignName(
 	const text = nameKey ? data.text(nameKey) : undefined;
 	if (!(nameKey && text)) {
 		const fallback = campaignNumberLabel(number);
-		return { name: fallback, number, variant: fallback };
+		return { kindLabel, name: fallback, number, variant: fallback };
 	}
 	const name = displayName(text);
-	// The game's own word for a campaign, to tell the copy from the expedition area.
-	const word = displayName(data.text("TID_PORTAL_WORLD_TYPE_CAMPAIGN") ?? "");
-	return { name, nameKey, number, variant: word ? `${name} ${word}` : name };
+	// The game's own word for a campaign tells the copy from the expedition area.
+	return { kindLabel, name, nameKey, number, variant: `${name} ${kindLabel}` };
 }

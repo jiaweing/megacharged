@@ -347,7 +347,13 @@ function buildCampaigns(
 		const name = campaignName(data, world);
 		out.push(
 			draftEntity({
-				data: { areas, code: world.code, links, number: name.number },
+				data: {
+					areas,
+					code: world.code,
+					kindLabel: name.kindLabel,
+					links,
+					number: name.number,
+				},
 				gameVersion: data.manifest.gameVersion,
 				key: campaignKey(world),
 				keywords: [campaignNumberLabel(name.number)],

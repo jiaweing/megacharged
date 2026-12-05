@@ -93,6 +93,8 @@ export interface CampaignAreaPlacement {
 export interface CampaignData {
 	areas: CampaignAreaPlacement[];
 	code: number;
+	/** The game's word for a campaign (TID_PORTAL_WORLD_TYPE_CAMPAIGN): "Campaign". */
+	kindLabel: string;
 	links: { from: EntityRef; to: EntityRef }[];
 	/** The game's campaign id (worlds json campaignId): 1 for the first. For sorting and "Campaign N". */
 	number: number;
