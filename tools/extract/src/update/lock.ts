@@ -107,7 +107,7 @@ export function acquireLock(
 				// biome-ignore lint/style/useErrorCause: the cause is passed in the options, the third argument of UpdateFailure
 				throw new UpdateFailure(
 					"failed",
-					`another run holds the lock (${held?.command} pid ${held?.pid} on ${held?.host} since ${held?.startedAt})`,
+					`another run holds the lock (${held?.command} pid ${held?.pid} on ${held?.host} since ${held?.startedAt}); when no update run is going on, remove ${path}`,
 					{ cause: error }
 				);
 			}
