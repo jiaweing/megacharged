@@ -134,7 +134,10 @@ export function showStat(stat: Stat): ShownStat {
 }
 
 /** The stat to lead with on a card: health for creatures, damage for gear, else the first. */
-export function leadStat(stats: Stat[]): Stat | undefined {
+export function leadStat(stats: Stat[] | undefined): Stat | undefined {
+	if (!stats) {
+		return;
+	}
 	return (
 		stats.find((s) => s.label === "Health") ??
 		stats.find((s) => s.label === "Damage") ??

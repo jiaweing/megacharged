@@ -7,22 +7,17 @@ import { ArrowUpRightIcon, MapPinIcon, SearchIcon, XIcon } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { type ReactNode, type Ref, useEffect, useId, useState } from "react";
-import { ENV } from "@/env";
-import { iconUrlOf } from "@/lib/asset";
+import { apiBase, iconUrlOf } from "@/lib/asset";
 import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
 
 import { CategoryBadge } from "./category-style";
 
-const TRAILING_SLASH = /\/$/;
 const LOCAL_LIMIT = 8;
 const REMOTE_LIMIT = 12;
 const DEBOUNCE_MS = 220;
 const MIN_REMOTE_CHARS = 2;
 const SPAWNING = new Set(["monster", "boss", "event"]);
-
-const apiBase = (): string =>
-	ENV.NEXT_PUBLIC_SERVER_URL.replace(TRAILING_SLASH, "");
 
 interface Remote {
 	query: string;

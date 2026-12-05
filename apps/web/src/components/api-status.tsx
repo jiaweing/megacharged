@@ -3,7 +3,7 @@
 import { cn } from "@mocodb/ui/lib/utils";
 import { useEffect, useState } from "react";
 
-import { ENV } from "../env";
+import { apiBase } from "@/lib/asset";
 
 type Status = "checking" | "online" | "offline";
 
@@ -23,7 +23,7 @@ export default function ApiStatus() {
 	useEffect(() => {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), 6000);
-		fetch(ENV.NEXT_PUBLIC_SERVER_URL, { signal: controller.signal })
+		fetch(apiBase(), { signal: controller.signal })
 			.then((response) => setStatus(response.ok ? "online" : "offline"))
 			.catch(() => setStatus("offline"))
 			.finally(() => clearTimeout(timer));

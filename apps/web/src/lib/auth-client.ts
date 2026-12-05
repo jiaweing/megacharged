@@ -1,9 +1,9 @@
 import { polarClient } from "@polar-sh/better-auth/client";
 import { createAuthClient } from "better-auth/react";
 
-import { ENV } from "@/env";
+import { apiBase } from "@/lib/asset";
 
 export const authClient = createAuthClient({
-	baseURL: ENV.NEXT_PUBLIC_SERVER_URL,
+	baseURL: apiBase() || undefined,
 	plugins: [polarClient()],
 });

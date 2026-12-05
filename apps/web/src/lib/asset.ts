@@ -2,12 +2,35 @@ import { ENV } from "@/env";
 
 const TRAILING_SLASH = /\/$/;
 
+/** The environment value, or nothing where the environment is not loaded. */
+const fromEnv = (): string | undefined => {
+	try {
+		return ENV.NEXT_PUBLIC_SERVER_URL as string | undefined;
+	} catch {
+		// No environment here, such as a browser bundle without it.
+	}
+};
+
+/**
+ * The address of the game API, without a trailing slash. Works in server and
+ * client components. On the server it is the environment value. A production
+ * browser bundle does not carry that value, so the root layout writes it on
+ * the page as `<html data-api>` and the browser reads it from there. Never
+ * throws: with no address at all, paths stay relative.
+ */
+export const apiBase = (): string => {
+	const onPage =
+		typeof document === "undefined"
+			? undefined
+			: document.documentElement.dataset.api;
+	return (onPage || fromEnv() || "").replace(TRAILING_SLASH, "");
+};
+
 /**
  * Absolute URL of an image path the game API hands out, such as an icon or a
  * map. Works in server and client components.
  */
-export const assetUrl = (path: string): string =>
-	`${ENV.NEXT_PUBLIC_SERVER_URL.replace(TRAILING_SLASH, "")}${path}`;
+export const assetUrl = (path: string): string => `${apiBase()}${path}`;
 
 /** One picture of the art API in its sizes, by size label. */
 export interface ArtImage {

@@ -6,6 +6,7 @@ import ChunkReload from "@/components/chunk-reload";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
+import { apiBase } from "@/lib/asset";
 
 export const metadata: Metadata = {
 	description:
@@ -26,7 +27,8 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning>
+		// data-api hands the API address to the browser; see apiBase.
+		<html data-api={apiBase()} lang="en" suppressHydrationWarning>
 			<head>
 				<ChunkReload />
 			</head>
