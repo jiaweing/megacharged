@@ -52,7 +52,6 @@ const UI_NAMES: {
 	{ group: "glyph", match: "battle_map_icon_", prefix: true, short: "" },
 	{ group: "glyph", match: "map_icon_", prefix: true, short: "" },
 	{ group: "glyph", match: "icon_map_event_", prefix: true, short: "event_" },
-	{ group: "glyph", match: "battle_map_event", prefix: false, short: "event" },
 	{ group: "glyph", match: "icon_chest", prefix: false, short: "chest" },
 	{ group: "world", match: "icon_world_", prefix: true, short: "" },
 ];

@@ -190,6 +190,15 @@ describe("astc", () => {
 	});
 
 	const rgb = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+	test("KTX reading expands grey and grey with alpha", () => {
+		expect([...readKtxRgba(buildKtx(2, 1, 1, [7, 9])).data]).toEqual([
+			7, 7, 7, 255, 9, 9, 9, 255,
+		]);
+		expect([
+			...readKtxRgba(buildKtx(3, 1, 2, [7, 0, 9, 128, 5, 255], true)).data,
+		]).toEqual([7, 7, 7, 0, 9, 9, 9, 128, 5, 5, 5, 255]);
+	});
+
 	test("KTX reading handles RGB and RGBA, packed and padded rows", () => {
 		for (const padded of [false, true]) {
 			expect([...readKtxRgba(buildKtx(2, 2, 3, rgb, padded)).data]).toEqual([

@@ -178,7 +178,8 @@ describe("wanted art", () => {
 			"glyph-teleport-locked"
 		);
 		expect(uiName("icon_map_event_chaos")?.name).toBe("glyph-event-chaos");
-		expect(uiName("battle_map_event")?.name).toBe("glyph-event");
+		/* The event banner is not a map glyph. */
+		expect(uiName("battle_map_event")).toBeUndefined();
 		expect(uiName("icon_world_bug")).toMatchObject({
 			group: "world",
 			name: "world-bug",

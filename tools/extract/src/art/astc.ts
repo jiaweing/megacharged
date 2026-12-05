@@ -74,12 +74,36 @@ export function astcFile(
 
 const KTX_HEADER = 64;
 const GL_UNSIGNED_BYTE = 0x14_01;
-/** GL formats astcenc writes: RGBA, or RGB when the image has no alpha. */
-const CHANNELS: Record<number, number> = { 6407: 3, 6408: 4 };
+/**
+ * GL formats astcenc writes and their channel count. It drops channels the
+ * image does not need: RGB without alpha, and for grey images one channel
+ * (grey, as GL_RED) or two (grey and alpha, as GL_RG).
+ */
+const CHANNELS = new Map<number, number>([
+	[0x19_03, 1], // GL_RED
+	[0x19_07, 3], // GL_RGB
+	[0x19_08, 4], // GL_RGBA
+	[0x19_09, 1], // GL_LUMINANCE
+	[0x19_0a, 2], // GL_LUMINANCE_ALPHA
+	[0x82_27, 2], // GL_RG
+]);
+
+/** One pixel of `channels` bytes at `from` as RGBA. */
+function pixel(
+	bytes: Uint8Array,
+	from: number,
+	channels: number
+): [number, number, number, number] {
+	const at = (i: number) => bytes[from + i] as number;
+	if (channels <= 2) {
+		return [at(0), at(0), at(0), channels === 2 ? at(1) : 255];
+	}
+	return [at(0), at(1), at(2), channels === 4 ? at(3) : 255];
+}
 
 /**
- * Reads an uncompressed 8-bit RGB or RGBA KTX 1 file (one level, one face) as
- * RGBA. The KTX 1 spec pads rows to 4 bytes but astcenc writes them unpadded,
+ * Reads an uncompressed 8-bit KTX 1 file (one level, one face; grey, grey
+ * and alpha, RGB or RGBA) as RGBA. The KTX 1 spec pads rows to 4 bytes but astcenc writes them unpadded,
  * so the row stride is taken from the stored image size.
  */
 export function readKtxRgba(bytes: Uint8Array): RgbaImage {
@@ -89,9 +113,11 @@ export function readKtxRgba(bytes: Uint8Array): RgbaImage {
 	}
 	const type = view.getUint32(16, true);
 	const format = view.getUint32(32, true);
-	const channels = CHANNELS[format];
+	const channels = CHANNELS.get(format);
 	if (type !== GL_UNSIGNED_BYTE || channels === undefined) {
-		throw new Error(`KTX is not 8-bit RGB(A) (type ${type}, format ${format})`);
+		throw new Error(
+			`KTX is not 8-bit grey, RGB or RGBA (type ${type}, format ${format})`
+		);
 	}
 	const width = view.getUint32(36, true);
 	const height = view.getUint32(40, true);
@@ -106,12 +132,7 @@ export function readKtxRgba(bytes: Uint8Array): RgbaImage {
 	for (let y = 0; y < height; y += 1) {
 		const row = sizeAt + 4 + y * rowBytes;
 		for (let x = 0; x < width; x += 1) {
-			const from = row + x * channels;
-			const to = (y * width + x) * 4;
-			data[to] = bytes[from] as number;
-			data[to + 1] = bytes[from + 1] as number;
-			data[to + 2] = bytes[from + 2] as number;
-			data[to + 3] = channels === 4 ? (bytes[from + 3] as number) : 255;
+			data.set(pixel(bytes, row + x * channels, channels), (y * width + x) * 4);
 		}
 	}
 	return { data, height, width };

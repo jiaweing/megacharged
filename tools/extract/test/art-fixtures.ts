@@ -170,11 +170,12 @@ export function buildSc2(options: { zstd?: boolean } = {}): Uint8Array {
 export function buildKtx(
 	width: number,
 	height: number,
-	channels: 3 | 4,
+	channels: 1 | 2 | 3 | 4,
 	pixels: number[],
 	padRows = false
 ): Uint8Array {
-	const format = channels === 4 ? 0x19_08 : 0x19_07;
+	/* GL_RED, GL_RG, GL_RGB, GL_RGBA, as astcenc picks them. */
+	const format = [0x19_03, 0x82_27, 0x19_07, 0x19_08][channels - 1] as number;
 	const packed = width * channels;
 	const stride = padRows ? Math.ceil(packed / 4) * 4 : packed;
 	const data = new Uint8Array(stride * height);
