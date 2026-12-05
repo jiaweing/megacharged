@@ -1,6 +1,7 @@
 import type { FetchAttempt, UpdateStateRecord } from "@mocodb/game-data/update";
 
 import type { DownloadResult } from "./download";
+import type { FetchOutcome } from "./sources";
 
 /**
  * The limits of the fetch step, kept in the state record per store version:
@@ -15,6 +16,9 @@ export const MAX_RETRIES = BACKOFF_MS.length;
 export const MAX_FAILED_RUNS = 3;
 /** Store versions whose attempts are remembered. */
 const KEPT_VERSIONS = 10;
+
+/** A download or a whole fetch source run, as recordAttempt counts it. */
+export type AttemptOutcome = DownloadResult | FetchOutcome;
 
 export type FetchDecision = "download" | "downloaded" | "gave-up";
 
@@ -60,7 +64,7 @@ export async function downloadWithRetries(
 export function recordAttempt(
 	state: UpdateStateRecord,
 	version: string,
-	outcome: DownloadResult,
+	outcome: AttemptOutcome,
 	now: Date
 ): UpdateStateRecord {
 	const failedBefore = attemptFor(state, version)?.failedRuns ?? 0;

@@ -146,6 +146,7 @@ const updateRunSchema = new Schema<UpdateRunRecord>(
 		handover: { type: Schema.Types.Mixed },
 		liveVersion: { type: String },
 		newlyVisible: { type: Schema.Types.Mixed },
+		note: { type: String },
 		notify: { required: true, type: Boolean },
 		releasedCounts: { type: Schema.Types.Mixed },
 		result: { required: true, type: String },

@@ -149,6 +149,10 @@ function extractMaps({ source, out, manifest }: Context): void {
 	}
 }
 
+/** App version: the first three parts of the content version (14.4.0.1 is 14.4.0). */
+export const gameVersionOf = (contentVersion: string): string =>
+	contentVersion.split(".").slice(0, 3).join(".");
+
 export function readFingerprint(source: ApkSource): {
 	version: string;
 	sha: string;
@@ -182,7 +186,7 @@ export async function extractRelease(
 			events: [],
 			extractedAt: new Date().toISOString(),
 			failures: [],
-			gameVersion: fingerprint.version.split(".").slice(0, 3).join("."),
+			gameVersion: gameVersionOf(fingerprint.version),
 			input: {
 				file: basename(input),
 				sha256: inputStat.isDirectory() ? "" : await sha256File(input),

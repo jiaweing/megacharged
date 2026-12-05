@@ -115,11 +115,13 @@ export interface UpdateSummary {
 	dryRun: boolean;
 	error?: string;
 	exitCode: number;
-	fetch?: Omit<FetchAttempt, "lastAttemptAt">;
+	fetch?: FetchAttempt;
 	gameVersion?: string;
 	handover?: { json: string; sha256: string; size: number; tarball: string };
 	liveVersion?: string;
 	newlyVisible?: NewlyVisible[];
+	/** A short note on a result that needs one, for example a file already waiting. */
+	note?: string;
 	/** True only the first time an event is reported for a version. */
 	notify: boolean;
 	releasedCounts?: KindCounts;

@@ -209,7 +209,7 @@ describe("fetch limits", () => {
 		const done = recordAttempt(
 			emptyState(),
 			"14.5.0",
-			{ bytes: 1, ok: true, resumed: false },
+			{ file: "mo.co-14.5.0.xapk", ok: true },
 			now
 		);
 		expect(fetchDecision(done, "14.5.0")).toBe("downloaded");
