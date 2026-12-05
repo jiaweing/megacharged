@@ -169,7 +169,6 @@ export function SearchBox({
 				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-violet"
 			/>
 			<input
-				// biome-ignore lint/a11y/noAutofocus: the database page is a search page
 				autoFocus={autoFocus}
 				className={cn(
 					"min-w-0 flex-1 bg-transparent font-semibold text-moco-navy outline-none placeholder:text-moco-navy/45",

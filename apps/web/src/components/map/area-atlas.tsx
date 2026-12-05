@@ -1,7 +1,9 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { XIcon } from "lucide-react";
+import { ArrowRightIcon, XIcon } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 
 import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
@@ -298,6 +300,21 @@ export function AreaAtlas({
 							onPick={onPick}
 						/>
 					</>
+				) : null}
+				{tab?.world ? (
+					<p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-muted-foreground text-sm">
+						Pick an area to open its map.
+						<Link
+							className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+							href={`/map/${tab.world.slug}` as Route}
+						>
+							Who spawns where in {tab.world.name}
+							<ArrowRightIcon
+								aria-hidden="true"
+								className="size-3.5 stroke-3"
+							/>
+						</Link>
+					</p>
 				) : null}
 				{plain.length > 0 ? (
 					<ul className="grid grid-cols-2 gap-3 *:min-w-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">

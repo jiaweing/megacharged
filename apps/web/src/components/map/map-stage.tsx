@@ -35,9 +35,11 @@ const FLY_MS = 340;
 const WHEEL_SETTLE_MS = 180;
 const KEY_PAN_PX = 80;
 const KEY_ZOOM = 1.4;
-/** Screen pixels per tile below which monsters are dots, and above which pins grow. */
-const LOD_FAR = 4.2;
-const LOD_NEAR = 10;
+/** Screen pixels per tile below which spawns are dots, and above which pins are full size. */
+/** Below this, on a phone showing a whole large area, dots get smaller still. */
+const LOD_TINY = 3.6;
+const LOD_FAR = 7;
+const LOD_NEAR = 13;
 /** A fit on a few markers never zooms closer than this many pixels per tile. */
 const FIT_MAX_TILE_PX = 22;
 const FIT_MIN_TILES = 14;
@@ -169,7 +171,9 @@ export function MapStage({
 		layer.style.setProperty("--inv", String(1 / s));
 		const tilePx = UNIT * s;
 		let lod = "mid";
-		if (tilePx < LOD_FAR) {
+		if (tilePx < LOD_TINY) {
+			lod = "far tiny";
+		} else if (tilePx < LOD_FAR) {
 			lod = "far";
 		} else if (tilePx >= LOD_NEAR) {
 			lod = "near";

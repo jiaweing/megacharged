@@ -42,9 +42,6 @@
 	.moco-map:focus-visible {
 		box-shadow: inset 0 0 0 3px var(--ring);
 	}
-	.moco-map[data-lod="far"] {
-		--pin-k: 0.74;
-	}
 	.moco-map[data-lod="near"] {
 		--pin-k: 1.18;
 	}
@@ -159,15 +156,59 @@
 		z-index: 3;
 	}
 
-	/* Seen from far away, the hundreds of monster spawns shrink to dots. */
-	.moco-map[data-lod="far"] .moco-pin[data-cat="monster"] {
-		--pin: 11px;
+	/* Until the map is zoomed in, the hundreds of monster spawns stay small. */
+	.moco-map:not([data-lod="near"]) .moco-pin[data-cat="monster"] {
+		--pin: 17px;
+	}
+	.moco-map[data-lod="mid"] .moco-pin[data-cat="event"] {
+		--pin: 22px;
+	}
+
+	/* Seen from far away, spawns are dots and only the big things keep a face. */
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="monster"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] {
+		--pin: 8px;
 		box-shadow:
 			0 0 0 1.5px #ffffff,
-			0 2px 0 1.5px rgb(6 0 15 / 45%);
+			0 2px 0 1.5px rgb(6 0 15 / 40%);
 	}
-	.moco-map[data-lod="far"] .moco-pin[data-cat="monster"] > * {
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] {
+		--pin: 12px;
+	}
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="monster"] > *,
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] > * {
 		display: none;
+	}
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="boss"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="campaignBoss"] {
+		--pin: 26px;
+		box-shadow:
+			0 0 0 2px #ffffff,
+			0 0 0 4px var(--pin-fill),
+			0 3px 0 4px rgb(6 0 15 / 55%);
+	}
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="rift"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="chaosFog"] {
+		--pin: 22px;
+	}
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="chest"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="quest"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="travel"],
+	.moco-map[data-lod~="far"] .moco-pin[data-cat="landmark"] {
+		--pin: 18px;
+	}
+
+	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="monster"] {
+		--pin: 5px;
+		box-shadow: 0 0 0 1px #ffffff;
+	}
+	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="event"] {
+		--pin: 8px;
+		box-shadow: 0 0 0 1px #ffffff;
+	}
+	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="boss"],
+	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="campaignBoss"] {
+		--pin: 20px;
 	}
 
 	.moco-pin:focus-visible,
@@ -191,9 +232,10 @@
 	.moco-map[data-focus] .moco-pin[data-hit] {
 		z-index: 7;
 	}
-	.moco-map[data-focus][data-lod="far"]
-		.moco-pin[data-hit][data-cat="monster"] {
-		--pin: 16px;
+	.moco-map[data-focus][data-lod~="far"]
+		.moco-pin[data-hit][data-cat="monster"],
+	.moco-map[data-focus][data-lod~="far"] .moco-pin[data-hit][data-cat="event"] {
+		--pin: 15px;
 	}
 
 	.moco-map[data-off~="boss"] .moco-pin[data-cat="boss"],
