@@ -75,6 +75,8 @@ export interface StoryQuestStep {
 	/**
 	 * English chat line of the step. No column links it: the game's text key
 	 * is TID_ followed by the step name in capitals (TID_INTRO_1 for Intro_1).
+	 * Plain lines, except the game's inline emoji tags (`<i:emoji_fire>`),
+	 * which stay as the data writes them.
 	 */
 	text?: string;
 	/** `UnlockDailyMissionsFor`, the area whose daily missions the step unlocks. */

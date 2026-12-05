@@ -430,7 +430,8 @@ left out when the cell is empty:
 A step (`StoryQuestStep`): `key` (row name), `stepNumber` (StepNumber),
 `chatCharacter` (ChatCharacter as `{ character, name?, ref? }`), `text` (the
 chat line, from the text key TID_ plus the step name in capitals; no column
-names it), `unlockDailyMissionsFor` (UnlockDailyMissionsFor as a place) and
+names it; plain text except the game's inline emoji tags such as
+`<i:emoji_fire>`, kept as the data writes them), `unlockDailyMissionsFor` (UnlockDailyMissionsFor as a place) and
 `quests`, the step's `main_quest_step_quests.csv` rows in table order.
 
 An objective (`StoryQuestObjective`): `key`, `questType` (QuestType, a
