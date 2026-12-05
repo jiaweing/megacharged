@@ -13,7 +13,7 @@ import { entityHref } from "@/lib/kind-style";
 import { entityLinks, refId, resolveRefs } from "./links";
 
 /**
- * Pure logic of the world map page (/map/[world]): which areas and rifts a
+ * Pure logic of the world map page (/map/[world]): which areas, rifts and dojos a
  * world holds, and what spawns where across all of its areas. No fetching here,
  * so it is tested on its own.
  */
@@ -26,6 +26,7 @@ export type ResidentKind = (typeof RESIDENT_KINDS)[number];
 
 export interface WorldPlaces {
 	areas: MarkerLink[];
+	dojos: MarkerLink[];
 	rifts: MarkerLink[];
 }
 
@@ -104,14 +105,35 @@ function hintRepeatedNames<T extends { hint?: string; variant?: string }>(
 	}
 }
 
-/** The released areas and rifts of a world, in the game's order. */
+/** The released areas, rifts and dojos of a world, in the game's order. */
 export function worldPlaces(world: EntityDetail): WorldPlaces {
 	const refs = (world.data as { areas?: EntityRef[] }).areas ?? [];
 	const places = resolveRefs(refs, entityLinks(world));
 	return {
 		areas: places.filter((place) => place.kind === "area"),
+		dojos: places.filter((place) => place.kind === "dojo"),
 		rifts: places.filter((place) => place.kind === "rift"),
 	};
+}
+
+const PLACE_WORDS = [
+	["areas", "area", "areas"],
+	["rifts", "rift", "rifts"],
+	["dojos", "dojo", "dojos"],
+] as const;
+
+/** "15 areas, 135 rifts and 5 dojos", with the kinds a world does not have left out. */
+export function placeCounts(places: WorldPlaces): string {
+	const parts = PLACE_WORDS.flatMap(([key, one, many]) => {
+		const count = places[key].length;
+		return count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
+	});
+	if (parts.length === 0) {
+		return "No released places yet";
+	}
+	return parts.length === 1
+		? (parts[0] as string)
+		: `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
 type ResidentDraft = Resident & { byPlace: Map<string, Visit> };

@@ -2,9 +2,10 @@ import type {
 	AreaData,
 	CampaignAreaPlacement,
 	CampaignData,
+	EntityData,
 	EntityRef,
 } from "@mocodb/game-data/entity";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import { SCENE_KINDS, type SceneKind } from "@mocodb/game-data/kinds";
 import { displayName, slugify } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
@@ -24,7 +25,9 @@ import {
 } from "./entity-factory";
 import { type ExtractedData, num, str, type WorldFile } from "./load";
 import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
+import { riftDetails } from "./rift-details";
 import { type NamedItem, resolveSameNames, timeLabel } from "./same-names";
+import { sceneKind } from "./scene-kind";
 import {
 	BATTLE_SCENES,
 	sceneFacts,
@@ -32,9 +35,6 @@ import {
 	sceneRelease,
 } from "./scene-release";
 
-const AREA_SCENE_TYPES = new Set(["OpenWorld"]);
-const RIFT_SCENE_TYPES = new Set(["Dungeon", "Arena"]);
-const SCENE_KINDS = ["area", "rift"] as const;
 /** Leading campaign map code of a scene name, for example c1_m2b. */
 const CAMPAIGN_MAP_CODE = /^c\d+_m\d+b?/i;
 
@@ -62,11 +62,11 @@ export interface AreaBuild {
 	spawns: SpawnRecord[];
 }
 
-/** One area or rift row of battle_scenes.csv with its release decision. */
+/** One area, rift or dojo row of battle_scenes.csv with its release decision. */
 interface Scene extends NamedItem {
 	campaignName?: CampaignName;
 	campaignWorld?: WorldFile;
-	kind: EntityKind;
+	kind: SceneKind;
 	mapName: string;
 	row: CsvRow;
 	/** The variant label with "Campaign N", which the slug keeps (live links). */
@@ -89,14 +89,7 @@ function campaignScenes(worlds: WorldFile[]): Map<string, WorldFile> {
 const campaignKey = (world: WorldFile): string =>
 	`campaign_${world.campaignId}`;
 
-const sceneKind = (sceneType: string): EntityKind | undefined => {
-	if (AREA_SCENE_TYPES.has(sceneType)) {
-		return "area";
-	}
-	return RIFT_SCENE_TYPES.has(sceneType) ? "rift" : undefined;
-};
-
-/** Every area and rift row with the release decision of its own flags. */
+/** Every area, rift and dojo row with the release decision of its own flags. */
 function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
 	const facts = sceneFacts(data, worlds);
 	const campaignOf = campaignScenes(worlds);
@@ -109,7 +102,7 @@ function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
 	const scenes: Scene[] = [];
 	for (const entry of data.table(BATTLE_SCENES).entries) {
 		const row: CsvRow = entry.rows[0] ?? {};
-		const kind = sceneKind(str(row.SceneType) ?? "");
+		const kind = sceneKind(entry.name, row);
 		const mapName = sceneMapName(row);
 		if (!(kind && mapName)) {
 			continue;
@@ -181,8 +174,15 @@ interface SceneContext {
 	worldAreas: Map<string, EntityRef[]>;
 }
 
-/** Builds the record of one area or rift, with its map, image and spawns. */
-function buildScene(ctx: SceneContext, scene: Scene): void {
+/** A scene with its map read, before its record is drafted. */
+interface MappedScene {
+	areaData: AreaData;
+	scene: Scene;
+	spawns: SpawnFound[];
+}
+
+/** Reads the map of one area, rift or dojo and keeps its image and spawns. */
+function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 	const { data, build } = ctx;
 	const { campaignWorld, kind, mapName, release, row } = scene;
 	const ref: EntityRef = { key: scene.key, kind };
@@ -227,38 +227,52 @@ function buildScene(ctx: SceneContext, scene: Scene): void {
 		sceneType,
 		worldType,
 	};
-	build.entities.push(
-		draftEntity({
-			data: areaData,
-			gameVersion: data.manifest.gameVersion,
-			key: scene.key,
-			keywords: [
-				worldType ?? "",
-				sceneType,
-				mapName,
-				scene.campaignName
-					? campaignNumberLabel(scene.campaignName.number)
-					: "",
-			],
-			kind,
-			name: scene.name,
-			nameKey: str(row.TID),
-			refs: [
-				...(worldType ? [{ key: worldType, kind: "world" as const }] : []),
-				...(areaData.campaign ? [areaData.campaign] : []),
-			],
-			release,
-			slug:
-				scene.variant && scene.slugVariant
-					? slugify(`${scene.name} ${scene.slugVariant}`)
-					: undefined,
-			stats: statsFrom(row, "battle_scenes", SCENE_STAT_COLUMNS),
-			variant: scene.variant,
-		})
-	);
+	return { areaData, scene, spawns: markers?.spawns ?? [] };
 }
 
-/** Builds areas, rifts, worlds and campaigns, with their maps and the spawns on them. */
+/**
+ * The record of one mapped scene. `creatures` holds the "kind:key" of every
+ * monster, boss and event record of the build, for the random event links.
+ */
+function sceneEntity(
+	data: ExtractedData,
+	{ areaData, scene, spawns }: MappedScene,
+	creatures: Set<string>
+): DraftEntity {
+	const { kind, mapName, release, row } = scene;
+	const { sceneType, worldType } = areaData;
+	const sceneData: EntityData =
+		kind === "area"
+			? areaData
+			: { ...areaData, ...riftDetails(data, row, spawns, creatures) };
+	return draftEntity({
+		data: sceneData,
+		gameVersion: data.manifest.gameVersion,
+		key: scene.key,
+		keywords: [
+			worldType ?? "",
+			sceneType,
+			mapName,
+			scene.campaignName ? campaignNumberLabel(scene.campaignName.number) : "",
+		],
+		kind,
+		name: scene.name,
+		nameKey: str(row.TID),
+		refs: [
+			...(worldType ? [{ key: worldType, kind: "world" as const }] : []),
+			...(areaData.campaign ? [areaData.campaign] : []),
+		],
+		release,
+		slug:
+			scene.variant && scene.slugVariant
+				? slugify(`${scene.name} ${scene.slugVariant}`)
+				: undefined,
+		stats: statsFrom(row, "battle_scenes", SCENE_STAT_COLUMNS),
+		variant: scene.variant,
+	});
+}
+
+/** Builds areas, rifts, dojos, worlds and campaigns, with their maps and the spawns on them. */
 export function buildAreas(data: ExtractedData): AreaBuild {
 	const worlds = data.worlds();
 	const scenes = readScenes(data, worlds);
@@ -273,10 +287,12 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 		releasedAreas: new Set(),
 		worldAreas: new Map(),
 	};
-	for (const scene of scenes) {
-		buildScene(ctx, scene);
-	}
+	const mapped = scenes.map((scene) => mapScene(ctx, scene));
+	const creatures = new Set(
+		ctx.build.spawns.map((spawn) => refKey(spawn.group))
+	);
 	const { entities } = ctx.build;
+	entities.push(...mapped.map((item) => sceneEntity(data, item, creatures)));
 	for (const [worldType, areas] of ctx.worldAreas) {
 		entities.push(
 			draftEntity({
@@ -288,7 +304,7 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 				refs: areas,
 				release: {
 					released: true,
-					rule: "has released areas or rifts (battle_scenes.WorldType)",
+					rule: "has released areas, rifts or dojos (battle_scenes.WorldType)",
 				},
 			})
 		);

@@ -22,6 +22,7 @@ import {
 	QuestSections,
 	WorldSections,
 } from "@/components/game/entry-sections";
+import { StoryQuestSections } from "@/components/game/story-quest-sections";
 import { bandCoverOf, iconUrlOf } from "@/lib/asset";
 import { getEntity } from "@/lib/game-api";
 import { KIND_STYLE, kindHref } from "@/lib/kind-style";
@@ -165,6 +166,9 @@ export default async function EntityPage({
 				{GEAR.includes(kind) ? <GearSections entity={entity} /> : null}
 				{kind === "questline" ? (
 					<QuestSections entity={entity} links={links} />
+				) : null}
+				{kind === "storyQuest" ? (
+					<StoryQuestSections entity={entity} links={links} />
 				) : null}
 				{kind === "campaign" ? (
 					<section className="flex flex-col gap-8">

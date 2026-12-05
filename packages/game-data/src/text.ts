@@ -36,6 +36,21 @@ export const cleanGameText = (text: string): string =>
 		.replace(/\\n/g, "\n")
 		.trim();
 
+const LINE_TAGS = /<BR\s*\/?>|<\/P>/gi;
+const STYLE_TAGS = /<\/?[BP]>/gi;
+const BLANK_LINES = /\n{2,}/g;
+
+/**
+ * A text shown as plain lines (quest chat and objectives): cleanGameText
+ * without the game's bold (<B>) and paragraph (<P>) tags, with <BR/> and each
+ * paragraph end as a line break.
+ */
+export const plainGameText = (text: string): string =>
+	cleanGameText(text.replace(LINE_TAGS, "\n").replace(STYLE_TAGS, "")).replace(
+		BLANK_LINES,
+		"\n"
+	);
+
 /** Names in the data are often upper case; show them in title case. */
 export const displayName = (text: string): string => {
 	const clean = cleanGameText(text);
