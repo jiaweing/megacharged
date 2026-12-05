@@ -9,6 +9,7 @@ import { isNotLiveKey } from "@mocodb/game-data/release";
 import { displayName } from "@mocodb/game-data/text";
 import { characterGroup, ZONES, zoneCharacter } from "./characters";
 import { statsFrom } from "./entity-factory";
+import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
 
 /** zones.csv columns shown on a spawn marker. */
@@ -53,6 +54,8 @@ export interface SpawnFound {
 	character: string;
 	encounter: boolean;
 	group: EntityRef;
+	/** Only a key swatch of the zone is painted: listed, not a placement. */
+	unplaced?: true;
 	zone: string;
 }
 
@@ -117,16 +120,24 @@ export function buildSceneMarkers(
 			]
 		) ?? character;
 
+	const swatches = planKeySwatches(data, map);
 	map.zones.forEach((placement, index) => {
 		const character = zoneCharacter(data, placement.zone);
 		const group = characterGroup(data, character);
-		if (!(group && character)) {
+		if (!(group && character) || swatches.drop.has(index)) {
 			return;
 		}
-		spawns.push({ character, encounter: false, group, zone: placement.zone });
+		const unplaced = swatches.unplaced.has(index) ? true : undefined;
+		spawns.push({
+			character,
+			encounter: false,
+			group,
+			unplaced,
+			zone: placement.zone,
+		});
 		markers.push({
 			bounds:
-				placement.tiles > 1
+				placement.tiles > 1 && !unplaced
 					? {
 							maxX: placement.maxX + 1,
 							maxY: placement.maxY + 1,
@@ -140,6 +151,7 @@ export function buildSceneMarkers(
 			layer: layerFor(group, campaign),
 			ref: group,
 			stats: statsFrom(zones.row(placement.zone), "zones", ZONE_STAT_COLUMNS),
+			unplaced,
 			x: placement.x,
 			y: placement.y,
 			zone: placement.zone,

@@ -45,6 +45,8 @@ interface DraftInput {
 	nameKey?: string;
 	refs?: EntityRef[];
 	release: Release;
+	/** Set to keep an older slug when the name changed (live links); else from name and variant. */
+	slug?: string;
 	stats?: Stat[];
 	/** What tells this record apart from others with the same name (see same-names.ts). */
 	variant?: string;
@@ -110,7 +112,8 @@ export function draftEntity(input: DraftInput): DraftEntity {
 		]
 			.join(" ")
 			.toLowerCase(),
-		slug: slugify(`${name} ${variant ?? ""}`) || slugify(input.key),
+		slug:
+			input.slug ?? (slugify(`${name} ${variant ?? ""}`) || slugify(input.key)),
 		stats,
 		variant,
 	};

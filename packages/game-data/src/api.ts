@@ -44,7 +44,7 @@ export type EntityDetail = Omit<
 /** A marker in the light form of GET /api/markers/:kind/:slug. */
 export type LightMarker = Pick<
 	MapMarker,
-	"id" | "label" | "layer" | "x" | "y"
+	"id" | "label" | "layer" | "unplaced" | "x" | "y"
 > & {
 	ref?: ResolvedRef;
 };
@@ -60,10 +60,13 @@ export interface AreaMarkers {
 export interface SpawnArea {
 	coverUrl?: string;
 	kind: EntityKind;
+	/** Markers with a place on the map (unplaced ones are left out). */
 	markerIds: string[];
 	markers: number;
 	name: string;
 	slug: string;
+	/** Unplaced markers of this record on the map: listed there, no pin. */
+	unplaced: number;
 	variant?: string;
 }
 

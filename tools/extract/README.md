@@ -81,6 +81,47 @@ for a year, without it for a day. Map markers are in tiles from the top left
 corner of the map, so a marker sits at pixel `x * pixelsPerTile`,
 `y * pixelsPerTile` of the map base.
 
+## Map markers
+
+A spawn marker is one connected patch of a zone painted on the map's zones
+layer (`src/map-zones.ts`), looked up in `csv_logic/zones`. Chaos Fog markers
+and their boss spawners come from the map's scripts, landmarks from its
+prefabs.
+
+Level designers also paint a key in an empty corner of the zones layer: one or
+two tiles of each zone, stacked in columns (for example x 0 to 2, y 0 to 16 on
+`c01_m04`, Tangled Tunnels). The game never meets a player there.
+`src/import/key-swatches.ts` finds these swatches:
+
+- A zone placement is a key swatch when it covers at most 2 tiles and every one
+  of its tiles is at least 16 steps (to any of the 8 neighbours) from the
+  nearest ground tile. Ground is every opaque tile of the map's layout image
+  (`maps/<map>.png`, written by `run.ts`); blocked tiles are transparent.
+- In 14.4.0 every swatch is 24 or more tiles from the ground and every other
+  spawn patch at most 8 (ambushes painted into a wall), so 16 sits well inside
+  the gap. A patch of 3 or more tiles is never a swatch.
+- A swatch of a zone that also has real paint on the same map is dropped.
+- A zone painted only as a swatch stays in `map.markers` once, with
+  `unplaced: true` and no `bounds`; its x and y are the swatch. The web lists it
+  with the area and draws no pin.
+- Counts skip unplaced markers: `spawns[].placements` of a creature and
+  `markers` and `markerIds` of `GET /api/spawns/:kind/:slug`, which also gives
+  `unplaced` as its own count.
+- A map without a layout image of its own size has no swatches.
+
+## Campaign names
+
+A campaign's worlds json file has only an editor label ("Campaign 1") and no
+text id. The game names worlds with `TID_WORLD_<WorldType>`, and all area
+scenes of a campaign carry the `battle_scenes.WorldType` of the world its story
+plays in, so `src/import/campaign-names.ts` names a campaign by that text
+(14.4.0: `TID_WORLD_DRAGONLING`, "Dragonling World"). "Campaign N" is the
+fallback when the scenes do not share one WorldType or it has no text. The
+campaign's `data.number` is its `campaignId`, `data.kindLabel` the game's word
+for it (`TID_PORTAL_WORLD_TYPE_CAMPAIGN`). Slugs stay `campaign-N`, and an
+area's campaign copy keeps its `-campaign-N` slug while its variant shows the
+name ("Dragonling World Campaign").
+
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.
 

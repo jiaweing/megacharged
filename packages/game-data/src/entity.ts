@@ -48,6 +48,12 @@ export interface MapMarker {
 	layer: MarkerLayer;
 	ref?: EntityRef;
 	stats: Stat[];
+	/**
+	 * Set when the map has no real place for this spawn: the zone is painted
+	 * only as a key swatch far off the ground (see tools/extract README, "Map
+	 * markers"). List it with the area, draw no pin; x and y are the swatch.
+	 */
+	unplaced?: true;
 	/** Position in tiles from the top left corner of the area. */
 	x: number;
 	y: number;
@@ -87,12 +93,17 @@ export interface CampaignAreaPlacement {
 export interface CampaignData {
 	areas: CampaignAreaPlacement[];
 	code: number;
+	/** The game's word for a campaign (TID_PORTAL_WORLD_TYPE_CAMPAIGN): "Campaign". */
+	kindLabel: string;
 	links: { from: EntityRef; to: EntityRef }[];
+	/** The game's campaign id (worlds json campaignId): 1 for the first. For sorting and "Campaign N". */
+	number: number;
 }
 
 export interface SpawnSite {
 	area: EntityRef;
 	encounter: boolean;
+	/** Painted places of the zone on the map; 0 when it has only an unplaced marker. */
 	placements: number;
 	zone: string;
 }
@@ -162,7 +173,8 @@ export interface GameEntity {
 	/**
 	 * What the game's own flags say apart from the name, set only when another
 	 * released record of the kind has the same name: a rift's "Tier 2" or
-	 * "1 min, Tier 3", an area's "Campaign 1". Show it next to the name.
+	 * "1 min, Tier 3", an area's "Dragonling World Campaign" (its campaign's
+	 * name). Show it next to the name.
 	 */
 	variant?: string;
 }

@@ -291,10 +291,19 @@ describe("map endpoints", () => {
 				x: 1,
 				y: 1,
 			},
+			{
+				id: "z2",
+				label: "Meadow Grub",
+				layer: "monster",
+				ref: expect.objectContaining({ key: "meadow_grub" }),
+				unplaced: true,
+				x: 0.5,
+				y: 0.5,
+			},
 		]);
 	});
 
-	test("spawn areas list released areas with this record's markers", async () => {
+	test("spawn areas count placed markers; unplaced ones only apart", async () => {
 		const response = await get("/spawns/monster/meadow-grub");
 		const text = await response.text();
 		expect(text).not.toMatch(new RegExp(HIDDEN_WORD, "i"));
@@ -307,6 +316,7 @@ describe("map endpoints", () => {
 				markers: 1,
 				name: "Open Meadow",
 				slug: "open-meadow",
+				unplaced: 1,
 			},
 		]);
 	});

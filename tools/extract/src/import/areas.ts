@@ -5,9 +5,15 @@ import type {
 	EntityRef,
 } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
-import { displayName } from "@mocodb/game-data/text";
+import { displayName, slugify } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
+import {
+	type CampaignName,
+	campaignName,
+	campaignNumberLabel,
+	campaignSlug,
+} from "./campaign-names";
 import {
 	type DraftEntity,
 	draftEntity,
@@ -57,10 +63,13 @@ export interface AreaBuild {
 
 /** One area or rift row of battle_scenes.csv with its release decision. */
 interface Scene extends NamedItem {
+	campaignName?: CampaignName;
 	campaignWorld?: WorldFile;
 	kind: EntityKind;
 	mapName: string;
 	row: CsvRow;
+	/** The variant label with "Campaign N", which the slug keeps (live links). */
+	slugVariant?: string;
 }
 
 function campaignScenes(worlds: WorldFile[]): Map<string, WorldFile> {
@@ -90,6 +99,12 @@ const sceneKind = (sceneType: string): EntityKind | undefined => {
 function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
 	const facts = sceneFacts(data, worlds);
 	const campaignOf = campaignScenes(worlds);
+	const names = new Map(
+		[...new Set(campaignOf.values())].map((world) => [
+			world,
+			campaignName(data, world),
+		])
+	);
 	const scenes: Scene[] = [];
 	for (const entry of data.table(BATTLE_SCENES).entries) {
 		const row: CsvRow = entry.rows[0] ?? {};
@@ -98,8 +113,10 @@ function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
 		if (!(kind && mapName)) {
 			continue;
 		}
+		const campaignWorld = campaignOf.get(entry.name);
 		scenes.push({
-			campaignWorld: campaignOf.get(entry.name),
+			campaignName: campaignWorld ? names.get(campaignWorld) : undefined,
+			campaignWorld,
 			key: entry.name,
 			kind,
 			mapName,
@@ -120,22 +137,36 @@ const tierLabel = (row: CsvRow): string | undefined => {
 /**
  * What the game's flags say about scenes with the same name: the campaign a
  * copy belongs to, its time limit when the limits differ, its difficulty tier.
+ * `campaignLabel` names the campaign part.
  */
-function sceneLabels(group: Scene[]): string[] {
+function sceneLabels(
+	group: Scene[],
+	campaignLabel: (name: CampaignName) => string
+): string[] {
 	const limits = new Set(group.map((scene) => num(scene.row.TimeInSeconds)));
 	return group.map((scene) =>
 		[
-			scene.campaignWorld
-				? displayName(
-						scene.campaignWorld.name ?? campaignKey(scene.campaignWorld)
-					)
-				: undefined,
+			scene.campaignName ? campaignLabel(scene.campaignName) : undefined,
 			limits.size > 1 ? timeLabel(num(scene.row.TimeInSeconds)) : undefined,
 			tierLabel(scene.row),
 		]
 			.filter((part) => part !== undefined)
 			.join(", ")
 	);
+}
+
+/**
+ * Gives same-name scenes their variant labels, with the campaign's name, and
+ * keeps the labels with "Campaign N" for the slugs the site has always used.
+ */
+function labelSameNames(scenes: Scene[]): void {
+	resolveSameNames(scenes, (group) => {
+		const old = sceneLabels(group, (name) => campaignNumberLabel(name.number));
+		group.forEach((scene, index) => {
+			scene.slugVariant = old[index];
+		});
+		return sceneLabels(group, (name) => name.variant);
+	});
 }
 
 /** Shared inputs and outputs of one buildAreas run. */
@@ -195,7 +226,14 @@ function buildScene(ctx: SceneContext, scene: Scene): void {
 			data: areaData,
 			gameVersion: data.manifest.gameVersion,
 			key: scene.key,
-			keywords: [worldType ?? "", sceneType, mapName],
+			keywords: [
+				worldType ?? "",
+				sceneType,
+				mapName,
+				scene.campaignName
+					? campaignNumberLabel(scene.campaignName.number)
+					: "",
+			],
 			kind,
 			name: scene.name,
 			nameKey: str(row.TID),
@@ -204,6 +242,10 @@ function buildScene(ctx: SceneContext, scene: Scene): void {
 				...(areaData.campaign ? [areaData.campaign] : []),
 			],
 			release,
+			slug:
+				scene.variant && scene.slugVariant
+					? slugify(`${scene.name} ${scene.slugVariant}`)
+					: undefined,
 			stats: statsFrom(row, "battle_scenes", SCENE_STAT_COLUMNS),
 			variant: scene.variant,
 		})
@@ -215,10 +257,7 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 	const worlds = data.worlds();
 	const scenes = readScenes(data, worlds);
 	for (const kind of SCENE_KINDS) {
-		resolveSameNames(
-			scenes.filter((scene) => scene.kind === kind),
-			sceneLabels
-		);
+		labelSameNames(scenes.filter((scene) => scene.kind === kind));
 	}
 	const ctx: SceneContext = {
 		build: { entities: [], images: new Map(), spawns: [] },
@@ -305,15 +344,25 @@ function buildCampaigns(
 							? "hidden: disabled or debugOnly in worlds json"
 							: "hidden: no released areas",
 					};
+		const name = campaignName(data, world);
 		out.push(
 			draftEntity({
-				data: { areas, code: world.code, links },
+				data: {
+					areas,
+					code: world.code,
+					kindLabel: name.kindLabel,
+					links,
+					number: name.number,
+				},
 				gameVersion: data.manifest.gameVersion,
 				key: campaignKey(world),
+				keywords: [campaignNumberLabel(name.number)],
 				kind: "campaign",
-				name: world.name ?? campaignKey(world),
+				name: name.name,
+				nameKey: name.nameKey,
 				refs: areas.map((placement) => placement.area),
 				release,
+				slug: campaignSlug(name),
 				stats: [
 					{ label: "Areas", source: "worlds.openAreas", value: areas.length },
 				],

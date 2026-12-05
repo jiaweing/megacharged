@@ -136,7 +136,12 @@ describe("GET /entities/:kind/:slug", () => {
 		const data = entity.data as AreaData;
 		expect(entity.refs.map((item) => item.key)).toEqual(["meadow_grub"]);
 		expect(data.campaign).toBeUndefined();
-		expect(data.map?.markers.map((marker) => marker.id)).toEqual(["z0"]);
+		expect(
+			data.map?.markers.map((marker) => [marker.id, marker.unplaced])
+		).toEqual([
+			["z0", undefined],
+			["z2", true],
+		]);
 		expect(Object.keys(entity.linked)).toEqual(["monster:meadow_grub"]);
 		expect(entity.mapImageUrl).toBe("/api/maps/area/open-meadow.png");
 		expect(entity).not.toHaveProperty("released");
