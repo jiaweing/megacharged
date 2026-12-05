@@ -1,4 +1,4 @@
-import { MARKER_LAYERS } from "@mocodb/game-data/entity";
+import { type AreaData, MARKER_LAYERS } from "@mocodb/game-data/entity";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +8,7 @@ import { Offline, PageBand, SectionHead } from "@/components/game/bits";
 import { ResidentList } from "@/components/game/resident-list";
 import { ShelfList } from "@/components/game/shelf-list";
 import { WorldAreaCard } from "@/components/game/world-area-card";
+import { bandCoverOf, coverUrlOf } from "@/lib/asset";
 import { summariseWorld, worldPlaces } from "@/lib/game/world-map";
 import { getEntities, getEntity } from "@/lib/game-api";
 import { entityHref, leadStat } from "@/lib/kind-style";
@@ -82,9 +83,27 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 		(layer) => summary.totals[layer] > 0
 	);
 
+	const covers = new Map<string, string>();
+	for (const detail of areaDetails) {
+		const cover = coverUrlOf(detail ?? undefined);
+		if (detail && cover) {
+			covers.set(detail.slug, cover);
+		}
+	}
+
+	// The world's own picture is too small for a band, so its busiest area stands in.
+	const markersOf = (detail: (typeof areaDetails)[number]): number =>
+		(detail?.data as AreaData | undefined)?.map?.markers.length ?? 0;
+	const bandCover =
+		bandCoverOf(world) ??
+		[...areaDetails]
+			.sort((a, b) => markersOf(b) - markersOf(a))
+			.map((detail) => bandCoverOf(detail ?? undefined))
+			.find(Boolean);
+
 	return (
 		<>
-			<PageBand>
+			<PageBand coverUrl={bandCover}>
 				<Breadcrumb name={world.name} />
 				<div className="flex max-w-3xl flex-col items-start gap-5">
 					<Tag tone="mint">World map</Tag>
@@ -148,7 +167,11 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 						<ul className="grid gap-4 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
 							{summary.areas.map((area) => (
 								<li key={area.link.slug}>
-									<WorldAreaCard area={area} legend={summary.legend} />
+									<WorldAreaCard
+										area={area}
+										coverUrl={covers.get(area.link.slug)}
+										legend={summary.legend}
+									/>
 								</li>
 							))}
 						</ul>

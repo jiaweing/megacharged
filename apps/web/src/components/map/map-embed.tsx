@@ -169,8 +169,9 @@ export function MapEmbed({
 					</div>
 				)}
 				<p className="font-medium text-muted-foreground text-xs">
-					{stage.markers.length} markers on a {stage.width} by {stage.height}{" "}
-					tile area, from the game&apos;s map data.
+					{stage.markers.length}{" "}
+					{stage.markers.length === 1 ? "marker" : "markers"} on a {stage.width}{" "}
+					by {stage.height} tile area, from the game&apos;s map data.
 				</p>
 			</aside>
 		</div>

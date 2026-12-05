@@ -274,6 +274,33 @@
 		isolation: isolate;
 	}
 
+	/* Over a picture in a band: navy that is solid where the text starts and
+     thins out towards the far side, so the title stays readable. On a narrow
+     screen the text runs the full width, so the shade stays heavier. */
+	.moco-band-shade {
+		position: absolute;
+		inset: 0;
+		z-index: -10;
+		background: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--band) 86%, transparent),
+			color-mix(in oklab, var(--band) 52%, transparent)
+		);
+	}
+	@media (min-width: 48rem) {
+		.moco-band-shade {
+			/* The picture fills the far 64% of the band; the navy runs solid up to
+         its edge and then lets go of it. */
+			background: linear-gradient(
+				90deg,
+				var(--band) 0%,
+				var(--band) 36%,
+				color-mix(in oklab, var(--band) 62%, transparent) 58%,
+				color-mix(in oklab, var(--band) 14%, transparent) 100%
+			);
+		}
+	}
+
 	/* The stepped slash that cuts between two bands. Put it at the bottom of a
      band and give it the colour of what comes next. */
 	.moco-slash {

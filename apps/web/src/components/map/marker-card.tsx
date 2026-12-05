@@ -59,6 +59,7 @@ export function MarkerCard({
 				<CategoryBadge
 					cat={marker.cat}
 					className="size-14 shadow-[0_3px_0_rgb(6_0_15/30%)]"
+					glyph={group?.glyph}
 					iconUrl={group?.iconUrl}
 				/>
 				<div className="min-w-0 flex-1 pt-0.5">

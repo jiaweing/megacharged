@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode, Ref } from "react";
 
 import type { Ground, StageGroup, StageMarker } from "@/lib/map/model";
 
-import { CATEGORY_STYLE } from "./category-style";
+import { CATEGORY_STYLE, GlyphMark } from "./category-style";
 import { UNIT } from "./stage-model";
 
 /** The moving layer of the map: ground, zones, pins and the card of the picked pin. */
@@ -32,12 +32,7 @@ export function StageWorld({
 	worldH: number;
 	worldW: number;
 }) {
-	const icons = new Map<string, string>();
-	for (const group of groups) {
-		if (group.iconUrl) {
-			icons.set(group.id, group.iconUrl);
-		}
-	}
+	const byId = new Map(groups.map((group) => [group.id, group]));
 	const selected = markers.find((marker) => marker.id === selectedId);
 	const zones = markers.filter(
 		(marker) =>
@@ -94,9 +89,25 @@ export function StageWorld({
 
 			{markers.map((marker) => {
 				const look = CATEGORY_STYLE[marker.cat];
-				const Glyph = look.glyph;
-				const icon = icons.get(marker.g);
+				const Fallback = look.glyph;
+				const group = byId.get(marker.g);
 				const active = marker.id === selectedId;
+				let mark = <Fallback />;
+				if (group?.iconUrl) {
+					mark = (
+						// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
+						<img
+							alt=""
+							decoding="async"
+							height={96}
+							loading="lazy"
+							src={group.iconUrl}
+							width={96}
+						/>
+					);
+				} else if (group?.glyph) {
+					mark = <GlyphMark glyph={group.glyph} />;
+				}
 				return (
 					<button
 						aria-label={marker.label}
@@ -120,19 +131,7 @@ export function StageWorld({
 						tabIndex={active ? 0 : -1}
 						type="button"
 					>
-						{icon ? (
-							// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-							<img
-								alt=""
-								decoding="async"
-								height={96}
-								loading="lazy"
-								src={icon}
-								width={96}
-							/>
-						) : (
-							<Glyph />
-						)}
+						{mark}
 					</button>
 				);
 			})}

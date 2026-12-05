@@ -71,3 +71,17 @@ export const artUrl = (
 	const path = image?.urls[size] ?? Object.values(image?.urls ?? {}).at(-1);
 	return path ? assetUrl(path) : undefined;
 };
+
+/** Narrowest picture, in pixels, that still looks sharp across a page band. */
+const BAND_MIN_WIDTH = 900;
+
+/**
+ * The scenic picture of a record for the band at the top of its page. Small
+ * pictures, like the world art, are left out: stretched that far they blur.
+ */
+export const bandCoverOf = (entity: object | undefined): string | undefined => {
+	const { cover } = artOf(entity);
+	return cover && cover.width >= BAND_MIN_WIDTH
+		? artUrl(cover, "1280")
+		: undefined;
+};

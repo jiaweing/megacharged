@@ -47,12 +47,22 @@ export interface StageMarker {
 	y: number;
 }
 
+/** One sign of the game's own map legend. */
+export interface Glyph {
+	/** One-colour signs are drawn in the ink colour of their category. */
+	tint: boolean;
+	url: string;
+}
+
 /** Everything on the map that shares a name: one monster, one kind of landmark. */
 export interface StageGroup {
 	cat: Category;
 	count: number;
 	/** The database entry behind the group, when it has one. */
 	entry?: { kind: EntityKind; slug: string };
+	/** The game's legend sign for the group, shown when it has no icon of its own. */
+	glyph?: Glyph;
+	/** The game's own icon of the thing that spawns here. */
 	iconUrl?: string;
 	id: string;
 	name: string;
@@ -74,8 +84,8 @@ export interface Stage {
 	entry: { kind: EntityKind; slug: string };
 	/** Fact sheets, each used by one or more markers. */
 	facts: Fact[][];
-	/** The game's own map legend glyph of a category, when the API has it. */
-	glyphs: Partial<Record<Category, string>>;
+	/** The game's own map legend sign of a category, when the API has it. */
+	glyphs: Partial<Record<Category, Glyph>>;
 	ground: Ground;
 	groups: StageGroup[];
 	/** Height in tiles. */
@@ -105,6 +115,8 @@ export interface AtlasArea {
 
 export interface AtlasWorld {
 	areas: AtlasArea[];
+	/** The game's badge of the world, when the API has it. */
+	iconUrl?: string;
 	name: string;
 	slug: string;
 }

@@ -4,7 +4,6 @@ import { Button } from "@mocodb/ui/components/button";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ArrowRightIcon,
-	ChevronDownIcon,
 	LinkIcon,
 	MinusIcon,
 	PanelLeftCloseIcon,
@@ -18,13 +17,7 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-	type CSSProperties,
-	useEffect,
-	useRef,
-	useState,
-	useTransition,
-} from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { entityHref } from "@/lib/kind-style";
@@ -40,6 +33,7 @@ import {
 } from "@/lib/map/model";
 
 import { AreaAtlas } from "./area-atlas";
+import { AreaButton } from "./area-button";
 import { FilterPanel } from "./filter-panel";
 import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
@@ -53,74 +47,6 @@ const cardRoom = (): Partial<Insets> =>
 	window.matchMedia(WIDE).matches
 		? { bottom: 48, left: 190, right: 190, top: 450 }
 		: { bottom: 380, left: 48, right: 48, top: 96 };
-
-function AreaButton({
-	className,
-	compact = false,
-	onClick,
-	stage,
-}: {
-	className?: string;
-	compact?: boolean;
-	onClick: () => void;
-	stage: Stage;
-}) {
-	const mask = stage.ground.maskUrl
-		? ({
-				maskImage: `url("${stage.ground.maskUrl}")`,
-				maskPosition: "center",
-				maskRepeat: "no-repeat",
-				maskSize: "contain",
-				WebkitMaskImage: `url("${stage.ground.maskUrl}")`,
-				WebkitMaskPosition: "center",
-				WebkitMaskRepeat: "no-repeat",
-				WebkitMaskSize: "contain",
-			} as CSSProperties)
-		: undefined;
-	const place = [stage.world, stage.variant].filter(Boolean).join(", ");
-	return (
-		<button
-			aria-haspopup="dialog"
-			className={cn(
-				"group flex min-w-0 items-center gap-3 rounded-2xl bg-secondary text-left text-secondary-foreground shadow-[0_5px_0_var(--secondary-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-[3px] active:shadow-[0_2px_0_var(--secondary-lip)] motion-reduce:transition-none",
-				compact ? "h-12 py-1.5 pr-3 pl-1.5" : "p-2.5 pr-3.5",
-				className
-			)}
-			onClick={onClick}
-			type="button"
-		>
-			<span
-				aria-hidden="true"
-				className={cn(
-					"relative shrink-0 overflow-hidden rounded-xl bg-moco-violet",
-					compact ? "size-9" : "size-12"
-				)}
-			>
-				<span className="absolute inset-1 bg-white" style={mask} />
-			</span>
-			<span className="flex min-w-0 flex-1 flex-col gap-1">
-				{place && !compact ? (
-					<span className="truncate font-black font-heading text-[0.68rem] uppercase leading-none tracking-wider opacity-75">
-						{place}
-					</span>
-				) : null}
-				<span
-					className={cn(
-						"truncate font-black font-heading uppercase leading-none tracking-tight",
-						compact ? "text-base" : "text-lg"
-					)}
-				>
-					{stage.name}
-				</span>
-			</span>
-			<span className="sr-only">Pick another map</span>
-			<ChevronDownIcon
-				aria-hidden="true"
-				className="size-5 shrink-0 stroke-3 transition-transform group-hover:translate-y-0.5"
-			/>
-		</button>
-	);
-}
 
 /**
  * The map-first home: a full screen map of one area, a side panel to pick the

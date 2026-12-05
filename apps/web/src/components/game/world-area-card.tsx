@@ -1,24 +1,29 @@
 import { MARKER_LAYERS, type MarkerLayer } from "@mocodb/game-data/entity";
 import { Chip } from "@mocodb/ui/components/tag";
+import { cn } from "@mocodb/ui/lib/utils";
 import Link from "next/link";
-import { layoutMask } from "@/lib/game/layout-mask";
 import type { WorldArea } from "@/lib/game/world-map";
 import { apiAsset } from "@/lib/game-api";
 import { entityHref } from "@/lib/kind-style";
 
 import { KindTile } from "./bits";
+import { PlacePicture } from "./place-picture";
 
 const SHOWN_BOSSES = 3;
 
 /**
- * One area of a world: its ground shape, how many markers of each layer its
- * map has, and the bosses that turn up there. Links to the area's full map.
+ * One area of a world: the game's picture of it with its ground shape, how
+ * many markers of each layer its map has, and the bosses that turn up there.
+ * Links to the area's full map.
  */
 export function WorldAreaCard({
 	area,
+	coverUrl,
 	legend,
 }: {
 	area: WorldArea;
+	/** Scenic art of the area from the game API. */
+	coverUrl?: string;
 	legend?: Record<MarkerLayer, string>;
 }) {
 	const { link, mapImageUrl, counts, bosses, hint } = area;
@@ -29,17 +34,20 @@ export function WorldAreaCard({
 			className="group flex h-full flex-col gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 			href={entityHref(link.kind, link.slug)}
 		>
-			<div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-moco-navy">
-				{mapImageUrl ? (
-					<span
-						aria-hidden="true"
-						className="absolute inset-[7%] bg-[#2a1ab8] transition-colors group-hover:bg-moco-violet"
-						style={layoutMask(apiAsset(mapImageUrl), "contain")}
-					/>
-				) : (
+			{coverUrl || mapImageUrl ? (
+				<PlacePicture
+					className={cn(
+						"w-full rounded-xl",
+						coverUrl ? "aspect-[16/9]" : "aspect-[4/3]"
+					)}
+					coverUrl={coverUrl}
+					maskUrl={mapImageUrl ? apiAsset(mapImageUrl) : undefined}
+				/>
+			) : (
+				<div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-moco-navy">
 					<KindTile kind={link.kind} />
-				)}
-			</div>
+				</div>
+			)}
 			<div className="min-w-0">
 				<p className="truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
 					{link.name}

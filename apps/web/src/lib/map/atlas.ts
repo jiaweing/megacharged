@@ -9,15 +9,10 @@ import type {
 } from "@mocodb/game-data/entity";
 
 import { artOf, artUrl, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
-import {
-	apiAsset,
-	getEntities,
-	getEntity,
-	getUiArt,
-	getVersions,
-} from "@/lib/game-api";
+import { apiAsset, getEntities, getEntity, getVersions } from "@/lib/game-api";
 import { showStat } from "@/lib/kind-style";
 
+import { type Glyphs, getGlyphs } from "./glyphs";
 import type {
 	Atlas,
 	AtlasArea,
@@ -65,7 +60,8 @@ const toArea = (ref: ResolvedRef): AtlasArea => ({
 	name: ref.name,
 	slug: ref.slug,
 	thumbUrl: apiAsset(`/api/maps/area/${ref.slug}.png`),
-	variant: variantOf(ref.key),
+	// The API tells same-named areas apart from the game's own flags.
+	variant: ref.variant ?? variantOf(ref.key),
 });
 
 /** Plain areas first, then the copies, each by name. */
@@ -100,7 +96,12 @@ function toWorld(world: EntityDetail): AtlasWorld {
 		}
 	}
 	areas.sort(byVariantThenName);
-	return { areas, name: world.name, slug: world.slug };
+	return {
+		areas,
+		iconUrl: artUrl(artOf(world).icon, "96") ?? iconUrlOf(world, 96),
+		name: world.name,
+		slug: world.slug,
+	};
 }
 
 function toCampaign(campaign: EntityDetail): AtlasCampaign {
@@ -202,53 +203,6 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 	return value;
 }
 
-/**
- * Names of the game's map legend glyphs that fit each category, best first.
- * The API lists them as "glyph-<name>".
- */
-const GLYPH_NAMES: Record<Category, string[]> = {
-	boss: ["boss"],
-	campaignBoss: ["campaign-boss", "boss"],
-	chaosFog: ["chaos-fog", "encounter"],
-	chest: ["chest"],
-	event: ["event"],
-	landmark: ["npc", "bonfire"],
-	monster: ["monster", "enemy"],
-	quest: ["quest"],
-	rift: ["rift", "passage"],
-	travel: ["teleport", "fast-travel"],
-};
-
-let glyphCache:
-	| { at: number; value: Partial<Record<Category, string>> }
-	| undefined;
-
-/** The legend glyph of each category the API has one for. */
-async function getGlyphs(): Promise<Partial<Record<Category, string>>> {
-	if (glyphCache && Date.now() - glyphCache.at < ATLAS_TTL_MS) {
-		return glyphCache.value;
-	}
-	const byName = new Map<string, string>();
-	for (const item of await getUiArt()) {
-		const url = item.urls["64"] || Object.values(item.urls)[0];
-		if (item.group === "glyph" && url) {
-			byName.set(item.name, assetUrl(url));
-		}
-	}
-	const value: Partial<Record<Category, string>> = {};
-	for (const [cat, names] of Object.entries(GLYPH_NAMES) as [
-		Category,
-		string[],
-	][]) {
-		const hit = names.find((name) => byName.has(`glyph-${name}`));
-		if (hit) {
-			value[cat] = byName.get(`glyph-${hit}`);
-		}
-	}
-	glyphCache = { at: Date.now(), value };
-	return value;
-}
-
 const TEST_PROP = /\btest\b/;
 const QUEST_NPC = /^quest (.+)$/;
 const TRADER = /^trader (.+)$/;
@@ -264,7 +218,9 @@ const titled = (text: string): string =>
  * them into the panel's categories and gives each a readable name. Test props
  * are left off the map.
  */
-function landmark(raw: string): { cat: Category; label: string } | undefined {
+function landmark(
+	raw: string
+): { cat: Category; glyph?: string; label: string } | undefined {
 	const label = raw.trim().toLowerCase();
 	if (TEST_PROP.test(label)) {
 		return;
@@ -306,7 +262,11 @@ function landmark(raw: string): { cat: Category; label: string } | undefined {
 	}
 	const trader = TRADER.exec(label);
 	if (trader?.[1]) {
-		return { cat: "landmark", label: `Trader: ${titled(trader[1])}` };
+		return {
+			cat: "landmark",
+			glyph: "traders",
+			label: `Trader: ${titled(trader[1])}`,
+		};
 	}
 	return {
 		cat: "landmark",
@@ -353,6 +313,8 @@ const LANDMARK_NAMES = {
 
 interface Sorted {
 	cat: Category;
+	/** Name of a legend sign that fits better than the one of the category. */
+	glyph?: string;
 	group: string;
 	label: string;
 	ref?: ResolvedRef;
@@ -365,7 +327,12 @@ function sortMarker(
 	if (marker.layer === "poi") {
 		const mark = landmark(marker.label);
 		return mark
-			? { cat: mark.cat, group: `${mark.cat}:${mark.label}`, label: mark.label }
+			? {
+					cat: mark.cat,
+					glyph: mark.glyph,
+					group: `${mark.cat}:${mark.label}`,
+					label: mark.label,
+				}
 			: undefined;
 	}
 	const ref = marker.ref ? links[refId(marker.ref)] : undefined;
@@ -376,6 +343,21 @@ function sortMarker(
 		ref,
 	};
 }
+
+/** The group a first marker opens: what it is, and the picture it goes by. */
+const toGroup = (sorted: Sorted, glyphs: Glyphs): StageGroup => ({
+	cat: sorted.cat,
+	count: 1,
+	entry: sorted.ref
+		? { kind: sorted.ref.kind, slug: sorted.ref.slug }
+		: undefined,
+	glyph:
+		(sorted.glyph ? glyphs.byName.get(sorted.glyph) : undefined) ??
+		glyphs.byCategory[sorted.cat],
+	iconUrl: iconUrlOf(sorted.ref, 96),
+	id: sorted.group,
+	name: sorted.ref?.name ?? sorted.label,
+});
 
 /** The address value of a map: the slug of an area, or "rift:" and the slug of a rift. */
 const paramOf = (entity: EntityDetail): string =>
@@ -439,16 +421,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		if (group) {
 			group.count += 1;
 		} else {
-			groups.set(sorted.group, {
-				cat: sorted.cat,
-				count: 1,
-				entry: sorted.ref
-					? { kind: sorted.ref.kind, slug: sorted.ref.slug }
-					: undefined,
-				iconUrl: iconUrlOf(sorted.ref, 96) ?? glyphs[sorted.cat],
-				id: sorted.group,
-				name: sorted.ref?.name ?? sorted.label,
-			});
+			groups.set(sorted.group, toGroup(sorted, glyphs));
 		}
 	}
 
@@ -459,7 +432,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		coverUrl: artUrl(art.cover, "640"),
 		entry: { kind: entity.kind, slug: entity.slug },
 		facts: sheets,
-		glyphs,
+		glyphs: glyphs.byCategory,
 		ground: {
 			artUrl: art.map ? assetUrl(art.map.url) : undefined,
 			maskUrl: entity.mapImageUrl ? apiAsset(entity.mapImageUrl) : undefined,
@@ -479,7 +452,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		markers,
 		name: entity.name,
 		param: paramOf(entity),
-		variant: variantOf(entity.key),
+		variant: entity.variant ?? variantOf(entity.key),
 		width: map.width,
 		world: data.worldType,
 	};

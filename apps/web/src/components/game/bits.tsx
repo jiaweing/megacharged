@@ -11,19 +11,40 @@ import type * as React from "react";
 import { iconUrlOf } from "@/lib/asset";
 import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
 
-/** Navy hero band with shards behind it and the stepped slash at the bottom. */
+/**
+ * Navy hero band with the stepped slash at the bottom. Behind it sits the
+ * game's own picture of the place when the page has one, else our shards.
+ */
 export function PageBand({
 	children,
 	className,
+	coverUrl,
 	slash = true,
 }: {
 	children: React.ReactNode;
 	className?: string;
+	/** Scenic art of the place from the game API. */
+	coverUrl?: string;
 	slash?: boolean;
 }) {
 	return (
 		<section className="moco-band overflow-hidden">
-			<Shards />
+			{coverUrl ? (
+				<>
+					{/* biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size */}
+					<img
+						alt=""
+						className="absolute inset-y-0 right-0 -z-10 h-full w-full object-cover md:w-[64%]"
+						decoding="async"
+						height={562}
+						src={coverUrl}
+						width={1215}
+					/>
+					<div aria-hidden="true" className="moco-band-shade" />
+				</>
+			) : (
+				<Shards />
+			)}
 			<div
 				className={cn(
 					"mx-auto w-full max-w-6xl px-5 pt-10 md:px-8 md:pt-14",

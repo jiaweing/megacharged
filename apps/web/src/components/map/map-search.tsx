@@ -235,6 +235,7 @@ export function MapSearch({
 										<CategoryBadge
 											cat={group.cat}
 											className="size-8"
+											glyph={group.glyph}
 											iconUrl={group.iconUrl}
 										/>
 										<span className="min-w-0 flex-1 truncate font-bold text-sm">

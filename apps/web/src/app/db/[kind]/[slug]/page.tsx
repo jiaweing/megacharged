@@ -22,7 +22,7 @@ import {
 	QuestSections,
 	WorldSections,
 } from "@/components/game/entry-sections";
-import { iconUrlOf } from "@/lib/asset";
+import { bandCoverOf, iconUrlOf } from "@/lib/asset";
 import { getEntity } from "@/lib/game-api";
 import { KIND_STYLE, kindHref } from "@/lib/kind-style";
 import {
@@ -85,7 +85,7 @@ export default async function EntityPage({
 
 	return (
 		<>
-			<PageBand>
+			<PageBand coverUrl={bandCoverOf(entity)}>
 				<nav
 					aria-label="Breadcrumb"
 					className="mb-6 flex items-center gap-2 font-black font-heading text-sm uppercase tracking-wide"

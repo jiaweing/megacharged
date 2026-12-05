@@ -60,6 +60,7 @@ function GroupRow({
 			<CategoryBadge
 				cat={group.cat}
 				className="size-7"
+				glyph={group.glyph}
 				iconUrl={group.iconUrl}
 			/>
 			<span className="min-w-0 flex-1 truncate font-bold text-sm">
@@ -141,6 +142,7 @@ export function FilterPanel({
 					<CategoryBadge
 						cat={focused.cat}
 						className="size-8 shadow-[0_0_0_2px_#ffffff]"
+						glyph={focused.glyph}
 						iconUrl={focused.iconUrl}
 					/>
 					<p className="min-w-0 flex-1 font-bold text-sm leading-tight">
@@ -187,6 +189,7 @@ export function FilterPanel({
 											"size-9 shadow-[0_0_0_2px_#ffffff,0_3px_0_2px_rgb(6_0_15/30%)] transition-[filter,opacity]",
 											!on && "opacity-45 grayscale"
 										)}
+										glyph={stage.glyphs[cat]}
 									/>
 									<span
 										className={cn(

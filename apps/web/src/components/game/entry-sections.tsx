@@ -227,6 +227,7 @@ export async function PlaceSections({
 										<CategoryBadge
 											cat={group.cat}
 											className="size-9"
+											glyph={group.glyph}
 											iconUrl={group.iconUrl}
 										/>
 										<span className="min-w-0 flex-1 truncate font-black font-heading text-heading uppercase">

@@ -6,6 +6,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 
+import { PlacePicture } from "@/components/game/place-picture";
 import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
 
 const ROUTE_PAD = 24;
@@ -42,18 +43,14 @@ function AreaCard({
 			onClick={() => onPick(area.slug)}
 			type="button"
 		>
-			<span className="relative block aspect-[5/4] w-full overflow-hidden rounded-xl bg-moco-navy">
-				<span
-					aria-hidden="true"
-					className="absolute inset-2 translate-y-[3px] bg-moco-black"
-					style={maskOf(area.thumbUrl)}
-				/>
-				<span
-					aria-hidden="true"
-					className="absolute inset-2 bg-moco-violet transition-colors group-hover:bg-moco-mint"
-					style={maskOf(area.thumbUrl)}
-				/>
-			</span>
+			<PlacePicture
+				className={cn(
+					"w-full rounded-xl",
+					area.coverUrl ? "aspect-[16/9]" : "aspect-[5/4]"
+				)}
+				coverUrl={area.coverUrl}
+				maskUrl={area.thumbUrl}
+			/>
 			<span className="flex min-w-0 flex-col gap-1 px-0.5 pb-0.5">
 				<span className="break-words font-black font-heading text-sm uppercase leading-tight tracking-tight">
 					{area.name}
@@ -313,6 +310,17 @@ export function AreaAtlas({
 							role="tab"
 							type="button"
 						>
+							{item.world?.iconUrl ? (
+								// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
+								<img
+									alt=""
+									className="-ml-1 size-7 object-contain"
+									decoding="async"
+									height={96}
+									src={item.world.iconUrl}
+									width={96}
+								/>
+							) : null}
 							{item.name}
 							<span className={active ? "opacity-75" : "text-muted-foreground"}>
 								{item.count}

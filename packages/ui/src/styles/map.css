@@ -126,6 +126,14 @@
 		object-fit: cover;
 		border-radius: inherit;
 	}
+	/* A sign of the game's map legend sits inside the pin, whole. */
+	.moco-pin > [data-glyph] {
+		width: 64%;
+		height: 64%;
+		pointer-events: none;
+		object-fit: contain;
+		border-radius: 0;
+	}
 
 	.moco-pin[data-cat="boss"],
 	.moco-pin[data-cat="campaignBoss"] {
