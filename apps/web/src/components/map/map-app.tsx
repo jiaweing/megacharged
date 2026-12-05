@@ -69,7 +69,7 @@ export function MapApp({
 	const searchRef = useRef<HTMLInputElement | null>(null);
 	const [pending, startTransition] = useTransition();
 
-	const filters = useMapFilters(stage, link);
+	const filters = useMapFilters(stage);
 	const { hidden, offItems, shownMarkers } = filters;
 	const { loose, setGrouped } = useLoose(link.loose);
 	const [focus, setFocus] = useState(() =>
@@ -112,7 +112,6 @@ export function MapApp({
 		const untouched =
 			stage.param === atlas.defaultArea &&
 			!(focus || selectedId || view) &&
-			filters.allOn &&
 			loose.length === 0;
 		const query = untouched
 			? ""
@@ -121,25 +120,15 @@ export function MapApp({
 					focus,
 					loose,
 					marker: selectedId,
-					off: hidden,
-					offItems,
+					// Filters are the reader's own, kept in the browser for every map.
+					off: [],
 					view,
 				});
 		const url = query ? `/?${query}` : "/";
 		if (url !== `${window.location.pathname}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [
-		atlas.defaultArea,
-		stage.param,
-		focus,
-		selectedId,
-		hidden,
-		offItems,
-		filters.allOn,
-		loose,
-		view,
-	]);
+	}, [atlas.defaultArea, stage.param, focus, selectedId, loose, view]);
 
 	const select = (id: string | undefined) => {
 		setSelectedId(id);
@@ -220,7 +209,7 @@ export function MapApp({
 			stage={stage}
 		>
 			<FilterPanel
-				allOn={filters.allOn}
+				anyFilters={filters.anyFilters}
 				compact={compact}
 				focus={focus}
 				hidden={hidden}
@@ -228,6 +217,7 @@ export function MapApp({
 				offItems={offItems}
 				onFocus={pickGroup}
 				onGroup={setGrouped}
+				onReset={filters.reset}
 				onSetAll={filters.setAll}
 				onToggle={filters.toggleCategory}
 				onToggleItem={toggleItem}

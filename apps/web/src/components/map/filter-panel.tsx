@@ -1,7 +1,12 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { ArrowUpRightIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import {
+	ArrowUpRightIcon,
+	ChevronDownIcon,
+	RotateCcwIcon,
+	XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -87,7 +92,7 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
  * things in that category. Picking one shows only its markers.
  */
 export function FilterPanel({
-	allOn,
+	anyFilters = false,
 	compact = false,
 	focus,
 	hidden,
@@ -95,14 +100,15 @@ export function FilterPanel({
 	offItems = [],
 	onFocus,
 	onGroup,
+	onReset,
 	onSetAll,
 	onToggle,
 	onToggleItem,
 	stage,
 	stateOf,
 }: {
-	/** Every category on and nothing switched off on its own. */
-	allOn: boolean;
+	/** Anything is switched off, on this map or another: the reset shows. */
+	anyFilters?: boolean;
 	/** The phone sheet: every category starts folded. */
 	compact?: boolean;
 	focus?: string;
@@ -114,6 +120,8 @@ export function FilterPanel({
 	onFocus: (group: string | undefined) => void;
 	/** Turns the count bubbles of one category on or off. Without it, the switch is not shown. */
 	onGroup?: (cat: Category, grouped: boolean) => void;
+	/** Everything on again, on every map. */
+	onReset?: () => void;
 	onSetAll: (on: boolean) => void;
 	onToggle: (cat: Category) => void;
 	onToggleItem: (group: string) => void;
@@ -133,7 +141,7 @@ export function FilterPanel({
 		return ["boss", "campaignBoss"];
 	});
 	const unplaced = stage.unplaced.filter(
-		(group) => !hidden.includes(group.cat)
+		(group) => !(hidden.includes(group.cat) || offItems.includes(group.id))
 	);
 
 	const rows = CATEGORIES.map((cat) => {
@@ -164,14 +172,34 @@ export function FilterPanel({
 				<h2 className="font-black font-heading text-heading text-sm uppercase tracking-wide">
 					On this map
 				</h2>
-				<button
-					className="rounded-lg px-2 py-1 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60"
-					onClick={() => onSetAll(!allOn)}
-					type="button"
-				>
-					{allOn ? "Hide all" : "Show all"}
-				</button>
+				<div className="flex items-center gap-1">
+					{anyFilters && onReset ? (
+						<button
+							className="flex items-center gap-1.5 rounded-lg bg-heading-accent/12 px-2.5 py-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-heading-accent/20 focus-visible:ring-3 focus-visible:ring-ring/60"
+							onClick={onReset}
+							title="Turn every filter back on, on every map"
+							type="button"
+						>
+							<RotateCcwIcon aria-hidden="true" className="size-3.5 stroke-3" />
+							Reset filters
+						</button>
+					) : null}
+					{rows.some(({ cat }) => !hidden.includes(cat)) ? (
+						<button
+							className="rounded-lg px-2 py-1.5 font-black font-heading text-muted-foreground text-xs uppercase tracking-wide outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+							onClick={() => onSetAll(false)}
+							type="button"
+						>
+							Hide all
+						</button>
+					) : null}
+				</div>
 			</div>
+			{anyFilters ? (
+				<p className="px-1 font-semibold text-muted-foreground text-xs leading-snug">
+					Your filters apply to every map and stay after a reload.
+				</p>
+			) : null}
 
 			{focused ? (
 				<div className="flex items-center gap-2.5 rounded-2xl bg-moco-orange p-2.5 text-white">
