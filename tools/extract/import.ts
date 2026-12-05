@@ -3,15 +3,24 @@ import { resolve } from "node:path";
 import { LOCAL_DATABASE_URL } from "@mocodb/db/local";
 import mongoose from "mongoose";
 
-import { requireArgs } from "./src/args";
+import { optionalArg, requireArgs } from "./src/args";
+import {
+	linkEntityArt,
+	loadArtManifest,
+	neededFiles,
+	uiArt,
+} from "./src/import/art-links";
+import { copyArtFiles, storeUiArt } from "./src/import/art-store";
 import { buildImport } from "./src/import/build";
 import { ExtractedData } from "./src/import/load";
 import { storeVersion } from "./src/import/store";
 
 const USAGE =
-	"bun tools/extract/import.ts --data <folder written by run.ts> --version <game version>";
+	"bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>]";
 
-const args = requireArgs(process.argv.slice(2), ["data", "version"], USAGE);
+const argv = process.argv.slice(2);
+const args = requireArgs(argv, ["data", "version"], USAGE);
+const artDir = optionalArg(argv, "art-dir") ?? process.env.ART_DIR;
 const data = new ExtractedData(resolve(args.data));
 if (data.manifest.gameVersion !== args.version) {
 	throw new Error(
@@ -20,6 +29,20 @@ if (data.manifest.gameVersion !== args.version) {
 }
 
 const build = buildImport(data);
+const art = loadArtManifest(data.dir);
+const ui = art ? uiArt(data, art) : [];
+if (art) {
+	if (art.gameVersion !== args.version) {
+		throw new Error(
+			`art/manifest.json is for ${art.gameVersion}, not ${args.version}`
+		);
+	}
+	if (!artDir) {
+		throw new Error(`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`);
+	}
+	linkEntityArt(data, art, build.entities);
+}
+
 await mongoose.connect(process.env.DATABASE_URL ?? LOCAL_DATABASE_URL);
 try {
 	const summary = await storeVersion(
@@ -31,6 +54,21 @@ try {
 		([kind, count]) =>
 			`${kind}: ${count} records, ${summary.releasedCounts[kind as keyof typeof summary.counts] ?? 0} released`
 	);
+	if (art && artDir) {
+		await storeUiArt(args.version, ui);
+		const files = copyArtFiles(
+			data.dir,
+			resolve(artDir),
+			neededFiles(build.entities, ui)
+		);
+		const withArt = build.entities.filter((e) => e.released && e.art);
+		lines.push(
+			`${withArt.length} released records with art, ${ui.length} UI pictures`,
+			`art files: ${files.copied} copied, ${files.present} already in ${resolve(artDir)}`
+		);
+	} else {
+		lines.push("no art/manifest.json: art not linked (run art.ts first)");
+	}
 	process.stdout.write(
 		[
 			`imported ${summary.gameVersion}`,

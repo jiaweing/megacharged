@@ -7,6 +7,11 @@ import type {
 	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
+import {
+	type ArtFileSets,
+	artShortcuts,
+	entityArt,
+} from "@mocodb/game-data/art";
 import type { EntityRef, ResolvedRef } from "@mocodb/game-data/entity";
 import {
 	type EntityKind,
@@ -60,17 +65,35 @@ export async function latestVersion(): Promise<string | undefined> {
 
 const refId = (kind: string, key: string): string => `${kind}:${key}`;
 
-type ReleasedIndex = Map<string, { name: string; slug: string }>;
+export type ReleasedIndex = Map<
+	string,
+	{ iconUrl?: string; name: string; slug: string }
+>;
 
-async function releasedIndex(gameVersion: string): Promise<ReleasedIndex> {
+/** Projection of the art a list item or link needs. */
+const SHORTCUT_ART = { "art.cover.files": 1, "art.icon.files": 1 } as const;
+
+const shortcutsOf = (doc: {
+	art?: ArtFileSets | null;
+	kind: string;
+	slug: string;
+}) => artShortcuts(doc.kind as EntityKind, doc.slug, doc.art ?? undefined);
+
+export async function releasedIndex(
+	gameVersion: string
+): Promise<ReleasedIndex> {
 	const docs = await GameEntityModel.find(
 		{ gameVersion, ...RELEASED },
-		{ key: 1, kind: 1, name: 1, slug: 1 }
+		{ "art.icon.files": 1, key: 1, kind: 1, name: 1, slug: 1 }
 	).lean();
 	return new Map(
 		docs.map((doc) => [
 			refId(doc.kind, doc.key),
-			{ name: doc.name, slug: doc.slug },
+			{
+				iconUrl: shortcutsOf(doc).iconUrl,
+				name: doc.name,
+				slug: doc.slug,
+			},
 		])
 	);
 }
@@ -145,7 +168,7 @@ function collectRefs(value: unknown, visit: (ref: EntityRef) => void): void {
 	}
 }
 
-const resolveVersion = async (
+export const resolveVersion = async (
 	gameVersion?: string
 ): Promise<string | undefined> => gameVersion ?? (await latestVersion());
 
@@ -159,11 +182,20 @@ export async function listEntities(
 	}
 	const docs = await GameEntityModel.find(
 		{ gameVersion: version, kind, ...RELEASED },
-		{ description: 1, key: 1, kind: 1, name: 1, slug: 1, stats: 1 }
+		{
+			...SHORTCUT_ART,
+			description: 1,
+			key: 1,
+			kind: 1,
+			name: 1,
+			slug: 1,
+			stats: 1,
+		}
 	)
 		.sort({ name: 1 })
 		.lean();
 	return docs.map((doc) => ({
+		...shortcutsOf(doc),
 		description: doc.description ?? undefined,
 		key: doc.key,
 		kind: doc.kind as EntityKind,
@@ -217,6 +249,8 @@ export async function getEntity(
 		"map" in data &&
 		data.map !== undefined;
 	return {
+		...shortcutsOf(doc),
+		art: entityArt(doc.kind as EntityKind, doc.slug, doc.art ?? undefined),
 		data,
 		description: doc.description ?? undefined,
 		descriptionKey: doc.descriptionKey ?? undefined,
@@ -258,7 +292,15 @@ export async function searchEntities(
 				searchText: { $regex: escapeRegex(word) },
 			})),
 		},
-		{ description: 1, key: 1, kind: 1, name: 1, slug: 1, stats: 1 }
+		{
+			...SHORTCUT_ART,
+			description: 1,
+			key: 1,
+			kind: 1,
+			name: 1,
+			slug: 1,
+			stats: 1,
+		}
 	)
 		.limit(SEARCH_LIMIT * 4)
 		.lean();
@@ -276,6 +318,7 @@ export async function searchEntities(
 		)
 		.slice(0, SEARCH_LIMIT)
 		.map((doc) => ({
+			...shortcutsOf(doc),
 			description: doc.description ?? undefined,
 			key: doc.key,
 			kind: doc.kind as EntityKind,

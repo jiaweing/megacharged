@@ -1,8 +1,17 @@
-import type { GameEntity, ResolvedRef, Stat } from "./entity";
+import type { EntityArt } from "./art";
+import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
 
+/** One-URL art shortcuts on lists and details (see art.ts for the sizes). */
+export interface ArtShortcuts {
+	/** Wide scenic art, 640 px (areas, rifts, worlds). */
+	coverUrl?: string;
+	/** Square icon, 256 px. */
+	iconUrl?: string;
+}
+
 /** List item returned by the API; never contains unreleased records. */
-export interface EntitySummary {
+export interface EntitySummary extends ArtShortcuts {
 	description?: string;
 	key: string;
 	kind: EntityKind;
@@ -14,13 +23,41 @@ export interface EntitySummary {
 export type EntityDetail = Omit<
 	GameEntity,
 	"released" | "contentHash" | "refs"
+> &
+	ArtShortcuts & {
+		/** Game art of this record in every size. */
+		art?: EntityArt;
+		refs: ResolvedRef[];
+		/** Names and slugs of the released entities referenced inside `data`, by "kind:key". */
+		linked: Record<string, ResolvedRef>;
+		/** Images the page may show; only maps of released areas. */
+		mapImageUrl?: string;
+	};
+
+/** A marker in the light form of GET /api/markers/:kind/:slug. */
+export type LightMarker = Pick<
+	MapMarker,
+	"id" | "label" | "layer" | "x" | "y"
 > & {
-	refs: ResolvedRef[];
-	/** Names and slugs of the released entities referenced inside `data`, by "kind:key". */
-	linked: Record<string, ResolvedRef>;
-	/** Images the page may show; only maps of released areas. */
-	mapImageUrl?: string;
+	ref?: ResolvedRef;
 };
+
+export interface AreaMarkers {
+	height: number;
+	markers: LightMarker[];
+	pixelsPerTile?: number;
+	width: number;
+}
+
+/** One area or rift where a monster, boss or event spawns (GET /api/spawns). */
+export interface SpawnArea {
+	coverUrl?: string;
+	kind: EntityKind;
+	markerIds: string[];
+	markers: number;
+	name: string;
+	slug: string;
+}
 
 export interface VersionInfo {
 	contentVersion: string;

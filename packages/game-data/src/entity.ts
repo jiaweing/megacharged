@@ -14,7 +14,12 @@ export interface EntityRef {
 }
 
 /** A reference resolved by the API to a released entity. */
-export type ResolvedRef = EntityRef & { name: string; slug: string };
+export type ResolvedRef = EntityRef & {
+	/** 256 px icon (swap `/256.webp` for `/96.webp`), when the game has one. */
+	iconUrl?: string;
+	name: string;
+	slug: string;
+};
 
 export const MARKER_LAYERS = [
 	"monster",

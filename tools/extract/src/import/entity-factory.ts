@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { StoredArt } from "@mocodb/game-data/art";
 import type {
 	EntityData,
 	EntityRef,
@@ -20,6 +21,8 @@ export type DraftEntity = Omit<
 	GameEntity,
 	"firstSeenVersion" | "lastSeenVersion" | "contentHash"
 > & {
+	/** Game art, set by the art linking step (not part of the content hash). */
+	art?: StoredArt;
 	searchText: string;
 	contentHash: string;
 };

@@ -9,7 +9,8 @@
   "dependencies": {
     "@mocodb/db": "workspace:*",
     "@mocodb/game-data": "workspace:*",
-    "mongoose": "^9.12.1"
+    "mongoose": "^9.12.1",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
     "@mocodb/config": "workspace:*",

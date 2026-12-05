@@ -8,6 +8,7 @@ import {
 	searchEntities,
 	sitemapEntries,
 } from "@mocodb/db/game-queries";
+import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
 import { isEntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
@@ -73,6 +74,30 @@ export function createGameRoutes(): Hono {
 	routes.get("/sitemap", async (c) => {
 		c.header("Cache-Control", CACHE_SHORT);
 		return c.json({ entries: await sitemapEntries() });
+	});
+
+	routes.get("/markers/:kind/:slug", async (c) => {
+		const kind = c.req.param("kind");
+		const markers = isEntityKind(kind)
+			? await areaMarkers(kind, c.req.param("slug"))
+			: undefined;
+		if (!markers) {
+			return c.json({ error: "not found" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json(markers);
+	});
+
+	routes.get("/spawns/:kind/:slug", async (c) => {
+		const kind = c.req.param("kind");
+		const areas = isEntityKind(kind)
+			? await spawnAreas(kind, c.req.param("slug"))
+			: undefined;
+		if (!areas) {
+			return c.json({ error: "not found" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json({ areas });
 	});
 
 	routes.get("/maps/:kind/:file", async (c) => {

@@ -16,7 +16,9 @@ import {
 import { createFsDrain } from "evlog/fs";
 import { type EvlogVariables, evlog } from "evlog/hono";
 import { Hono } from "hono";
+import { ENV } from "./env.server";
 import { webCors } from "./origins";
+import { createArtRoutes } from "./routes/art";
 import { createGameRoutes } from "./routes/game";
 import { auth, webOrigins } from "./services";
 
@@ -46,6 +48,7 @@ app.use("/*", webCors(webOrigins));
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 
 app.route("/api", createGameRoutes());
+app.route("/api", createArtRoutes(ENV.ART_DIR));
 
 const nativeAppUrl = "mocodb://";
 const allowedNativeProtocols = new Set([

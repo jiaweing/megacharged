@@ -1,0 +1,258 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import type {
+	StoredArt,
+	StoredArtImage,
+	StoredMapArt,
+	UiArtGroup,
+} from "@mocodb/game-data/art";
+import type {
+	AreaData,
+	CreatureData,
+	EventData,
+} from "@mocodb/game-data/entity";
+import { cleanGameText } from "@mocodb/game-data/text";
+
+import { ART_DIR, type ArtManifest } from "../art/extract-art";
+import {
+	isCurrency,
+	LOOT_PROFILES,
+	RESOURCES,
+	spriteKey,
+	spriteRef,
+	uiName,
+} from "../art/wanted";
+import { BATTLE_SCENES } from "./areas";
+import { CHARACTERS } from "./characters";
+import { GEAR } from "./creatures";
+import type { DraftEntity } from "./entity-factory";
+import { type ExtractedData, str } from "./load";
+
+/**
+ * Links the drawn art (art/manifest.json of the art step) to records by the
+ * game's own keys:
+ * - gear: the IconAsset of its gear.csv row;
+ * - areas and rifts: the IconAsset of their battle_scenes.csv row (scenic
+ *   cover) and the map base of their map;
+ * - monsters, bosses, events: the icon of the item their character drops
+ *   (characters.LootProfile, loot_profiles.Resources, resources.IconAsset);
+ * - worlds: the world icon and art named after the world (WORLD_ART).
+ */
+
+export interface UiArtDraft {
+	art: StoredArtImage;
+	group: UiArtGroup;
+	label: string;
+	name: string;
+}
+
+/**
+ * The UI art names differ from the WorldType keys: the art uses the world's
+ * theme (bug, dragon, moco). Loading screens use the WorldType name itself.
+ */
+export const WORLD_ART: Record<string, { cover: string; icon: string }> = {
+	Beetle: { cover: "ui.sc#world_image_bug", icon: "ui.sc#icon_world_bug" },
+	Cat: { cover: "ui.sc#world_image_cat", icon: "ui.sc#icon_world_cat" },
+	Dragonling: {
+		cover: "ui.sc#world_image_dragon",
+		icon: "ui.sc#icon_world_dragon",
+	},
+	Homeworld: { cover: "ui.sc#world_image_moco", icon: "ui.sc#icon_world_moco" },
+};
+
+export function loadArtManifest(dataDir: string): ArtManifest | undefined {
+	const path = join(dataDir, ART_DIR, "manifest.json");
+	return existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as ArtManifest)
+		: undefined;
+}
+
+const image = (
+	manifest: ArtManifest,
+	role: "cover" | "icon" | "ui",
+	id: string | undefined
+): StoredArtImage | undefined => {
+	const sprite = id ? manifest.sprites[spriteKey(role, id)] : undefined;
+	return sprite
+		? { files: sprite.files, height: sprite.height, width: sprite.width }
+		: undefined;
+};
+
+/** Icon of the first resource with a picture that a character's loot profile drops. */
+export function dropIcon(
+	data: ExtractedData,
+	character: string | undefined
+): string | undefined {
+	const profile = str(data.table(CHARACTERS).row(character)?.LootProfile);
+	for (const row of data.table(LOOT_PROFILES).get(profile)?.rows ?? []) {
+		const resource = data.table(RESOURCES).row(str(row.Resources));
+		const icon = spriteRef(resource?.IconAsset);
+		if (icon && str(resource?.Type) === "Resource") {
+			return icon;
+		}
+	}
+}
+
+const creatureCharacters = (entity: DraftEntity): string[] => {
+	if (entity.kind === "event") {
+		return [(entity.data as EventData).character];
+	}
+	return (entity.data as CreatureData).variants.map((v) => v.character);
+};
+
+function artOf(
+	data: ExtractedData,
+	manifest: ArtManifest,
+	entity: DraftEntity
+): StoredArt | undefined {
+	switch (entity.kind) {
+		case "weapon":
+		case "gadget":
+		case "passive":
+		case "upgradeCore":
+			return {
+				icon: image(
+					manifest,
+					"icon",
+					spriteRef(data.table(GEAR).row(entity.key)?.IconAsset)
+				),
+			};
+		case "area":
+		case "rift": {
+			const { scene } = entity.data as AreaData;
+			const map: StoredMapArt | undefined = manifest.maps[scene];
+			return {
+				cover: image(
+					manifest,
+					"cover",
+					spriteRef(data.table(BATTLE_SCENES).row(entity.key)?.IconAsset)
+				),
+				map: map
+					? {
+							files: map.files,
+							height: map.height,
+							palette: map.palette,
+							pixelsPerTile: map.pixelsPerTile,
+							width: map.width,
+						}
+					: undefined,
+			};
+		}
+		case "monster":
+		case "boss":
+		case "event": {
+			const icon = creatureCharacters(entity)
+				.map((character) => dropIcon(data, character))
+				.find(Boolean);
+			return { icon: image(manifest, "icon", icon) };
+		}
+		case "world": {
+			const named = WORLD_ART[entity.key];
+			return named
+				? {
+						cover: image(manifest, "cover", named.cover),
+						icon: image(manifest, "icon", named.icon),
+					}
+				: undefined;
+		}
+		default:
+			return;
+	}
+}
+
+const clean = (art: StoredArt | undefined): StoredArt | undefined => {
+	const kept = Object.fromEntries(
+		Object.entries(art ?? {}).filter(([, value]) => value !== undefined)
+	) as StoredArt;
+	return Object.keys(kept).length > 0 ? kept : undefined;
+};
+
+/** Sets `art` on every entity that has some. */
+export function linkEntityArt(
+	data: ExtractedData,
+	manifest: ArtManifest,
+	entities: DraftEntity[]
+): void {
+	for (const entity of entities) {
+		const art = clean(artOf(data, manifest, entity));
+		if (art) {
+			entity.art = art;
+		}
+	}
+}
+
+const UNDERSCORES = /_/g;
+const FIRST_LETTER = /^./;
+
+const words = (short: string): string =>
+	short
+		.replace(UNDERSCORES, " ")
+		.replace(FIRST_LETTER, (first) => first.toUpperCase());
+
+/**
+ * Map legend glyphs and world icons from the UI, and the currencies of
+ * resources.csv (labelled with their English name).
+ */
+export function uiArt(
+	data: ExtractedData,
+	manifest: ArtManifest
+): UiArtDraft[] {
+	const items = new Map<string, UiArtDraft>();
+	for (const sprite of Object.values(manifest.sprites)) {
+		const named =
+			sprite.role === "ui" ? uiName(sprite.id.split("#")[1] ?? "") : undefined;
+		if (named) {
+			items.set(named.name, {
+				art: {
+					files: sprite.files,
+					height: sprite.height,
+					width: sprite.width,
+				},
+				group: named.group,
+				label: words(named.short),
+				name: named.name,
+			});
+		}
+	}
+	for (const entry of data.table(RESOURCES).entries) {
+		const row = entry.rows[0] ?? {};
+		const label = data.text(row.TID);
+		const art = image(manifest, "ui", spriteRef(row.IconAsset));
+		if (!(art && label && isCurrency(entry.name, str(row.Type)))) {
+			continue;
+		}
+		const name = `currency-${entry.name.toLowerCase()}`;
+		items.set(name, {
+			art,
+			group: "currency",
+			label: cleanGameText(label),
+			name,
+		});
+	}
+	return [...items.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Every art file a set of released records and UI items needs. */
+export function neededFiles(
+	entities: DraftEntity[],
+	ui: UiArtDraft[]
+): Set<string> {
+	const files = new Set<string>();
+	const add = (stored: StoredArtImage | undefined) => {
+		for (const file of Object.values(stored?.files ?? {})) {
+			files.add(file);
+		}
+	};
+	for (const entity of entities) {
+		if (entity.released) {
+			add(entity.art?.icon);
+			add(entity.art?.cover);
+			add(entity.art?.map);
+		}
+	}
+	for (const item of ui) {
+		add(item.art);
+	}
+	return files;
+}

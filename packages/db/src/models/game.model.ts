@@ -1,9 +1,11 @@
+import { UI_ART_GROUPS } from "@mocodb/game-data/art";
 import type { EntityRef, Stat } from "@mocodb/game-data/entity";
 import { ENTITY_KINDS } from "@mocodb/game-data/kinds";
 import type {
 	GameEntityRecord,
 	GameVersionRecord,
 	MapImageRecord,
+	UiArtRecord,
 } from "@mocodb/game-data/records";
 import mongoose, { type Model } from "mongoose";
 
@@ -42,6 +44,7 @@ const statSchema = new Schema<Stat>(
  */
 const gameEntitySchema = new Schema<GameEntityRecord>(
 	{
+		art: { type: Schema.Types.Mixed },
 		contentHash: { required: true, type: String },
 		data: { default: {}, type: Schema.Types.Mixed },
 		description: { type: String },
@@ -88,6 +91,19 @@ const mapImageSchema = new Schema<MapImageRecord>(
 );
 mapImageSchema.index({ gameVersion: 1, scene: 1 }, { unique: true });
 
+/** Map glyphs, currency and world icons of the game's UI, per version. */
+const uiArtSchema = new Schema<UiArtRecord>(
+	{
+		art: { required: true, type: Schema.Types.Mixed },
+		gameVersion: { required: true, type: String },
+		group: { enum: [...UI_ART_GROUPS], required: true, type: String },
+		label: { required: true, type: String },
+		name: { required: true, type: String },
+	},
+	{ collection: "game_ui_art" }
+);
+uiArtSchema.index({ gameVersion: 1, name: 1 }, { unique: true });
+
 /* Each model reuses the one hot reload already registered. */
 export const GameEntityModel =
 	(models.GameEntity as Model<GameEntityRecord> | undefined) ??
@@ -98,3 +114,6 @@ export const GameVersionModel =
 export const MapImageModel =
 	(models.MapImage as Model<MapImageRecord> | undefined) ??
 	model<MapImageRecord>("MapImage", mapImageSchema);
+export const UiArtModel =
+	(models.UiArt as Model<UiArtRecord> | undefined) ??
+	model<UiArtRecord>("UiArt", uiArtSchema);

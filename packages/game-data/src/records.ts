@@ -1,3 +1,4 @@
+import type { StoredArt, StoredArtImage, UiArtGroup } from "./art";
 import type { GameEntity } from "./entity";
 import type { EntityKind } from "./kinds";
 
@@ -8,8 +9,19 @@ import type { EntityKind } from "./kinds";
 
 /** One game entity as it was in one game version (collection game_entities). */
 export interface GameEntityRecord extends GameEntity {
+	/** Game art files of this record (not part of the content hash). */
+	art?: StoredArt;
 	/** Lower-case name, key and keywords; only used by the search query. */
 	searchText: string;
+}
+
+/** A map glyph, currency or world icon of one game version (collection game_ui_art). */
+export interface UiArtRecord {
+	art: StoredArtImage;
+	gameVersion: string;
+	group: UiArtGroup;
+	label: string;
+	name: string;
 }
 
 export type KindCounts = Partial<Record<EntityKind, number>>;
