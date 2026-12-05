@@ -3,10 +3,10 @@ import { createEvlog } from "evlog/next";
 import { createInstrumentation } from "evlog/next/instrumentation/create";
 
 export const { withEvlog, useLogger, log, createError } = createEvlog({
-  service: "mocodb-web",
-  drain: process.env.NODE_ENV === "production" ? undefined : createFsDrain(),
+	drain: process.env.NODE_ENV === "production" ? undefined : createFsDrain(),
+	service: "mocodb-web",
 });
 
 export const { register, onRequestError } = createInstrumentation({
-  service: "mocodb-web",
+	service: "mocodb-web",
 });
