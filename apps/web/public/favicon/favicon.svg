@@ -1,7 +1,9 @@
-<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
 	<title>mocodb</title>
-	<rect fill="#7f00d9" height="32" rx="9" width="32" />
-	<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#98f7e3" />
-	<path d="M16 10 22 16 16 22 10 16Z" fill="#0b005a" />
-	<circle cx="16" cy="16" fill="#ffffff" r="2.4" />
+	<rect fill="#883cb9" height="64" rx="18" width="64" />
+	<path
+		d="M9 45V27A11.5 11.5 0 0 1 32 27A11.5 11.5 0 0 1 55 27V45A4 4 0 0 1 51 49H47A4 4 0 0 1 43 45V40.5A2.5 2.5 0 0 0 38 40.5V45A4 4 0 0 1 34 49H30A4 4 0 0 1 26 45V40.5A2.5 2.5 0 0 0 21 40.5V45A4 4 0 0 1 17 49H13A4 4 0 0 1 9 45ZM20.19 26.36L25.82 28.41A3.6 5.4 0 1 1 20.19 26.36ZM43.81 26.36L38.18 28.41A3.6 5.4 0 1 0 43.81 26.36Z"
+		fill="#ffffff"
+		fill-rule="evenodd"
+	/>
 </svg>

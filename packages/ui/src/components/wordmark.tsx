@@ -2,21 +2,25 @@ import { cn } from "@mocodb/ui/lib/utils";
 import type * as React from "react";
 
 /**
- * The mocodb mark: a map marker diamond on a violet tile. It is our own
- * drawing and is kept clearly different from any Supercell logo.
+ * The mocodb mark: a lowercase m that is a little monster, white on a violet
+ * tile. One flat shape, like our other product marks, so it reads at favicon
+ * size. It is our own drawing: nothing in it is taken, traced or adapted from
+ * Supercell or mo.co art, and it must stay clearly different from their logos.
+ * The same drawing is in apps/web/src/app/icon.svg and public/favicon.
  */
+const MARK_GLYPH =
+	"M9 45V27A11.5 11.5 0 0 1 32 27A11.5 11.5 0 0 1 55 27V45A4 4 0 0 1 51 49H47A4 4 0 0 1 43 45V40.5A2.5 2.5 0 0 0 38 40.5V45A4 4 0 0 1 34 49H30A4 4 0 0 1 26 45V40.5A2.5 2.5 0 0 0 21 40.5V45A4 4 0 0 1 17 49H13A4 4 0 0 1 9 45ZM20.19 26.36L25.82 28.41A3.6 5.4 0 1 1 20.19 26.36ZM43.81 26.36L38.18 28.41A3.6 5.4 0 1 0 43.81 26.36Z";
+
 function Mark({ className, ...props }: React.ComponentProps<"svg">) {
 	return (
 		<svg
 			aria-hidden="true"
 			className={cn("size-8 shrink-0", className)}
-			viewBox="0 0 32 32"
+			viewBox="0 0 64 64"
 			{...props}
 		>
-			<rect fill="#883cb9" height="32" rx="9" width="32" />
-			<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#00bcfe" />
-			<path d="M16 10 22 16 16 22 10 16Z" fill="#2d0443" />
-			<circle cx="16" cy="16" fill="#ffffff" r="2.4" />
+			<rect fill="#883cb9" height="64" rx="18" width="64" />
+			<path d={MARK_GLYPH} fill="#ffffff" fillRule="evenodd" />
 		</svg>
 	);
 }
@@ -48,4 +52,4 @@ function Wordmark({
 	);
 }
 
-export { Mark, Wordmark };
+export { MARK_GLYPH, Mark, Wordmark };
