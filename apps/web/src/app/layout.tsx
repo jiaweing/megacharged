@@ -2,6 +2,7 @@ import { FanNotice } from "@mocodb/ui/components/fan-notice";
 import type { Metadata, Viewport } from "next";
 
 import "../index.css";
+import ChunkReload from "@/components/chunk-reload";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
@@ -26,6 +27,9 @@ export default function RootLayout({
 }>) {
 	return (
 		<html lang="en" suppressHydrationWarning>
+			<head>
+				<ChunkReload />
+			</head>
 			<body className="antialiased">
 				<PwaRegistration />
 
