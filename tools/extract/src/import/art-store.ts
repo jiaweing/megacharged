@@ -9,9 +9,8 @@ import { join } from "node:path";
 
 import { GameEntityModel, UiArtModel } from "@mocodb/db/models/game.model";
 
-import { ART_FILE_NAME } from "../art/encode";
-import { ART_DIR, ART_FILES_DIR } from "../art/extract-art";
-import { addArtFiles, type UiArtDraft } from "./art-links";
+import { ART_DIR, ART_FILE_NAME, ART_FILES_DIR } from "../art/art-files";
+import { addArtFiles } from "./art-links";
 
 /**
  * Art files that released records and UI items of the other imported game
@@ -33,15 +32,6 @@ export async function otherVersionFiles(
 		addArtFiles(files, item.art);
 	}
 	return files;
-}
-
-/** Replaces the UI art records of one game version. */
-export async function storeUiArt(
-	gameVersion: string,
-	items: UiArtDraft[]
-): Promise<void> {
-	await UiArtModel.deleteMany({ gameVersion });
-	await UiArtModel.insertMany(items.map((item) => ({ ...item, gameVersion })));
 }
 
 /**

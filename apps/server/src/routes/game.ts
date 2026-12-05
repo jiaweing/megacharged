@@ -9,6 +9,7 @@ import {
 	sitemapEntries,
 } from "@mocodb/db/game-queries";
 import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
+import { liveStatus } from "@mocodb/db/status-queries";
 import { isEntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
@@ -29,6 +30,15 @@ export function createGameRoutes(): Hono {
 			latest: await latestVersion(),
 			versions: await listVersions(),
 		});
+	});
+
+	routes.get("/status", async (c) => {
+		const status = await liveStatus();
+		if (!status) {
+			return c.json({ error: "no live version" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json(status);
 	});
 
 	routes.get("/entities/:kind", async (c) => {

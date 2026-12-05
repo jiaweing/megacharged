@@ -47,8 +47,15 @@ export const compareVersions = (a: string, b: string): number => {
 	return 0;
 };
 
+/**
+ * Versions readers may see. An import marks its version live in its last
+ * write; records from before the field existed count as live.
+ */
+export const LIVE_VERSION = { live: { $ne: false } } as const;
+
+/** Live versions, newest first. */
 export async function listVersions(): Promise<VersionInfo[]> {
-	const versions = await GameVersionModel.find().lean();
+	const versions = await GameVersionModel.find(LIVE_VERSION).lean();
 	return versions
 		.map((version) => ({
 			contentVersion: version.contentVersion,
@@ -207,9 +214,16 @@ function collectRefs(value: unknown, visit: (ref: EntityRef) => void): void {
 	}
 }
 
-export const resolveVersion = async (
+/** The asked version when it is live, else undefined; the latest live one when none is asked. */
+export async function resolveVersion(
 	gameVersion?: string
-): Promise<string | undefined> => gameVersion ?? (await latestVersion());
+): Promise<string | undefined> {
+	if (gameVersion === undefined) {
+		return await latestVersion();
+	}
+	const live = await GameVersionModel.exists({ gameVersion, ...LIVE_VERSION });
+	return live ? gameVersion : undefined;
+}
 
 export async function listEntities(
 	kind: EntityKind,

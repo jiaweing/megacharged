@@ -74,6 +74,20 @@ export interface VersionInfo {
 	importedAt: string;
 }
 
+/** GET /api/status: the live game version and the update job's last check. */
+export interface StatusInfo {
+	/** Last successful store check of the update job; null before the first. */
+	checkedAt: string | null;
+	contentVersion: string;
+	gameVersion: string;
+	/** Store version seen by the last check. */
+	storeVersion?: string;
+	/** When the live version was imported. */
+	updatedAt: string;
+	/** Newer store version whose game file has not arrived yet. */
+	waitingFor?: string;
+}
+
 export interface DiffChange {
 	key: string;
 	kind: EntityKind;
