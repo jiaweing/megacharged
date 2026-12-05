@@ -115,6 +115,7 @@ uiArtSchema.index({ gameVersion: 1, name: 1 }, { unique: true });
 /** The one state record of the automatic update job (tools/extract/update.ts). */
 const updateStateSchema = new Schema<UpdateStateRecord>(
 	{
+		bundles: { default: [], type: Schema.Types.Mixed },
 		checkedAt: { type: Date },
 		fetches: { default: [], type: Schema.Types.Mixed },
 		key: { required: true, type: String, unique: true },

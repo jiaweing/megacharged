@@ -18,6 +18,7 @@ export const isNewer = (
 	liveVersion === undefined || compareVersions(storeVersion, liveVersion) > 0;
 
 export const emptyState = (): UpdateStateRecord => ({
+	bundles: [],
 	fetches: [],
 	key: UPDATE_STATE_KEY,
 	notified: [],
@@ -80,3 +81,74 @@ export const afterRun = (
 	result: UpdateResult,
 	now: Date
 ): UpdateStateRecord => ({ ...state, lastResult: result, lastRunAt: now });
+
+/** Fields of the state record a run may change (key never changes). */
+const STATE_FIELDS = [
+	"bundles",
+	"checkedAt",
+	"fetches",
+	"lastResult",
+	"lastRunAt",
+	"notified",
+	"storeVersion",
+	"waitingFor",
+] as const satisfies readonly (keyof UpdateStateRecord)[];
+
+/** Fields that may be absent from the state record. */
+type OptionalField =
+	| "checkedAt"
+	| "lastResult"
+	| "lastRunAt"
+	| "storeVersion"
+	| "waitingFor";
+
+export interface StateChanges {
+	/** The newest store check of this run; saved only when newer than the saved one. */
+	checkedAt?: Date;
+	set: Partial<UpdateStateRecord>;
+	unset: OptionalField[];
+}
+
+/**
+ * The fields a run changed between the state it read and the state it
+ * ends with. Only these are saved, so a run does not undo what another
+ * command (an unlocked `check`) saved meanwhile.
+ */
+export function stateChanges(
+	before: UpdateStateRecord,
+	after: UpdateStateRecord
+): StateChanges {
+	const changes: StateChanges = { set: {}, unset: [] };
+	for (const field of STATE_FIELDS) {
+		const value = after[field];
+		if (JSON.stringify(value) === JSON.stringify(before[field])) {
+			continue;
+		}
+		if (value === undefined) {
+			changes.unset.push(field as OptionalField);
+		} else if (field === "checkedAt") {
+			changes.checkedAt = value as Date;
+		} else {
+			Object.assign(changes.set, { [field]: value });
+		}
+	}
+	return changes;
+}
+
+/** A saved state with a run's changes applied (the file store's update). */
+export function applyChanges(
+	saved: UpdateStateRecord,
+	changes: StateChanges
+): UpdateStateRecord {
+	const next: UpdateStateRecord = { ...saved, ...changes.set };
+	for (const field of changes.unset) {
+		delete next[field];
+	}
+	if (
+		changes.checkedAt &&
+		!(saved.checkedAt && saved.checkedAt >= changes.checkedAt)
+	) {
+		next.checkedAt = changes.checkedAt;
+	}
+	return next;
+}

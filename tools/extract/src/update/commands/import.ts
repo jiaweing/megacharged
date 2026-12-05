@@ -1,7 +1,8 @@
 import { join } from "node:path";
 
+import { SHA256_HEX } from "../config";
 import type { CommandOutcome, RunContext } from "../context";
-import { checkFreeDisk } from "../disk";
+import { checkFreeDisk, GB } from "../disk";
 import { unpackHandover } from "../handover";
 import { type ImportStepResult, importStep } from "../import-step";
 import { UpdateFailure } from "../outcome";
@@ -9,8 +10,7 @@ import { afterImport } from "../state";
 import { streamToFile } from "../stdin";
 
 /** The import unpacks about 100 MB; it needs far less room than extract. */
-export const IMPORT_MIN_FREE_BYTES = 1024 ** 3;
-const SHA256_HEX = /^[0-9a-f]{64}$/;
+export const IMPORT_MIN_FREE_BYTES = GB;
 
 /**
  * The SHA-256 of a forced SSH command: SSH_ORIGINAL_COMMAND must be exactly

@@ -4,17 +4,20 @@ import { join } from "node:path";
 import { UpdateRunModel, UpdateStateModel } from "@mocodb/db/models/game.model";
 import { UPDATE_STATE_KEY } from "@mocodb/db/status-queries";
 import type {
+	BundleVerdict,
 	FetchAttempt,
 	UpdateRunRecord,
 	UpdateStateRecord,
 } from "@mocodb/game-data/update";
 
-import { emptyState } from "./state";
+import { applyChanges, emptyState, stateChanges } from "./state";
 
 /**
  * Where the job keeps its state record and its last runs: the database on
  * the box, or two JSON files in the work folder on build-1, which has no
- * database. Both keep the last 50 runs.
+ * database. Both keep the last 50 runs. A write saves only the fields the
+ * run changed against the state it read (`checkedAt` only when newer), so a
+ * `check` running beside a locked run keeps what it saved.
  */
 
 export const KEPT_RUNS = 50;
@@ -22,7 +25,8 @@ export const KEPT_RUNS = 50;
 export interface StateStore {
 	addRun: (run: UpdateRunRecord) => Promise<void>;
 	read: () => Promise<UpdateStateRecord>;
-	write: (state: UpdateStateRecord) => Promise<void>;
+	/** Saves the fields that differ between `before` (as read) and `after`. */
+	write: (after: UpdateStateRecord, before: UpdateStateRecord) => Promise<void>;
 }
 
 export class DatabaseStateStore implements StateStore {
@@ -34,24 +38,27 @@ export class DatabaseStateStore implements StateStore {
 		return doc ? { ...emptyState(), ...doc } : emptyState();
 	}
 
-	async write(state: UpdateStateRecord): Promise<void> {
-		const { checkedAt, lastRunAt, storeVersion, waitingFor, lastResult } =
-			state;
-		await UpdateStateModel.updateOne(
-			{ key: UPDATE_STATE_KEY },
-			{
-				$set: {
-					checkedAt,
-					fetches: state.fetches,
-					lastResult,
-					lastRunAt,
-					notified: state.notified,
-					storeVersion,
-					waitingFor,
-				},
-			},
-			{ upsert: true }
-		);
+	async write(
+		after: UpdateStateRecord,
+		before: UpdateStateRecord
+	): Promise<void> {
+		const { checkedAt, set, unset } = stateChanges(before, after);
+		const update: Record<string, unknown> = {};
+		if (Object.keys(set).length > 0) {
+			update.$set = set;
+		}
+		if (unset.length > 0) {
+			update.$unset = Object.fromEntries(unset.map((field) => [field, 1]));
+		}
+		if (checkedAt) {
+			update.$max = { checkedAt };
+		}
+		if (Object.keys(update).length === 0) {
+			return;
+		}
+		await UpdateStateModel.updateOne({ key: UPDATE_STATE_KEY }, update, {
+			upsert: true,
+		});
 	}
 
 	async addRun(run: UpdateRunRecord): Promise<void> {
@@ -74,9 +81,14 @@ const date = (value: unknown): Date | undefined =>
 /** Turns the ISO strings of a JSON file back into dates. */
 function reviveState(raw: Record<string, unknown>): UpdateStateRecord {
 	const fetches = (raw.fetches as Record<string, unknown>[] | undefined) ?? [];
+	const bundles = (raw.bundles as Record<string, unknown>[] | undefined) ?? [];
 	return {
 		...emptyState(),
 		...(raw as Partial<UpdateStateRecord>),
+		bundles: bundles.map((verdict) => ({
+			...(verdict as unknown as BundleVerdict),
+			at: date(verdict.at) ?? new Date(0),
+		})),
 		checkedAt: date(raw.checkedAt),
 		fetches: fetches.map((attempt) => ({
 			...(attempt as unknown as FetchAttempt),
@@ -104,9 +116,12 @@ export class FileStateStore implements StateStore {
 		);
 	}
 
-	write(state: UpdateStateRecord): Promise<void> {
-		writeFileSync(this.statePath, JSON.stringify(state, null, 1));
-		return Promise.resolve();
+	async write(
+		after: UpdateStateRecord,
+		before: UpdateStateRecord
+	): Promise<void> {
+		const saved = applyChanges(await this.read(), stateChanges(before, after));
+		writeFileSync(this.statePath, JSON.stringify(saved, null, 1));
 	}
 
 	addRun(run: UpdateRunRecord): Promise<void> {

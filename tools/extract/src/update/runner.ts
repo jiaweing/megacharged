@@ -12,7 +12,7 @@ import type {
 import { type Env, parseConfig, type UpdateConfig } from "./config";
 import type { CommandOutcome, RunContext, UpdateDeps } from "./context";
 import { describeDatabase } from "./database";
-import { acquireLock } from "./lock";
+import { acquireLock, RUN_DIR_PREFIX, removeLeftoverRuns } from "./lock";
 import { StepRecorder } from "./measure";
 import { exitCodeFor, resultOf } from "./outcome";
 import { afterRun, notice } from "./state";
@@ -25,11 +25,12 @@ import {
 
 /**
  * Runs one command of tools/extract/update.ts from start to summary: parse
- * the settings, connect, take the lock, read the state, run the command,
- * clean the work folder, decide `notify`, save the state and the run
- * record. A run that cannot take the lock writes no state: the run holding
- * the lock owns it. Command modules load on demand, so `check` and
- * `import` never load the art code.
+ * the settings, connect, take the lock (and remove what killed runs left in
+ * the work folder), read the state, run the command, decide `notify`, save
+ * the state and the run record, clean up, release the lock. A run that
+ * cannot take the lock writes no state: the run holding the lock owns it.
+ * Command modules load on demand, so `check` and `import` never load the
+ * art code.
  */
 
 type Command = (ctx: RunContext) => Promise<CommandOutcome>;
@@ -69,8 +70,19 @@ const GOOD_RESULTS = new Set<UpdateResult>([
 	"identical",
 	"would-import",
 ]);
-/** Every rejected file is reported: each one is a different file moved aside. */
-const EVERY_TIME = new Set(["rejected"]);
+/**
+ * Events that report the same thing for a version: the job waits for a game
+ * file, whether nothing was tried yet or the download failed or was given up.
+ */
+const EVENT_KIND: Record<string, string> = {
+	"fetch-failed": "waiting",
+	"fetch-gave-up": "waiting",
+};
+/**
+ * A rejected game file is reported with its version; the wait for a new
+ * file that follows is the same story and not reported again.
+ */
+const ALSO_REPORTED: Record<string, string[]> = { rejected: ["waiting"] };
 /** Failures reported once per incident: a good run makes them reportable again. */
 const INCIDENTS: UpdateResult[] = [
 	"check-failed",
@@ -79,10 +91,14 @@ const INCIDENTS: UpdateResult[] = [
 	"brake-tripped",
 ];
 
-const storeFor = (config: UpdateConfig, database: boolean): StateStore => {
-	const store = database
-		? new DatabaseStateStore()
-		: new FileStateStore(config.workDir);
+const storeFor = (
+	config: UpdateConfig,
+	database: boolean,
+	deps: UpdateDeps
+): StateStore => {
+	const store =
+		deps.stateStore ??
+		(database ? new DatabaseStateStore() : new FileStateStore(config.workDir));
 	return config.dryRun ? new ReadOnlyStateStore(store) : store;
 };
 
@@ -104,15 +120,82 @@ function finish(
 	const event =
 		outcome.event ??
 		(GOOD_RESULTS.has(outcome.result) ? undefined : outcome.result);
-	let notify = event !== undefined && EVERY_TIME.has(event);
-	if (event && !notify) {
-		({ notify, state: next } = notice(
-			next,
-			event,
-			outcome.gameVersion ?? outcome.waitingFor ?? outcome.storeVersion
-		));
+	if (!event) {
+		return { notify: false, state: afterRun(next, outcome.result, now) };
 	}
-	return { notify, state: afterRun(next, outcome.result, now) };
+	const version =
+		outcome.gameVersion ?? outcome.waitingFor ?? outcome.storeVersion;
+	const reported = notice(next, EVENT_KIND[event] ?? event, version);
+	next = reported.state;
+	for (const kind of ALSO_REPORTED[event] ?? []) {
+		next = notice(next, kind, version).state;
+	}
+	return {
+		notify: reported.notify,
+		state: afterRun(next, outcome.result, now),
+	};
+}
+
+/** Saves the state and the run record; a failure is added to the summary. */
+async function save(
+	ctx: RunContext,
+	finished: UpdateStateRecord,
+	summary: UpdateSummary,
+	startedAt: Date
+): Promise<void> {
+	try {
+		await ctx.store.write(finished, ctx.initialState);
+		await ctx.store.addRun({ ...summary, endedAt: ctx.deps.now(), startedAt });
+	} catch (error) {
+		addError(summary, `state not saved: ${(error as Error).message}`);
+	}
+}
+
+const addError = (summary: UpdateSummary, message: string): void => {
+	summary.error = [summary.error, message].filter(Boolean).join("; ");
+};
+
+/** Builds the summary of a finished command and decides `notify`. */
+function summarize(
+	argv: string[],
+	config: UpdateConfig | undefined,
+	ctx: RunContext | undefined,
+	outcome: CommandOutcome,
+	extra: { database?: string; steps: StepRecorder }
+): { state?: UpdateStateRecord; summary: UpdateSummary } {
+	const { event: _event, ...fields } = outcome;
+	const finished = ctx
+		? finish(ctx.state, outcome, ctx.deps.now())
+		: { notify: true, state: undefined };
+	return {
+		state: finished.state,
+		summary: {
+			...fields,
+			command: (config?.command ?? argv[0] ?? "run") as UpdateCommand,
+			database: extra.database,
+			dryRun: config?.dryRun ?? false,
+			exitCode: exitCodeFor(outcome.result),
+			notify: finished.notify,
+			steps: extra.steps.steps,
+		},
+	};
+}
+
+/** Removes the run folder and releases the lock; a failure is added to the summary. */
+function cleanUp(
+	summary: UpdateSummary,
+	runDir: string | undefined,
+	release: (() => void) | undefined
+): void {
+	try {
+		if (runDir) {
+			rmSync(runDir, { force: true, recursive: true });
+		}
+	} catch (error) {
+		addError(summary, `run folder not removed: ${(error as Error).message}`);
+	} finally {
+		release?.();
+	}
 }
 
 export async function runUpdate(
@@ -140,56 +223,43 @@ export async function runUpdate(
 		}
 		if (LOCKED_COMMANDS.has(config.command)) {
 			release = acquireLock(config.workDir, config.command, deps.lockDeps());
+			removeLeftoverRuns(config.workDir);
 		}
-		const store = storeFor(config, useDatabase);
+		const store = storeFor(config, useDatabase, deps);
+		const state = await store.read();
 		ctx = {
 			config,
 			database: useDatabase,
 			deps,
-			runDir: join(config.workDir, `run-${startedAt.getTime()}-${process.pid}`),
-			state: await store.read(),
+			initialState: state,
+			runDir: join(
+				config.workDir,
+				`${RUN_DIR_PREFIX}${startedAt.getTime()}-${process.pid}`
+			),
+			state,
 			steps,
 			store,
 		};
-		mkdirSync(ctx.runDir, { recursive: true });
+		if (release) {
+			mkdirSync(ctx.runDir, { recursive: true });
+		}
 		outcome = await (await COMMANDS[config.command]())(ctx);
 	} catch (error) {
 		outcome = { error: (error as Error).message, result: resultOf(error) };
-	} finally {
-		if (ctx) {
-			rmSync(ctx.runDir, { force: true, recursive: true });
-		}
-		release?.();
 	}
-	const { event: _event, ...fields } = outcome;
-	const finished = ctx
-		? finish(ctx.state, outcome, deps.now())
-		: { notify: true, state: undefined };
-	const summary: UpdateSummary = {
-		...fields,
-		command: (config?.command ?? argv[0] ?? "run") as UpdateCommand,
+	const { state, summary } = summarize(argv, config, ctx, outcome, {
 		database,
-		dryRun: config?.dryRun ?? false,
-		exitCode: exitCodeFor(outcome.result),
-		notify: finished.notify,
-		steps: steps.steps,
-	};
-	try {
-		if (ctx && finished.state) {
-			await ctx.store.write(finished.state);
-			await ctx.store.addRun({ ...summary, endedAt: deps.now(), startedAt });
-		}
-	} catch (error) {
-		summary.error = [
-			summary.error,
-			`state not saved: ${(error as Error).message}`,
-		]
-			.filter(Boolean)
-			.join("; ");
-	} finally {
-		if (connected) {
-			await deps.disconnect();
-		}
+		steps,
+	});
+	/* The state is saved while the lock is still held. */
+	if (ctx && state) {
+		await save(ctx, state, summary, startedAt);
+	}
+	cleanUp(summary, release ? ctx?.runDir : undefined, release);
+	if (connected) {
+		await deps.disconnect().catch((error: Error) => {
+			addError(summary, `disconnect failed: ${error.message}`);
+		});
 	}
 	return summary;
 }

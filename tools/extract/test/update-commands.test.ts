@@ -1,189 +1,43 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import {
-	cpSync,
 	createReadStream,
 	existsSync,
-	mkdirSync,
 	readdirSync,
 	readFileSync,
-	statSync,
 	writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 import { latestVersion } from "@mocodb/db/game-queries";
-import {
-	GameEntityModel,
-	GameVersionModel,
-	MapImageModel,
-	UiArtModel,
-	UpdateRunModel,
-	UpdateStateModel,
-} from "@mocodb/db/models/game.model";
+import { UpdateRunModel, UpdateStateModel } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { UpdateSummary } from "@mocodb/game-data/update";
 
-import type { SignerPin } from "../src/apk-signature";
-import { openApkSource } from "../src/apk-source";
-import { gameVersionOf, readFingerprint, sha256File } from "../src/extract";
-import type { UpdateDeps } from "../src/update/context";
-import type { ExtractData } from "../src/update/extract-step";
 import { LOCK_FILE, systemLockDeps } from "../src/update/lock";
-import { runUpdate } from "../src/update/runner";
 import type { FetchSource } from "../src/update/sources";
+import { fixture, tempDir } from "./helpers";
 import {
-	buildSigningBlock,
-	buildZip,
-	fixture,
-	tempDir,
-	writeTemp,
-} from "./helpers";
-import { writeGame } from "./update-fixtures";
+	folders,
+	gameFile,
+	initModels,
+	storeAt,
+	updateWith,
+} from "./update-harness";
 
 /*
  * The commands of update.ts end to end on a throwaway database, with the
- * store page, the download, the clock and the extraction injected. The
- * game files are tiny APKs signed with a test certificate.
+ * store page, the download, the clock and the extraction injected.
  */
 
 let database: TestDatabase | undefined;
-const DATABASE_URL = "mongodb://127.0.0.1:27019/update_commands";
-const LATER = new Date(Date.now() + 10 * 60 * 1000);
-const SIGNER = readFileSync(fixture("update-signer.der"));
-const PIN: SignerPin = {
-	country: "XX",
-	organization: "mocodb test",
-	sha256: (
-		createHash("sha256")
-			.update(SIGNER)
-			.digest("hex")
-			.toUpperCase()
-			.match(/../g) ?? []
-	).join(":"),
-};
-const WEAPONS = ["Sword", "Bow", "Staff", "Axe", "Lance"];
-const GAMES: Record<string, string[]> = {
-	"1.0.0": WEAPONS,
-	"1.1.0": [...WEAPONS, "Hammer"],
-};
-
-const page = (version: string) =>
-	`<html><script>AF_initDataCallback({data:[null,[["Mo.Co"],[[["${version}"]]],[["8.0"],"and up"]]]});</script></html>`;
-const storeAt = (version: string) => () =>
-	Promise.resolve(new Response(page(version)));
-
-/** A tiny APK holding only fingerprint.json, signed with `certificate`. */
-const gameFile = (
-	dir: string,
-	contentVersion: string,
-	certificate: Uint8Array = SIGNER
-): string => {
-	mkdirSync(dir, { recursive: true });
-	return writeTemp(
-		dir,
-		`mo.co-${contentVersion}.apk`,
-		buildZip(
-			[
-				{
-					data: new TextEncoder().encode(
-						JSON.stringify({ sha: "fixture", version: contentVersion })
-					),
-					name: "assets/fingerprint.json",
-				},
-			],
-			buildSigningBlock(certificate)
-		)
-	);
-};
-
-/** Stands in for extractRelease and the art step: the made-up game of the file's version. */
-const fakeExtract: ExtractData = async (file, dataDir, { apksDir }) => {
-	const source = await openApkSource(file, apksDir);
-	const contentVersion = readFingerprint(source).version;
-	source.close();
-	const gameVersion = gameVersionOf(contentVersion);
-	cpSync(writeGame(gameVersion, GAMES[gameVersion] ?? WEAPONS), dataDir, {
-		recursive: true,
-	});
-	const manifest = JSON.parse(
-		readFileSync(join(dataDir, "manifest.json"), "utf8")
-	);
-	return {
-		...manifest,
-		apks: [{ certificates: [], label: basename(file), sha256: "", size: 0 }],
-		input: {
-			file: basename(file),
-			sha256: await sha256File(file),
-			size: statSync(file).size,
-		},
-	};
-};
-
-const noDownload: FetchSource = {
-	fetch: () => Promise.reject(new Error("no download in this test")),
-	name: "none",
-};
-
-const deps = (over: Partial<UpdateDeps> = {}): UpdateDeps => ({
-	connect: () => Promise.resolve(),
-	disconnect: () => Promise.resolve(),
-	extractData: fakeExtract,
-	fetcher: storeAt("1.0.0"),
-	fetchSource: noDownload,
-	freeBytes: () => 100 * 1024 ** 3,
-	lockDeps: systemLockDeps,
-	log: () => undefined,
-	now: () => LATER,
-	signerPin: PIN,
-	stdin: () => createReadStream(fixture("table.csv")),
-	...over,
-});
-
-interface Folders {
-	env: Record<string, string>;
-	inbox: string;
-	work: string;
-}
-
-const folders = (withDatabase = true): Folders => {
-	const root = tempDir();
-	const inbox = join(root, "inbox");
-	const work = join(root, "work");
-	return {
-		env: {
-			ART_DIR: join(root, "art"),
-			ASTCENC: join(root, "astcenc"),
-			...(withDatabase ? { DATABASE_URL } : {}),
-			MOCODB_UPDATE_INBOX: inbox,
-			MOCODB_UPDATE_WORK_DIR: work,
-		},
-		inbox,
-		work,
-	};
-};
 
 /** The art folder and database are shared, as on the box. */
 const box = folders();
-
-const update = (
-	argv: string[],
-	over: Partial<UpdateDeps> = {},
-	env: Record<string, string> = box.env
-): Promise<UpdateSummary> => runUpdate(argv, env, deps(over));
+const update = updateWith(box.env);
 
 beforeAll(async () => {
 	database = await connectTestDatabase("update_commands");
-	await Promise.all(
-		[
-			GameEntityModel,
-			GameVersionModel,
-			MapImageModel,
-			UiArtModel,
-			UpdateRunModel,
-			UpdateStateModel,
-		].map((m) => m.init())
-	);
+	await initModels();
 });
 
 afterAll(async () => {

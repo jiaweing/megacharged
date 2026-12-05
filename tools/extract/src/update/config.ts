@@ -7,6 +7,7 @@ import {
 	type UpdateCommand,
 } from "@mocodb/game-data/update";
 
+import { GB } from "./disk";
 import { UpdateFailure } from "./outcome";
 
 /**
@@ -50,11 +51,11 @@ const COMMANDS: readonly UpdateCommand[] = [
 	"forced-import",
 	"run",
 ];
-const GB = 1024 ** 3;
 const MB = 1024 ** 2;
 const DEFAULT_MIN_FREE_GB = 10;
 const DEFAULT_MAX_TARBALL_MB = 512;
-const SHA256_HEX = /^[0-9a-f]{64}$/;
+/** A SHA-256 as the job takes it: 64 lower-case hex digits. */
+export const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 type Flag =
 	| "apk"

@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+
+import { sleep } from "bun";
 import { sha256File } from "../src/extract";
 import { checkFreeDisk, freeBytes } from "../src/update/disk";
 import { HANDOVER_ENTRIES, unpackHandover } from "../src/update/handover";
@@ -11,6 +21,7 @@ import {
 	isStale,
 	LOCK_FILE,
 	type LockDeps,
+	removeLeftoverRuns,
 } from "../src/update/lock";
 import { resultOf } from "../src/update/outcome";
 import {
@@ -25,21 +36,26 @@ const GB = 1024 ** 3;
 const ESCAPE_MESSAGE = /leaves the unpack folder|absolute path/;
 
 describe("lock", () => {
+	const NOW = new Date("2026-12-05T06:00:00Z");
 	const deps = (over: Partial<LockDeps> = {}): LockDeps => ({
+		heartbeatMs: 60_000,
 		host: "box",
 		isAlive: () => true,
-		maxAgeMs: 60_000,
-		now: () => new Date("2026-12-05T06:00:00Z"),
+		now: () => NOW,
 		pid: 100,
+		staleMs: 10 * 60_000,
 		...over,
 	});
 	const lock = (over: object = {}) => ({
 		command: "run",
 		host: "box",
 		pid: 42,
-		startedAt: "2026-12-05T05:59:30Z",
+		startedAt: "2026-12-05T05:00:00Z",
+		touchedAt: new Date("2026-12-05T05:59:30Z"),
 		...over,
 	});
+	const minutesAgo = (minutes: number) =>
+		new Date(NOW.getTime() - minutes * 60_000);
 
 	test("one run at a time", () => {
 		const dir = tempDir();
@@ -59,12 +75,13 @@ describe("lock", () => {
 		expect(isStale(lock({ pid: 100 }), deps())).toBe(true);
 	});
 
-	test("a lock of another host is stale only when old", () => {
+	test("a lock whose heartbeat stopped is stale on any host", () => {
 		const other = lock({ host: "container-1" });
 		expect(isStale(other, deps({ isAlive: () => false }))).toBe(false);
-		expect(
-			isStale(other, deps({ now: () => new Date("2026-12-05T07:00:00Z") }))
-		).toBe(true);
+		expect(isStale({ ...other, touchedAt: minutesAgo(9) }, deps())).toBe(false);
+		expect(isStale({ ...other, touchedAt: minutesAgo(10) }, deps())).toBe(true);
+		/* Also on the same host with a live pid: the holder stopped touching it. */
+		expect(isStale(lock({ touchedAt: minutesAgo(11) }), deps())).toBe(true);
 		expect(isStale(null, deps())).toBe(true);
 	});
 
@@ -76,6 +93,39 @@ describe("lock", () => {
 			100
 		);
 		release();
+	});
+
+	test("the file's mtime is the heartbeat: a killed container's lock goes stale", () => {
+		const dir = tempDir();
+		const path = join(dir, LOCK_FILE);
+		writeFileSync(path, JSON.stringify(lock({ host: "container-1" })));
+		utimesSync(path, minutesAgo(5), minutesAgo(5));
+		expect(() => acquireLock(dir, "run", deps())).toThrow(
+			"another run holds the lock"
+		);
+		utimesSync(path, minutesAgo(30), minutesAgo(30));
+		acquireLock(dir, "run", deps())();
+		expect(existsSync(path)).toBe(false);
+	});
+
+	test("the holder touches the lock file until it releases it", async () => {
+		const dir = tempDir();
+		const path = join(dir, LOCK_FILE);
+		const release = acquireLock(dir, "run", deps({ heartbeatMs: 10 }));
+		expect(statSync(path).mtime).toEqual(NOW);
+		utimesSync(path, minutesAgo(60), minutesAgo(60));
+		await sleep(60);
+		expect(statSync(path).mtime).toEqual(NOW);
+		release();
+		expect(existsSync(path)).toBe(false);
+	});
+
+	test("the lock holder removes run folders that killed runs left", () => {
+		const dir = tempDir();
+		mkdirSync(join(dir, "run-1-2", "data"), { recursive: true });
+		mkdirSync(join(dir, "handover"));
+		expect(removeLeftoverRuns(dir)).toEqual(["run-1-2"]);
+		expect(readdirSync(dir)).toEqual(["handover"]);
 	});
 });
 

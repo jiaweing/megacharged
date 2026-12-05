@@ -238,9 +238,11 @@ forced command line from `authorized_keys`. A running import can be stopped
 at any point: nothing of a version is visible before its last write marks it
 live, and the next run drops the half-written version and starts clean. One
 run at a time: `update.lock` in the work folder holds the owner's command,
-host and pid; a lock of a dead process on the same host or older than 12 hours
-is taken over. A lock left by a container that was killed stays until then;
-when no updater container runs (`docker ps`), delete `update.lock`.
+host and pid, and the owner touches the file every minute. A lock is taken
+over when its file has not been touched for 10 minutes (whatever host wrote
+it, so a killed container blocks the next run for at most 10 minutes), or at
+once when its process is gone on the same host. The run that takes the lock
+also removes the `run-*` folders killed runs left in the work folder.
 
 ### What the job never does
 

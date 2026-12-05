@@ -86,8 +86,23 @@ export interface FetchAttempt {
 	version: string;
 }
 
+/**
+ * A game file that tripped a brake or failed in extract or import. The same
+ * file (by SHA-256) is not processed again unless a person passes --force or
+ * --accept, so a schedule does not unpack 3.9 GB every run for nothing.
+ */
+export interface BundleVerdict {
+	at: Date;
+	error?: string;
+	result: "brake-tripped" | "failed";
+	sha256: string;
+	version?: string;
+}
+
 /** The one state record of the job (collection update_state, or a file on build-1). */
 export interface UpdateStateRecord {
+	/** Game files that tripped a brake or failed, newest last. */
+	bundles: BundleVerdict[];
 	/** Last successful store check. */
 	checkedAt?: Date;
 	fetches: FetchAttempt[];

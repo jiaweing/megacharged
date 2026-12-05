@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 
 import { UpdateFailure } from "./outcome";
 
-const GB = 1024 ** 3;
+export const GB = 1024 ** 3;
 
 /** Free bytes for this user on the disk that holds `path` (or its nearest existing parent). */
 export function freeBytes(path: string): number {

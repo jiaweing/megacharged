@@ -25,9 +25,9 @@ import type { Fetcher } from "./store-version";
 export interface UpdateDeps {
 	connect: (url: string) => Promise<void>;
 	disconnect: () => Promise<void>;
-	/** Store page and status URL requests. */
 	/** The data and art step; defaults to the real extraction. */
 	extractData?: ExtractData;
+	/** Store page and status URL requests. */
 	fetcher: Fetcher;
 	fetchSource: FetchSource;
 	freeBytes: (path: string) => number;
@@ -38,6 +38,8 @@ export interface UpdateDeps {
 	signerPin: SignerPin;
 	/** The forced SSH command's SHA-256 (SSH_ORIGINAL_COMMAND). */
 	sshCommand?: string;
+	/** Where the state is kept; defaults to the database or the work folder. */
+	stateStore?: StateStore;
 	stdin: () => AsyncIterable<Uint8Array>;
 }
 
@@ -71,7 +73,9 @@ export interface RunContext {
 	/** True when the commands may use the database. */
 	database: boolean;
 	deps: UpdateDeps;
-	/** Per-run folder inside the work folder; removed after the run. */
+	/** The state as read at the start; the runner saves only what changed since. */
+	initialState: UpdateStateRecord;
+	/** Per-run folder inside the work folder (locked commands); removed after the run. */
 	runDir: string;
 	/** The state record, changed by the command and saved by the runner. */
 	state: UpdateStateRecord;

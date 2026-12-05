@@ -62,8 +62,48 @@ describe.each(stores)("%s state store", (_name, makeStore) => {
 			storeVersion: "14.5.0",
 			waitingFor: "14.5.0",
 		};
-		await store.write(state);
+		await store.write(state, emptyState());
 		expect(await store.read()).toMatchObject(state);
+	});
+
+	test("saves only what the run changed, so a check beside a run keeps its fields", async () => {
+		const store = makeStore();
+		await store.write(
+			{ ...emptyState(), waitingFor: "14.5.0" },
+			await store.read()
+		);
+		const read = await store.read();
+		/* A `check` saves while the locked run is busy. */
+		const checked = {
+			...read,
+			checkedAt: new Date("2026-12-05T08:00:00Z"),
+			storeVersion: "14.6.0",
+			waitingFor: "14.6.0",
+		};
+		await store.write(checked, read);
+		/* The run read the state before the check and recorded a download. */
+		const attempt = {
+			failedRuns: 0,
+			lastAttemptAt: new Date("2026-12-05T08:05:00Z"),
+			result: "downloaded" as const,
+			version: "14.5.0",
+		};
+		await store.write(
+			{
+				...read,
+				checkedAt: new Date("2026-12-05T07:00:00Z"),
+				fetches: [attempt],
+				lastResult: "imported",
+				waitingFor: undefined,
+			},
+			read
+		);
+		const saved = await store.read();
+		expect(saved.checkedAt).toEqual(new Date("2026-12-05T08:00:00Z"));
+		expect(saved.storeVersion).toBe("14.6.0");
+		expect(saved.fetches).toEqual([attempt]);
+		expect(saved.lastResult).toBe("imported");
+		expect(saved.waitingFor).toBeUndefined();
 	});
 
 	test("keeps the last 50 runs", async () => {
@@ -84,9 +124,9 @@ describe.each(stores)("%s state store", (_name, makeStore) => {
 
 test("a dry run reads the state but writes nothing", async () => {
 	const inner = new FileStateStore(tempDir());
-	await inner.write({ ...emptyState(), storeVersion: "1.0.0" });
+	await inner.write({ ...emptyState(), storeVersion: "1.0.0" }, emptyState());
 	const store: StateStore = new ReadOnlyStateStore(inner);
-	await store.write({ ...emptyState(), storeVersion: "2.0.0" });
+	await store.write({ ...emptyState(), storeVersion: "2.0.0" }, emptyState());
 	await store.addRun(run(1));
 	expect((await store.read()).storeVersion).toBe("1.0.0");
 });
