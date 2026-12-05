@@ -96,9 +96,10 @@ function writeTable(out: Out, spec: FbSpec): number {
 	const vtable = out.pos;
 	out.u16(4 + spec.length * 2);
 	out.u16(4 + spec.length * 4);
-	spec.forEach((field, i) => {
-		out.u16(field ? 4 + i * 4 : 0);
-	});
+	/* Plain index loops: specs are sparse arrays and forEach skips holes. */
+	for (let i = 0; i < spec.length; i += 1) {
+		out.u16(spec[i] ? 4 + i * 4 : 0);
+	}
 	const table = out.pos;
 	out.u32(table - vtable);
 	const pending: [number, FbField][] = [];
