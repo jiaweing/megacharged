@@ -9,15 +9,36 @@ Run from the repo root.
 
 ```sh
 bun tools/extract/run.ts --apk <apk, apkm, xapk or folder of split apks> --out <folder>
-bun tools/extract/import.ts --data <folder written by run.ts> --version <game version>
+bun tools/extract/art.ts --apk <same apk> --data <folder written by run.ts> --astcenc <path to astcenc>
+bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> --art-dir <ART_DIR>
 ```
 
 - `run.ts` only unzips and parses. It checks the APK signature, then writes the
   data tables, texts, worlds, maps and a `manifest.json` to the output folder.
 - `import.ts` builds the records, decides `released` for each one, and replaces
   the records of that game version. Older versions stay for the patch diff.
+- `art.ts` draws the game art into `<data>/art`: every icon, cover and map
+  glyph the tables point at, cut from the `.sc` sprite sheets and saved as
+  WebP in web sizes, plus one top-down map base per map, drawn from its tile
+  grid. Files are named by content hash. `art/manifest.json` lists them, with
+  the tool versions and every sprite that could not be drawn.
+- `import.ts` links the art to the records by the game's keys and copies the
+  files of released records only into `--art-dir` (or `ART_DIR`), the folder
+  the server serves. Without `<data>/art` the import runs without art.
 - The import writes to `DATABASE_URL`, or to the local database on port 27019
   when it is not set (`packages/db/src/local.ts`).
+
+### Art tools
+
+- astcenc 5.7.1 from github.com/ARM-software/astc-encoder releases (Apache
+  2.0); use `astcenc-sse4.1` (or `-avx2`) from the zip for your platform. It
+  decodes the ASTC atlases and is run as a separate program; the APK's files
+  are never run.
+- sharp (libvips, libwebp) resizes and writes WebP; it is a dependency of this
+  package.
+
+The art is about 200 MB and is not in git. On the server it lives on the data
+volume in `ART_DIR` and is filled by the import on each game update.
 
 Keep the APK and the output folder outside the repo. No game file belongs in
 git; the tests use small fixtures written by hand.
@@ -47,6 +68,17 @@ All routes are read only and live under `/api` in `apps/server`.
 | `GET /api/diff/:version` | Added, changed and removed records against the version before |
 | `GET /api/sitemap` | Kind and slug of every released record |
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
+| `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift |
+| `GET /api/spawns/:kind/:slug` | Released areas where a monster, boss or event spawns, with its marker ids |
+| `GET /api/art/:role/:kind/:slug/:size.webp` | Cover (640, 1280, full) or icon (96, 256) of a released record |
+| `GET /api/art/map/:kind/:slug.webp` | Top-down map base of a released area, 16 px per tile |
+| `GET /api/art/ui` | Map glyphs, currencies and world icons with their URLs |
+| `GET /api/art/ui/:name/:size.webp` | One of those (64, 128) |
+
+Art URLs in responses carry `?v=<content hash>`; with it a picture is cached
+for a year, without it for a day. Map markers are in tiles from the top left
+corner of the map, so a marker sits at pixel `x * pixelsPerTile`,
+`y * pixelsPerTile` of the map base.
 
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.
@@ -56,6 +88,10 @@ response types are in `packages/game-data/src/api.ts`.
 ```sh
 bun run test
 ```
+
+The art decoder tests build their SC2, SCTX and KTX files in memory. One test
+runs astcenc on a constant-colour block; set `ASTCENC` to the binary to run it
+(it is skipped when no astcenc is found).
 
 The store and API tests need a MongoDB server. They create a throwaway database
 with a unique name and drop it at the end. Set `MOCODB_TEST_DATABASE_URL` to
