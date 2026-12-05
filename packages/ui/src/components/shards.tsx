@@ -33,7 +33,8 @@ function Shards({ className, ...props }: React.ComponentProps<"svg">) {
 				d="M1010 330 1075 300 1058 345 1130 318 1050 420 1066 365Z"
 				fill="#98f7e3"
 			/>
-			<path d="M90 90 150 62 136 104 200 80 128 172 142 122Z" fill="#98f7e3" />
+			{/* Blue, not mint: page breadcrumbs in mint sit on top of this one. */}
+			<path d="M90 90 150 62 136 104 200 80 128 172 142 122Z" fill="#2b14f5" />
 			<path
 				d="M560 500 620 478 606 512 668 494 600 572 612 530Z"
 				fill="#2b14f5"
