@@ -109,6 +109,18 @@ two tiles of each zone, stacked in columns (for example x 0 to 2, y 0 to 16 on
   `unplaced` as its own count.
 - A map without a layout image of its own size has no swatches.
 
+## Campaign names
+
+A campaign's worlds json file has only an editor label ("Campaign 1") and no
+text id. The game names worlds with `TID_WORLD_<WorldType>`, and all area
+scenes of a campaign carry the `battle_scenes.WorldType` of the world its story
+plays in, so `src/import/campaign-names.ts` names a campaign by that text
+(14.4.0: `TID_WORLD_DRAGONLING`, "Dragonling World"). "Campaign N" is the
+fallback when the scenes do not share one WorldType or it has no text. The
+campaign's `data.number` is its `campaignId`. Slugs stay `campaign-N`, and an
+area's campaign copy keeps its `-campaign-N` slug while its variant shows the
+name ("Dragonling World Campaign").
+
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.
 

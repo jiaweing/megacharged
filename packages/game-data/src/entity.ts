@@ -94,6 +94,8 @@ export interface CampaignData {
 	areas: CampaignAreaPlacement[];
 	code: number;
 	links: { from: EntityRef; to: EntityRef }[];
+	/** The game's campaign id (worlds json campaignId): 1 for the first. For sorting and "Campaign N". */
+	number: number;
 }
 
 export interface SpawnSite {
@@ -169,7 +171,8 @@ export interface GameEntity {
 	/**
 	 * What the game's own flags say apart from the name, set only when another
 	 * released record of the kind has the same name: a rift's "Tier 2" or
-	 * "1 min, Tier 3", an area's "Campaign 1". Show it next to the name.
+	 * "1 min, Tier 3", an area's "Dragonling World Campaign" (its campaign's
+	 * name). Show it next to the name.
 	 */
 	variant?: string;
 }
