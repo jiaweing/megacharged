@@ -1,5 +1,6 @@
 import { FanNotice } from "@mocodb/ui/components/fan-notice";
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 
 import "../index.css";
 import ChunkReload from "@/components/chunk-reload";
@@ -31,6 +32,14 @@ export default function RootLayout({
 		<html data-api={apiBase()} lang="en" suppressHydrationWarning>
 			<head>
 				<ChunkReload />
+				{process.env.NODE_ENV === "production" && (
+					<Script
+						data-domain="mocodb.titan.tf"
+						defer
+						src="https://data.amajor.ai/js/script.outbound-links.js"
+						strategy="afterInteractive"
+					/>
+				)}
 			</head>
 			<body className="antialiased">
 				<PwaRegistration />
