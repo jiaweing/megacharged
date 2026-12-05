@@ -27,7 +27,7 @@ export default async function PatchesPage() {
 				<div className="flex max-w-3xl flex-col items-start gap-5">
 					<Tag tone="orange">Patch notes</Tag>
 					<h1 className="moco-display text-[clamp(2.4rem,8vw,4.75rem)] text-white">
-						What <span className="text-moco-mint">changed</span>
+						What <span className="text-moco-cyan">changed</span>
 					</h1>
 					<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
 						Each game version mocodb has read, compared with the one before it.

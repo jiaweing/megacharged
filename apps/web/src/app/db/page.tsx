@@ -43,7 +43,7 @@ export default async function DatabasePage({
 				<div className="flex max-w-3xl flex-col items-start gap-5">
 					<Tag tone="mint">Database</Tag>
 					<h1 className="moco-display text-[clamp(2.4rem,8vw,4.75rem)] text-white">
-						Look it <span className="text-moco-mint">up</span>
+						Look it <span className="text-moco-cyan">up</span>
 					</h1>
 					<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
 						{total > 0

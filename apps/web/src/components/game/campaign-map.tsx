@@ -2,6 +2,7 @@ import type { CampaignData } from "@mocodb/game-data/entity";
 import { Chip } from "@mocodb/ui/components/tag";
 import Link from "next/link";
 
+import { PanZoomFrame } from "@/components/map/pan-zoom-frame";
 import { apiAsset } from "@/lib/game-api";
 import { type EntryLink, mapHref } from "@/lib/map/model";
 
@@ -10,7 +11,9 @@ const PAD = 24;
 /**
  * A campaign drawn as one map: every area at its place on the campaign layout,
  * its ground cut from the game's layout mask, and lines for the paths between
- * areas. Each area opens on the map. Our own drawing of the game's data.
+ * areas, grey like the game's own map. Drag, scroll, pinch or double tap to
+ * move and zoom, as on the area maps. Each area opens on the map. Our own
+ * drawing of the game's data.
  */
 export function CampaignMap({
 	data,
@@ -51,11 +54,13 @@ export function CampaignMap({
 	return (
 		<div className="flex flex-col gap-4">
 			<div
-				className={`rounded-3xl p-3 ${onBand ? "bg-white/8" : "bg-moco-navy"} shadow-[0_6px_0_var(--surface-lip)] md:p-5`}
+				className={`rounded-3xl ${onBand ? "bg-white/8" : "bg-moco-plum"} shadow-[0_6px_0_var(--surface-lip)]`}
 			>
-				<div
-					className="relative"
-					style={{ aspectRatio: `${width} / ${height}` }}
+				<PanZoomFrame
+					className="h-[24rem] rounded-3xl md:h-[34rem]"
+					height={height}
+					label="the campaign route"
+					width={width}
 				>
 					<svg
 						aria-hidden="true"
@@ -72,7 +77,7 @@ export function CampaignMap({
 							return (
 								<line
 									key={`${from.key}-${to.key}`}
-									stroke="#98f7e3"
+									stroke="#00bcfe"
 									strokeDasharray="8 7"
 									strokeLinecap="round"
 									strokeWidth={3}
@@ -100,30 +105,31 @@ export function CampaignMap({
 						return (
 							<Link
 								className="group absolute outline-none"
+								draggable={false}
 								href={mapHref(link.slug)}
 								key={p.area.key}
 								style={box(p)}
 							>
 								<span
 									aria-hidden="true"
-									className="absolute inset-0 translate-y-[3%] bg-moco-black"
+									className="absolute inset-0 translate-y-[3%] bg-moco-night/40"
 									style={mask}
 								/>
 								<span
 									aria-hidden="true"
-									className="absolute inset-0 bg-[#2a1ab8] transition-colors group-hover:bg-moco-violet group-focus-visible:bg-moco-violet"
+									className="absolute inset-0 bg-[#757575]/80 transition-colors group-hover:bg-moco-purple group-focus-visible:bg-moco-purple"
 									style={mask}
 								/>
-								<span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 px-1 text-center">
+								<span className="pointer-events-none absolute inset-x-[-50vw] top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 text-center [scale:var(--inv,1)]">
 									<Chip className="bg-moco-orange">{p.code}</Chip>
-									<span className="hidden rounded-md bg-moco-black/70 px-1.5 py-0.5 font-black font-heading text-white text-xs uppercase leading-tight tracking-wide lg:block">
+									<span className="rounded-md bg-moco-night/80 px-1.5 py-0.5 font-black font-heading text-white text-xs uppercase leading-tight tracking-wide">
 										{link.name}
 									</span>
 								</span>
 							</Link>
 						);
 					})}
-				</div>
+				</PanZoomFrame>
 			</div>
 			{/* On a narrow screen the names would overlap on the drawing, so they are listed. */}
 			<ol className="grid gap-2 sm:grid-cols-2 lg:hidden">

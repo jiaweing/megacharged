@@ -28,12 +28,12 @@ export interface KindStyle {
 }
 
 const TILE: Record<Tone, string> = {
-	amber: "bg-moco-amber text-moco-navy",
-	blue: "bg-moco-blue text-white",
-	mint: "bg-moco-mint text-moco-navy",
-	navy: "bg-moco-navy text-moco-mint dark:bg-moco-mint dark:text-moco-navy",
+	amber: "bg-moco-gold text-moco-plum",
+	blue: "bg-moco-indigo text-white",
+	mint: "bg-moco-cyan text-moco-plum",
+	navy: "bg-moco-plum text-moco-cyan dark:bg-moco-cyan dark:text-moco-plum",
 	orange: "bg-moco-orange text-white",
-	violet: "bg-moco-violet text-white",
+	violet: "bg-moco-purple text-white",
 };
 
 const style = (tone: Tone, icon: LucideIcon, blurb: string): KindStyle => ({

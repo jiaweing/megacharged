@@ -39,7 +39,7 @@ export default function ApiStatus() {
 				aria-hidden="true"
 				className={cn(
 					"size-5 shrink-0 rotate-45 rounded-[5px]",
-					status === "online" && "bg-moco-mint",
+					status === "online" && "bg-moco-cyan",
 					status === "offline" && "bg-moco-orange",
 					status === "checking" && "animate-pulse bg-white/60"
 				)}

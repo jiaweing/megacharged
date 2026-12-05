@@ -20,7 +20,6 @@ const links = [
 	{ label: "Database", to: "/db" },
 	{ label: "Bosses", to: "/db/bosses" },
 	{ label: "Patches", to: "/patches" },
-	{ label: "AI Chat", to: "/ai" },
 ] as const;
 
 /** The longest link that matches wins, so /db/bosses lights Bosses, not Database. */
@@ -45,9 +44,9 @@ function NavLinks({ className }: { className?: string }) {
 					<Link
 						aria-current={active ? "page" : undefined}
 						className={cn(
-							"relative whitespace-nowrap rounded-lg px-3 py-2 font-black font-heading text-sm uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-moco-mint/60",
+							"relative whitespace-nowrap rounded-lg px-3 py-2 font-black font-heading text-sm uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-moco-cyan/60",
 							active
-								? "text-moco-mint"
+								? "text-moco-cyan"
 								: "text-white/75 hover:bg-white/10 hover:text-white"
 						)}
 						href={to}
@@ -57,7 +56,7 @@ function NavLinks({ className }: { className?: string }) {
 						{active ? (
 							<span
 								aria-hidden="true"
-								className="absolute inset-x-3 -bottom-0.5 h-1 -skew-x-[24deg] bg-moco-mint"
+								className="absolute inset-x-3 -bottom-0.5 h-1 -skew-x-[24deg] bg-moco-cyan"
 							/>
 						) : null}
 					</Link>
@@ -108,13 +107,13 @@ function NavMenu({ className }: { className?: string }) {
 
 export default function Header() {
 	return (
-		<header className="sticky top-0 z-40 bg-moco-black text-white">
+		<header className="sticky top-0 z-40 bg-moco-night text-white">
 			<div className="flex h-16 w-full items-center justify-between gap-3 px-3 md:px-5">
 				<div className="flex min-w-0 items-center gap-1 md:gap-6">
 					<NavMenu className="md:hidden" />
 					<Link
 						aria-label="mocodb home"
-						className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-moco-mint/60"
+						className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-moco-cyan/60"
 						href="/"
 					>
 						<Wordmark onDark />

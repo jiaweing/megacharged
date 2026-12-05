@@ -1,8 +1,15 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import {
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 
+import { clusterStep } from "@/lib/map/cluster";
 import type { StageMarker, ViewState } from "@/lib/map/model";
 
 import { stageInput } from "./stage-input";
@@ -36,6 +43,7 @@ export type { Insets, StageHandle } from "./stage-model";
  * minus from the keyboard. Pins and the card keep their size on screen.
  */
 export function MapStage({
+	children,
 	className,
 	focus,
 	ground,
@@ -70,6 +78,8 @@ export function MapStage({
 	});
 	const swallowClick = useRef<boolean>(false);
 	const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// The zoom step the count bubbles were worked out for; changes a few times per doubling.
+	const [zoomStep, setZoomStep] = useState(Number.POSITIVE_INFINITY);
 
 	// The latest props, for handlers that outlive a render.
 	const live = useRef({ insets, markers, onViewChange });
@@ -101,6 +111,7 @@ export function MapStage({
 		if (box.dataset.lod !== lod) {
 			box.dataset.lod = lod;
 		}
+		setZoomStep(clusterStep(tilePx));
 	};
 
 	const clampScale = (s: number): number =>
@@ -265,6 +276,22 @@ export function MapStage({
 			maxY + growY,
 			Math.max(fitScale.current, FIT_MAX_TILE_PX / UNIT)
 		);
+	};
+
+	/** Opens a count bubble: zooms until its markers stand apart, at least one doubling. */
+	const openCluster = (ids: string[]) => {
+		const fit = fitMarkers(ids);
+		if (!fit) {
+			return;
+		}
+		const { current } = transform;
+		const s = clampScale(Math.max(fit.s, current.s * 2));
+		const k = s / fit.s;
+		const { w, h } = size.current;
+		const pad = live.current.insets;
+		const cx = pad.left + (w - pad.left - pad.right) / 2;
+		const cy = pad.top + (h - pad.top - pad.bottom) / 2;
+		fly({ s, tx: cx - (cx - fit.tx) * k, ty: cy - (cy - fit.ty) * k });
 	};
 
 	const zoomAt = (cx: number, cy: number, factor: number): Transform => {
@@ -438,7 +465,7 @@ export function MapStage({
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the map is a pan and zoom surface with keyboard support
 		<div
-			aria-label={`Map of ${label}. Drag to move, scroll or pinch to zoom, arrow keys to move, plus and minus to zoom.`}
+			aria-label={`Map of ${label}. Drag to move, scroll, pinch or double tap to zoom, arrow keys to move, plus and minus to zoom.`}
 			className={cn("moco-map", className)}
 			data-focus={focus === undefined ? undefined : ""}
 			data-lod="mid"
@@ -459,7 +486,9 @@ export function MapStage({
 				focus={focus}
 				ground={ground}
 				groups={groups}
+				hidden={hidden}
 				markers={markers}
+				onCluster={openCluster}
 				onSelect={onSelect}
 				popup={popup}
 				popupClassName={popupClassName}
@@ -467,7 +496,10 @@ export function MapStage({
 				selectedId={selectedId}
 				worldH={worldH}
 				worldW={worldW}
-			/>
+				zoomStep={zoomStep}
+			>
+				{children}
+			</StageWorld>
 		</div>
 	);
 }

@@ -55,7 +55,7 @@ function VersionLink({ label, version }: { label: string; version?: string }) {
 	}
 	return (
 		<Link
-			className="font-black font-heading text-moco-mint text-sm uppercase tracking-wide hover:text-white"
+			className="font-black font-heading text-moco-cyan text-sm uppercase tracking-wide hover:text-white"
 			href={`/patches/${encodeURIComponent(version)}`}
 		>
 			{label} {version}

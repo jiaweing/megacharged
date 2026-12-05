@@ -38,7 +38,7 @@ html > body[data-scroll-locked] {
 }
 
 ::selection {
-  background: var(--moco-violet);
+  background: var(--moco-purple);
   color: #ffffff;
 }
 

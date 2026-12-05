@@ -46,7 +46,7 @@ export default async function ShelfPage({ params }: { params: Params }) {
 			<PageBand>
 				<nav aria-label="Breadcrumb" className="mb-6">
 					<Link
-						className="font-black font-heading text-moco-mint text-sm uppercase tracking-wide hover:text-white"
+						className="font-black font-heading text-moco-cyan text-sm uppercase tracking-wide hover:text-white"
 						href="/db"
 					>
 						Database

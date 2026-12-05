@@ -44,7 +44,7 @@ export function WorldAreaCard({
 					maskUrl={mapImageUrl ? apiAsset(mapImageUrl) : undefined}
 				/>
 			) : (
-				<div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-moco-navy">
+				<div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-moco-plum">
 					<KindTile kind={link.kind} />
 				</div>
 			)}

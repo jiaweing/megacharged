@@ -32,7 +32,7 @@ export default async function DashboardPage() {
 					<Tag tone="mint">Hunter profile</Tag>
 					<h1 className="moco-display text-[clamp(2.4rem,8vw,5rem)] text-white">
 						Welcome
-						<span className="block break-words text-moco-mint">
+						<span className="block break-words text-moco-cyan">
 							{session.user.name}
 						</span>
 					</h1>

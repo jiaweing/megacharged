@@ -26,60 +26,67 @@ export interface CategoryStyle {
 	plural: string;
 }
 
+/**
+ * Colours of the game's own map legend (csv_client/map_dots in 14.4.0): bosses
+ * purple, monsters red, crates gold, rift entrances teal, friendly green.
+ * Where the game uses one colour for two of our rows, the second takes a
+ * colour of the game's UI art instead, so the rows stay apart. Sources are
+ * listed in NOTES.md with the screenshots.
+ */
 export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 	boss: {
-		color: "#ff4301",
+		color: "#b840fa",
 		glyph: SkullIcon,
 		ink: "#ffffff",
 		plural: "Bosses",
 	},
 	campaignBoss: {
-		color: "#fdaa17",
+		color: "#ffc600",
 		glyph: CrownIcon,
-		ink: "#0b005a",
+		ink: "#2d0443",
 		plural: "Campaign bosses",
 	},
 	chaosFog: {
-		color: "#e0218a",
+		color: "#ff29a5",
 		glyph: CloudFogIcon,
 		ink: "#ffffff",
 		plural: "Chaos fog",
 	},
 	chest: {
-		color: "#ffe14d",
+		color: "#f2b407",
 		glyph: GiftIcon,
-		ink: "#0b005a",
+		ink: "#2d0443",
 		plural: "Chests",
 	},
 	event: {
-		color: "#ff2d55",
+		color: "#f96dfa",
 		glyph: SirenIcon,
-		ink: "#ffffff",
+		ink: "#2d0443",
 		plural: "Events",
 	},
 	landmark: {
-		color: "#c9c3ff",
+		color: "#896beb",
 		glyph: MapPinIcon,
-		ink: "#0b005a",
+		ink: "#ffffff",
 		plural: "Landmarks",
 	},
 	monster: {
-		color: "#a54bff",
+		color: "#ff5331",
 		glyph: PawPrintIcon,
 		ink: "#ffffff",
 		plural: "Monsters",
 	},
 	quest: {
-		color: "#98f7e3",
+		color: "#14d000",
 		glyph: ScrollTextIcon,
-		ink: "#0b005a",
+		ink: "#2d0443",
 		plural: "Quests",
 	},
-	rift: { color: "#5b6bff", glyph: OrbitIcon, ink: "#ffffff", plural: "Rifts" },
+	rift: { color: "#00e5c8", glyph: OrbitIcon, ink: "#1d052a", plural: "Rifts" },
 	travel: {
 		color: "#ffffff",
 		glyph: ZapIcon,
-		ink: "#0b005a",
+		ink: "#2d0443",
 		plural: "Travel",
 	},
 };

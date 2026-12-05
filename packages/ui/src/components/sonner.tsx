@@ -35,7 +35,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			toastOptions={{
 				classNames: {
 					toast:
-						"cn-toast font-sans! font-semibold! shadow-[0_5px_0_var(--surface-lip),0_18px_40px_rgb(11_0_90/0.18)]!",
+						"cn-toast font-sans! font-semibold! shadow-[0_5px_0_var(--surface-lip),0_18px_40px_rgb(45_4_67/0.18)]!",
 				},
 			}}
 			{...props}

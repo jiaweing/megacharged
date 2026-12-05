@@ -102,7 +102,6 @@ export function MapEmbed({
 						onSelect={setSelectedId}
 						ref={stageRef}
 						selectedId={selectedId}
-						wheel="ctrl"
 						width={stage.width}
 					/>
 					<div className="absolute top-3 right-3 flex flex-col gap-2">
@@ -163,7 +162,7 @@ export function MapEmbed({
 						</p>
 						<p className="mt-1 font-medium text-muted-foreground text-sm">
 							Each pin is a spawn or a landmark. Tap one to see what turns up
-							there and how often. Drag to move, pinch or use the buttons to
+							there and how often. Drag to move. Scroll, pinch or double tap to
 							zoom.
 						</p>
 					</div>

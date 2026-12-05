@@ -51,14 +51,14 @@ export function MarkerCard({
 	return (
 		<div
 			className={cn(
-				"flex w-[19.5rem] max-w-full flex-col gap-3 rounded-3xl bg-card p-4 text-card-foreground shadow-[0_6px_0_var(--surface-lip),0_14px_28px_rgb(6_0_15/30%)]",
+				"flex w-[19.5rem] max-w-full flex-col gap-3 rounded-3xl bg-card p-4 text-card-foreground shadow-[0_6px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
 				className
 			)}
 		>
 			<div className="flex items-start gap-3">
 				<CategoryBadge
 					cat={marker.cat}
-					className="size-14 shadow-[0_3px_0_rgb(6_0_15/30%)]"
+					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
 					glyph={group?.glyph}
 					iconUrl={group?.iconUrl}
 				/>

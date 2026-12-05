@@ -1,25 +1,32 @@
 /*
  * mocodb theme tokens. One file shared by the web app and the docs.
  *
- * The look follows the public UI of mo.co: navy, violet, mint and hot orange,
- * heavy uppercase headings, slanted tags, speech bubble panels and chunky
- * buttons with a pressed lip. Everything here is our own drawing. No Supercell
- * artwork, logo or font is used; the fonts below are free (SIL Open Font
- * License) stand-ins for the game's own typefaces.
+ * Colours come from the game's own 14.4.0 UI textures (ui_0 to ui_3.sctx in
+ * the APK, decoded with tools/extract): plum night panels, a purple and
+ * lavender button family, and the cyan, yellow and pink of its burst art.
+ * NOTES.md in the screenshots folder lists where each value was sampled.
+ * Everything drawn here is our own. No Supercell artwork, logo or font is
+ * used; the fonts are free (SIL Open Font License) stand-ins.
  */
 @import "@fontsource/bungee/400.css";
 @import "@fontsource-variable/golos-text/wght.css";
 @import "@fontsource-variable/figtree/wght.css";
 
 :root {
-	/* Brand colours, the same in light and dark. */
-	--moco-black: #06000f;
-	--moco-navy: #0b005a;
-	--moco-violet: #7f00d9;
-	--moco-blue: #2b14f5;
-	--moco-mint: #98f7e3;
-	--moco-orange: #ff4301;
-	--moco-amber: #fdaa17;
+	/* Game colours, the same in light and dark. */
+	--moco-night: #1d052a;
+	--moco-plum: #2d0443;
+	--moco-purple: #883cb9;
+	--moco-electric: #b828f8;
+	--moco-lavender: #896beb;
+	--moco-indigo: #383898;
+	--moco-cyan: #00bcfe;
+	--moco-yellow: #ffe100;
+	--moco-gold: #ffc600;
+	--moco-pink: #f96dfa;
+	--moco-magenta: #ff29a5;
+	--moco-orange: #fc6900;
+	--moco-green: #0bd38c;
 
 	--font-moco-body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
 	--font-moco-heading:
@@ -27,110 +34,116 @@
 	--font-moco-display:
 		"Bungee", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
 
-	/* Light: the mint office. */
-	--background: #dffbf5;
-	--foreground: #0b005a;
+	/* Light: lavender day. */
+	--background: #f3edff;
+	--foreground: #2d0443;
 	--card: #ffffff;
-	--card-foreground: #0b005a;
+	--card-foreground: #2d0443;
 	--popover: #ffffff;
-	--popover-foreground: #0b005a;
-	--primary: #7f00d9;
+	--popover-foreground: #2d0443;
+	--primary: #883cb9;
 	--primary-foreground: #ffffff;
-	--secondary: #0b005a;
-	--secondary-foreground: #98f7e3;
-	--muted: #c3f5ea;
-	--muted-foreground: #4b4487;
-	--accent: #98f7e3;
-	--accent-foreground: #0b005a;
-	--destructive: #dc0f3c;
-	--border: rgb(11 0 90 / 12%);
-	--input: #ecebf9;
-	--ring: #7f00d9;
-	--chart-1: #7f00d9;
-	--chart-2: #ff4301;
-	--chart-3: #10b598;
-	--chart-4: #2b14f5;
-	--chart-5: #fdaa17;
+	--secondary: #2d0443;
+	--secondary-foreground: #00bcfe;
+	--muted: #e7dcfc;
+	--muted-foreground: #5e3d86;
+	--accent: #00bcfe;
+	--accent-foreground: #1d052a;
+	--destructive: #d1124f;
+	--border: rgb(45 4 67 / 12%);
+	--input: #ece4fb;
+	--ring: #883cb9;
+	--chart-1: #883cb9;
+	--chart-2: #fc6900;
+	--chart-3: #0bd38c;
+	--chart-4: #00bcfe;
+	--chart-5: #ffc600;
 	--radius: 1rem;
 	--sidebar: #ffffff;
-	--sidebar-foreground: #0b005a;
-	--sidebar-primary: #7f00d9;
+	--sidebar-foreground: #2d0443;
+	--sidebar-primary: #883cb9;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #c3f5ea;
-	--sidebar-accent-foreground: #0b005a;
-	--sidebar-border: rgb(11 0 90 / 12%);
-	--sidebar-ring: #7f00d9;
+	--sidebar-accent: #e7dcfc;
+	--sidebar-accent-foreground: #2d0443;
+	--sidebar-border: rgb(45 4 67 / 12%);
+	--sidebar-ring: #883cb9;
 
-	/* Extra roles the game look needs. */
-	--cta: #ff4301;
-	--cta-top: #ff7a1f;
-	--cta-foreground: #ffffff;
-	--cta-lip: #b92c00;
-	--primary-lip: #50008c;
-	--secondary-lip: #04002b;
-	--surface-lip: rgb(11 0 90 / 16%);
-	--heading: #0b005a;
-	--heading-accent: #7f00d9;
-	--band: #0b005a;
+	/* Extra roles the game look needs. The game's big buttons are yellow. */
+	--cta: #ffe100;
+	--cta-top: #fff06b;
+	--cta-foreground: #2d0443;
+	--cta-lip: #c99a00;
+	--primary-lip: #55127e;
+	--secondary-lip: #12001c;
+	--surface-lip: rgb(45 4 67 / 16%);
+	--heading: #2d0443;
+	--heading-accent: #883cb9;
+	--band: #2d0443;
 	--band-foreground: #ffffff;
-	--band-accent: #98f7e3;
+	--band-accent: #00bcfe;
 }
 
 .dark {
-	/* Dark: the night shift. */
-	--background: #05002e;
+	/* Dark: plum night, like the game's panels. */
+	--background: #1d052a;
 	--foreground: #ffffff;
-	--card: #110670;
+	--card: #2d0443;
 	--card-foreground: #ffffff;
-	--popover: #170a86;
+	--popover: #3a0b57;
 	--popover-foreground: #ffffff;
-	--primary: #8f1cf0;
+	--primary: #883cb9;
 	--primary-foreground: #ffffff;
-	--secondary: #98f7e3;
-	--secondary-foreground: #0b005a;
-	--muted: #1b0d8c;
-	--muted-foreground: #bab3f2;
-	--accent: #2a1ab8;
+	--secondary: #00bcfe;
+	--secondary-foreground: #1d052a;
+	--muted: #3a1466;
+	--muted-foreground: #cdbaf2;
+	--accent: #383898;
 	--accent-foreground: #ffffff;
-	--destructive: #ff5274;
+	--destructive: #ff5c8a;
 	--border: rgb(255 255 255 / 12%);
-	--input: #1d0f93;
-	--ring: #98f7e3;
-	--chart-1: #b566ff;
-	--chart-2: #ff6a2b;
-	--chart-3: #98f7e3;
-	--chart-4: #6f7bff;
-	--chart-5: #fdaa17;
-	--sidebar: #0b005a;
+	--input: #3a1466;
+	--ring: #00bcfe;
+	--chart-1: #b828f8;
+	--chart-2: #fc6900;
+	--chart-3: #0bd38c;
+	--chart-4: #00bcfe;
+	--chart-5: #ffc600;
+	--sidebar: #2d0443;
 	--sidebar-foreground: #ffffff;
-	--sidebar-primary: #8f1cf0;
+	--sidebar-primary: #883cb9;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #1b0d8c;
+	--sidebar-accent: #3a1466;
 	--sidebar-accent-foreground: #ffffff;
 	--sidebar-border: rgb(255 255 255 / 12%);
-	--sidebar-ring: #98f7e3;
+	--sidebar-ring: #00bcfe;
 
-	--primary-lip: #4a0090;
-	--secondary-lip: #3fbfa6;
+	--primary-lip: #4a0f6e;
+	--secondary-lip: #0086b8;
 	--surface-lip: rgb(0 0 0 / 45%);
 	--heading: #ffffff;
-	--heading-accent: #98f7e3;
-	--band: #0b005a;
+	--heading-accent: #00bcfe;
+	--band: #12001c;
 	--band-foreground: #ffffff;
-	--band-accent: #98f7e3;
+	--band-accent: #00bcfe;
 }
 
 @theme inline {
 	--font-sans: var(--font-moco-body);
 	--font-heading: var(--font-moco-heading);
 	--font-display: var(--font-moco-display);
-	--color-moco-black: var(--moco-black);
-	--color-moco-navy: var(--moco-navy);
-	--color-moco-violet: var(--moco-violet);
-	--color-moco-blue: var(--moco-blue);
-	--color-moco-mint: var(--moco-mint);
+	--color-moco-night: var(--moco-night);
+	--color-moco-plum: var(--moco-plum);
+	--color-moco-purple: var(--moco-purple);
+	--color-moco-indigo: var(--moco-indigo);
+	--color-moco-cyan: var(--moco-cyan);
 	--color-moco-orange: var(--moco-orange);
-	--color-moco-amber: var(--moco-amber);
+	--color-moco-gold: var(--moco-gold);
+	--color-moco-electric: var(--moco-electric);
+	--color-moco-lavender: var(--moco-lavender);
+	--color-moco-yellow: var(--moco-yellow);
+	--color-moco-pink: var(--moco-pink);
+	--color-moco-magenta: var(--moco-magenta);
+	--color-moco-green: var(--moco-green);
 	--color-cta: var(--cta);
 	--color-cta-foreground: var(--cta-foreground);
 	--color-heading: var(--heading);
@@ -162,7 +175,7 @@
 
 	/* Tag: a label bar with a spike on its top left corner. */
 	.moco-tag {
-		--tag-bg: var(--moco-violet);
+		--tag-bg: var(--moco-purple);
 		--tag-fg: #ffffff;
 		display: inline-flex;
 		gap: 0.4em;
@@ -181,19 +194,19 @@
 		--tag-bg: var(--moco-orange);
 	}
 	.moco-tag[data-tone="mint"] {
-		--tag-bg: var(--moco-mint);
-		--tag-fg: var(--moco-navy);
+		--tag-bg: var(--moco-cyan);
+		--tag-fg: var(--moco-plum);
 	}
 	.moco-tag[data-tone="navy"] {
-		--tag-bg: var(--moco-navy);
-		--tag-fg: var(--moco-mint);
+		--tag-bg: var(--moco-plum);
+		--tag-fg: var(--moco-cyan);
 	}
 	.moco-tag[data-tone="amber"] {
-		--tag-bg: var(--moco-amber);
-		--tag-fg: var(--moco-navy);
+		--tag-bg: var(--moco-gold);
+		--tag-fg: var(--moco-plum);
 	}
 	.moco-tag[data-tone="blue"] {
-		--tag-bg: var(--moco-blue);
+		--tag-bg: var(--moco-indigo);
 	}
 
 	/* Small numbered chip with a pointer, like the question numbers in the game's forms. */
@@ -209,7 +222,7 @@
 		font-weight: 900;
 		line-height: 1;
 		color: #ffffff;
-		background: var(--moco-violet);
+		background: var(--moco-purple);
 		border-radius: 0.4em;
 	}
 	.moco-chip::after {
@@ -226,7 +239,7 @@
 
 	/* Speech bubble panel with a sharp tail. */
 	.moco-bubble {
-		--bubble-bg: var(--moco-blue);
+		--bubble-bg: var(--moco-indigo);
 		--bubble-fg: #ffffff;
 		position: relative;
 		padding: 1.1rem 1.35rem;
@@ -255,15 +268,15 @@
 		background: var(--moco-orange);
 	}
 	.moco-bubble[data-tone="amber"] {
-		--bubble-bg: var(--moco-amber);
-		--bubble-fg: var(--moco-navy);
+		--bubble-bg: var(--moco-gold);
+		--bubble-fg: var(--moco-plum);
 	}
 	.moco-bubble[data-tone="violet"] {
-		--bubble-bg: var(--moco-violet);
+		--bubble-bg: var(--moco-purple);
 	}
 	.moco-bubble[data-tone="mint"] {
-		--bubble-bg: var(--moco-mint);
-		--bubble-fg: var(--moco-navy);
+		--bubble-bg: var(--moco-cyan);
+		--bubble-fg: var(--moco-plum);
 	}
 
 	/* Band: a full width block of brand colour. */

@@ -172,7 +172,7 @@ export function EntityCard({
 					{item.name}
 				</p>
 				{item.variant ? (
-					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-violet/12 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
+					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-purple/12 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
 						{item.variant}
 					</p>
 				) : null}
@@ -205,7 +205,7 @@ export function SearchBox({
 		<form
 			action="/db"
 			className={cn(
-				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-navy shadow-[0_5px_0_rgb(0_0_0/30%)]",
+				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-plum shadow-[0_5px_0_rgb(0_0_0/30%)]",
 				className
 			)}
 		>
@@ -214,12 +214,12 @@ export function SearchBox({
 			</label>
 			<SearchIcon
 				aria-hidden="true"
-				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-violet"
+				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-purple"
 			/>
 			<input
 				autoFocus={autoFocus}
 				className={cn(
-					"min-w-0 flex-1 bg-transparent font-semibold text-moco-navy outline-none placeholder:text-moco-navy/45",
+					"min-w-0 flex-1 bg-transparent font-semibold text-moco-plum outline-none placeholder:text-moco-plum/45",
 					size === "lg" ? "h-11 text-lg" : "h-9 text-base"
 				)}
 				defaultValue={defaultValue}
@@ -230,7 +230,7 @@ export function SearchBox({
 			/>
 			<button
 				className={cn(
-					"shrink-0 rounded-xl bg-linear-to-b from-(--cta-top) to-cta px-4 font-black font-heading text-white uppercase tracking-wide shadow-[0_4px_0_var(--cta-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-violet/50 active:translate-y-[3px] active:shadow-[0_1px_0_var(--cta-lip)]",
+					"shrink-0 rounded-xl bg-linear-to-b from-(--cta-top) to-cta px-4 font-black font-heading text-white uppercase tracking-wide shadow-[0_4px_0_var(--cta-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[3px] active:shadow-[0_1px_0_var(--cta-lip)]",
 					size === "lg" ? "h-11 text-base" : "h-9 text-sm"
 				)}
 				type="submit"

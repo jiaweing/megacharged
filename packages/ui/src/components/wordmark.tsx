@@ -13,9 +13,9 @@ function Mark({ className, ...props }: React.ComponentProps<"svg">) {
 			viewBox="0 0 32 32"
 			{...props}
 		>
-			<rect fill="#7f00d9" height="32" rx="9" width="32" />
-			<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#98f7e3" />
-			<path d="M16 10 22 16 16 22 10 16Z" fill="#0b005a" />
+			<rect fill="#883cb9" height="32" rx="9" width="32" />
+			<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#00bcfe" />
+			<path d="M16 10 22 16 16 22 10 16Z" fill="#2d0443" />
 			<circle cx="16" cy="16" fill="#ffffff" r="2.4" />
 		</svg>
 	);
@@ -38,7 +38,7 @@ function Wordmark({
 			<Mark />
 			<span>
 				moco
-				<span className={onDark ? "text-moco-mint" : "text-heading-accent"}>
+				<span className={onDark ? "text-moco-cyan" : "text-heading-accent"}>
 					db
 				</span>
 			</span>

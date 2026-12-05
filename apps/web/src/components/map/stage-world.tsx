@@ -1,17 +1,65 @@
 import { cn } from "@mocodb/ui/lib/utils";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useMemo } from "react";
 
-import type { Ground, StageGroup, StageMarker } from "@/lib/map/model";
+import {
+	type Cluster,
+	type ClusterPoint,
+	clusterMarkers,
+	clusterRadius,
+	foldIntoLeads,
+} from "@/lib/map/cluster";
+import {
+	CATEGORIES,
+	type Category,
+	type Ground,
+	type StageGroup,
+	type StageMarker,
+} from "@/lib/map/model";
 
 import { CATEGORY_STYLE, GlyphMark } from "./category-style";
 import { UNIT } from "./stage-model";
 
-/** The moving layer of the map: ground, zones, pins and the card of the picked pin. */
+/**
+ * Bosses are few and are what people look for, so they never hide in a bubble:
+ * a boss keeps its pin, and the spawns around it fold into a badge on it.
+ */
+const LEADS = new Set<Category>(["boss", "campaignBoss"]);
+
+/** The colour ring of a bubble: one arc per category, sized by its share. */
+const ringOf = (cluster: Cluster): string => {
+	const stops: string[] = [];
+	let from = 0;
+	for (const cat of CATEGORIES) {
+		const count = cluster.cats[cat];
+		if (count) {
+			const to = from + (count / cluster.ids.length) * 100;
+			stops.push(`${CATEGORY_STYLE[cat].color} ${from}% ${to}%`);
+			from = to;
+		}
+	}
+	return `conic-gradient(${stops.join(", ")})`;
+};
+
+const countText = (count: number): string =>
+	count >= 1000
+		? `${(count / 1000).toFixed(count >= 10_000 ? 0 : 1)}k`
+		: `${count}`;
+
+/** The pin picture at 96 px, with the 256 px cut for sharp phone screens. */
+const sizesOf = (url: string): string | undefined =>
+	url.includes("/96.webp")
+		? `${url} 96w, ${url.replace("/96.webp", "/256.webp")} 256w`
+		: undefined;
+
+/** The moving layer of the map: ground, zones, pins, count bubbles and the card of the picked pin. */
 export function StageWorld({
+	children,
 	focus,
 	ground,
 	groups,
+	hidden,
 	markers,
+	onCluster,
 	onSelect,
 	popup,
 	popupClassName,
@@ -19,11 +67,15 @@ export function StageWorld({
 	selectedId,
 	worldH,
 	worldW,
+	zoomStep,
 }: {
+	children?: ReactNode;
 	focus?: string;
 	ground: Ground;
 	groups: StageGroup[];
+	hidden?: readonly Category[];
 	markers: StageMarker[];
+	onCluster?: (ids: string[]) => void;
 	onSelect?: (id: string | undefined) => void;
 	popup?: ReactNode;
 	popupClassName?: string;
@@ -31,7 +83,29 @@ export function StageWorld({
 	selectedId?: string;
 	worldH: number;
 	worldW: number;
+	zoomStep: number;
 }) {
+	// Counts follow the filters: hidden, picked and highlighted markers stay out.
+	const { clusters, inside } = useMemo(() => {
+		const off = new Set(hidden);
+		const points: ClusterPoint[] = markers.filter(
+			(marker) =>
+				!off.has(marker.cat) &&
+				marker.id !== selectedId &&
+				(focus === undefined || marker.g !== focus)
+		);
+		const radius = clusterRadius(zoomStep);
+		const leads = points.filter((point) => LEADS.has(point.cat));
+		const rest = points.filter((point) => !LEADS.has(point.cat));
+		// Only what would hide under a boss pin folds into its badge.
+		return foldIntoLeads(
+			clusterMarkers(rest, radius),
+			rest,
+			leads,
+			radius * 0.55
+		);
+	}, [focus, hidden, markers, selectedId, zoomStep]);
+
 	const byId = new Map(groups.map((group) => [group.id, group]));
 	const selected = markers.find((marker) => marker.id === selectedId);
 	const zones = markers.filter(
@@ -67,6 +141,8 @@ export function StageWorld({
 				</div>
 			) : null}
 
+			{children}
+
 			{zones.map((marker) => {
 				const [minX, minY, maxX, maxY] = marker.bounds ?? [0, 0, 0, 0];
 				return (
@@ -88,6 +164,9 @@ export function StageWorld({
 			})}
 
 			{markers.map((marker) => {
+				if (inside.has(marker.id)) {
+					return null;
+				}
 				const look = CATEGORY_STYLE[marker.cat];
 				const Fallback = look.glyph;
 				const group = byId.get(marker.g);
@@ -99,9 +178,12 @@ export function StageWorld({
 						<img
 							alt=""
 							decoding="async"
+							draggable={false}
 							height={96}
 							loading="lazy"
+							sizes="48px"
 							src={group.iconUrl}
+							srcSet={sizesOf(group.iconUrl)}
 							width={96}
 						/>
 					);
@@ -113,6 +195,7 @@ export function StageWorld({
 						aria-label={marker.label}
 						aria-pressed={active}
 						className="moco-pin"
+						data-art={group?.iconUrl ? "" : undefined}
 						data-cat={marker.cat}
 						data-hit={
 							focus !== undefined && marker.g === focus ? "" : undefined
@@ -132,6 +215,36 @@ export function StageWorld({
 						type="button"
 					>
 						{mark}
+					</button>
+				);
+			})}
+
+			{clusters.map((cluster) => {
+				const badge = LEADS.has(cluster.leadCat);
+				const lead = badge
+					? markers.find((marker) => marker.id === cluster.lead)
+					: undefined;
+				const count = badge ? cluster.ids.length - 1 : cluster.ids.length;
+				return (
+					<button
+						aria-label={`${count} more ${count === 1 ? "marker" : "markers"} here. Zoom in to see them.`}
+						className="moco-cluster"
+						data-badge={badge ? "" : undefined}
+						data-label={badge ? `${count} more here` : `${count} here`}
+						key={cluster.id}
+						onClick={() => onCluster?.(cluster.ids)}
+						style={
+							{
+								"--ring": ringOf(cluster),
+								"--size": `${Math.round(30 + 6 * Math.log10(count))}px`,
+								left: (lead?.x ?? cluster.x) * UNIT,
+								top: (lead?.y ?? cluster.y) * UNIT,
+							} as CSSProperties
+						}
+						tabIndex={-1}
+						type="button"
+					>
+						{badge ? `+${countText(count)}` : countText(count)}
 					</button>
 				);
 			})}

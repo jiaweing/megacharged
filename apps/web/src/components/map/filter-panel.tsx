@@ -28,7 +28,7 @@ function Light({ on, color }: { on: boolean; color: string }) {
 		>
 			<span
 				className={cn(
-					"absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-[0_1px_0_rgb(6_0_15/35%)] transition-transform motion-reduce:transition-none",
+					"absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-[0_1px_0_rgb(29_5_42/35%)] transition-transform motion-reduce:transition-none",
 					on && "translate-x-4"
 				)}
 			/>
@@ -186,7 +186,7 @@ export function FilterPanel({
 									<CategoryBadge
 										cat={cat}
 										className={cn(
-											"size-9 shadow-[0_0_0_2px_#ffffff,0_3px_0_2px_rgb(6_0_15/30%)] transition-[filter,opacity]",
+											"size-9 shadow-[0_0_0_2px_#ffffff,0_3px_0_2px_rgb(29_5_42/30%)] transition-[filter,opacity]",
 											!on && "opacity-45 grayscale"
 										)}
 										glyph={stage.glyphs[cat]}
