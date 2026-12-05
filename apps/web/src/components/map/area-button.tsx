@@ -35,6 +35,26 @@ function ShapeTile({
 	);
 }
 
+/** "Campaign 3": the campaign has no name of its own in the game's texts. */
+const NUMBERED_CAMPAIGN = /^campaign \d+$/i;
+const CAMPAIGN_WORD = /campaign/i;
+
+/**
+ * The small line over the map's name. A campaign's story map and the campaign
+ * copies of its areas go by the campaign's name ("Dragonling World campaign"),
+ * which already names the world; other maps by world and variant.
+ */
+function placeLine(stage: Stage): string {
+	const { campaign, places, variant, world } = stage;
+	if (places) {
+		return "Campaign story map";
+	}
+	if (campaign && variant && CAMPAIGN_WORD.test(variant)) {
+		return NUMBERED_CAMPAIGN.test(campaign) ? campaign : `${campaign} campaign`;
+	}
+	return [world, variant].filter(Boolean).join(", ");
+}
+
 /**
  * The name plate of the map on screen, with the game's picture of the place
  * on top. Opens the map picker. The same card on every screen; on a phone
@@ -51,7 +71,7 @@ export function AreaButton({
 	onClick: () => void;
 	stage: Stage;
 }) {
-	const place = [stage.world, stage.variant].filter(Boolean).join(", ");
+	const place = placeLine(stage);
 	const tall = Boolean(stage.coverUrl);
 	return (
 		<button

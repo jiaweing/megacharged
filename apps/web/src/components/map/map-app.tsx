@@ -24,9 +24,7 @@ import { entityHref } from "@/lib/kind-style";
 import {
 	type Atlas,
 	CATEGORIES,
-	type Category,
 	type LinkState,
-	readCategories,
 	type Stage,
 	type StageGroup,
 	type ViewState,
@@ -40,22 +38,11 @@ import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
+import { useLoose } from "./use-loose";
 import { useMapFilters } from "./use-map-filters";
 
 const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
-/** Where the browser keeps which categories the reader shows ungrouped. */
-const LOOSE_KEY = "mocodb.map.ungrouped";
-
-const storedLoose = (): Category[] => {
-	try {
-		return readCategories(window.localStorage.getItem(LOOSE_KEY));
-	} catch {
-		// Storage is switched off; the choice lasts for this page only.
-		return [];
-	}
-};
-
 /** Room a marker needs around it so its card is not cut off. */
 const cardRoom = (): Partial<Insets> =>
 	window.matchMedia(WIDE).matches
@@ -84,7 +71,7 @@ export function MapApp({
 
 	const filters = useMapFilters(stage, link);
 	const { hidden, offItems, shownMarkers } = filters;
-	const [loose, setLoose] = useState<Category[]>(link.loose ?? []);
+	const { loose, setGrouped } = useLoose(link.loose);
 	const [focus, setFocus] = useState(() =>
 		stage.groups.some((group) => group.id === link.focus)
 			? link.focus
@@ -119,29 +106,6 @@ export function MapApp({
 			stageRef.current?.fit(idsOf(focus));
 		}
 	}, []);
-
-	// A link that says how to group wins; else the reader's own last choice.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per opened area
-	useEffect(() => {
-		if (!link.loose) {
-			const own = storedLoose();
-			if (own.length > 0) {
-				setLoose(own);
-			}
-		}
-	}, []);
-
-	const setGrouped = (cat: Category, grouped: boolean) => {
-		const next = grouped
-			? loose.filter((item) => item !== cat)
-			: [...loose.filter((item) => item !== cat), cat];
-		setLoose(next);
-		try {
-			window.localStorage.setItem(LOOSE_KEY, next.join(","));
-		} catch {
-			// Storage is switched off; the choice lasts for this page only.
-		}
-	};
 
 	// Keep the address in step with the screen, without a page load.
 	useEffect(() => {
