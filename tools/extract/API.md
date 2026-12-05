@@ -198,7 +198,7 @@ form shows), `amount?`, `name?`, `markerId?`, `x?`, `y?`.
 
 | `type` | `amount`, `name` | `markerId`, `x`, `y` |
 | --- | --- | --- |
-| `resource` | count and English resource name | `x`, `y` only when the script gives a circle (`area` holds its centre and radius in tiles); no marker |
+| `resource` | count and English resource name | `x`, `y` only when the script gives an `area`, which is `[x, y, size]` with the centre in tiles and a size of about the region's width in tiles (the size is not handed out); no marker |
 | `meet`, `talk`, `unlock` | `name` of the character when the game has a text for its `pf_quest_<name>` prefab (`TID_QUEST_NPC_<NAME>`, else `TID_VISITOR_<NAME>_SHORT`) | `p<index>` of the prefab with that code, at its position |
 | `encounter` | none | `e<code>` of the Chaos Fog encounter, at its marker |
 
@@ -237,8 +237,8 @@ Not in the data, so not in the API:
   scripts hold steps per character and, in 11 maps, `mainQuestSteps`
   conditions of the main path that name no questline. So there is no `order`
   field, and `questlines` are sorted by name.
-- A marker for a resource objective: the scripts give at most a circle where
-  the resource drops (its centre is `x`, `y`), and for 5 of those 10
+- A marker for a resource objective: the scripts give at most an area where
+  the resource drops (its centre is `x`, `y`, its size is not handed out), and for 5 of those 10
   objectives also an outline (`areaPolygon`), which the API does not hand
   out.
 - An English name for universal energy, for the quest characters that are no

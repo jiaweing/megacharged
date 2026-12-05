@@ -230,7 +230,7 @@ describe("release and places", () => {
 });
 
 describe("objectives", () => {
-	test("a resource objective has its amount, name and circle centre", () => {
+	test("a resource objective has its amount, name and area centre", () => {
 		expect(stepAt(0).objectives).toEqual([
 			{
 				amount: 3,
