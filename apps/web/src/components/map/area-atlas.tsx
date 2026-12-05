@@ -100,78 +100,116 @@ function CampaignRoute({
 	);
 
 	return (
-		<div className="overflow-x-auto rounded-3xl bg-moco-navy p-3 md:p-5">
-			<div
-				className="relative mx-auto min-w-[30rem] max-w-4xl"
-				style={{ aspectRatio: `${width} / ${height}` }}
-			>
-				<svg
-					aria-hidden="true"
-					className="absolute inset-0 size-full"
-					preserveAspectRatio="none"
-					viewBox={`0 0 ${width} ${height}`}
+		<div className="flex flex-col gap-4">
+			<div className="rounded-3xl bg-moco-navy p-3 md:p-5">
+				<div
+					className="relative mx-auto max-w-4xl"
+					style={{ aspectRatio: `${width} / ${height}` }}
 				>
-					{campaign.links.map(([from, to]) => {
-						const a = centre.get(from);
-						const b = centre.get(to);
-						return a && b ? (
-							<line
-								key={`${from}-${to}`}
-								stroke="#98f7e3"
-								strokeDasharray="8 7"
-								strokeLinecap="round"
-								strokeWidth={3}
-								vectorEffect="non-scaling-stroke"
-								x1={a.x}
-								x2={b.x}
-								y1={a.y}
-								y2={b.y}
-							/>
-						) : null;
+					<svg
+						aria-hidden="true"
+						className="absolute inset-0 size-full"
+						preserveAspectRatio="none"
+						viewBox={`0 0 ${width} ${height}`}
+					>
+						{campaign.links.map(([from, to]) => {
+							const a = centre.get(from);
+							const b = centre.get(to);
+							return a && b ? (
+								<line
+									key={`${from}-${to}`}
+									stroke="#98f7e3"
+									strokeDasharray="8 7"
+									strokeLinecap="round"
+									strokeWidth={3}
+									vectorEffect="non-scaling-stroke"
+									x1={a.x}
+									x2={b.x}
+									y1={a.y}
+									y2={b.y}
+								/>
+							) : null;
+						})}
+					</svg>
+					{stops.map((stop) => {
+						const active = stop.area.slug === current;
+						return (
+							<button
+								aria-current={active ? "true" : undefined}
+								aria-label={`${stop.code}. ${stop.area.name}`}
+								className="group absolute outline-none"
+								key={stop.area.slug}
+								onClick={() => onPick(stop.area.slug)}
+								style={{
+									height: `${(stop.height / height) * 100}%`,
+									left: `${((stop.x - minX) / width) * 100}%`,
+									top: `${((stop.y - minY) / height) * 100}%`,
+									width: `${(stop.width / width) * 100}%`,
+								}}
+								type="button"
+							>
+								<span
+									aria-hidden="true"
+									className="absolute inset-0 translate-y-[3%] bg-moco-black"
+									style={{
+										...maskOf(stop.area.thumbUrl),
+										maskSize: "100% 100%",
+									}}
+								/>
+								<span
+									aria-hidden="true"
+									className={cn(
+										"absolute inset-0 transition-colors group-hover:bg-moco-mint group-focus-visible:bg-moco-mint",
+										active ? "bg-moco-orange" : "bg-moco-violet"
+									)}
+									style={{
+										...maskOf(stop.area.thumbUrl),
+										maskSize: "100% 100%",
+									}}
+								/>
+								<span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 px-1 text-center">
+									<span className="flex size-6 items-center justify-center rounded-full bg-white font-black font-heading text-moco-navy text-xs">
+										{stop.code}
+									</span>
+									<span className="hidden rounded-md bg-moco-black/75 px-1.5 py-0.5 font-black font-heading text-white text-xs uppercase leading-tight tracking-wide lg:block">
+										{stop.area.name}
+									</span>
+								</span>
+							</button>
+						);
 					})}
-				</svg>
-				{stops.map((stop) => {
-					const active = stop.area.slug === current;
-					return (
-						<button
-							aria-current={active ? "true" : undefined}
-							aria-label={`${stop.code}. ${stop.area.name}`}
-							className="group absolute outline-none"
-							key={stop.area.slug}
-							onClick={() => onPick(stop.area.slug)}
-							style={{
-								height: `${(stop.height / height) * 100}%`,
-								left: `${((stop.x - minX) / width) * 100}%`,
-								top: `${((stop.y - minY) / height) * 100}%`,
-								width: `${(stop.width / width) * 100}%`,
-							}}
-							type="button"
-						>
-							<span
-								aria-hidden="true"
-								className="absolute inset-0 translate-y-[3%] bg-moco-black"
-								style={{ ...maskOf(stop.area.thumbUrl), maskSize: "100% 100%" }}
-							/>
-							<span
-								aria-hidden="true"
-								className={cn(
-									"absolute inset-0 transition-colors group-hover:bg-moco-mint group-focus-visible:bg-moco-mint",
-									active ? "bg-moco-orange" : "bg-moco-violet"
-								)}
-								style={{ ...maskOf(stop.area.thumbUrl), maskSize: "100% 100%" }}
-							/>
-							<span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 px-1 text-center">
-								<span className="flex size-6 items-center justify-center rounded-full bg-white font-black font-heading text-moco-navy text-xs">
-									{stop.code}
-								</span>
-								<span className="rounded-md bg-moco-black/75 px-1.5 py-0.5 font-black font-heading text-[0.65rem] text-white uppercase leading-tight tracking-wide md:text-xs">
-									{stop.area.name}
-								</span>
-							</span>
-						</button>
-					);
-				})}
+				</div>
 			</div>
+			{/* On a narrow screen the names would overlap on the drawing, so they are listed. */}
+			<ol className="grid gap-2 sm:grid-cols-2 lg:hidden">
+				{[...stops]
+					.sort((a, b) => a.code - b.code)
+					.map((stop) => {
+						const active = stop.area.slug === current;
+						return (
+							<li key={stop.area.slug}>
+								<button
+									aria-current={active ? "true" : undefined}
+									className={cn(
+										"flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+										active
+											? "bg-primary text-primary-foreground"
+											: "bg-muted text-foreground"
+									)}
+									onClick={() => onPick(stop.area.slug)}
+									type="button"
+								>
+									<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white font-black font-heading text-moco-navy text-xs">
+										{stop.code}
+									</span>
+									<span className="min-w-0 break-words font-black font-heading text-sm uppercase leading-tight tracking-tight">
+										{stop.area.name}
+									</span>
+								</button>
+							</li>
+						);
+					})}
+			</ol>
 		</div>
 	);
 }

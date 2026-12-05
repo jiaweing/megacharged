@@ -8,8 +8,14 @@ import type {
 	Stat,
 } from "@mocodb/game-data/entity";
 
-import { iconUrlOf } from "@/lib/asset";
-import { apiAsset, getEntities, getEntity, getVersions } from "@/lib/game-api";
+import { artOf, artUrl, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
+import {
+	apiAsset,
+	getEntities,
+	getEntity,
+	getUiArt,
+	getVersions,
+} from "@/lib/game-api";
 import { showStat } from "@/lib/kind-style";
 
 import type {
@@ -132,11 +138,23 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 	if (atlasCache && Date.now() - atlasCache.at < ATLAS_TTL_MS) {
 		return atlasCache.value;
 	}
-	const [worlds, campaigns, versions] = await Promise.all([
+	const [worlds, campaigns, versions, areas] = await Promise.all([
 		getEntities("world"),
 		getEntities("campaign"),
 		getVersions(),
+		getEntities("area"),
 	]);
+	const covers = new Map<string, string>();
+	for (const area of areas ?? []) {
+		const cover = coverUrlOf(area);
+		if (cover) {
+			covers.set(area.slug, cover);
+		}
+	}
+	const withCover = (area: AtlasArea): AtlasArea => ({
+		...area,
+		coverUrl: covers.get(area.slug),
+	});
 	if (!(worlds && campaigns)) {
 		return;
 	}
@@ -151,14 +169,21 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 		}
 		const world = toWorld(detail);
 		if (world.areas.length > 0) {
-			atlasWorlds.push(world);
+			atlasWorlds.push({ ...world, areas: world.areas.map(withCover) });
 		}
 	}
 	atlasWorlds.sort((a, b) => worldOrder(a) - worldOrder(b));
 	const atlasCampaigns: AtlasCampaign[] = [];
 	for (const detail of campaignDetails) {
 		if (detail) {
-			atlasCampaigns.push(toCampaign(detail));
+			const campaign = toCampaign(detail);
+			atlasCampaigns.push({
+				...campaign,
+				stops: campaign.stops.map((stop) => ({
+					...stop,
+					area: withCover(stop.area),
+				})),
+			});
 		}
 	}
 	// The first numbered area of the first world opens by default.
@@ -174,6 +199,53 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 		worlds: atlasWorlds,
 	};
 	atlasCache = { at: Date.now(), value };
+	return value;
+}
+
+/**
+ * Names of the game's map legend glyphs that fit each category, best first.
+ * The API lists them as "glyph-<name>".
+ */
+const GLYPH_NAMES: Record<Category, string[]> = {
+	boss: ["boss"],
+	campaignBoss: ["campaign-boss", "boss"],
+	chaosFog: ["chaos-fog", "encounter"],
+	chest: ["chest"],
+	event: ["event"],
+	landmark: ["npc", "bonfire"],
+	monster: ["monster", "enemy"],
+	quest: ["quest"],
+	rift: ["rift", "passage"],
+	travel: ["teleport", "fast-travel"],
+};
+
+let glyphCache:
+	| { at: number; value: Partial<Record<Category, string>> }
+	| undefined;
+
+/** The legend glyph of each category the API has one for. */
+async function getGlyphs(): Promise<Partial<Record<Category, string>>> {
+	if (glyphCache && Date.now() - glyphCache.at < ATLAS_TTL_MS) {
+		return glyphCache.value;
+	}
+	const byName = new Map<string, string>();
+	for (const item of await getUiArt()) {
+		const url = item.urls["64"] || Object.values(item.urls)[0];
+		if (item.group === "glyph" && url) {
+			byName.set(item.name, assetUrl(url));
+		}
+	}
+	const value: Partial<Record<Category, string>> = {};
+	for (const [cat, names] of Object.entries(GLYPH_NAMES) as [
+		Category,
+		string[],
+	][]) {
+		const hit = names.find((name) => byName.has(`glyph-${name}`));
+		if (hit) {
+			value[cat] = byName.get(`glyph-${hit}`);
+		}
+	}
+	glyphCache = { at: Date.now(), value };
 	return value;
 }
 
@@ -322,7 +394,8 @@ export async function getStage(
 }
 
 /** The map of an area or rift record, or null when the record has no map. */
-export function stageOf(entity: EntityDetail): Stage | null {
+export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
+	const glyphs = await getGlyphs();
 	const data = entity.data as AreaData;
 	const { map } = data;
 	if (!map) {
@@ -372,7 +445,7 @@ export function stageOf(entity: EntityDetail): Stage | null {
 				entry: sorted.ref
 					? { kind: sorted.ref.kind, slug: sorted.ref.slug }
 					: undefined,
-				iconUrl: iconUrlOf(sorted.ref),
+				iconUrl: iconUrlOf(sorted.ref, 96) ?? glyphs[sorted.cat],
 				id: sorted.group,
 				name: sorted.ref?.name ?? sorted.label,
 			});
@@ -380,13 +453,15 @@ export function stageOf(entity: EntityDetail): Stage | null {
 	}
 
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
-	const art = (entity as { mapArtUrl?: string }).mapArtUrl;
+	const art = artOf(entity);
 	return {
 		campaign: campaign?.name,
+		coverUrl: artUrl(art.cover, "640"),
 		entry: { kind: entity.kind, slug: entity.slug },
 		facts: sheets,
+		glyphs,
 		ground: {
-			artUrl: art ? apiAsset(art) : undefined,
+			artUrl: art.map ? assetUrl(art.map.url) : undefined,
 			maskUrl: entity.mapImageUrl ? apiAsset(entity.mapImageUrl) : undefined,
 		},
 		groups: [...groups.values()].sort(

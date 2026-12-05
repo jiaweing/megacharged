@@ -9,8 +9,65 @@ const TRAILING_SLASH = /\/$/;
 export const assetUrl = (path: string): string =>
 	`${ENV.NEXT_PUBLIC_SERVER_URL.replace(TRAILING_SLASH, "")}${path}`;
 
-/** The icon of a record or reference, when the API sent one. */
-export const iconUrlOf = (record: object | undefined): string | undefined => {
-	const path = (record as { iconUrl?: unknown } | undefined)?.iconUrl;
-	return typeof path === "string" && path ? assetUrl(path) : undefined;
+/** One picture of the art API in its sizes, by size label. */
+export interface ArtImage {
+	height: number;
+	urls: Record<string, string>;
+	width: number;
+}
+
+/** The top-down base of an area, drawn from the game's tile grid. */
+export interface MapArt {
+	height: number;
+	pixelsPerTile: number;
+	url: string;
+	width: number;
+}
+
+export interface EntityArt {
+	cover?: ArtImage;
+	icon?: ArtImage;
+	map?: MapArt;
+}
+
+/** The art block of an entity detail; empty until the API has art for it. */
+export const artOf = (entity: object | undefined): EntityArt =>
+	(entity as { art?: EntityArt } | undefined)?.art ?? {};
+
+const sized = (
+	record: object | undefined,
+	field: "coverUrl" | "iconUrl",
+	from: string,
+	to: string
+): string | undefined => {
+	const path = (record as Record<string, unknown> | undefined)?.[field];
+	if (typeof path !== "string" || !path) {
+		return;
+	}
+	return assetUrl(from === to ? path : path.replace(from, to));
+};
+
+/**
+ * The game icon of a list item or reference, when the API sent one. The API
+ * hands out the 256 pixel file; 96 is enough for pins and list rows.
+ */
+export const iconUrlOf = (
+	record: object | undefined,
+	size: 96 | 256 = 256
+): string | undefined => sized(record, "iconUrl", "/256.webp", `/${size}.webp`);
+
+/** The scenic picture of an area, rift or world, when the API sent one. */
+export const coverUrlOf = (
+	record: object | undefined,
+	size: 640 | 1280 = 640
+): string | undefined =>
+	sized(record, "coverUrl", "/640.webp", `/${size}.webp`);
+
+/** One size of an art picture as an absolute URL. */
+export const artUrl = (
+	image: ArtImage | undefined,
+	size: string
+): string | undefined => {
+	const path = image?.urls[size] ?? Object.values(image?.urls ?? {}).at(-1);
+	return path ? assetUrl(path) : undefined;
 };

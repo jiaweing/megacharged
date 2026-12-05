@@ -68,10 +68,14 @@ export interface Ground {
 
 export interface Stage {
 	campaign?: string;
+	/** Scenic picture of the place from the game, when the API has it. */
+	coverUrl?: string;
 	/** The database entry of the place itself. */
 	entry: { kind: EntityKind; slug: string };
 	/** Fact sheets, each used by one or more markers. */
 	facts: Fact[][];
+	/** The game's own map legend glyph of a category, when the API has it. */
+	glyphs: Partial<Record<Category, string>>;
 	ground: Ground;
 	groups: StageGroup[];
 	/** Height in tiles. */
@@ -89,6 +93,8 @@ export interface Stage {
 }
 
 export interface AtlasArea {
+	/** Scenic picture of the area from the game, when the API has it. */
+	coverUrl?: string;
 	key: string;
 	name: string;
 	slug: string;

@@ -78,6 +78,20 @@ export async function getEntity(
 	}
 }
 
+/** A map legend glyph, currency or world icon of the game's own interface. */
+export interface UiArt {
+	group: string;
+	label: string;
+	name: string;
+	urls: Record<string, string>;
+}
+
+/** The game's interface art. Empty while the API has none. */
+export async function getUiArt(): Promise<UiArt[]> {
+	const body = await get<{ items: UiArt[] }>("/art/ui");
+	return body?.items ?? [];
+}
+
 export async function search(
 	query: string
 ): Promise<SearchResult[] | undefined> {
