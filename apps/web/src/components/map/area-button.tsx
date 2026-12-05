@@ -11,7 +11,7 @@ function ShapeTile({ className, url }: { className?: string; url?: string }) {
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative shrink-0 overflow-hidden rounded-xl bg-moco-violet",
+				"relative shrink-0 overflow-hidden rounded-xl bg-moco-purple",
 				className
 			)}
 		>
@@ -26,9 +26,9 @@ function ShapeTile({ className, url }: { className?: string; url?: string }) {
 }
 
 /**
- * The name plate of the map on screen. Opens the map picker. The side panel
- * shows it with the game's picture of the place on top; on a phone it is one
- * row over the map.
+ * The name plate of the map on screen, with the game's picture of the place
+ * on top. Opens the map picker. The same card on every screen; on a phone
+ * (`compact`) the picture is a thin strip so the map keeps its room.
  */
 export function AreaButton({
 	className,
@@ -42,7 +42,7 @@ export function AreaButton({
 	stage: Stage;
 }) {
 	const place = [stage.world, stage.variant].filter(Boolean).join(", ");
-	const tall = Boolean(stage.coverUrl) && !compact;
+	const tall = Boolean(stage.coverUrl);
 	return (
 		<button
 			aria-haspopup="dialog"
@@ -55,7 +55,7 @@ export function AreaButton({
 		>
 			{tall ? (
 				<PlacePicture
-					className="aspect-[5/2] w-full"
+					className={cn("w-full", compact ? "aspect-[6/1]" : "aspect-[5/2]")}
 					coverUrl={stage.coverUrl}
 					stamp={false}
 				/>
@@ -63,23 +63,15 @@ export function AreaButton({
 			<span
 				className={cn(
 					"flex w-full min-w-0 items-center gap-3",
-					compact ? "h-12 py-1.5 pr-3 pl-1.5" : "p-2.5 pr-3.5"
+					compact ? "p-1.5 pr-3" : "p-2.5 pr-3.5"
 				)}
 			>
-				{compact && stage.coverUrl ? (
-					<PlacePicture
-						className="size-9 shrink-0 rounded-xl"
-						coverUrl={stage.coverUrl}
-						stamp={false}
-					/>
-				) : (
-					<ShapeTile
-						className={compact ? "size-9" : "size-12"}
-						url={stage.ground.maskUrl}
-					/>
-				)}
+				<ShapeTile
+					className={compact ? "size-9" : "size-12"}
+					url={stage.ground.maskUrl}
+				/>
 				<span className="flex min-w-0 flex-1 flex-col gap-1">
-					{place && !compact ? (
+					{place ? (
 						<span className="truncate font-black font-heading text-[0.68rem] uppercase leading-none tracking-wider opacity-75">
 							{place}
 						</span>

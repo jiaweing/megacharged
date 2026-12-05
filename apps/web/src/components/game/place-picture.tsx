@@ -29,7 +29,7 @@ export function PlacePicture({
 	return (
 		<span
 			aria-hidden="true"
-			className={cn("relative block overflow-hidden bg-moco-navy", className)}
+			className={cn("relative block overflow-hidden bg-moco-plum", className)}
 		>
 			{coverUrl ? (
 				// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
@@ -44,18 +44,18 @@ export function PlacePicture({
 				/>
 			) : null}
 			{coverUrl && maskUrl && stamp ? (
-				<span className="absolute right-1.5 bottom-1.5 aspect-square w-[24%] min-w-8 rounded-lg bg-moco-navy/90 p-1">
+				<span className="absolute right-1.5 bottom-1.5 aspect-square w-[24%] min-w-8 rounded-lg bg-moco-plum/90 p-1">
 					<span className="block size-full bg-white" style={cutOut(maskUrl)} />
 				</span>
 			) : null}
 			{!coverUrl && maskUrl ? (
 				<>
 					<span
-						className="absolute inset-2 translate-y-[3px] bg-moco-black"
+						className="absolute inset-2 translate-y-[3px] bg-moco-night"
 						style={cutOut(maskUrl)}
 					/>
 					<span
-						className="absolute inset-2 bg-moco-violet transition-colors group-hover:bg-moco-mint"
+						className="absolute inset-2 bg-moco-purple transition-colors group-hover:bg-moco-cyan"
 						style={cutOut(maskUrl)}
 					/>
 				</>

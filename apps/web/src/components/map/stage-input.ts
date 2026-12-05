@@ -6,6 +6,9 @@ import type {
 } from "react";
 
 import {
+	DOUBLE_TAP_MS,
+	DOUBLE_TAP_PX,
+	DOUBLE_TAP_ZOOM,
 	DRAG_START_PX,
 	type Gesture,
 	KEY_PAN_PX,
@@ -58,6 +61,7 @@ export function stageInput({
 		});
 		if (pointers.current.size === 1) {
 			gesture.current = {
+				...gesture.current,
 				moved: false,
 				pinch: 0,
 				startX: event.clientX,
@@ -126,6 +130,37 @@ export function stageInput({
 			return;
 		}
 		delete event.currentTarget.dataset.dragging;
+		const state = gesture.current;
+		if (!state.moved && event.type === "pointerup") {
+			// A second tap close to the first zooms in there, on any device.
+			const onThing = (event.target as Element).closest(
+				".moco-pin, .moco-cluster, .moco-map-pop"
+			);
+			const now = event.timeStamp;
+			if (
+				!onThing &&
+				state.tapAt !== undefined &&
+				now - state.tapAt < DOUBLE_TAP_MS &&
+				Math.hypot(
+					event.clientX - (state.tapX ?? 0),
+					event.clientY - (state.tapY ?? 0)
+				) < DOUBLE_TAP_PX
+			) {
+				state.tapAt = undefined;
+				const rect = event.currentTarget.getBoundingClientRect();
+				fly(
+					zoomAt(
+						event.clientX - rect.left,
+						event.clientY - rect.top,
+						DOUBLE_TAP_ZOOM
+					)
+				);
+			} else {
+				state.tapAt = onThing ? undefined : now;
+				state.tapX = event.clientX;
+				state.tapY = event.clientY;
+			}
+		}
 		if (gesture.current.moved) {
 			// The click that ends a drag is not a pick.
 			swallowClick.current = true;
@@ -145,7 +180,11 @@ export function stageInput({
 	};
 
 	const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-		if (!(event.target as Element).closest(".moco-pin, .moco-map-pop")) {
+		if (
+			!(event.target as Element).closest(
+				".moco-pin, .moco-cluster, .moco-map-pop"
+			)
+		) {
 			onSelect?.(undefined);
 		}
 	};

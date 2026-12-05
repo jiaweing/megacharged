@@ -19,7 +19,7 @@ export function PatchesCrumb({ version }: { version?: string }) {
 			aria-label="Breadcrumb"
 			className="mb-6 flex items-center gap-2 font-black font-heading text-sm uppercase tracking-wide"
 		>
-			<Link className="text-moco-mint hover:text-white" href="/patches">
+			<Link className="text-moco-cyan hover:text-white" href="/patches">
 				Patches
 			</Link>
 			{version ? (

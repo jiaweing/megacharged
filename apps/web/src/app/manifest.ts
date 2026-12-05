@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		background_color: "#0b005a",
+		background_color: "#2d0443",
 		description:
 			"A fan-made map and database for mo.co. Unofficial and not endorsed by Supercell.",
 		display: "standalone",
@@ -21,6 +21,6 @@ export default function manifest(): MetadataRoute.Manifest {
 		name: "mocodb",
 		short_name: "mocodb",
 		start_url: "/",
-		theme_color: "#06000f",
+		theme_color: "#1d052a",
 	};
 }

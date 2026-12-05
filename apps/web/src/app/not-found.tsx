@@ -17,7 +17,7 @@ export default function NotFound() {
 			<div className="flex max-w-2xl flex-col items-start gap-5">
 				<Tag tone="orange">Error 404</Tag>
 				<h1 className="moco-display text-[clamp(2.4rem,8vw,4.75rem)] text-white">
-					Off the <span className="text-moco-mint">map</span>
+					Off the <span className="text-moco-cyan">map</span>
 				</h1>
 				<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
 					Nothing lives at this address. It may have been renamed in a game
@@ -33,7 +33,7 @@ export default function NotFound() {
 					<Link
 						className={cn(
 							buttonVariants({ size: "lg", variant: "secondary" }),
-							"bg-moco-mint text-moco-navy [--lip:#3fbfa6]"
+							"bg-moco-cyan text-moco-plum [--lip:#0086b8]"
 						)}
 						href="/db"
 					>

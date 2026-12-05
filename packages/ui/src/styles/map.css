@@ -5,18 +5,24 @@
  */
 
 :root {
-	--map-void: #c3f5ea;
-	--map-dot: rgb(11 0 90 / 16%);
-	--map-ground: #2617c9;
+	/* Colours from the 14.4.0 game UI art; see NOTES.md in the screenshots folder. */
+	--map-void: #ece3ff;
+	--map-dot: rgb(45 4 67 / 14%);
+	/* Ground is the grey of the game's battle map (ui_values BattleMapOther
+	   AreaRed/Green/Blue = 0.46, so rgb 117 117 117), drawn see-through. */
+	--map-ground: #757575;
+	--map-ground-alpha: 0.82;
 	--map-grid: rgb(255 255 255 / 9%);
-	--map-lip: #0b005a;
-	--map-art-shade: rgb(11 0 90 / 30%);
+	--map-lip: #1d052a;
+	--map-art-shade: rgb(45 4 67 / 22%);
+	--map-pin-face: #efe8ff;
 }
 
 .dark {
-	--map-void: #070026;
-	--map-dot: rgb(152 247 227 / 13%);
-	--map-ground: #2a1ab8;
+	--map-void: #12001c;
+	--map-dot: rgb(0 188 254 / 12%);
+	--map-ground: #757575;
+	--map-ground-alpha: 0.72;
 	--map-grid: rgb(255 255 255 / 8%);
 	--map-lip: #000000;
 	--map-art-shade: rgb(0 0 0 / 55%);
@@ -73,13 +79,19 @@
 			linear-gradient(var(--map-grid) 1px, transparent 1px),
 			linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
 		background-size: 40px 40px;
+		opacity: var(--map-ground-alpha);
 	}
 	.moco-ground-art {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
-		filter: drop-shadow(0 7px 0 var(--map-art-shade));
+		/* The game's map art comes in each area's own colours; the game's map
+		   shows every area in one grey. brightness(0) then invert(0.46) turns
+		   each drawn pixel into exactly rgb 117 117 117 and keeps its edges. */
+		opacity: var(--map-ground-alpha);
+		filter: brightness(0) invert(0.46)
+			drop-shadow(0 7px 0 var(--map-art-shade));
 	}
 
 	/* A spawn zone, painted in the colour of its pin. */
@@ -92,8 +104,9 @@
 	}
 
 	.moco-pin {
-		--pin: 22px;
-		--pin-fill: var(--moco-violet);
+		--pin: 32px;
+		--pin-fill: var(--moco-purple);
+		--pin-lip: rgb(29 5 42 / 55%);
 		position: absolute;
 		z-index: 2;
 		display: flex;
@@ -108,127 +121,164 @@
 		border: 0;
 		border-radius: 999px;
 		box-shadow:
-			0 0 0 2px #ffffff,
-			0 3px 0 2px rgb(6 0 15 / 55%);
+			0 0 0 2.5px #ffffff,
+			0 3px 0 2.5px var(--pin-lip);
 		scale: var(--inv);
 		translate: -50% -50%;
+		transition: translate 110ms ease-out;
 	}
 	.moco-pin > svg {
-		width: 58%;
-		height: 58%;
+		width: 56%;
+		height: 56%;
 		pointer-events: none;
 		stroke-width: 2.6;
 	}
+	/* A game icon sits whole on a light face inside a ring of its category colour,
+	   so it reads on any ground, light or dark. */
+	.moco-pin[data-art] {
+		background: radial-gradient(
+			circle at 50% 30%,
+			#ffffff,
+			var(--map-pin-face)
+		);
+		box-shadow:
+			inset 0 0 0 3px var(--pin-fill),
+			0 0 0 2px #ffffff,
+			0 3px 0 2px var(--pin-lip);
+	}
 	.moco-pin > img {
-		width: 100%;
-		height: 100%;
+		width: 70%;
+		height: 70%;
 		pointer-events: none;
-		object-fit: cover;
-		border-radius: inherit;
+		object-fit: contain;
+		filter: drop-shadow(0 1px 0 rgb(29 5 42 / 28%));
 	}
 	/* A sign of the game's map legend sits inside the pin, whole. */
 	.moco-pin > [data-glyph] {
 		width: 64%;
 		height: 64%;
-		pointer-events: none;
-		object-fit: contain;
-		border-radius: 0;
+		filter: none;
 	}
 
 	.moco-pin[data-cat="boss"],
 	.moco-pin[data-cat="campaignBoss"] {
-		--pin: 36px;
+		--pin: 44px;
 		z-index: 6;
+	}
+	.moco-pin[data-cat="boss"][data-art],
+	.moco-pin[data-cat="campaignBoss"][data-art] {
 		box-shadow:
+			inset 0 0 0 4px var(--pin-fill),
 			0 0 0 2.5px #ffffff,
 			0 0 0 5.5px var(--pin-fill),
-			0 4px 0 5.5px rgb(6 0 15 / 55%);
+			0 4px 0 5.5px var(--pin-lip);
 	}
 	.moco-pin[data-cat="rift"] {
-		--pin: 30px;
+		--pin: 36px;
 		z-index: 5;
 	}
 	.moco-pin[data-cat="event"],
 	.moco-pin[data-cat="chaosFog"] {
-		--pin: 28px;
+		--pin: 34px;
 		z-index: 4;
 	}
 	.moco-pin[data-cat="chest"],
 	.moco-pin[data-cat="quest"],
 	.moco-pin[data-cat="travel"] {
-		--pin: 26px;
 		z-index: 3;
 	}
 	.moco-pin[data-cat="landmark"] {
-		--pin: 22px;
+		--pin: 26px;
 		z-index: 3;
 	}
 
-	/* Until the map is zoomed in, the hundreds of monster spawns stay small. */
-	.moco-map:not([data-lod="near"]) .moco-pin[data-cat="monster"] {
-		--pin: 17px;
+	/* Further out, pins shrink a little; the count bubbles keep them apart. */
+	.moco-map[data-lod~="far"] {
+		--pin-k: 0.86;
 	}
-	.moco-map[data-lod="mid"] .moco-pin[data-cat="event"] {
-		--pin: 22px;
-	}
-
-	/* Seen from far away, spawns are dots and only the big things keep a face. */
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="monster"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] {
-		--pin: 8px;
-		box-shadow:
-			0 0 0 1.5px #ffffff,
-			0 2px 0 1.5px rgb(6 0 15 / 40%);
-	}
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] {
-		--pin: 12px;
-	}
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="monster"] > *,
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="event"] > * {
-		display: none;
-	}
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="boss"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="campaignBoss"] {
-		--pin: 26px;
-		box-shadow:
-			0 0 0 2px #ffffff,
-			0 0 0 4px var(--pin-fill),
-			0 3px 0 4px rgb(6 0 15 / 55%);
-	}
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="rift"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="chaosFog"] {
-		--pin: 22px;
-	}
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="chest"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="quest"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="travel"],
-	.moco-map[data-lod~="far"] .moco-pin[data-cat="landmark"] {
-		--pin: 18px;
-	}
-
-	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="monster"] {
-		--pin: 5px;
-		box-shadow: 0 0 0 1px #ffffff;
-	}
-	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="event"] {
-		--pin: 8px;
-		box-shadow: 0 0 0 1px #ffffff;
-	}
-	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="boss"],
-	.moco-map[data-lod~="tiny"] .moco-pin[data-cat="campaignBoss"] {
-		--pin: 20px;
+	.moco-map[data-lod~="tiny"] {
+		--pin-k: 0.74;
 	}
 
 	.moco-pin:focus-visible,
 	.moco-pin[aria-pressed="true"] {
 		z-index: 9;
 		box-shadow:
+			inset 0 0 0 3px var(--pin-fill),
 			0 0 0 3px #ffffff,
-			0 0 0 7px var(--moco-mint),
-			0 5px 0 7px rgb(6 0 15 / 60%);
+			0 0 0 7px var(--moco-cyan),
+			0 5px 0 7px rgb(29 5 42 / 60%);
 	}
 	.moco-pin[aria-pressed="true"] {
 		--pin-k: 1.3;
+	}
+	/* The picked pin sends out a slow ring, so the eye finds it. */
+	.moco-pin[aria-pressed="true"]::before {
+		position: absolute;
+		inset: -7px;
+		pointer-events: none;
+		content: "";
+		border: 3px solid var(--moco-cyan);
+		border-radius: inherit;
+		animation: moco-pin-ping 1.8s ease-out infinite;
+	}
+
+	/* Markers that would overlap at this zoom, merged into one count. The ring
+	   shows the categories inside; a click zooms in until they stand apart. */
+	.moco-cluster {
+		--size: 36px;
+		position: absolute;
+		z-index: 4;
+		display: grid;
+		place-items: center;
+		width: calc(var(--size) * var(--pin-k));
+		height: calc(var(--size) * var(--pin-k));
+		padding: 0 0 1px;
+		font-family: var(--font-moco-heading);
+		font-size: calc(var(--size) * var(--pin-k) * 0.38);
+		line-height: 1;
+		color: var(--moco-yellow);
+		cursor: zoom-in;
+		outline: none;
+		background:
+			radial-gradient(
+				circle closest-side,
+				var(--moco-plum) calc(100% - 5px),
+				transparent calc(100% - 4.5px)
+			),
+			var(--ring, var(--moco-purple));
+		border: 0;
+		border-radius: 999px;
+		box-shadow:
+			0 0 0 2px #ffffff,
+			0 3px 0 2px rgb(29 5 42 / 55%),
+			0 0 0 6px rgb(45 4 67 / 12%);
+		scale: var(--inv);
+		translate: -50% -50%;
+		transition: translate 110ms ease-out;
+	}
+	/* Spawns around a boss: a small badge on the boss pin's shoulder. */
+	.moco-cluster[data-badge] {
+		--size: 24px;
+		--off: calc(17px * var(--pin-k) * var(--inv));
+		z-index: 7;
+		font-size: calc(10px * var(--pin-k));
+		background:
+			radial-gradient(
+				circle closest-side,
+				var(--moco-plum) calc(100% - 3.5px),
+				transparent calc(100% - 3px)
+			),
+			var(--ring, var(--moco-purple));
+		box-shadow:
+			0 0 0 1.5px #ffffff,
+			0 2px 0 1.5px rgb(29 5 42 / 55%);
+		translate: calc(-50% + var(--off)) calc(-50% - var(--off));
+	}
+	.moco-cluster:focus-visible {
+		box-shadow:
+			0 0 0 3px #ffffff,
+			0 0 0 7px var(--moco-cyan);
 	}
 
 	/* One thing picked out: everything else steps back. */
@@ -240,10 +290,10 @@
 	.moco-map[data-focus] .moco-pin[data-hit] {
 		z-index: 7;
 	}
-	.moco-map[data-focus][data-lod~="far"]
-		.moco-pin[data-hit][data-cat="monster"],
-	.moco-map[data-focus][data-lod~="far"] .moco-pin[data-hit][data-cat="event"] {
-		--pin: 15px;
+	.moco-map[data-focus] .moco-cluster {
+		z-index: 1;
+		opacity: 0.25;
+		filter: saturate(0.4);
 	}
 
 	.moco-map[data-off~="boss"] .moco-pin[data-cat="boss"],
@@ -287,12 +337,26 @@
 	}
 }
 
-@media (hover: hover) {
-	.moco-pin:hover {
-		z-index: 10;
-		filter: brightness(1.12);
+@keyframes moco-pin-ping {
+	from {
+		opacity: 0.9;
+		scale: 0.85;
 	}
-	.moco-pin::after {
+	to {
+		opacity: 0;
+		scale: 1.45;
+	}
+}
+
+@media (hover: hover) {
+	.moco-pin:hover,
+	.moco-cluster:hover {
+		z-index: 10;
+		filter: brightness(1.08);
+		translate: -50% calc(-50% - 3px);
+	}
+	.moco-pin::after,
+	.moco-cluster::after {
 		position: absolute;
 		bottom: calc(100% + 9px);
 		left: 50%;
@@ -307,7 +371,7 @@
 		white-space: nowrap;
 		pointer-events: none;
 		content: attr(data-label);
-		background: var(--moco-black);
+		background: var(--moco-night);
 		border-radius: 8px;
 		opacity: 0;
 		translate: -50% 4px;
@@ -315,7 +379,11 @@
 			opacity 90ms,
 			translate 90ms;
 	}
-	.moco-pin:hover::after {
+	.moco-cluster[data-badge]:hover {
+		translate: calc(-50% + var(--off)) calc(-50% - var(--off) - 3px);
+	}
+	.moco-pin:hover::after,
+	.moco-cluster:hover::after {
 		opacity: 1;
 		translate: -50% 0;
 	}
@@ -325,7 +393,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.moco-pin::after {
+	.moco-pin,
+	.moco-cluster,
+	.moco-pin::after,
+	.moco-cluster::after {
 		transition: none;
+	}
+	.moco-pin[aria-pressed="true"]::before {
+		opacity: 0.6;
+		animation: none;
 	}
 }

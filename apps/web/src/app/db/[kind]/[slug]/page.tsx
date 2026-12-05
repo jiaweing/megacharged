@@ -94,14 +94,14 @@ export default async function EntityPage({
 					aria-label="Breadcrumb"
 					className="mb-6 flex items-center gap-2 font-black font-heading text-sm uppercase tracking-wide"
 				>
-					<Link className="text-moco-mint hover:text-white" href="/db">
+					<Link className="text-moco-cyan hover:text-white" href="/db">
 						Database
 					</Link>
 					<span aria-hidden="true" className="text-white/40">
 						/
 					</span>
 					<Link
-						className="text-moco-mint hover:text-white"
+						className="text-moco-cyan hover:text-white"
 						href={kindHref(kind)}
 					>
 						{KIND_INFO[kind].plural}

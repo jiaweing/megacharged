@@ -37,7 +37,7 @@ function Breadcrumb({ name }: { name?: string }) {
 			aria-label="Breadcrumb"
 			className="mb-6 flex items-center gap-2 font-black font-heading text-sm uppercase tracking-wide"
 		>
-			<Link className="text-moco-mint hover:text-white" href="/">
+			<Link className="text-moco-cyan hover:text-white" href="/">
 				Map
 			</Link>
 			{name ? (
@@ -127,7 +127,7 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 						</dl>
 					) : null}
 					<Link
-						className="font-black font-heading text-moco-mint text-sm uppercase tracking-wide hover:text-white"
+						className="font-black font-heading text-moco-cyan text-sm uppercase tracking-wide hover:text-white"
 						href={entityHref("world", world.slug)}
 					>
 						Database entry

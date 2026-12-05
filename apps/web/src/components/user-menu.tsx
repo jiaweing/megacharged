@@ -37,7 +37,7 @@ export default function UserMenu() {
 			<DropdownMenuTrigger
 				render={
 					<Button
-						className="max-w-40 truncate bg-moco-mint text-moco-navy [--lip:#3fbfa6]"
+						className="max-w-40 truncate bg-moco-cyan text-moco-plum [--lip:#0086b8]"
 						size="sm"
 						variant="secondary"
 					/>

@@ -33,7 +33,7 @@ const buttonVariants = cva(
 					"bg-destructive text-white [--lip:color-mix(in_oklch,var(--destructive),black_35%)] focus-visible:ring-destructive/40",
 				ghost:
 					"shadow-none hover:bg-accent hover:text-accent-foreground hover:brightness-100 active:not-aria-[haspopup]:translate-y-px active:not-aria-[haspopup]:shadow-none aria-expanded:bg-accent aria-expanded:text-accent-foreground",
-				link: "h-auto rounded-none p-0 font-sans font-semibold text-primary text-sm normal-case tracking-normal underline-offset-4 shadow-none hover:underline hover:brightness-100 active:not-aria-[haspopup]:translate-y-0 active:not-aria-[haspopup]:shadow-none dark:text-moco-mint",
+				link: "h-auto rounded-none p-0 font-sans font-semibold text-primary text-sm normal-case tracking-normal underline-offset-4 shadow-none hover:underline hover:brightness-100 active:not-aria-[haspopup]:translate-y-0 active:not-aria-[haspopup]:shadow-none dark:text-moco-cyan",
 				outline:
 					"bg-card text-foreground [--lip:var(--surface-lip)] hover:bg-accent hover:text-accent-foreground hover:brightness-100 aria-expanded:bg-accent aria-expanded:text-accent-foreground",
 				secondary:

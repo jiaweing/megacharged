@@ -10,7 +10,7 @@ import { Wordmark } from "./wordmark";
 function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
 	return (
 		<footer
-			className={cn("bg-moco-navy text-white", className)}
+			className={cn("bg-moco-plum text-white", className)}
 			data-slot="fan-notice"
 			{...props}
 		>
@@ -21,7 +21,7 @@ function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
 					by Supercell. For more information see Supercell&apos;s Fan Content
 					Policy:{" "}
 					<a
-						className="font-bold text-moco-mint underline underline-offset-4 hover:text-white"
+						className="font-bold text-moco-cyan underline underline-offset-4 hover:text-white"
 						href="https://www.supercell.com/fan-content-policy"
 						rel="noreferrer"
 						target="_blank"

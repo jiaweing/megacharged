@@ -307,7 +307,6 @@ export function MapApp({
 				<div className="absolute top-[4.75rem] right-3 z-10 flex flex-col gap-2.5 lg:top-4 lg:right-4">
 					<Button
 						aria-label="Zoom in"
-						className="max-lg:hidden"
 						onClick={() => stageRef.current?.zoomBy(ZOOM_STEP)}
 						size="icon"
 						title="Zoom in"
@@ -317,7 +316,6 @@ export function MapApp({
 					</Button>
 					<Button
 						aria-label="Zoom out"
-						className="max-lg:hidden"
 						onClick={() => stageRef.current?.zoomBy(1 / ZOOM_STEP)}
 						size="icon"
 						title="Zoom out"
@@ -362,14 +360,14 @@ export function MapApp({
 					)}
 					<p
 						className={cn(
-							"ml-auto max-w-[14.5rem] rounded-lg bg-moco-black/85 px-2.5 py-1.5 text-right font-semibold text-[0.62rem] text-white/90 leading-snug lg:max-w-[27rem] lg:text-[0.7rem]",
+							"ml-auto max-w-[14.5rem] rounded-lg bg-moco-night/85 px-2.5 py-1.5 text-right font-semibold text-[0.62rem] text-white/90 leading-snug lg:max-w-[27rem] lg:text-[0.7rem]",
 							selected && "max-lg:hidden"
 						)}
 					>
 						This material is unofficial and is not endorsed by Supercell. For
 						more information see Supercell&apos;s Fan Content Policy:{" "}
 						<a
-							className="whitespace-nowrap font-bold text-moco-mint underline underline-offset-2 hover:text-white"
+							className="whitespace-nowrap font-bold text-moco-cyan underline underline-offset-2 hover:text-white"
 							href="https://www.supercell.com/fan-content-policy"
 							rel="noreferrer"
 							target="_blank"
@@ -383,7 +381,7 @@ export function MapApp({
 					<div className="absolute inset-0 z-20 flex flex-col justify-end lg:hidden">
 						<button
 							aria-label="Close the filters"
-							className="min-h-16 flex-1 bg-moco-black/50"
+							className="min-h-16 flex-1 bg-moco-night/50"
 							onClick={() => setSheet("closed")}
 							type="button"
 						/>

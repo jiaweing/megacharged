@@ -67,6 +67,6 @@
 	}
 	::selection {
 		color: #ffffff;
-		background: var(--moco-violet);
+		background: var(--moco-purple);
 	}
 }

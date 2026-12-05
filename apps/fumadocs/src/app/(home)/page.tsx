@@ -9,7 +9,7 @@ export default function HomePage() {
       <div className="mx-auto flex w-full max-w-4xl flex-col items-start gap-6 px-6 py-24">
         <Tag tone="orange">mocodb docs</Tag>
         <h1 className="moco-display text-[clamp(2.6rem,9vw,5.5rem)] text-white">
-          How mocodb <span className="text-moco-mint">works</span>
+          How mocodb <span className="text-moco-cyan">works</span>
         </h1>
         <p className="max-w-xl text-lg/relaxed font-medium text-white/85">
           Notes on the mocodb data and its API. The guides are still being

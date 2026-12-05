@@ -30,6 +30,10 @@ export const FIT_MIN_TILES = 14;
 export const REVEAL_TILE_PX = 9;
 export const WHEEL_STEP = 0.0016;
 export const PINCH_STEP = 0.012;
+/** Two taps within this time and distance zoom in, by DOUBLE_TAP_ZOOM. */
+export const DOUBLE_TAP_MS = 320;
+export const DOUBLE_TAP_PX = 28;
+export const DOUBLE_TAP_ZOOM = 2;
 
 export interface Transform {
 	s: number;
@@ -51,6 +55,10 @@ export interface Gesture {
 	pinch: number;
 	startX: number;
 	startY: number;
+	/** Time and place of the last tap that was not a drag, for double taps. */
+	tapAt?: number;
+	tapX?: number;
+	tapY?: number;
 }
 
 export const NO_INSETS: Insets = { bottom: 0, left: 0, right: 0, top: 0 };
@@ -70,6 +78,8 @@ export const reducedMotion = (): boolean =>
 	window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export interface MapStageProps {
+	/** A drawing in the moving layer, sized to the whole area (use percentages). */
+	children?: ReactNode;
 	className?: string;
 	/** Group id to pick out; every other pin steps back. */
 	focus?: string;
