@@ -69,7 +69,7 @@ All routes are read only and live under `/api` in `apps/server`.
 | `GET /api/diff/:version` | Added, changed and removed records against the version before |
 | `GET /api/sitemap` | Kind and slug of every released record |
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
-| `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift |
+| `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift; for a campaign, every released area's markers on the campaign map (see "Campaign map") |
 | `GET /api/spawns/:kind/:slug` | Released areas where a monster, boss or event spawns, with its marker ids |
 | `GET /api/art/:role/:kind/:slug/:size.webp` | Cover (640, 1280, full) or icon (96, 256) of a released record |
 | `GET /api/art/map/:kind/:slug.webp` | Top-down map base of a released area, 16 px per tile |
@@ -121,6 +121,43 @@ campaign's `data.number` is its `campaignId`, `data.kindLabel` the game's word
 for it (`TID_PORTAL_WORLD_TYPE_CAMPAIGN`). Slugs stay `campaign-N`, and an
 area's campaign copy keeps its `-campaign-N` slug while its variant shows the
 name ("Dragonling World Campaign").
+
+## Campaign map
+
+A campaign's `data.areas` places each area on the campaign layout
+(`worldX`, `worldY`, from the worlds json). The layout counts y upwards and
+`worldX`, `worldY` is the area's bottom left corner; the area's own map rows
+run down from its top, like every area map. Use the height of the area's map
+(`data.map.height`), not the placement's: in 14.4.0 the placement of c01_m03b
+says 82 tiles, its map is 100. The transform is a translation per area, in
+`packages/game-data/src/campaign-map.ts` (web and server use the same code):
+
+- `left` = smallest `worldX`, `top` = largest `worldY + map height` of the
+  campaign's areas; the map is `right - left` wide and `top - bottom` high.
+- An area's top left corner on the campaign map is
+  `(worldX - left, top - (worldY + map height))`.
+- A marker at `(x, y)` on the area's map is at that corner plus `(x, y)`.
+
+Worked example, campaign 1 of 14.4.0: `left` = -186 (Landing Zone), `top` =
+350 (Overgrown Ruins, 167 + 183), so the map is 466 by 543 tiles.
+
+- Temple's Edge (worldX -29, worldY 153, map 155 x 175): corner (157, 22).
+  Its boss marker z248 Juggler at (35.5, 133.5) is at (192.5, 155.5).
+- Tangled Tunnels (worldX 96, worldY 11, map 150 x 150): corner (282, 189).
+  Its boss marker z176 Heavy Boomer at (135.5, 81.5) is at (417.5, 270.5).
+
+Both points fall on ground when the areas' layout images are drawn at their
+corners. Proof that y counts upwards: the campaign's teleport networks join
+gates of two areas, and with this transform each joined pair of gate props
+lies 3 to 40 tiles apart (sum over the 11 pairs 141 tiles), against 6 to 162
+(sum 689) with y counted down.
+
+`GET /api/markers/campaign/:slug` gives it in one answer: `width` and `height`
+of the campaign map, `areas` (each released area's `ref`, its place `x`, `y`,
+`width`, `height`, `mapImageUrl` and `mapArtUrl`), and `markers` in campaign
+map tiles, the light marker shape of an area map plus `area`, the area's slug.
+Unplaced markers come with `unplaced: true`, moved like the others. For
+14.4.0: 11 areas, 2,620 markers, 620 kB of JSON, 30 kB gzipped.
 
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.

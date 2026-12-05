@@ -1,3 +1,4 @@
+import { campaignMarkers } from "@mocodb/db/campaign-map-queries";
 import {
 	diffVersion,
 	getEntity,
@@ -15,6 +16,14 @@ import { Hono } from "hono";
 const CACHE_SHORT = "public, max-age=300";
 const CACHE_IMAGE = "public, max-age=86400";
 const PNG_SUFFIX = ".png";
+
+/** An area's or rift's markers; a campaign's are all its areas' on one map. */
+const markersOf = async (kind: string, slug: string) => {
+	if (kind === "campaign") {
+		return await campaignMarkers(slug);
+	}
+	return isEntityKind(kind) ? await areaMarkers(kind, slug) : undefined;
+};
 
 /**
  * Read-only game data API. Every handler goes through @mocodb/db/game-queries,
@@ -78,9 +87,7 @@ export function createGameRoutes(): Hono {
 
 	routes.get("/markers/:kind/:slug", async (c) => {
 		const kind = c.req.param("kind");
-		const markers = isEntityKind(kind)
-			? await areaMarkers(kind, c.req.param("slug"))
-			: undefined;
+		const markers = await markersOf(kind, c.req.param("slug"));
 		if (!markers) {
 			return c.json({ error: "not found" }, 404);
 		}

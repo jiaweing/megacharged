@@ -4,7 +4,13 @@ import type {
 	SpawnArea,
 } from "@mocodb/game-data/api";
 import { artShortcuts, type StoredArt } from "@mocodb/game-data/art";
-import type { AreaData, EntityRef, SpawnSite } from "@mocodb/game-data/entity";
+import type {
+	AreaData,
+	EntityRef,
+	MapMarker,
+	ResolvedRef,
+	SpawnSite,
+} from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
 import { getEntity, releasedIndex, resolveVersion } from "./game-queries";
@@ -18,7 +24,21 @@ import { GameEntityModel } from "./models/game.model";
 
 const MAP_KINDS = new Set<EntityKind>(["area", "rift"]);
 const SPAWNING_KINDS = new Set<EntityKind>(["monster", "boss", "event"]);
-const refId = (ref: EntityRef): string => `${ref.kind}:${ref.key}`;
+export const refId = (ref: EntityRef): string => `${ref.kind}:${ref.key}`;
+
+/** A marker without stats and bounds, its ref resolved (released records only). */
+export const lightMarker = (
+	marker: MapMarker,
+	resolve: (ref: EntityRef) => ResolvedRef | undefined
+): LightMarker => ({
+	id: marker.id,
+	label: marker.label,
+	layer: marker.layer,
+	ref: marker.ref ? resolve(marker.ref) : undefined,
+	unplaced: marker.unplaced,
+	x: marker.x,
+	y: marker.y,
+});
 
 /** Every marker of one released area or rift, without stats and bounds. */
 export async function areaMarkers(
@@ -33,15 +53,9 @@ export async function areaMarkers(
 	if (!(entity && map)) {
 		return;
 	}
-	const markers: LightMarker[] = map.markers.map((marker) => ({
-		id: marker.id,
-		label: marker.label,
-		layer: marker.layer,
-		ref: marker.ref ? entity.linked[refId(marker.ref)] : undefined,
-		unplaced: marker.unplaced,
-		x: marker.x,
-		y: marker.y,
-	}));
+	const markers = map.markers.map((marker) =>
+		lightMarker(marker, (ref) => entity.linked[refId(ref)])
+	);
 	return {
 		height: map.height,
 		markers,
