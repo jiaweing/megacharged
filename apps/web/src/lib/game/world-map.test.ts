@@ -9,7 +9,12 @@ import type {
 } from "@mocodb/game-data/entity";
 
 import { entityLinks, resolveRefs } from "./links";
-import { summariseWorld, visitHref, worldPlaces } from "./world-map";
+import {
+	placeCounts,
+	summariseWorld,
+	visitHref,
+	worldPlaces,
+} from "./world-map";
 
 /* Made-up entities, shaped like the game API's answers. */
 
@@ -92,26 +97,44 @@ const BUG = ref("monster", "BUG", "Bug");
 const HIDDEN_BOSS = { key: "SECRET", kind: "boss" as const };
 
 describe("worldPlaces", () => {
-	test("keeps released areas and rifts in order, drops unreleased and repeats", () => {
+	test("keeps released areas, rifts and dojos in order, drops unreleased and repeats", () => {
 		const forest = ref("area", "FOREST", "Forest");
 		const cave = ref("rift", "CAVE", "Cave");
+		const gym = ref("dojo", "GYM", "Gym");
 		const world = detail({
 			data: {
 				areas: [
 					{ key: "FOREST", kind: "area" },
 					{ key: "HIDDEN", kind: "area" },
 					{ key: "CAVE", kind: "rift" },
+					{ key: "GYM", kind: "dojo" },
 					{ key: "FOREST", kind: "area" },
 				],
 			},
 			key: "W1",
 			kind: "world",
-			linked: { "area:FOREST": forest, "rift:CAVE": cave },
+			linked: { "area:FOREST": forest, "dojo:GYM": gym, "rift:CAVE": cave },
 			name: "World",
 		});
 		const places = worldPlaces(world);
 		expect(places.areas.map((p) => p.slug)).toEqual(["forest"]);
 		expect(places.rifts.map((p) => p.slug)).toEqual(["cave"]);
+		expect(places.dojos.map((p) => p.slug)).toEqual(["gym"]);
+		expect(placeCounts(places)).toBe("1 area, 1 rift and 1 dojo");
+	});
+
+	test("placeCounts leaves out the kinds a world does not have", () => {
+		const gym = ref("dojo", "GYM", "Gym");
+		const hall = ref("dojo", "HALL", "Hall");
+		expect(placeCounts({ areas: [], dojos: [gym, hall], rifts: [] })).toBe(
+			"2 dojos"
+		);
+		expect(placeCounts({ areas: [gym], dojos: [], rifts: [hall, gym] })).toBe(
+			"1 area and 2 rifts"
+		);
+		expect(placeCounts({ areas: [], dojos: [], rifts: [] })).toBe(
+			"No released places yet"
+		);
 	});
 
 	test("resolveRefs and entityLinks use refs and linked together", () => {

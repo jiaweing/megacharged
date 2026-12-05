@@ -94,7 +94,7 @@ export interface Stage {
 	legend: Record<Category, string>;
 	markers: StageMarker[];
 	name: string;
-	/** Value of the map in the address: an area slug, or "rift:" and a rift slug. */
+	/** Value of the map in the address: an area slug, or "rift:" or "dojo:" and that record's slug. */
 	param: string;
 	variant?: string;
 	/** Width in tiles. */

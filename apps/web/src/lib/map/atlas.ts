@@ -360,23 +360,25 @@ const toGroup = (sorted: Sorted, glyphs: Glyphs): StageGroup => ({
 	name: sorted.ref?.name ?? sorted.label,
 });
 
-/** The address value of a map: the slug of an area, or "rift:" and the slug of a rift. */
+/** The address value of a map: the slug of an area, or "rift:" or "dojo:" and the slug of that record. */
 const paramOf = (entity: EntityDetail): string =>
 	entity.kind === "area" ? entity.slug : `${entity.kind}:${entity.slug}`;
 
-const RIFT_PARAM = "rift:";
+/** Kinds whose maps are addressed with their kind as a prefix. */
+const PREFIXED_PLACES = ["rift", "dojo"] as const;
 
-/** One area or rift ready for the map, or null when no released place has that address value. */
+/** One area, rift or dojo ready for the map, or null when no released place has that address value. */
 export async function getStage(
 	param: string
 ): Promise<Stage | null | undefined> {
-	const entity = param.startsWith(RIFT_PARAM)
-		? await getEntity("rift", param.slice(RIFT_PARAM.length))
+	const kind = PREFIXED_PLACES.find((prefix) => param.startsWith(`${prefix}:`));
+	const entity = kind
+		? await getEntity(kind, param.slice(kind.length + 1))
 		: await getEntity("area", param);
 	return entity ? stageOf(entity) : entity;
 }
 
-/** The map of an area or rift record, or null when the record has no map. */
+/** The map of an area, rift or dojo record, or null when the record has no map. */
 export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 	const glyphs = await getGlyphs();
 	const data = entity.data as AreaData;

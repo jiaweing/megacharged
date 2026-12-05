@@ -8,7 +8,7 @@ import { Offline, PageBand, SectionHead } from "@/components/game/bits";
 import { ResidentList } from "@/components/game/resident-list";
 import { ShelfList } from "@/components/game/shelf-list";
 import { WorldAreaCard } from "@/components/game/world-area-card";
-import { summariseWorld, worldPlaces } from "@/lib/game/world-map";
+import { placeCounts, summariseWorld, worldPlaces } from "@/lib/game/world-map";
 import { getEntities, getEntity } from "@/lib/game-api";
 import { entityHref, leadStat } from "@/lib/kind-style";
 import { getKindGlyphs } from "@/lib/map/glyphs";
@@ -26,7 +26,7 @@ export async function generateMetadata({
 		return { title: "World map" };
 	}
 	return {
-		description: `Every area and rift of ${world.name} in mo.co, with the bosses and monsters that spawn in each.`,
+		description: `Every area, rift and dojo of ${world.name} in mo.co, with the bosses and monsters that spawn in each.`,
 		title: `${world.name} map`,
 	};
 }
@@ -70,10 +70,12 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 
 	const places = worldPlaces(world);
 	const riftSlugs = new Set(places.rifts.map((rift) => rift.slug));
-	const [areaDetails, allRifts, glyphs, allBosses, allMonsters] =
+	const dojoSlugs = new Set(places.dojos.map((dojo) => dojo.slug));
+	const [areaDetails, allRifts, allDojos, glyphs, allBosses, allMonsters] =
 		await Promise.all([
 			Promise.all(places.areas.map((area) => getEntity("area", area.slug))),
 			places.rifts.length > 0 ? getEntities("rift") : Promise.resolve([]),
+			places.dojos.length > 0 ? getEntities("dojo") : Promise.resolve([]),
 			getKindGlyphs(),
 			getEntities("boss"),
 			getEntities("monster"),
@@ -86,6 +88,25 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 		places.areas.map((link, index) => ({ detail: areaDetails[index], link }))
 	);
 	const rifts = allRifts?.filter((rift) => riftSlugs.has(rift.slug));
+	const dojos = allDojos?.filter((dojo) => dojoSlugs.has(dojo.slug));
+	const shelves = [
+		{
+			accent: "rifts",
+			count: places.rifts.length,
+			items: rifts,
+			tag: "Rifts",
+			tone: "blue",
+			what: "the rifts of this world",
+		},
+		{
+			accent: "dojos",
+			count: places.dojos.length,
+			items: dojos,
+			tag: "Dojos",
+			tone: "orange",
+			what: "the dojos of this world",
+		},
+	] as const;
 	const missingAreas = areaDetails.filter((detail) => !detail).length;
 	const { boss: bosses, monster: monsters } = summary.residents;
 	const shownLayers = MARKER_LAYERS.filter(
@@ -102,9 +123,10 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 						{world.name}
 					</h1>
 					<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
-						{places.areas.length} areas and {places.rifts.length} rifts.{" "}
-						{bosses.length} bosses and {monsters.length} monsters spawn across
-						its maps. Markers on its maps:
+						{placeCounts(places)}.{" "}
+						{places.areas.length > 0
+							? `${bosses.length} bosses and ${monsters.length} monsters spawn across its maps. Markers on its maps:`
+							: "Open one for its time limit and the monsters inside."}
 					</p>
 					{shownLayers.length > 0 && summary.legend ? (
 						<dl
@@ -198,21 +220,28 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 					</section>
 				) : null}
 
-				{places.rifts.length > 0 ? (
-					<section className="flex flex-col gap-8">
-						<SectionHead accent="rifts" tag="Rifts" title="Its" tone="blue" />
-						{rifts ? (
-							<ShelfList
-								items={rifts}
-								statLabel={rifts
-									.map((rift) => leadStat(rift.stats)?.label)
-									.find(Boolean)}
+				{shelves.map((shelf) =>
+					shelf.count > 0 ? (
+						<section className="flex flex-col gap-8" key={shelf.tag}>
+							<SectionHead
+								accent={shelf.accent}
+								tag={shelf.tag}
+								title="Its"
+								tone={shelf.tone}
 							/>
-						) : (
-							<Offline what="the rifts of this world" />
-						)}
-					</section>
-				) : null}
+							{shelf.items ? (
+								<ShelfList
+									items={shelf.items}
+									statLabel={shelf.items
+										.map((item) => leadStat(item.stats)?.label)
+										.find(Boolean)}
+								/>
+							) : (
+								<Offline what={shelf.what} />
+							)}
+						</section>
+					) : null
+				)}
 			</div>
 		</>
 	);

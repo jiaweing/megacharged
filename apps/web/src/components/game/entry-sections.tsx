@@ -6,6 +6,7 @@ import type {
 	GearData,
 	QuestlineData,
 } from "@mocodb/game-data/entity";
+import { KIND_INFO } from "@mocodb/game-data/kinds";
 import { Chip, Tag } from "@mocodb/ui/components/tag";
 import Link from "next/link";
 import { KindTile, SectionHead, StatSheet } from "@/components/game/bits";
@@ -43,8 +44,8 @@ function PlaceChip({
 			href={`${entityHref(entity.kind, entity.slug)}?area=${group.link.slug}`}
 			scroll={false}
 		>
-			{group.link.kind === "rift" ? (
-				<span className="opacity-60">Rift</span>
+			{group.link.kind === "rift" || group.link.kind === "dojo" ? (
+				<span className="opacity-60">{KIND_INFO[group.link.kind].label}</span>
 			) : null}
 			{group.link.name}
 			<span className="opacity-70">{group.total}</span>
@@ -79,7 +80,7 @@ export async function CreatureSections({
 					<p className="max-w-2xl font-medium text-base/relaxed text-muted-foreground">
 						{groups.length > 0
 							? `Turns up in ${groups.length} ${groups.length === 1 ? "place" : "places"}. Pick one to see its spawn points on the map.`
-							: "No released map places this one. It may come from a rift script or an event."}
+							: "No released map places this one. It may come from a rift or dojo script or an event."}
 					</p>
 				</SectionHead>
 				{groups.length > 0 ? (
@@ -400,6 +401,7 @@ export function WorldSections({
 		.filter((l): l is MarkerLink => !!l);
 	const areas = resolved.filter((l) => l.kind === "area");
 	const rifts = resolved.filter((l) => l.kind === "rift");
+	const dojos = resolved.filter((l) => l.kind === "dojo");
 	return (
 		<section className="flex flex-col gap-10">
 			<SectionHead
@@ -411,6 +413,7 @@ export function WorldSections({
 			{[
 				{ items: areas, kind: "area" as const, label: "Areas" },
 				{ items: rifts, kind: "rift" as const, label: "Rifts" },
+				{ items: dojos, kind: "dojo" as const, label: "Dojos" },
 			].map(({ items, label, kind }) =>
 				items.length > 0 ? (
 					<div className="flex flex-col gap-4" key={label}>
