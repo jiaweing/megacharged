@@ -125,6 +125,56 @@ name ("Dragonling World Campaign").
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.
 
+## Campaign layout
+
+A campaign's `data.areas` (`CampaignAreaPlacement`) places each of its areas
+on one campaign map, in tiles and in the axes of an area map: x counts right, y
+counts down. `worldX, worldY` is the area's top left corner, `width, height`
+its own map size. A marker at `x, y` of an area map sits at
+`worldX + x, worldY + y` on the campaign map, with no scaling. Positions can be
+negative; the smallest `worldX` and `worldY` are the campaign map's left and
+top edges.
+
+The worlds json counts differently, and `src/import/campaign-layout.ts`
+converts it:
+
+- Its layout counts y upwards, and an `openAreas` entry's `worldX, worldY` is
+  the area's bottom left corner.
+- The area's own map size counts, not the `width` and `height` beside the
+  position, which can be stale. In 14.4.0 c01_m03b (Corrupt Spirit Chamber)
+  says 52x82, while its map is 52x100; every other area's numbers match its map.
+- So `worldX` = raw `worldX`, `worldY` = -(raw `worldY` + map height),
+  `width` and `height` = the map's. Without a map file the raw size is used.
+
+Evidence, from 14.4.0 (worlds/6.json and the 11 campaign maps): the
+campaign's 11 `teleportNetworks` links each join two areas, and every area has
+`pf_teleport_gate` prefabs. Read this way, the closest gate pair of each link
+is 2.8 to 40.3 tiles apart (sum 141), and only 3 ground tiles of two areas land
+on the same campaign tile (Tangled Tunnels and its interior Ancestral Flame).
+Read as y down from the top left corner, the gates are 6.4 to 161.6 tiles
+apart (sum 689) and 32 ground tiles clash. With c01_m03b's stale height of 82,
+76 tiles clash and its gates sit 18.2 tiles from Tangled Tunnels' and 28.7
+from Overgrown Ruins' (2.8 and 12.2 with the map's 100); squeezing its map
+into the 52x82 box gives 4.4 and 25.2. The box is neither a crop nor a scale
+(a crop of the bottom rows would cut ground rows 82 to 90 and a gate at row
+81.5, one of the top rows ground rows 15 to 17): it reads as a stale size, left
+over from before the map grew at its top.
+
+Worked example, campaign 1 of 14.4.0:
+
+| Area | Raw worldX, worldY | Map | Placement worldX, worldY | Marker on the area map | On the campaign map |
+| --- | --- | --- | --- | --- | --- |
+| Temple's Edge (c01_m02) | -29, 153 | 155x175 | -29, -328 | z248 Juggler at 35.5, 133.5 | 6.5, -194.5 |
+| Tangled Tunnels (c01_m04) | 96, 11 | 150x150 | 96, -161 | z176 Heavy Boomer at 135.5, 81.5 | 231.5, -79.5 |
+
+Temple's Edge: -(153 + 175) = -328, and (-29 + 35.5, -328 + 133.5) =
+(6.5, -194.5). Tangled Tunnels: -(11 + 150) = -161, and (96 + 135.5,
+-161 + 81.5) = (231.5, -79.5). The campaign map's top left corner is
+(-186, -350) (Landing Zone's left edge, Overgrown Ruins' top), so drawn from
+there the two bosses sit at (192.5, 155.5) and (417.5, 270.5). Both land on
+their own area's ground when the 11 layout images are drawn at their
+placements.
+
 ## Tests
 
 ```sh

@@ -80,13 +80,25 @@ export interface AreaData {
 	worldType?: string;
 }
 
+/**
+ * Placement of one area on its campaign's layout, in tiles, in the same axes as
+ * an area map: x counts right, y counts DOWN. `worldX, worldY` is the area's
+ * TOP left corner and `width, height` its own map size, so a marker at `x, y`
+ * of the area map sits at `worldX + x, worldY + y` on the campaign map (scale
+ * 1). Values can be negative; take the smallest corner as the origin. The
+ * import derives this from the worlds json, which counts y upwards from each
+ * area's bottom left corner (tools/extract/README.md, "Campaign layout").
+ */
 export interface CampaignAreaPlacement {
 	area: EntityRef;
 	code: number;
+	/** The area map's height in tiles. */
 	height: number;
+	/** The area map's width in tiles. */
 	width: number;
-	/** Placement of the area on the campaign layout, in tiles. */
+	/** Left edge of the area on the campaign map, in tiles. */
 	worldX: number;
+	/** Top edge of the area on the campaign map, in tiles, y counting down. */
 	worldY: number;
 }
 
