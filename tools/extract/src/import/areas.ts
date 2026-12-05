@@ -8,6 +8,7 @@ import type { EntityKind } from "@mocodb/game-data/kinds";
 import { displayName, slugify } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
+import { campaignPlacement, type MapSize } from "./campaign-layout";
 import {
 	type CampaignName,
 	campaignName,
@@ -174,6 +175,8 @@ interface SceneContext {
 	build: AreaBuild;
 	data: ExtractedData;
 	legend: ReturnType<typeof legendFor>;
+	/** Size of each area's own map, by scene key, for the campaign layout. */
+	mapSizes: Map<string, MapSize>;
 	releasedAreas: Set<string>;
 	worldAreas: Map<string, EntityRef[]>;
 }
@@ -184,6 +187,9 @@ function buildScene(ctx: SceneContext, scene: Scene): void {
 	const { campaignWorld, kind, mapName, release, row } = scene;
 	const ref: EntityRef = { key: scene.key, kind };
 	const map = data.map(mapName);
+	if (map) {
+		ctx.mapSizes.set(scene.key, { height: map.height, width: map.width });
+	}
 	const markers = map
 		? buildSceneMarkers(
 				data,
@@ -263,6 +269,7 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 		build: { entities: [], images: new Map(), spawns: [] },
 		data,
 		legend: legendFor(data),
+		mapSizes: new Map(),
 		releasedAreas: new Set(),
 		worldAreas: new Map(),
 	};
@@ -286,7 +293,9 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 			})
 		);
 	}
-	entities.push(...buildCampaigns(data, worlds, ctx.releasedAreas));
+	entities.push(
+		...buildCampaigns(data, worlds, ctx.releasedAreas, ctx.mapSizes)
+	);
 	return ctx.build;
 }
 
@@ -296,22 +305,16 @@ const scenePrefix = (scene: string): string =>
 function buildCampaigns(
 	data: ExtractedData,
 	worlds: WorldFile[],
-	releasedAreas: Set<string>
+	releasedAreas: Set<string>,
+	mapSizes: Map<string, MapSize>
 ): DraftEntity[] {
 	const out: DraftEntity[] = [];
 	for (const world of worlds) {
 		if (world.campaignId === undefined) {
 			continue;
 		}
-		const areas: CampaignAreaPlacement[] = (world.openAreas ?? []).map(
-			(area) => ({
-				area: { key: area.scene, kind: "area" },
-				code: area.code,
-				height: area.height,
-				width: area.width,
-				worldX: area.worldX,
-				worldY: area.worldY,
-			})
+		const areas: CampaignAreaPlacement[] = (world.openAreas ?? []).map((area) =>
+			campaignPlacement(area, mapSizes.get(area.scene))
 		);
 		const byPrefix = new Map(
 			areas.map((placement) => [
