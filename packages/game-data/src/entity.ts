@@ -48,6 +48,12 @@ export interface MapMarker {
 	layer: MarkerLayer;
 	ref?: EntityRef;
 	stats: Stat[];
+	/**
+	 * Set when the map has no real place for this spawn: the zone is painted
+	 * only as a key swatch far off the ground (see tools/extract README, "Map
+	 * markers"). List it with the area, draw no pin; x and y are the swatch.
+	 */
+	unplaced?: true;
 	/** Position in tiles from the top left corner of the area. */
 	x: number;
 	y: number;
@@ -93,6 +99,7 @@ export interface CampaignData {
 export interface SpawnSite {
 	area: EntityRef;
 	encounter: boolean;
+	/** Painted places of the zone on the map; 0 when it has only an unplaced marker. */
 	placements: number;
 	zone: string;
 }

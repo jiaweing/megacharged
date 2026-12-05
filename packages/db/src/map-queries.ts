@@ -38,6 +38,7 @@ export async function areaMarkers(
 		label: marker.label,
 		layer: marker.layer,
 		ref: marker.ref ? entity.linked[refId(marker.ref)] : undefined,
+		unplaced: marker.unplaced,
 		x: marker.x,
 		y: marker.y,
 	}));
@@ -89,8 +90,12 @@ export async function spawnAreas(
 	const self = refId(entity);
 	return docs
 		.map((doc) => {
-			const markers = ((doc.data as AreaData | undefined)?.map?.markers ?? [])
-				.filter((marker) => marker.ref && refId(marker.ref) === self)
+			const own = (
+				(doc.data as AreaData | undefined)?.map?.markers ?? []
+			).filter((marker) => marker.ref && refId(marker.ref) === self);
+			// Unplaced markers have no spot on the map: counted apart, never as pins.
+			const markers = own
+				.filter((marker) => !marker.unplaced)
 				.map((marker) => marker.id);
 			return {
 				coverUrl: artShortcuts(
@@ -103,6 +108,7 @@ export async function spawnAreas(
 				markers: markers.length,
 				name: doc.name,
 				slug: doc.slug,
+				unplaced: own.length - markers.length,
 				variant: doc.variant ?? undefined,
 			};
 		})

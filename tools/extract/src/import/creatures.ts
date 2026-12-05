@@ -70,7 +70,8 @@ function spawnSites(records: SpawnRecord[]): SpawnSite[] {
 			placements: 0,
 			zone: record.zone,
 		};
-		site.placements += 1;
+		// A key swatch keeps the site listed but is no place on the map.
+		site.placements += record.unplaced ? 0 : 1;
 		sites.set(id, site);
 	}
 	return [...sites.values()];
