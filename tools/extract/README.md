@@ -44,6 +44,45 @@ folder on the server's data volume that is filled on each game update.
 Keep the APK and the output folder outside the repo. No game file belongs in
 git; the tests use small fixtures written by hand.
 
+## Live import (mocodb.titan.tf)
+
+How the live site gets a new import, as Infra runs it on the titan.tf box:
+
+1. The import runs as a one-off container of the live `mocodb-platform`
+   image. The extracted data folder (from `run.ts` and `art.ts`) and
+   `secrets/api.env` are copied into a temporary folder on the box, and the
+   data folder is mounted read-only. The 03:00 SGT import of 5 Dec 2026 ran
+   this way without art, and the art import of 13:55 SGT the same day with
+   art:
+
+   ```sh
+   docker run --rm --network mocodb_mocodb \
+     --env-file /etc/dokploy/mocodb/secrets/api.env \
+     --user 10001:10001 --memory 800m \
+     -v <data folder>:/import:ro -v /var/lib/mocodb/art:/data/art \
+     mocodb-platform:<tag> \
+     bun tools/extract/import.ts --data /import --version <game version> --art-dir /data/art
+   ```
+
+2. The compose project is `mocodb` in `/etc/dokploy/mocodb`, and the API is its
+   service `api` (container `mocodb-api-1`). The `mocodb-platform` image has
+   Bun 1.4.4 and this repo's `tools/extract` with the `@mocodb/extract`
+   workspace installed, so the import runs inside it, not from a checkout on
+   the host.
+3. The art folder is `/var/lib/mocodb/art` on the host, owned by uid 10001.
+   The API mounts it read-only at `/data/art` with `ART_DIR=/data/art`; the
+   import mounts it read-write. For 14.4.0 it holds 637 files (17 MB).
+4. `DATABASE_URL` (in `secrets/api.env`) points at the compose service
+   `mongo`, port 27017, database `mocodb`, on the network `mocodb_mocodb`.
+
+The import needs no API restart: the API reads the newest version on the next
+request (its responses are cached for up to 5 minutes).
+
+Evidence (Infra, 5 Dec 2026): on the titan.tf box, `secrets/api.env` (host part
+only), `docker-compose.yml`, `find /var/lib/mocodb/art` and
+`/var/log/mocodb-art-ship.log`; the live `/api/versions` showed area 60, rift
+497, imported 05:55:19 UTC.
+
 ## Release gate
 
 A record is shown only when `released` is true. The import sets it from the
