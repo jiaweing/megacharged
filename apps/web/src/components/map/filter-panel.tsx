@@ -8,7 +8,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { entityHref } from "@/lib/kind-style";
 import {
@@ -140,6 +140,19 @@ export function FilterPanel({
 		}
 		return ["boss", "campaignBoss"];
 	});
+	// Saved filters are read after the first paint, so open the categories
+	// with things switched off once they arrive.
+	const someKey = CATEGORIES.filter((cat) => stateOf(cat) === "some").join(",");
+	const openedSome = useRef<boolean>(false);
+	useEffect(() => {
+		if (openedSome.current || !someKey) {
+			return;
+		}
+		openedSome.current = true;
+		const some = someKey.split(",") as Category[];
+		setOpen((prev) => [...prev, ...some.filter((cat) => !prev.includes(cat))]);
+	}, [someKey]);
+
 	const unplaced = stage.unplaced.filter(
 		(group) => !(hidden.includes(group.cat) || offItems.includes(group.id))
 	);
@@ -169,13 +182,13 @@ export function FilterPanel({
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-3 px-1">
-				<h2 className="font-black font-heading text-heading text-sm uppercase tracking-wide">
+				<h2 className="shrink-0 whitespace-nowrap font-black font-heading text-heading text-sm uppercase tracking-wide">
 					On this map
 				</h2>
 				<div className="flex items-center gap-1">
 					{anyFilters && onReset ? (
 						<button
-							className="flex items-center gap-1.5 rounded-lg bg-heading-accent/12 px-2.5 py-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-heading-accent/20 focus-visible:ring-3 focus-visible:ring-ring/60"
+							className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-heading-accent/12 px-2.5 py-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-heading-accent/20 focus-visible:ring-3 focus-visible:ring-ring/60"
 							onClick={onReset}
 							title="Turn every filter back on, on every map"
 							type="button"
@@ -186,7 +199,7 @@ export function FilterPanel({
 					) : null}
 					{rows.some(({ cat }) => !hidden.includes(cat)) ? (
 						<button
-							className="rounded-lg px-2 py-1.5 font-black font-heading text-muted-foreground text-xs uppercase tracking-wide outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+							className="whitespace-nowrap rounded-lg px-2 py-1.5 font-black font-heading text-muted-foreground text-xs uppercase tracking-wide outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
 							onClick={() => onSetAll(false)}
 							type="button"
 						>
