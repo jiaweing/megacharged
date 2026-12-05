@@ -3,10 +3,12 @@ import {
 	GameEntityModel,
 	GameVersionModel,
 	MapImageModel,
+	UiArtModel,
 } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
+import { otherVersionFiles, storeUiArt } from "../src/import/art-store";
 import type { ImportBuild } from "../src/import/build";
 import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
 import { storeVersion } from "../src/import/store";
@@ -58,6 +60,7 @@ beforeAll(async () => {
 		GameEntityModel.init(),
 		GameVersionModel.init(),
 		MapImageModel.init(),
+		UiArtModel.init(),
 	]);
 });
 
@@ -109,4 +112,41 @@ test("importing the same version again replaces its records", async () => {
 	expect(await MapImageModel.countDocuments({ gameVersion: SECOND })).toBe(1);
 	expect(await GameVersionModel.countDocuments()).toBe(2);
 	expect(await seen("steady_bow")).toEqual([`${FIRST}: ${FIRST} to ${FIRST}`]);
+});
+
+test("art files of the other versions are known, so an import keeps them", async () => {
+	const picture = (file: string) => ({
+		files: { "256": file },
+		height: 8,
+		width: 8,
+	});
+	const withArt = (key: string, released: boolean, file: string) => ({
+		...draft(FIRST, "weapon", key, released),
+		art: { icon: picture(file) },
+	});
+	await storeVersion(
+		{
+			entities: [
+				withArt("old_sword", true, "sword.webp"),
+				withArt("cut_axe", false, "axe.webp"),
+			],
+			images: new Map(),
+		},
+		FIRST,
+		`${FIRST}.3`
+	);
+	await storeUiArt(FIRST, [
+		{
+			art: picture("glyph.webp"),
+			group: "glyph",
+			label: "Boss",
+			name: "glyph-boss",
+		},
+	]);
+	/* Released records and UI art count; the hidden record's file does not. */
+	expect([...(await otherVersionFiles(SECOND))].sort()).toEqual([
+		"glyph.webp",
+		"sword.webp",
+	]);
+	expect((await otherVersionFiles(FIRST)).size).toBe(0);
 });

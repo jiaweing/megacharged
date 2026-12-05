@@ -91,6 +91,26 @@ export const isCurrency = (name: string, type: string | undefined): boolean =>
 		? CURRENCY_RESOURCES.has(name)
 		: CURRENCY_TYPES.has(type ?? "");
 
+/**
+ * The player currencies of resources.csv. A currency-typed row that carries
+ * the text of a monster drop is an internal counter with placeholder text and
+ * art (the job chest points borrow "Heavy Horn"), so it is left out.
+ */
+export function currencyEntries(data: ExtractedData) {
+	const { entries } = data.table(RESOURCES);
+	const typeOf = (entry: (typeof entries)[number]) => str(entry.rows[0]?.Type);
+	const dropTexts = new Set(
+		entries
+			.filter((entry) => !isCurrency(entry.name, typeOf(entry)))
+			.map((entry) => str(entry.rows[0]?.TID))
+	);
+	return entries.filter(
+		(entry) =>
+			isCurrency(entry.name, typeOf(entry)) &&
+			!dropTexts.has(str(entry.rows[0]?.TID) ?? "")
+	);
+}
+
 const WORLD_ICON = /^icon_world_/;
 const UI_COVER = /^world_image_/;
 /** Loading screens per world theme (loading_screens.sc). */
@@ -109,11 +129,8 @@ function wantTableIcons(data: ExtractedData, want: Want): void {
 			}
 		}
 	}
-	for (const entry of data.table(RESOURCES).entries) {
-		const row = entry.rows[0] ?? {};
-		if (isCurrency(entry.name, str(row.Type))) {
-			want("ui", spriteRef(row.IconAsset));
-		}
+	for (const entry of currencyEntries(data)) {
+		want("ui", spriteRef(entry.rows[0]?.IconAsset));
 	}
 }
 

@@ -16,6 +16,7 @@ import { displayName } from "@mocodb/game-data/text";
 
 import { ART_DIR, type ArtManifest } from "../art/extract-art";
 import {
+	currencyEntries,
 	isCurrency,
 	LOOT_PROFILES,
 	RESOURCES,
@@ -220,11 +221,11 @@ export function uiArt(
 			});
 		}
 	}
-	for (const entry of data.table(RESOURCES).entries) {
+	for (const entry of currencyEntries(data)) {
 		const row = entry.rows[0] ?? {};
 		const label = data.text(row.TID);
 		const art = image(manifest, "ui", spriteRef(row.IconAsset));
-		if (!(art && label && isCurrency(entry.name, str(row.Type)))) {
+		if (!(art && label)) {
 			continue;
 		}
 		const name = `currency-${entry.name.toLowerCase()}`;
@@ -238,26 +239,38 @@ export function uiArt(
 	return [...items.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Adds the file names of one picture, or of a record's whole art, to a set. */
+export function addArtFiles(
+	files: Set<string>,
+	art: StoredArt | StoredArtImage | undefined
+): void {
+	if (!art) {
+		return;
+	}
+	if ("files" in art) {
+		for (const file of Object.values(art.files)) {
+			files.add(file);
+		}
+		return;
+	}
+	addArtFiles(files, art.icon);
+	addArtFiles(files, art.cover);
+	addArtFiles(files, art.map);
+}
+
 /** Every art file a set of released records and UI items needs. */
 export function neededFiles(
 	entities: DraftEntity[],
 	ui: UiArtDraft[]
 ): Set<string> {
 	const files = new Set<string>();
-	const add = (stored: StoredArtImage | undefined) => {
-		for (const file of Object.values(stored?.files ?? {})) {
-			files.add(file);
-		}
-	};
 	for (const entity of entities) {
 		if (entity.released) {
-			add(entity.art?.icon);
-			add(entity.art?.cover);
-			add(entity.art?.map);
+			addArtFiles(files, entity.art);
 		}
 	}
 	for (const item of ui) {
-		add(item.art);
+		addArtFiles(files, item.art);
 	}
 	return files;
 }

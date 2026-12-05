@@ -37,8 +37,9 @@ bun tools/extract/import.ts --data <folder written by run.ts> --version <game ve
 - sharp (libvips, libwebp) resizes and writes WebP; it is a dependency of this
   package.
 
-The art is about 200 MB and is not in git. On the server it lives on the data
-volume in `ART_DIR` and is filled by the import on each game update.
+The art is not in git. For 14.4.0 the art step writes 39 MB (2071 files), and
+the import copies the 17 MB (639 files) of released records into `ART_DIR`, a
+folder on the server's data volume that is filled on each game update.
 
 Keep the APK and the output folder outside the repo. No game file belongs in
 git; the tests use small fixtures written by hand.

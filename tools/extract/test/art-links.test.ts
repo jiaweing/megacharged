@@ -3,7 +3,13 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { ArtManifest } from "../src/art/extract-art";
-import { isCurrency, spriteRef, uiName, wantedArt } from "../src/art/wanted";
+import {
+	currencyEntries,
+	isCurrency,
+	spriteRef,
+	uiName,
+	wantedArt,
+} from "../src/art/wanted";
 import {
 	dropIcon,
 	linkEntityArt,
@@ -11,7 +17,7 @@ import {
 	neededFiles,
 	uiArt,
 } from "../src/import/art-links";
-import { copyArtFiles } from "../src/import/art-store";
+import { copyArtFiles, pruneArtFiles } from "../src/import/art-store";
 import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
 import { ExtractedData } from "../src/import/load";
 import { tempDir } from "./helpers";
@@ -62,7 +68,24 @@ const TABLES: Record<
 		},
 		{
 			name: "GrubHorn",
-			rows: [{ IconAsset: "sc/ui.sc#icon_grub_horn", Type: "Resource" }],
+			rows: [
+				{
+					IconAsset: "sc/ui.sc#icon_grub_horn",
+					TID: "TID_GRUB_HORN",
+					Type: "Resource",
+				},
+			],
+		},
+		{
+			/* An internal counter that borrows the drop's text and icon. */
+			name: "ChestPoint",
+			rows: [
+				{
+					IconAsset: "sc/ui.sc#icon_grub_horn",
+					TID: "TID_GRUB_HORN",
+					Type: "Meta",
+				},
+			],
 		},
 		{
 			name: "Gems",
@@ -96,6 +119,7 @@ function writeData(): ExtractedData {
 	write("localization/en.json", {
 		TID_COIN: "<c1>COINS</c>",
 		TID_GEMS: "Gems",
+		TID_GRUB_HORN: "Grub Horn",
 	});
 	for (const [name, entries] of Object.entries(TABLES)) {
 		write(`tables/csv_logic/${name}.json`, entries);
@@ -140,6 +164,7 @@ function manifestFor(): ArtManifest {
 			...sprite("icon", "ui.sc#icon_world_bug", "bug"),
 			...sprite("cover", "ui.sc#world_image_bug", "bugcover"),
 			...sprite("ui", "ui.sc#icon_coin", "coin"),
+			...sprite("ui", "ui.sc#icon_grub_horn", "horn"),
 			...sprite("ui", "ui.sc#battle_map_icon_teleport_locked", "teleport"),
 		},
 		spritesWithoutPixels: [],
@@ -274,6 +299,15 @@ describe("linking art to records", () => {
 		]);
 	});
 
+	test("a counter that borrows a drop's text is not a currency", () => {
+		expect(currencyEntries(data).map((entry) => entry.name)).toEqual([
+			"Coin",
+			"Gems",
+		]);
+		const names = uiArt(data, manifest).map((item) => item.name);
+		expect(names).not.toContain("currency-chestpoint");
+	});
+
 	test("only files of released records and UI items are copied", () => {
 		const files = neededFiles(entities, uiArt(data, manifest));
 		expect(files.has("horn256.webp")).toBe(true);
@@ -299,6 +333,22 @@ describe("linking art to records", () => {
 			present: files.size,
 		});
 		expect(readdirSync(target).sort()).toEqual([...files].sort());
+	});
+
+	test("art that nothing released uses any more is removed from the served folder", () => {
+		const target = tempDir();
+		const kept = `${"a".repeat(20)}.webp`;
+		const stale = `${"b".repeat(20)}.webp`;
+		for (const file of [kept, stale, "notes.txt", "short.webp"]) {
+			writeFileSync(join(target, file), file);
+		}
+		expect(pruneArtFiles(target, new Set([kept]))).toBe(1);
+		/* Only files named like the art step's output are ever removed. */
+		expect(readdirSync(target).sort()).toEqual([
+			kept,
+			"notes.txt",
+			"short.webp",
+		]);
 	});
 
 	test("the manifest is read from the art folder when present", () => {

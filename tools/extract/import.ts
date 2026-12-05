@@ -10,7 +10,12 @@ import {
 	neededFiles,
 	uiArt,
 } from "./src/import/art-links";
-import { copyArtFiles, storeUiArt } from "./src/import/art-store";
+import {
+	copyArtFiles,
+	otherVersionFiles,
+	pruneArtFiles,
+	storeUiArt,
+} from "./src/import/art-store";
 import { buildImport } from "./src/import/build";
 import { ExtractedData } from "./src/import/load";
 import { storeVersion } from "./src/import/store";
@@ -56,15 +61,17 @@ try {
 	);
 	if (art && artDir) {
 		await storeUiArt(args.version, ui);
-		const files = copyArtFiles(
-			data.dir,
-			resolve(artDir),
-			neededFiles(build.entities, ui)
-		);
+		const needed = neededFiles(build.entities, ui);
+		const files = copyArtFiles(data.dir, resolve(artDir), needed);
+		const keep = new Set([
+			...needed,
+			...(await otherVersionFiles(args.version)),
+		]);
+		const removed = pruneArtFiles(resolve(artDir), keep);
 		const withArt = build.entities.filter((e) => e.released && e.art);
 		lines.push(
 			`${withArt.length} released records with art, ${ui.length} UI pictures`,
-			`art files: ${files.copied} copied, ${files.present} already in ${resolve(artDir)}`
+			`art files: ${files.copied} copied, ${files.present} already in ${resolve(artDir)}, ${removed} no longer used removed`
 		);
 	} else {
 		lines.push("no art/manifest.json: art not linked (run art.ts first)");

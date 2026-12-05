@@ -20,6 +20,8 @@ export interface ArtVariants {
 
 const WEBP = { alphaQuality: 90, effort: 5, quality: 84 } as const;
 const HASH_LENGTH = 20;
+/** Name of every file the art step writes: content hash plus ".webp". */
+export const ART_FILE_NAME = new RegExp(`^[0-9a-f]{${HASH_LENGTH}}\\.webp$`);
 /** Transparent margin around square icons, as a share of the side. */
 const ICON_MARGIN = 0.04;
 
