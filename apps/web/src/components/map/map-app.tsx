@@ -261,7 +261,7 @@ export function MapApp({
 			<aside
 				aria-label="Map panel"
 				className={cn(
-					"z-10 hidden w-[22.5rem] shrink-0 flex-col gap-3 overflow-y-auto bg-card p-4 shadow-[6px_0_0_var(--surface-lip)] [scrollbar-width:thin]",
+					"scroll-lane z-10 hidden w-[22.5rem] shrink-0 flex-col gap-3 overflow-y-auto bg-card py-4 pl-4 shadow-[6px_0_0_var(--surface-lip)]",
 					panelOpen && "lg:flex"
 				)}
 			>
