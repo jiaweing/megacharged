@@ -36,6 +36,17 @@ describe("store version", () => {
 		expect(parseStoreVersion(PAGE)).toBe("14.4.0");
 	});
 
+	test("reads the version next to the API levels and ignores other apps' versions", () => {
+		const details = `<html><script>AF_initDataCallback({data:[null,null,[[["14.4.0"]],[[[36]],[[[29,"10"]]]]],null]});</script>`;
+		const otherApps = `[["sig","AbCd"]]],"9.3.6",null,[[["vaf_games_offline_v1",[2]]]]</html>`;
+		expect(parseStoreVersion(`${details}${otherApps}`)).toBe("14.4.0");
+		expect(parseStoreVersion(`${PAGE}${details}`)).toBe("14.4.0");
+		expect(() => parseStoreVersion(otherApps)).toThrow("no version");
+		expect(() =>
+			parseStoreVersion(`${PAGE}${details.replace("14.4.0", "14.5.0")}`)
+		).toThrow("several versions");
+	});
+
 	test("a page without the version is a failed check, never 'no new version'", () => {
 		expect(() => parseStoreVersion("<html>sign in</html>")).toThrow(
 			"no version"

@@ -1,14 +1,20 @@
 import { UpdateFailure } from "./outcome";
 
 /**
- * The Android version of mo.co on Google Play. The store page holds it as
- * [[["14.4.0"]]]; the App Store uses another number series, so it is not
- * used. One plain GET, no account and no cookie.
+ * The Android version of mo.co on Google Play. The store page's details block
+ * holds it next to the Android API levels, as [[["14.4.0"]],[[[36]],...
+ * (checked against the live page on 5 Dec 2026). The bare form [[["14.4.0"]]]
+ * is read too; every match must agree. Version strings elsewhere on the page
+ * belong to other listed apps and are not read. The App Store uses another
+ * number series, so it is not used. One plain GET, no account and no cookie.
  */
 
 export const STORE_PAGE_URL =
 	"https://play.google.com/store/apps/details?id=com.supercell.moco&hl=en&gl=US";
-const VERSION_IN_PAGE = /\[\[\["(\d+(?:\.\d+)+)"\]\]\]/g;
+const VERSION_IN_PAGE = [
+	/\[\[\["(\d+(?:\.\d+)+)"\]\],\[\[\[\d+\]\]/g,
+	/\[\[\["(\d+(?:\.\d+)+)"\]\]\]/g,
+];
 const VERSION = /^\d+(\.\d+)+$/;
 const TIMEOUT_MS = 30_000;
 
@@ -18,7 +24,9 @@ export const isVersionString = (value: string): boolean => VERSION.test(value);
 /** Reads the version from the store page; anything unclear is an error. */
 export function parseStoreVersion(html: string): string {
 	const found = new Set(
-		[...html.matchAll(VERSION_IN_PAGE)].map((match) => match[1] as string)
+		VERSION_IN_PAGE.flatMap((pattern) =>
+			[...html.matchAll(pattern)].map((match) => match[1] as string)
+		)
 	);
 	if (found.size === 0) {
 		throw new UpdateFailure(
