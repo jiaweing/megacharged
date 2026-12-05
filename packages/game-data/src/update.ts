@@ -9,7 +9,6 @@ import type { KindCounts } from "./records";
 /** What one command run ended with; each maps to one exit code. */
 export type UpdateResult =
 	| "up-to-date"
-	| "new-version"
 	| "waiting"
 	| "downloaded"
 	| "extracted"
