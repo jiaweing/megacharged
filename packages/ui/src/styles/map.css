@@ -90,8 +90,7 @@
 		   shows every area in one grey. brightness(0) then invert(0.46) turns
 		   each drawn pixel into exactly rgb 117 117 117 and keeps its edges. */
 		opacity: var(--map-ground-alpha);
-		filter: brightness(0) invert(0.46)
-			drop-shadow(0 7px 0 var(--map-art-shade));
+		filter: brightness(0) invert(0.46) drop-shadow(0 7px 0 var(--map-art-shade));
 	}
 
 	/* A spawn zone, painted in the colour of its pin. */
