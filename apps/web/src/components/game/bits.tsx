@@ -171,6 +171,11 @@ export function EntityCard({
 				<p className="truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
 					{item.name}
 				</p>
+				{item.variant ? (
+					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-violet/12 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
+						{item.variant}
+					</p>
+				) : null}
 				{shown ? (
 					<p className="mt-0.5 truncate font-semibold text-muted-foreground text-sm">
 						{shown.label}{" "}

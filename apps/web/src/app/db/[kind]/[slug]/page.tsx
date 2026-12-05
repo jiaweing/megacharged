@@ -117,7 +117,12 @@ export default async function EntityPage({
 							size="lg"
 						/>
 						<div className="flex min-w-0 flex-col items-start gap-3">
-							<Tag tone={KIND_STYLE[kind].tone}>{KIND_INFO[kind].label}</Tag>
+							<div className="flex flex-wrap items-center gap-2">
+								<Tag tone={KIND_STYLE[kind].tone}>{KIND_INFO[kind].label}</Tag>
+								{entity.variant ? (
+									<Tag tone="mint">{entity.variant}</Tag>
+								) : null}
+							</div>
 							<h1 className="moco-display break-words text-[clamp(2.2rem,8vw,4.75rem)] text-white">
 								{entity.name}
 							</h1>
