@@ -46,13 +46,13 @@ export function MapEmbed({
 		stage.markers.some((marker) => marker.cat === cat)
 	);
 
-	// Start on the entry's own spawns.
+	// Start on the entry's own spawns. One spawn alone stays in the whole map:
+	// zoomed in on it there would be nothing around to place it by.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per shown map
 	useEffect(() => {
-		if (known) {
-			stageRef.current?.fit(
-				stage.markers.filter((m) => m.g === known).map((m) => m.id)
-			);
+		const own = stage.markers.filter((m) => m.g === known).map((m) => m.id);
+		if (known && own.length > 1) {
+			stageRef.current?.fit(own);
 		}
 	}, []);
 
