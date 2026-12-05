@@ -1,5 +1,4 @@
 import type { EntityArt } from "./art";
-import type { CampaignPlace } from "./campaign-map";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
 
@@ -54,26 +53,6 @@ export interface AreaMarkers {
 	height: number;
 	markers: LightMarker[];
 	pixelsPerTile?: number;
-	width: number;
-}
-
-/** One area on the campaign map of GET /api/markers/campaign/:slug. */
-export interface CampaignMapArea extends CampaignPlace {
-	/** Top-down map base of the area (WebP); it covers the area's place. */
-	mapArtUrl?: string;
-	/** Layout image of the area; it covers the area's place. */
-	mapImageUrl?: string;
-	ref: ResolvedRef;
-}
-
-/** A marker on the campaign map, in campaign map tiles; `area` is its area's slug. */
-export type CampaignMarker = LightMarker & { area: string };
-
-/** GET /api/markers/campaign/:slug: every released area's markers on one map. */
-export interface CampaignMarkers {
-	areas: CampaignMapArea[];
-	height: number;
-	markers: CampaignMarker[];
 	width: number;
 }
 
