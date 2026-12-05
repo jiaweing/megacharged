@@ -152,7 +152,7 @@ export function EntityCard({
 	const shown = lead ? showStat(lead) : undefined;
 	return (
 		<Link
-			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_7px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
+			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
 			href={entityHref(item.kind, item.slug)}
 		>
 			<KindTile
@@ -205,7 +205,7 @@ export function SearchBox({
 		<form
 			action="/db"
 			className={cn(
-				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-plum shadow-[0_5px_0_rgb(0_0_0/30%)]",
+				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-plum shadow-[0_3px_0_rgb(0_0_0/30%)]",
 				className
 			)}
 		>
@@ -230,7 +230,7 @@ export function SearchBox({
 			/>
 			<button
 				className={cn(
-					"shrink-0 rounded-xl bg-linear-to-b from-(--cta-top) to-cta px-4 font-black font-heading text-white uppercase tracking-wide shadow-[0_4px_0_var(--cta-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[3px] active:shadow-[0_1px_0_var(--cta-lip)]",
+					"moco-slab shrink-0 px-5 font-black font-heading text-white uppercase tracking-wide outline-none transition-[translate] duration-100 [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[2px] active:[--slab-depth:1px]",
 					size === "lg" ? "h-11 text-base" : "h-9 text-sm"
 				)}
 				type="submit"
@@ -289,7 +289,7 @@ export function HeroStats({ stats }: { stats: Stat[] }) {
 						className={cn(
 							"flex flex-col-reverse gap-1.5 rounded-2xl px-4 py-3",
 							index === 0
-								? "bg-moco-orange text-white shadow-[0_5px_0_var(--cta-lip)]"
+								? "bg-moco-orange text-white shadow-[0_3px_0_var(--cta-lip)]"
 								: "bg-white/10 text-white"
 						)}
 						key={`${stat.source}-${stat.label}`}

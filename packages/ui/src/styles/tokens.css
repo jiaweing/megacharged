@@ -5,6 +5,8 @@
  * the APK, decoded with tools/extract): plum night panels, a purple and
  * lavender button family, and the cyan, yellow and pink of its burst art.
  * NOTES.md in the screenshots folder lists where each value was sampled.
+ * The shapes follow the game's menu art (ui.sc, 14.4.0): slanted blocks,
+ * small corners, flat fills with a thin darker lip, heavy slanted labels.
  * Everything drawn here is our own. No Supercell artwork, logo or font is
  * used; the fonts are free (SIL Open Font License) stand-ins.
  */
@@ -28,24 +30,45 @@
 	--moco-orange: #fc6900;
 	--moco-green: #0bd38c;
 
+	/* The game's menu chrome, read from ui.sc of 14.4.0 (colour transforms of
+     button_confirm, generic_popup, shop_tab, settings_toggle and the filter
+     dropdown rows). */
+	--moco-action: #ff5331;
+	--moco-action-shine: #ff6831;
+	--moco-action-lip: #e44401;
+	--moco-go: #03ce4e;
+	--moco-go-lip: #159900;
+	--moco-plate: #d5fefe;
+	--moco-plate-lip: #74eae2;
+	--moco-plate-ink: #2a1741;
+	--moco-tab-off: #332257;
+	--moco-row: #963fc4;
+	--moco-row-open: #00c8ff;
+	--moco-panel: #5e0095;
+	--moco-panel-deep: #4c0475;
+	--moco-frame: #54236e;
+	--moco-knob: #a330e0;
+	--moco-teal: #51c9b6;
+
 	--font-moco-body: "Figtree Variable", "Segoe UI", system-ui, sans-serif;
 	--font-moco-heading:
 		"Golos Text Variable", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
 	--font-moco-display:
 		"Bungee", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
 
-	/* Light: lavender day. */
-	--background: #f3edff;
+	/* Light: the game's news popup, white bodies on a pale ground with plum
+     frames. */
+	--background: #f1ecf6;
 	--foreground: #2d0443;
 	--card: #ffffff;
 	--card-foreground: #2d0443;
 	--popover: #ffffff;
 	--popover-foreground: #2d0443;
-	--primary: #883cb9;
+	--primary: #963fc4;
 	--primary-foreground: #ffffff;
-	--secondary: #2d0443;
-	--secondary-foreground: #00bcfe;
-	--muted: #e7dcfc;
+	--secondary: #d5fefe;
+	--secondary-foreground: #2a1741;
+	--muted: #ebe2f5;
 	--muted-foreground: #5e3d86;
 	--accent: #00bcfe;
 	--accent-foreground: #1d052a;
@@ -58,7 +81,7 @@
 	--chart-3: #0bd38c;
 	--chart-4: #00bcfe;
 	--chart-5: #ffc600;
-	--radius: 1rem;
+	--radius: 0.625rem;
 	--sidebar: #ffffff;
 	--sidebar-foreground: #2d0443;
 	--sidebar-primary: #883cb9;
@@ -68,14 +91,14 @@
 	--sidebar-border: rgb(45 4 67 / 12%);
 	--sidebar-ring: #883cb9;
 
-	/* Extra roles the game look needs. The game's big buttons are yellow. */
-	--cta: #ffe100;
-	--cta-top: #fff06b;
-	--cta-foreground: #2d0443;
-	--cta-lip: #c99a00;
-	--primary-lip: #55127e;
-	--secondary-lip: #12001c;
-	--surface-lip: rgb(45 4 67 / 16%);
+	/* Extra roles the game look needs. The game's main button is red-orange. */
+	--cta: var(--moco-action);
+	--cta-top: var(--moco-action-shine);
+	--cta-foreground: #ffffff;
+	--cta-lip: var(--moco-action-lip);
+	--primary-lip: #5e0095;
+	--secondary-lip: #74eae2;
+	--surface-lip: rgb(84 35 110 / 24%);
 	--heading: #2d0443;
 	--heading-accent: #883cb9;
 	--band: #2d0443;
@@ -87,28 +110,28 @@
 	/* Dark: plum night, like the game's panels. */
 	--background: #1d052a;
 	--foreground: #ffffff;
-	--card: #2d0443;
+	--card: #4c0475;
 	--card-foreground: #ffffff;
-	--popover: #3a0b57;
+	--popover: #5e0095;
 	--popover-foreground: #ffffff;
-	--primary: #883cb9;
+	--primary: #963fc4;
 	--primary-foreground: #ffffff;
-	--secondary: #00bcfe;
-	--secondary-foreground: #1d052a;
-	--muted: #3a1466;
-	--muted-foreground: #cdbaf2;
+	--secondary: #d5fefe;
+	--secondary-foreground: #2a1741;
+	--muted: #380358;
+	--muted-foreground: #dcc9f5;
 	--accent: #383898;
 	--accent-foreground: #ffffff;
 	--destructive: #ff5c8a;
 	--border: rgb(255 255 255 / 12%);
-	--input: #3a1466;
+	--input: #1e0035;
 	--ring: #00bcfe;
 	--chart-1: #b828f8;
 	--chart-2: #fc6900;
 	--chart-3: #0bd38c;
 	--chart-4: #00bcfe;
 	--chart-5: #ffc600;
-	--sidebar: #2d0443;
+	--sidebar: #4c0475;
 	--sidebar-foreground: #ffffff;
 	--sidebar-primary: #883cb9;
 	--sidebar-primary-foreground: #ffffff;
@@ -117,9 +140,9 @@
 	--sidebar-border: rgb(255 255 255 / 12%);
 	--sidebar-ring: #00bcfe;
 
-	--primary-lip: #4a0f6e;
-	--secondary-lip: #0086b8;
-	--surface-lip: rgb(0 0 0 / 45%);
+	--primary-lip: #5e0095;
+	--secondary-lip: #74eae2;
+	--surface-lip: #23003a;
 	--heading: #ffffff;
 	--heading-accent: #00bcfe;
 	--band: #12001c;
@@ -144,6 +167,19 @@
 	--color-moco-pink: var(--moco-pink);
 	--color-moco-magenta: var(--moco-magenta);
 	--color-moco-green: var(--moco-green);
+	--color-moco-action: var(--moco-action);
+	--color-moco-go: var(--moco-go);
+	--color-moco-plate: var(--moco-plate);
+	--color-moco-plate-lip: var(--moco-plate-lip);
+	--color-moco-plate-ink: var(--moco-plate-ink);
+	--color-moco-tab-off: var(--moco-tab-off);
+	--color-moco-row: var(--moco-row);
+	--color-moco-row-open: var(--moco-row-open);
+	--color-moco-panel: var(--moco-panel);
+	--color-moco-panel-deep: var(--moco-panel-deep);
+	--color-moco-frame: var(--moco-frame);
+	--color-moco-knob: var(--moco-knob);
+	--color-moco-teal: var(--moco-teal);
 	--color-cta: var(--cta);
 	--color-cta-foreground: var(--cta-foreground);
 	--color-heading: var(--heading);
@@ -157,6 +193,7 @@
 	/* Heavy uppercase heading, like the game's panel titles. */
 	.moco-heading {
 		font-family: var(--font-moco-heading);
+		font-style: italic;
 		font-weight: 900;
 		line-height: 0.98;
 		color: var(--heading);
@@ -167,28 +204,30 @@
 	/* Blocky display line for the biggest words and the tags. */
 	.moco-display {
 		font-family: var(--font-moco-display);
+		font-style: italic;
 		font-weight: 400;
 		line-height: 0.92;
 		text-transform: uppercase;
 		letter-spacing: 0;
 	}
 
-	/* Tag: a label bar with a spike on its top left corner. */
+	/* Tag: the game's slanted label, like the pink "new" tag on its tiles. */
 	.moco-tag {
 		--tag-bg: var(--moco-purple);
 		--tag-fg: #ffffff;
 		display: inline-flex;
 		gap: 0.4em;
 		align-items: center;
-		padding: 0.36em 0.7em 0.3em 1.25em;
+		padding: 0.36em 1em 0.3em 1em;
 		font-family: var(--font-moco-display);
 		font-size: 0.8125rem;
+		font-style: italic;
 		line-height: 1;
 		color: var(--tag-fg);
 		text-transform: uppercase;
 		white-space: nowrap;
 		background: var(--tag-bg);
-		clip-path: polygon(0 0, 100% 0, 100% 100%, 0.7em 100%, 0.7em 42%);
+		clip-path: polygon(0.45em 0, 100% 0, calc(100% - 0.45em) 100%, 0 100%);
 	}
 	.moco-tag[data-tone="orange"] {
 		--tag-bg: var(--moco-orange);
@@ -326,6 +365,98 @@
 	}
 	.moco-slash[data-flip] {
 		scale: -1 1;
+	}
+
+	/* Slab: the game's slanted block. A flat fill, a thin darker lip under it
+     and a lighter facet in the top right corner. The plate is drawn behind
+     the content, so the label itself is not sheared. */
+	.moco-slab {
+		--slab: var(--moco-row);
+		--slab-lip: var(--moco-panel);
+		--slab-shine: transparent;
+		--slab-skew: -9deg;
+		--slab-radius: 0.25rem;
+		--slab-depth: 3px;
+		position: relative;
+		font-style: italic;
+		isolation: isolate;
+	}
+	.moco-slab::before {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		content: "";
+		background:
+			linear-gradient(
+				to bottom left,
+				var(--slab-shine) 0 24%,
+				transparent 24.5%
+			),
+			var(--slab);
+		border-radius: var(--slab-radius);
+		box-shadow: 0 var(--slab-depth) 0 var(--slab-lip);
+		transform: skewX(var(--slab-skew));
+		transition:
+			background-color 100ms,
+			box-shadow 100ms;
+	}
+	.moco-slab[data-tone="action"] {
+		--slab: var(--moco-action);
+		--slab-lip: var(--moco-action-lip);
+		--slab-shine: var(--moco-action-shine);
+		color: #ffffff;
+	}
+	.moco-slab[data-tone="plate"] {
+		--slab: var(--moco-plate);
+		--slab-lip: var(--moco-plate-lip);
+		color: var(--moco-plate-ink);
+	}
+	.moco-slab[data-tone="off"] {
+		--slab: var(--moco-tab-off);
+		--slab-lip: transparent;
+		color: #64dafb;
+	}
+
+	/* Every heavy uppercase label is slanted, like the game's Black Italic
+     labels. Running text and numbers stay upright. */
+	.font-heading.uppercase {
+		font-style: italic;
+	}
+
+	/* Close tab: the red-orange tab cut into the top right corner of the
+     game's popups. The parent needs position and overflow hidden. */
+	.moco-close {
+		position: absolute;
+		top: 0;
+		right: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2rem;
+		padding-left: 0.45rem;
+		color: #ffffff;
+		background: var(--moco-action);
+		clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+	}
+	.moco-close:hover,
+	.moco-close:focus-visible {
+		outline: none;
+		background: var(--moco-action-shine);
+	}
+
+	/* Panel: the game's popup body, deep purple with a soft glow. */
+	.moco-panel {
+		color: #ffffff;
+		background: radial-gradient(
+			120% 90% at 50% 15%,
+			#6a0aa0,
+			var(--moco-panel-deep)
+		);
+		border-radius: var(--radius-2xl);
+		box-shadow:
+			0 0 2.2rem rgb(222 53 255 / 22%),
+			0 0.3rem 0 #0b002c;
 	}
 
 	/* Chunky lip under buttons and panels. */

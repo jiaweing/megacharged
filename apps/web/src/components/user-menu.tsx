@@ -36,11 +36,7 @@ export default function UserMenu() {
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				render={
-					<Button
-						className="max-w-40 truncate bg-moco-cyan text-moco-plum [--lip:#0086b8]"
-						size="sm"
-						variant="secondary"
-					/>
+					<Button className="max-w-40 truncate" size="sm" variant="secondary" />
 				}
 			>
 				{session.user.name}

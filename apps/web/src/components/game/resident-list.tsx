@@ -27,7 +27,7 @@ export function ResidentList({
 		<ul className="grid gap-4 *:min-w-0 md:grid-cols-2">
 			{residents.map(({ hint, link, total, visits }) => (
 				<li
-					className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_5px_0_var(--surface-lip)]"
+					className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-[0_3px_0_var(--surface-lip)]"
 					key={link.slug}
 				>
 					<div className="flex items-center gap-3">

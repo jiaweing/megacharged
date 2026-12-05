@@ -31,7 +31,7 @@ export function WorldAreaCard({
 	const extra = bosses.length - SHOWN_BOSSES;
 	return (
 		<Link
-			className="group flex h-full flex-col gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+			className="group flex h-full flex-col gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 			href={entityHref(link.kind, link.slug)}
 		>
 			{coverUrl || mapImageUrl ? (

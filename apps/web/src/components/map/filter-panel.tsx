@@ -161,11 +161,11 @@ export function FilterPanel({
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-3 px-1">
-				<h2 className="font-black font-heading text-heading text-sm uppercase tracking-wide">
+				<h2 className="font-black font-heading text-heading text-sm uppercase italic tracking-wide">
 					On this map
 				</h2>
 				<button
-					className="rounded-lg px-2 py-1 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60"
+					className="rounded-md px-2 py-1 font-black font-heading text-heading-accent text-xs uppercase italic tracking-wide outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60"
 					onClick={() => onSetAll(!allOn)}
 					type="button"
 				>
@@ -213,12 +213,23 @@ export function FilterPanel({
 					return (
 						<li
 							className={cn(
-								"rounded-2xl transition-colors motion-reduce:transition-none",
-								on ? "bg-muted" : "bg-muted/45"
+								"rounded-xl transition-colors motion-reduce:transition-none",
+								expanded && "bg-muted pb-px"
 							)}
 							key={cat}
 						>
-							<div className="flex items-center">
+							{/* The game's filter row: purple, cyan while it is open. */}
+							<div
+								className={cn(
+									"flex items-center rounded-lg transition-colors motion-reduce:transition-none",
+									expanded &&
+										"bg-moco-row-open text-moco-plate-ink shadow-[0_3px_0_#0090c4]",
+									!expanded &&
+										on &&
+										"bg-moco-row text-white shadow-[0_3px_0_var(--moco-panel)]",
+									!(expanded || on) && "bg-moco-tab-off text-white/60"
+								)}
+							>
 								<CategoryToggle
 									cat={cat}
 									count={count}
@@ -230,7 +241,7 @@ export function FilterPanel({
 								<button
 									aria-expanded={expanded}
 									aria-label={`${expanded ? "Hide" : "List"} ${look.plural.toLowerCase()}`}
-									className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+									className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-md text-current outline-none hover:bg-black/15 focus-visible:ring-3 focus-visible:ring-ring/60"
 									onClick={() =>
 										setOpen(
 											expanded
@@ -253,19 +264,17 @@ export function FilterPanel({
 							count >= GROUP_SWITCH_FROM &&
 							GROUPABLE.includes(cat) ? (
 								<GroupSwitch
-									color={look.color}
 									grouped={!loose.includes(cat)}
 									onToggle={() => onGroup(cat, loose.includes(cat))}
 									plural={look.plural}
 								/>
 							) : null}
 							{expanded ? (
-								<ul className="flex flex-col gap-0.5 px-1.5 pb-1.5">
+								<ul className="flex flex-col gap-0.5 px-1.5 pt-2 pb-1.5">
 									{groups.map((group) => (
 										<li key={group.id}>
 											<GroupRow
 												active={group.id === focus}
-												color={look.color}
 												group={group}
 												on={on && !offItems.includes(group.id)}
 												onPick={() =>

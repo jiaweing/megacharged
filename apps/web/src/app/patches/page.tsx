@@ -42,7 +42,7 @@ export default async function PatchesPage() {
 						{versions.versions.map((info, index) => (
 							<li key={info.gameVersion}>
 								<Link
-									className="flex flex-col gap-4 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 md:flex-row md:items-center md:justify-between"
+									className="flex flex-col gap-4 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 md:flex-row md:items-center md:justify-between"
 									href={`/patches/${encodeURIComponent(info.gameVersion)}`}
 								>
 									<div className="flex flex-col gap-1">

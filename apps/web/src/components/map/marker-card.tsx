@@ -51,11 +51,11 @@ export function MarkerCard({
 	return (
 		<div
 			className={cn(
-				"flex w-[19.5rem] max-w-full flex-col gap-3 rounded-3xl bg-card p-4 text-card-foreground shadow-[0_6px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
+				"relative flex w-[19.5rem] max-w-full flex-col gap-3 overflow-hidden rounded-3xl bg-card p-4 text-card-foreground shadow-[0_4px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
 				className
 			)}
 		>
-			<div className="flex items-start gap-3">
+			<div className="flex items-start gap-3 pr-8">
 				<CategoryBadge
 					cat={marker.cat}
 					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
@@ -91,7 +91,7 @@ export function MarkerCard({
 				) : null}
 				<button
 					aria-label="Close"
-					className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+					className="moco-close"
 					onClick={onClose}
 					type="button"
 				>

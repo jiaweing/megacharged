@@ -18,7 +18,7 @@ export function ModeToggle() {
 			<DropdownMenuTrigger
 				render={
 					<Button
-						className="text-white hover:bg-white/15 hover:text-white aria-expanded:bg-white/15 aria-expanded:text-white"
+						className="text-white hover:text-white aria-expanded:text-white hover:[--slab:rgb(255_255_255/15%)] aria-expanded:[--slab:rgb(255_255_255/15%)]"
 						size="icon"
 						variant="ghost"
 					/>

@@ -17,7 +17,7 @@ export default function Dashboard({
 
 	return (
 		<div className="grid gap-5 md:grid-cols-2">
-			<div className="flex flex-col items-start gap-5 rounded-3xl bg-card p-6 text-card-foreground shadow-[0_6px_0_var(--surface-lip)] md:p-8">
+			<div className="flex flex-col items-start gap-5 rounded-3xl bg-card p-6 text-card-foreground shadow-[0_4px_0_var(--surface-lip)] md:p-8">
 				<Tag tone={hasProSubscription ? "orange" : "violet"}>Your plan</Tag>
 				<p className="moco-display text-6xl text-heading md:text-7xl">
 					{hasProSubscription ? "Pro" : "Free"}
@@ -45,7 +45,7 @@ export default function Dashboard({
 				)}
 			</div>
 
-			<div className="flex flex-col items-start gap-5 rounded-3xl bg-card p-6 text-card-foreground shadow-[0_6px_0_var(--surface-lip)] md:p-8">
+			<div className="flex flex-col items-start gap-5 rounded-3xl bg-card p-6 text-card-foreground shadow-[0_4px_0_var(--surface-lip)] md:p-8">
 				<Tag tone="navy">Account</Tag>
 				<dl className="grid w-full gap-4">
 					<div>

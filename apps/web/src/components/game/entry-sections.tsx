@@ -38,8 +38,8 @@ function PlaceChip({
 			aria-current={active ? "true" : undefined}
 			className={
 				active
-					? "inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-black font-heading text-primary-foreground text-sm uppercase tracking-wide shadow-[0_4px_0_var(--primary-lip)]"
-					: "inline-flex h-10 items-center gap-2 rounded-xl bg-card px-4 font-black font-heading text-heading text-sm uppercase tracking-wide shadow-[0_4px_0_var(--surface-lip)] hover:bg-accent"
+					? "moco-slab inline-flex h-10 items-center gap-2 px-4.5 font-black font-heading text-moco-plate-ink text-sm uppercase tracking-wide [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
+					: "moco-slab inline-flex h-10 items-center gap-2 px-4.5 font-black font-heading text-sm text-white uppercase tracking-wide [--slab-lip:var(--moco-panel)] [--slab:var(--moco-row)] hover:brightness-110"
 			}
 			href={`${entityHref(entity.kind, entity.slug)}?area=${group.link.slug}`}
 			scroll={false}
@@ -164,7 +164,7 @@ export async function CreatureSections({
 					<ul className="grid gap-4 *:min-w-0 md:grid-cols-2">
 						{variants.map((variant) => (
 							<li
-								className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-[0_6px_0_var(--surface-lip)]"
+								className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-[0_4px_0_var(--surface-lip)]"
 								key={variant.character}
 							>
 								<div className="flex items-center justify-between gap-3">
@@ -283,7 +283,7 @@ export function GearSections({ entity }: { entity: EntityDetail }) {
 						title="Level"
 						tone="violet"
 					/>
-					<div className="overflow-x-auto rounded-3xl bg-card p-2 shadow-[0_6px_0_var(--surface-lip)]">
+					<div className="overflow-x-auto rounded-3xl bg-card p-2 shadow-[0_4px_0_var(--surface-lip)]">
 						<table className="w-full min-w-[32rem] border-separate border-spacing-y-1 text-left">
 							<thead>
 								<tr>
@@ -354,7 +354,7 @@ export function QuestSections({
 			<ol className="flex max-w-3xl flex-col gap-4 *:min-w-0">
 				{(data.steps ?? []).map((step, index) => (
 					<li
-						className="flex gap-4 rounded-3xl bg-card p-5 shadow-[0_6px_0_var(--surface-lip)]"
+						className="flex gap-4 rounded-3xl bg-card p-5 shadow-[0_4px_0_var(--surface-lip)]"
 						// biome-ignore lint/suspicious/noArrayIndexKey: quest steps are an ordered list
 						key={index}
 					>

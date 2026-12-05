@@ -130,7 +130,7 @@ export function GlyphMark({
 
 /**
  * The badge of a marker or a list row. A thing with a game icon is shown as
- * that icon alone, as on the map. Without one it is a round badge in the
+ * that icon alone, as on the map. Without one it is a square block in the
  * category colour, with the game's legend sign of the category, else our own
  * stand-in.
  */
@@ -173,7 +173,7 @@ export function CategoryBadge({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full",
+				"flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[24%]",
 				className
 			)}
 			style={{ background: color, color: ink }}

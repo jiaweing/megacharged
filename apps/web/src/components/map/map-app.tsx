@@ -461,7 +461,7 @@ export function MapApp({
 						aria-live="polite"
 						className="absolute inset-0 z-40 flex items-center justify-center bg-background/75"
 					>
-						<p className="moco-display rounded-2xl bg-moco-orange px-5 py-3 text-2xl text-white shadow-[0_5px_0_var(--cta-lip)]">
+						<p className="moco-display rounded-2xl bg-moco-orange px-5 py-3 text-2xl text-white shadow-[0_3px_0_var(--cta-lip)]">
 							Opening the map
 						</p>
 					</div>

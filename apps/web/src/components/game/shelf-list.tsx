@@ -69,7 +69,7 @@ export function ShelfList({
 					/>
 				</label>
 				{statLabel ? (
-					<fieldset className="flex gap-1.5 rounded-2xl border-0 bg-muted p-1.5">
+					<fieldset className="flex gap-1.5 border-0 px-1">
 						<legend className="sr-only">Sort</legend>
 						{(
 							[
@@ -80,10 +80,10 @@ export function ShelfList({
 							<button
 								aria-pressed={sort === value}
 								className={cn(
-									"h-9 whitespace-nowrap rounded-xl px-3.5 font-black font-heading text-xs uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60",
+									"moco-slab h-10 whitespace-nowrap px-4 font-black font-heading text-xs uppercase tracking-wide outline-none [--slab-skew:-12deg] focus-visible:ring-3 focus-visible:ring-ring/60",
 									sort === value
-										? "bg-primary text-primary-foreground shadow-[0_3px_0_var(--primary-lip)]"
-										: "text-muted-foreground hover:text-heading"
+										? "text-moco-plate-ink [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
+										: "text-[#9fe6fb] [--slab-depth:0px] [--slab:var(--moco-tab-off)] hover:text-white"
 								)}
 								key={value}
 								onClick={() => setSort(value)}

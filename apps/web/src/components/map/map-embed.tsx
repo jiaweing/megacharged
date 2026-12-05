@@ -89,7 +89,7 @@ export function MapEmbed({
 					})}
 				</div>
 
-				<div className="relative h-[24rem] overflow-hidden rounded-3xl shadow-[0_6px_0_var(--surface-lip)] md:h-[34rem]">
+				<div className="relative h-[24rem] overflow-hidden rounded-3xl shadow-[0_4px_0_var(--surface-lip)] md:h-[34rem]">
 					<MapStage
 						className="absolute inset-0"
 						focus={known}
@@ -146,7 +146,7 @@ export function MapEmbed({
 			<aside className="flex flex-col gap-3">
 				{selected ? (
 					<MarkerCard
-						className="w-full shadow-[0_6px_0_var(--surface-lip)]"
+						className="w-full shadow-[0_4px_0_var(--surface-lip)]"
 						entryLink={selected.g !== known}
 						facts={stage.facts[selected.f] ?? []}
 						focused={false}
