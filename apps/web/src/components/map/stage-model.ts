@@ -17,6 +17,14 @@ export const MIN_FIT = 0.55;
 export const DRAG_START_PX = 5;
 export const FLY_MS = 340;
 export const WHEEL_SETTLE_MS = 180;
+/**
+ * From this many markers on, the pins take their size from the zoom only every
+ * PIN_SIZE_EVERY_MS while the map moves, and once more when it stops. Each
+ * time costs a restyle of every pin; in between they scale with the map by a
+ * few percent, which the eye does not catch.
+ */
+export const PIN_SIZE_BUSY_FROM = 250;
+export const PIN_SIZE_EVERY_MS = 90;
 export const KEY_PAN_PX = 80;
 export const KEY_ZOOM = 1.4;
 /** Screen pixels per tile below which spawns are dots, and above which pins are full size. */
@@ -92,6 +100,8 @@ export interface MapStageProps {
 	/** Screen space covered by panels, kept clear when fitting. */
 	insets?: Insets;
 	label: string;
+	/** Categories that never merge into count bubbles. */
+	loose?: readonly Category[];
 	markers: StageMarker[];
 	onSelect?: (id: string | undefined) => void;
 	onViewChange?: (view: ViewState) => void;

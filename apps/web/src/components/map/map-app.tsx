@@ -26,6 +26,7 @@ import {
 	CATEGORIES,
 	type Category,
 	type LinkState,
+	readCategories,
 	type Stage,
 	type StageGroup,
 	type ViewState,
@@ -41,6 +42,17 @@ import { MarkerCard } from "./marker-card";
 
 const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
+/** Where the browser keeps which categories the reader shows ungrouped. */
+const LOOSE_KEY = "mocodb.map.ungrouped";
+
+const storedLoose = (): Category[] => {
+	try {
+		return readCategories(window.localStorage.getItem(LOOSE_KEY));
+	} catch {
+		// Storage is switched off; the choice lasts for this page only.
+		return [];
+	}
+};
 
 /** Room a marker needs around it so its card is not cut off. */
 const cardRoom = (): Partial<Insets> =>
@@ -69,6 +81,7 @@ export function MapApp({
 	const [pending, startTransition] = useTransition();
 
 	const [hidden, setHidden] = useState<Category[]>(link.off);
+	const [loose, setLoose] = useState<Category[]>(link.loose ?? []);
 	const [focus, setFocus] = useState(() =>
 		stage.groups.some((group) => group.id === link.focus)
 			? link.focus
@@ -104,17 +117,42 @@ export function MapApp({
 		}
 	}, []);
 
+	// A link that says how to group wins; else the reader's own last choice.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per opened area
+	useEffect(() => {
+		if (!link.loose) {
+			const own = storedLoose();
+			if (own.length > 0) {
+				setLoose(own);
+			}
+		}
+	}, []);
+
+	const setGrouped = (cat: Category, grouped: boolean) => {
+		const next = grouped
+			? loose.filter((item) => item !== cat)
+			: [...loose.filter((item) => item !== cat), cat];
+		setLoose(next);
+		try {
+			window.localStorage.setItem(LOOSE_KEY, next.join(","));
+		} catch {
+			// Storage is switched off; the choice lasts for this page only.
+		}
+	};
+
 	// Keep the address in step with the screen, without a page load.
 	useEffect(() => {
 		const untouched =
 			stage.param === atlas.defaultArea &&
 			!(focus || selectedId || view) &&
-			hidden.length === 0;
+			hidden.length === 0 &&
+			loose.length === 0;
 		const query = untouched
 			? ""
 			: writeLink({
 					area: stage.param,
 					focus,
+					loose,
 					marker: selectedId,
 					off: hidden,
 					view,
@@ -123,7 +161,7 @@ export function MapApp({
 		if (url !== `${window.location.pathname}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [atlas.defaultArea, stage.param, focus, selectedId, hidden, view]);
+	}, [atlas.defaultArea, stage.param, focus, selectedId, hidden, loose, view]);
 
 	const select = (id: string | undefined) => {
 		setSelectedId(id);
@@ -197,7 +235,9 @@ export function MapApp({
 			<FilterPanel
 				focus={focus}
 				hidden={hidden}
+				loose={loose}
 				onFocus={pickGroup}
+				onGroup={setGrouped}
 				onSetAll={(on) => setHidden(on ? [] : [...CATEGORIES])}
 				onToggle={(cat) =>
 					setHidden(
@@ -263,6 +303,7 @@ export function MapApp({
 					hidden={hidden}
 					initialView={link.view}
 					label={stage.name}
+					loose={loose}
 					markers={stage.markers}
 					onSelect={select}
 					onViewChange={setView}

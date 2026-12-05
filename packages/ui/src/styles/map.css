@@ -15,7 +15,6 @@
 	--map-grid: rgb(255 255 255 / 9%);
 	--map-lip: #1d052a;
 	--map-art-shade: rgb(45 4 67 / 22%);
-	--map-pin-face: #efe8ff;
 }
 
 .dark {
@@ -102,10 +101,27 @@
 		box-shadow: inset 0 0 0 calc(2.5px * var(--inv)) var(--zone);
 	}
 
+	/* Every pin and count bubble sits in one layer, and the layer casts one soft
+	   shadow for all of them: it keeps the icons readable on the grey ground and
+	   on the void. One shadow per pin would be hundreds of filters to redraw at
+	   each zoom step. The layer is scaled with the map, so its lengths are
+	   multiplied by --inv to stay the same on screen. */
+	.moco-marks {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		filter: drop-shadow(
+			0 calc(2px * var(--inv)) calc(1.5px * var(--inv)) rgb(29 5 42 / 55%)
+		);
+	}
+	.moco-marks > * {
+		pointer-events: auto;
+	}
+
+	/* A pin is the game's own icon and nothing else: no disc and no ring. */
 	.moco-pin {
-		--pin: 32px;
+		--pin: 36px;
 		--pin-fill: var(--moco-purple);
-		--pin-lip: rgb(29 5 42 / 55%);
 		position: absolute;
 		z-index: 2;
 		display: flex;
@@ -114,80 +130,57 @@
 		width: calc(var(--pin) * var(--pin-k));
 		height: calc(var(--pin) * var(--pin-k));
 		padding: 0;
+		/* Signs without colours of their own are drawn in their category colour. */
+		color: var(--pin-fill);
 		cursor: pointer;
 		outline: none;
-		background: var(--pin-fill);
+		background: none;
 		border: 0;
 		border-radius: 999px;
-		box-shadow:
-			0 0 0 2.5px #ffffff,
-			0 3px 0 2.5px var(--pin-lip);
 		scale: var(--inv);
 		translate: -50% -50%;
 		transition: translate 110ms ease-out;
 	}
-	.moco-pin > svg {
-		width: 56%;
-		height: 56%;
-		pointer-events: none;
-		stroke-width: 2.6;
-	}
-	/* A game icon sits whole on a light face inside a ring of its category colour,
-	   so it reads on any ground, light or dark. */
-	.moco-pin[data-art] {
-		background: radial-gradient(
-			circle at 50% 30%,
-			#ffffff,
-			var(--map-pin-face)
-		);
-		box-shadow:
-			inset 0 0 0 3px var(--pin-fill),
-			0 0 0 2px #ffffff,
-			0 3px 0 2px var(--pin-lip);
-	}
 	.moco-pin > img {
-		width: 70%;
-		height: 70%;
+		width: 100%;
+		height: 100%;
 		pointer-events: none;
 		object-fit: contain;
-		filter: drop-shadow(0 1px 0 rgb(29 5 42 / 28%));
 	}
-	/* A sign of the game's map legend sits inside the pin, whole. */
+	/* Our stand-in sign, for the few things the game has no picture of. */
+	.moco-pin > svg {
+		width: 74%;
+		height: 74%;
+		pointer-events: none;
+		stroke-width: 2.8;
+	}
+	/* A sign of the game's map legend, whole. */
 	.moco-pin > [data-glyph] {
-		width: 64%;
-		height: 64%;
-		filter: none;
+		width: 84%;
+		height: 84%;
 	}
 
 	.moco-pin[data-cat="boss"],
 	.moco-pin[data-cat="campaignBoss"] {
-		--pin: 44px;
+		--pin: 52px;
 		z-index: 6;
 	}
-	.moco-pin[data-cat="boss"][data-art],
-	.moco-pin[data-cat="campaignBoss"][data-art] {
-		box-shadow:
-			inset 0 0 0 4px var(--pin-fill),
-			0 0 0 2.5px #ffffff,
-			0 0 0 5.5px var(--pin-fill),
-			0 4px 0 5.5px var(--pin-lip);
-	}
 	.moco-pin[data-cat="rift"] {
-		--pin: 36px;
+		--pin: 42px;
 		z-index: 5;
 	}
 	.moco-pin[data-cat="event"],
 	.moco-pin[data-cat="chaosFog"] {
-		--pin: 34px;
 		z-index: 4;
 	}
 	.moco-pin[data-cat="chest"],
 	.moco-pin[data-cat="quest"],
 	.moco-pin[data-cat="travel"] {
+		--pin: 32px;
 		z-index: 3;
 	}
 	.moco-pin[data-cat="landmark"] {
-		--pin: 26px;
+		--pin: 30px;
 		z-index: 3;
 	}
 
@@ -199,27 +192,28 @@
 		--pin-k: 0.74;
 	}
 
+	/* The picked pin grows and stands in a soft light. No ring. */
 	.moco-pin:focus-visible,
 	.moco-pin[aria-pressed="true"] {
-		z-index: 9;
-		box-shadow:
-			inset 0 0 0 3px var(--pin-fill),
-			0 0 0 3px #ffffff,
-			0 0 0 7px var(--moco-cyan),
-			0 5px 0 7px rgb(29 5 42 / 60%);
-	}
-	.moco-pin[aria-pressed="true"] {
 		--pin-k: 1.3;
+		z-index: 9;
+		filter: drop-shadow(0 3px 2px rgb(29 5 42 / 45%));
 	}
-	/* The picked pin sends out a slow ring, so the eye finds it. */
+	.moco-pin:focus-visible::before,
 	.moco-pin[aria-pressed="true"]::before {
 		position: absolute;
-		inset: -7px;
+		inset: -42%;
+		z-index: -1;
 		pointer-events: none;
 		content: "";
-		border: 3px solid var(--moco-cyan);
+		background: radial-gradient(
+			closest-side,
+			rgb(255 255 255 / 62%),
+			rgb(255 255 255 / 26%) 52%,
+			rgb(255 255 255 / 0%)
+		);
 		border-radius: inherit;
-		animation: moco-pin-ping 1.8s ease-out infinite;
+		animation: moco-pin-glow 2.4s ease-in-out infinite;
 	}
 
 	/* Markers that would overlap at this zoom, merged into one count. The ring
@@ -284,7 +278,6 @@
 	.moco-map[data-focus] .moco-pin:not([data-hit], [aria-pressed="true"]) {
 		z-index: 1;
 		opacity: 0.2;
-		filter: saturate(0.4);
 	}
 	.moco-map[data-focus] .moco-pin[data-hit] {
 		z-index: 7;
@@ -336,14 +329,15 @@
 	}
 }
 
-@keyframes moco-pin-ping {
-	from {
-		opacity: 0.9;
-		scale: 0.85;
-	}
+@keyframes moco-pin-glow {
+	from,
 	to {
-		opacity: 0;
-		scale: 1.45;
+		opacity: 0.75;
+		scale: 0.94;
+	}
+	50% {
+		opacity: 1;
+		scale: 1.06;
 	}
 }
 
@@ -351,11 +345,16 @@
 	.moco-pin:hover,
 	.moco-cluster:hover {
 		z-index: 10;
-		filter: brightness(1.08);
 		translate: -50% calc(-50% - 3px);
 	}
-	.moco-pin::after,
-	.moco-cluster::after {
+	.moco-pin:hover,
+	.moco-cluster:hover {
+		filter: brightness(1.08);
+	}
+	/* The name of what the pointer is on. Only made on hover: a label on every
+	   pin would be hundreds of boxes to restyle at each zoom step. */
+	.moco-pin:hover::after,
+	.moco-cluster:hover::after {
 		position: absolute;
 		bottom: calc(100% + 9px);
 		left: 50%;
@@ -372,34 +371,35 @@
 		content: attr(data-label);
 		background: var(--moco-night);
 		border-radius: 8px;
-		opacity: 0;
-		translate: -50% 4px;
-		transition:
-			opacity 90ms,
-			translate 90ms;
+		translate: -50% 0;
+		animation: moco-pin-tip 90ms ease-out;
 	}
 	.moco-cluster[data-badge]:hover {
 		translate: calc(-50% + var(--off)) calc(-50% - var(--off) - 3px);
-	}
-	.moco-pin:hover::after,
-	.moco-cluster:hover::after {
-		opacity: 1;
-		translate: -50% 0;
 	}
 	.moco-pin[aria-pressed="true"]::after {
 		display: none;
 	}
 }
 
+@keyframes moco-pin-tip {
+	from {
+		opacity: 0;
+		translate: -50% 4px;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.moco-pin,
-	.moco-cluster,
-	.moco-pin::after,
-	.moco-cluster::after {
+	.moco-cluster {
 		transition: none;
 	}
+	.moco-pin:hover::after,
+	.moco-cluster:hover::after {
+		animation: none;
+	}
+	.moco-pin:focus-visible::before,
 	.moco-pin[aria-pressed="true"]::before {
-		opacity: 0.6;
 		animation: none;
 	}
 }

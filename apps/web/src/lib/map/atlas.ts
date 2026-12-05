@@ -391,6 +391,15 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 
 	const markers: StageMarker[] = [];
 	const groups = new Map<string, StageGroup>();
+	const unplaced = new Map<string, StageGroup>();
+	const tally = (into: Map<string, StageGroup>, sorted: Sorted) => {
+		const group = into.get(sorted.group);
+		if (group) {
+			group.count += 1;
+		} else {
+			into.set(sorted.group, toGroup(sorted, glyphs));
+		}
+	};
 	const sheets: Fact[][] = [];
 	const sheetIndex = new Map<string, number>();
 	const sheetOf = (facts: Fact[]): number => {
@@ -407,6 +416,11 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		if (!sorted) {
 			continue;
 		}
+		// The data names it for this place and gives it no spot: no pin.
+		if ((marker as { unplaced?: boolean }).unplaced) {
+			tally(unplaced, sorted);
+			continue;
+		}
 		const b = marker.bounds;
 		markers.push({
 			bounds: b ? [b.minX, b.minY, b.maxX, b.maxY] : undefined,
@@ -418,13 +432,10 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 			x: marker.x,
 			y: marker.y,
 		});
-		const group = groups.get(sorted.group);
-		if (group) {
-			group.count += 1;
-		} else {
-			groups.set(sorted.group, toGroup(sorted, glyphs));
-		}
+		tally(groups, sorted);
 	}
+	const byCountThenName = (a: StageGroup, b: StageGroup): number =>
+		b.count - a.count || a.name.localeCompare(b.name);
 
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
 	const art = artOf(entity);
@@ -438,9 +449,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 			artUrl: art.map ? assetUrl(art.map.url) : undefined,
 			maskUrl: entity.mapImageUrl ? apiAsset(entity.mapImageUrl) : undefined,
 		},
-		groups: [...groups.values()].sort(
-			(a, b) => b.count - a.count || a.name.localeCompare(b.name)
-		),
+		groups: [...groups.values()].sort(byCountThenName),
 		height: map.height,
 		legend: {
 			boss: map.legend.boss,
@@ -453,6 +462,10 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		markers,
 		name: entity.name,
 		param: paramOf(entity),
+		// What also has pins is already in the lists above.
+		unplaced: [...unplaced.values()]
+			.filter((group) => !groups.has(group.id))
+			.sort(byCountThenName),
 		variant: entity.variant ?? variantOf(entity.key),
 		width: map.width,
 		world: data.worldType,

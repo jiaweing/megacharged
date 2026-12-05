@@ -58,6 +58,7 @@ export function StageWorld({
 	ground,
 	groups,
 	hidden,
+	loose,
 	markers,
 	onCluster,
 	onSelect,
@@ -74,6 +75,8 @@ export function StageWorld({
 	ground: Ground;
 	groups: StageGroup[];
 	hidden?: readonly Category[];
+	/** Categories that keep one pin per marker at every zoom. */
+	loose?: readonly Category[];
 	markers: StageMarker[];
 	onCluster?: (ids: string[]) => void;
 	onSelect?: (id: string | undefined) => void;
@@ -95,8 +98,11 @@ export function StageWorld({
 				(focus === undefined || marker.g !== focus)
 		);
 		const radius = clusterRadius(zoomStep);
+		const apart = new Set(loose);
 		const leads = points.filter((point) => LEADS.has(point.cat));
-		const rest = points.filter((point) => !LEADS.has(point.cat));
+		const rest = points.filter(
+			(point) => !(LEADS.has(point.cat) || apart.has(point.cat))
+		);
 		// Only what would hide under a boss pin folds into its badge.
 		return foldIntoLeads(
 			clusterMarkers(rest, radius),
@@ -104,7 +110,7 @@ export function StageWorld({
 			leads,
 			radius * 0.55
 		);
-	}, [focus, hidden, markers, selectedId, zoomStep]);
+	}, [focus, hidden, loose, markers, selectedId, zoomStep]);
 
 	const byId = new Map(groups.map((group) => [group.id, group]));
 	const selected = markers.find((marker) => marker.id === selectedId);
@@ -113,6 +119,88 @@ export function StageWorld({
 			marker.bounds &&
 			(marker.id === selectedId || (focus !== undefined && marker.g === focus))
 	);
+
+	const pins = markers.map((marker) => {
+		if (inside.has(marker.id)) {
+			return null;
+		}
+		const look = CATEGORY_STYLE[marker.cat];
+		const Fallback = look.glyph;
+		const group = byId.get(marker.g);
+		const active = marker.id === selectedId;
+		let mark = <Fallback />;
+		if (group?.iconUrl) {
+			mark = (
+				// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
+				<img
+					alt=""
+					decoding="async"
+					draggable={false}
+					height={96}
+					loading="lazy"
+					sizes="48px"
+					src={group.iconUrl}
+					srcSet={sizesOf(group.iconUrl)}
+					width={96}
+				/>
+			);
+		} else if (group?.glyph) {
+			mark = <GlyphMark glyph={group.glyph} />;
+		}
+		return (
+			<button
+				aria-label={marker.label}
+				aria-pressed={active}
+				className="moco-pin"
+				data-cat={marker.cat}
+				data-hit={focus !== undefined && marker.g === focus ? "" : undefined}
+				data-label={marker.label}
+				key={marker.id}
+				onClick={() => onSelect?.(active ? undefined : marker.id)}
+				style={
+					{
+						"--pin-fill": look.color,
+						left: marker.x * UNIT,
+						top: marker.y * UNIT,
+					} as CSSProperties
+				}
+				tabIndex={active ? 0 : -1}
+				type="button"
+			>
+				{mark}
+			</button>
+		);
+	});
+
+	const bubbles = clusters.map((cluster) => {
+		const badge = LEADS.has(cluster.leadCat);
+		const lead = badge
+			? markers.find((marker) => marker.id === cluster.lead)
+			: undefined;
+		const count = badge ? cluster.ids.length - 1 : cluster.ids.length;
+		return (
+			<button
+				aria-label={`${count} more ${count === 1 ? "marker" : "markers"} here. Zoom in to see them.`}
+				className="moco-cluster"
+				data-badge={badge ? "" : undefined}
+				data-label={badge ? `${count} more here` : `${count} here`}
+				key={cluster.id}
+				onClick={() => onCluster?.(cluster.ids)}
+				style={
+					{
+						"--ring": ringOf(cluster),
+						"--size": `${Math.round(30 + 6 * Math.log10(count))}px`,
+						left: (lead?.x ?? cluster.x) * UNIT,
+						top: (lead?.y ?? cluster.y) * UNIT,
+					} as CSSProperties
+				}
+				tabIndex={-1}
+				type="button"
+			>
+				{badge ? `+${countText(count)}` : countText(count)}
+			</button>
+		);
+	});
 
 	return (
 		<div
@@ -163,91 +251,10 @@ export function StageWorld({
 				);
 			})}
 
-			{markers.map((marker) => {
-				if (inside.has(marker.id)) {
-					return null;
-				}
-				const look = CATEGORY_STYLE[marker.cat];
-				const Fallback = look.glyph;
-				const group = byId.get(marker.g);
-				const active = marker.id === selectedId;
-				let mark = <Fallback />;
-				if (group?.iconUrl) {
-					mark = (
-						// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-						<img
-							alt=""
-							decoding="async"
-							draggable={false}
-							height={96}
-							loading="lazy"
-							sizes="48px"
-							src={group.iconUrl}
-							srcSet={sizesOf(group.iconUrl)}
-							width={96}
-						/>
-					);
-				} else if (group?.glyph) {
-					mark = <GlyphMark glyph={group.glyph} />;
-				}
-				return (
-					<button
-						aria-label={marker.label}
-						aria-pressed={active}
-						className="moco-pin"
-						data-art={group?.iconUrl ? "" : undefined}
-						data-cat={marker.cat}
-						data-hit={
-							focus !== undefined && marker.g === focus ? "" : undefined
-						}
-						data-label={marker.label}
-						key={marker.id}
-						onClick={() => onSelect?.(active ? undefined : marker.id)}
-						style={
-							{
-								"--pin-fill": look.color,
-								color: look.ink,
-								left: marker.x * UNIT,
-								top: marker.y * UNIT,
-							} as CSSProperties
-						}
-						tabIndex={active ? 0 : -1}
-						type="button"
-					>
-						{mark}
-					</button>
-				);
-			})}
-
-			{clusters.map((cluster) => {
-				const badge = LEADS.has(cluster.leadCat);
-				const lead = badge
-					? markers.find((marker) => marker.id === cluster.lead)
-					: undefined;
-				const count = badge ? cluster.ids.length - 1 : cluster.ids.length;
-				return (
-					<button
-						aria-label={`${count} more ${count === 1 ? "marker" : "markers"} here. Zoom in to see them.`}
-						className="moco-cluster"
-						data-badge={badge ? "" : undefined}
-						data-label={badge ? `${count} more here` : `${count} here`}
-						key={cluster.id}
-						onClick={() => onCluster?.(cluster.ids)}
-						style={
-							{
-								"--ring": ringOf(cluster),
-								"--size": `${Math.round(30 + 6 * Math.log10(count))}px`,
-								left: (lead?.x ?? cluster.x) * UNIT,
-								top: (lead?.y ?? cluster.y) * UNIT,
-							} as CSSProperties
-						}
-						tabIndex={-1}
-						type="button"
-					>
-						{badge ? `+${countText(count)}` : countText(count)}
-					</button>
-				);
-			})}
+			<div className="moco-marks">
+				{pins}
+				{bubbles}
+			</div>
 
 			{selected && popup ? (
 				<div

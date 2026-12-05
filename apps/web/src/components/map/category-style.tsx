@@ -129,9 +129,10 @@ export function GlyphMark({
 }
 
 /**
- * The round badge of a marker or a list row: the game's icon of the thing when
- * the API has one, else the game's legend sign of its category, else our own
- * stand-in, on the category colour.
+ * The badge of a marker or a list row. A thing with a game icon is shown as
+ * that icon alone, as on the map. Without one it is a round badge in the
+ * category colour, with the game's legend sign of the category, else our own
+ * stand-in.
  */
 export function CategoryBadge({
 	cat,
@@ -145,22 +146,28 @@ export function CategoryBadge({
 	className?: string;
 }) {
 	const { color, glyph: Fallback, ink } = CATEGORY_STYLE[cat];
-	let mark = <Fallback className="size-[58%] stroke-[2.5]" />;
 	if (iconUrl) {
-		mark = (
-			// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-			<img
-				alt=""
-				className="size-full object-cover"
-				decoding="async"
-				height={96}
-				loading="lazy"
-				src={iconUrl}
-				width={96}
-			/>
+		return (
+			<span
+				aria-hidden="true"
+				className={cn(
+					"flex size-8 shrink-0 items-center justify-center",
+					className,
+					"shadow-none"
+				)}
+			>
+				{/* biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size */}
+				<img
+					alt=""
+					className="size-full object-contain drop-shadow-[0_2px_1px_rgb(29_5_42/45%)]"
+					decoding="async"
+					height={96}
+					loading="lazy"
+					src={iconUrl}
+					width={96}
+				/>
+			</span>
 		);
-	} else if (glyph) {
-		mark = <GlyphMark className="size-[66%]" glyph={glyph} />;
 	}
 	return (
 		<span
@@ -171,7 +178,11 @@ export function CategoryBadge({
 			)}
 			style={{ background: color, color: ink }}
 		>
-			{mark}
+			{glyph ? (
+				<GlyphMark className="size-[66%]" glyph={glyph} />
+			) : (
+				<Fallback className="size-[58%] stroke-[2.5]" />
+			)}
 		</span>
 	);
 }

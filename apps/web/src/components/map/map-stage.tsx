@@ -26,6 +26,8 @@ import {
 	type MapStageProps,
 	MIN_FIT,
 	NO_INSETS,
+	PIN_SIZE_BUSY_FROM,
+	PIN_SIZE_EVERY_MS,
 	PINCH_STEP,
 	REVEAL_TILE_PX,
 	reducedMotion,
@@ -53,6 +55,7 @@ export function MapStage({
 	initialView,
 	insets = NO_INSETS,
 	label,
+	loose,
 	markers,
 	onSelect,
 	onViewChange,
@@ -78,6 +81,11 @@ export function MapStage({
 	});
 	const swallowClick = useRef<boolean>(false);
 	const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// When the pins last took their size from the zoom, and the catch-up for a busy map.
+	const pinSizeAt = useRef(0);
+	const pinSizeLater = useRef<ReturnType<typeof setTimeout> | undefined>(
+		undefined
+	);
 	// The zoom step the count bubbles were worked out for; changes a few times per doubling.
 	const [zoomStep, setZoomStep] = useState(Number.POSITIVE_INFINITY);
 
@@ -98,7 +106,17 @@ export function MapStage({
 		}
 		const { s, tx, ty } = transform.current;
 		layer.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-		layer.style.setProperty("--inv", String(1 / s));
+		const sizePins = () => {
+			pinSizeAt.current = performance.now();
+			layer.style.setProperty("--inv", String(1 / transform.current.s));
+		};
+		clearTimeout(pinSizeLater.current);
+		const busy = live.current.markers.length >= PIN_SIZE_BUSY_FROM;
+		if (busy && performance.now() - pinSizeAt.current < PIN_SIZE_EVERY_MS) {
+			pinSizeLater.current = setTimeout(sizePins, PIN_SIZE_EVERY_MS);
+		} else {
+			sizePins();
+		}
 		const tilePx = UNIT * s;
 		let lod = "mid";
 		if (tilePx < LOD_TINY) {
@@ -436,6 +454,7 @@ export function MapStage({
 		return () => {
 			box.removeEventListener("wheel", onWheel);
 			clearTimeout(settle.current);
+			clearTimeout(pinSizeLater.current);
 			stopFlight();
 		};
 	}, [wheel]);
@@ -487,6 +506,7 @@ export function MapStage({
 				ground={ground}
 				groups={groups}
 				hidden={hidden}
+				loose={loose}
 				markers={markers}
 				onCluster={openCluster}
 				onSelect={onSelect}

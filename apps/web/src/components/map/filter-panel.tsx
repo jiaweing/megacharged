@@ -1,12 +1,15 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronDownIcon, XIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
+import { entityHref } from "@/lib/kind-style";
 import {
 	CATEGORIES,
 	type Category,
+	GROUPABLE,
 	type Stage,
 	type StageGroup,
 } from "@/lib/map/model";
@@ -15,24 +18,73 @@ import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
 
 const number = new Intl.NumberFormat("en");
 
+/** From this many markers on, a category offers to show them ungrouped. */
+const GROUP_SWITCH_FROM = 12;
+
 /** The on and off light of a category row. */
-function Light({ on, color }: { on: boolean; color: string }) {
+function Light({
+	on,
+	color,
+	small = false,
+}: {
+	on: boolean;
+	color: string;
+	small?: boolean;
+}) {
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative h-5 w-9 shrink-0 rounded-full transition-colors motion-reduce:transition-none",
+				"relative shrink-0 rounded-full transition-colors motion-reduce:transition-none",
+				small ? "h-4 w-7" : "h-5 w-9",
 				on ? "" : "bg-foreground/15"
 			)}
 			style={on ? { background: color } : undefined}
 		>
 			<span
 				className={cn(
-					"absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-[0_1px_0_rgb(29_5_42/35%)] transition-transform motion-reduce:transition-none",
-					on && "translate-x-4"
+					"absolute top-0.5 left-0.5 rounded-full bg-white shadow-[0_1px_0_rgb(29_5_42/35%)] transition-transform motion-reduce:transition-none",
+					small ? "size-3" : "size-4",
+					on && (small ? "translate-x-3" : "translate-x-4")
 				)}
 			/>
 		</span>
+	);
+}
+
+/**
+ * The switch under a busy category: on, markers close together merge into a
+ * count bubble; off, every marker keeps its own pin at every zoom.
+ */
+function GroupSwitch({
+	color,
+	grouped,
+	onToggle,
+	plural,
+}: {
+	color: string;
+	grouped: boolean;
+	onToggle: () => void;
+	plural: string;
+}) {
+	return (
+		<button
+			aria-label={`Group nearby ${plural.toLowerCase()} into count bubbles`}
+			aria-pressed={grouped}
+			className="mx-1.5 mb-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-xl bg-card/70 py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
+			onClick={onToggle}
+			type="button"
+		>
+			<span className="min-w-0 flex-1">
+				<span className="block font-black font-heading text-[0.7rem] text-heading uppercase tracking-wide">
+					Group nearby
+				</span>
+				<span className="block truncate font-medium text-[0.7rem] text-muted-foreground leading-tight">
+					{grouped ? "Close pins share a count" : "Every pin on its own"}
+				</span>
+			</span>
+			<Light color={color} on={grouped} small />
+		</button>
 	);
 }
 
@@ -79,20 +131,87 @@ function GroupRow({
 }
 
 /**
+ * What the game data names for this place without a spot on the map. No pins,
+ * so the rows only lead to the entry.
+ */
+function Unplaced({ groups }: { groups: StageGroup[] }) {
+	return (
+		<section
+			aria-label="No fixed spot on this map"
+			className="mt-1 rounded-2xl bg-muted/60 p-1.5"
+		>
+			<h3 className="px-2 pt-1.5 font-black font-heading text-heading text-xs uppercase tracking-wide">
+				No fixed spot on this map
+			</h3>
+			<p className="px-2 pt-0.5 pb-1.5 font-medium text-[0.7rem] text-muted-foreground leading-snug">
+				The game data lists these for this place without a position, so they
+				have no pin.
+			</p>
+			<ul className="flex flex-col gap-0.5">
+				{groups.map((group) => {
+					const row = (
+						<>
+							<CategoryBadge
+								cat={group.cat}
+								className="size-7"
+								glyph={group.glyph}
+								iconUrl={group.iconUrl}
+							/>
+							<span className="min-w-0 flex-1 truncate font-bold text-sm">
+								{group.name}
+							</span>
+							<span className="font-semibold text-muted-foreground text-xs">
+								{CATEGORY_STYLE[group.cat].plural}
+							</span>
+						</>
+					);
+					return (
+						<li key={group.id}>
+							{group.entry ? (
+								<Link
+									className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-foreground outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
+									href={entityHref(group.entry.kind, group.entry.slug)}
+								>
+									{row}
+									<ArrowUpRightIcon
+										aria-hidden="true"
+										className="size-3.5 shrink-0 stroke-3 text-muted-foreground"
+									/>
+								</Link>
+							) : (
+								<span className="flex items-center gap-2.5 px-2 py-1.5 text-foreground">
+									{row}
+								</span>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+}
+
+/**
  * Side panel list: one row per marker category with a switch, and under it the
  * things in that category. Picking one shows only its markers.
  */
 export function FilterPanel({
 	focus,
 	hidden,
+	loose = [],
 	onFocus,
+	onGroup,
 	onSetAll,
 	onToggle,
 	stage,
 }: {
 	focus?: string;
 	hidden: readonly Category[];
+	/** Categories shown one pin per marker, with no count bubbles. */
+	loose?: readonly Category[];
 	onFocus: (group: string | undefined) => void;
+	/** Turns the count bubbles of one category on or off. Without it, the switch is not shown. */
+	onGroup?: (cat: Category, grouped: boolean) => void;
 	onSetAll: (on: boolean) => void;
 	onToggle: (cat: Category) => void;
 	stage: Stage;
@@ -116,9 +235,14 @@ export function FilterPanel({
 
 	if (rows.length === 0) {
 		return (
-			<p className="rounded-2xl bg-muted p-4 font-semibold text-muted-foreground text-sm">
-				The game data places no spawns or landmarks on this map.
-			</p>
+			<div className="flex flex-col gap-2">
+				<p className="rounded-2xl bg-muted p-4 font-semibold text-muted-foreground text-sm">
+					The game data places no spawns or landmarks on this map.
+				</p>
+				{stage.unplaced.length > 0 ? (
+					<Unplaced groups={stage.unplaced} />
+				) : null}
+			</div>
 		);
 	}
 
@@ -141,7 +265,7 @@ export function FilterPanel({
 				<div className="flex items-center gap-2.5 rounded-2xl bg-moco-orange p-2.5 text-white">
 					<CategoryBadge
 						cat={focused.cat}
-						className="size-8 shadow-[0_0_0_2px_#ffffff]"
+						className="size-8"
 						glyph={focused.glyph}
 						iconUrl={focused.iconUrl}
 					/>
@@ -186,7 +310,7 @@ export function FilterPanel({
 									<CategoryBadge
 										cat={cat}
 										className={cn(
-											"size-9 shadow-[0_0_0_2px_#ffffff,0_3px_0_2px_rgb(29_5_42/30%)] transition-[filter,opacity]",
+											"size-9 shadow-[0_3px_0_rgb(29_5_42/30%)] transition-[filter,opacity]",
 											!on && "opacity-45 grayscale"
 										)}
 										glyph={stage.glyphs[cat]}
@@ -225,6 +349,17 @@ export function FilterPanel({
 									/>
 								</button>
 							</div>
+							{onGroup &&
+							on &&
+							count >= GROUP_SWITCH_FROM &&
+							GROUPABLE.includes(cat) ? (
+								<GroupSwitch
+									color={look.color}
+									grouped={!loose.includes(cat)}
+									onToggle={() => onGroup(cat, loose.includes(cat))}
+									plural={look.plural}
+								/>
+							) : null}
 							{expanded ? (
 								<ul className="flex flex-col gap-0.5 px-1.5 pb-1.5">
 									{groups.map((group) => (
@@ -244,6 +379,8 @@ export function FilterPanel({
 					);
 				})}
 			</ul>
+
+			{stage.unplaced.length > 0 ? <Unplaced groups={stage.unplaced} /> : null}
 		</div>
 	);
 }

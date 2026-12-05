@@ -23,6 +23,18 @@ export type Category = (typeof CATEGORIES)[number];
 export const isCategory = (value: string): value is Category =>
 	(CATEGORIES as readonly string[]).includes(value);
 
+/**
+ * Categories whose nearby markers merge into count bubbles, and so can be told
+ * not to. Bosses are not in it: they always keep their own pin.
+ */
+export const GROUPABLE: readonly Category[] = CATEGORIES.filter(
+	(cat) => cat !== "boss" && cat !== "campaignBoss"
+);
+
+/** A list of categories as text, for the address and the browser's storage. */
+export const readCategories = (text: string | null | undefined): Category[] =>
+	(text ?? "").split(",").filter(isCategory);
+
 /** One line of a marker card, already formatted for reading. */
 export interface Fact {
 	label: string;
@@ -96,6 +108,11 @@ export interface Stage {
 	name: string;
 	/** Value of the map in the address: an area slug, or "rift:" and a rift slug. */
 	param: string;
+	/**
+	 * Things the game data names for this place without a spot on the map, such
+	 * as the swatches of a level's zone key. Listed in the panel, never pinned.
+	 */
+	unplaced: StageGroup[];
 	variant?: string;
 	/** Width in tiles. */
 	width: number;
@@ -159,6 +176,8 @@ export interface ViewState {
 export interface LinkState {
 	area?: string;
 	focus?: string;
+	/** Categories shown one pin per marker, with no count bubbles. Absent: the reader's own choice. */
+	loose?: Category[];
 	marker?: string;
 	off: Category[];
 	view?: ViewState;
@@ -185,8 +204,12 @@ export function readLink(query: Query): LinkState {
 	return {
 		area: first(query.a) || undefined,
 		focus: first(query.f) || undefined,
+		loose:
+			first(query.ng) === undefined
+				? undefined
+				: readCategories(first(query.ng)),
 		marker: first(query.m) || undefined,
-		off: (first(query.off) ?? "").split(",").filter(isCategory),
+		off: readCategories(first(query.off)),
 		view:
 			x !== undefined && y !== undefined && z !== undefined && z > 0
 				? { x, y, z }
@@ -211,6 +234,9 @@ export function writeLink(state: LinkState): string {
 	}
 	if (state.off.length > 0) {
 		params.set("off", state.off.join(","));
+	}
+	if (state.loose && state.loose.length > 0) {
+		params.set("ng", state.loose.join(","));
 	}
 	if (state.view) {
 		params.set("x", round(state.view.x, 1));
