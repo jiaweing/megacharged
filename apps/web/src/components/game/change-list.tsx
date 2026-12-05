@@ -6,6 +6,13 @@ import { entityHref } from "@/lib/kind-style";
 
 import { KindTile } from "./bits";
 
+/** What tells a record apart from others with its name, such as "Tier 2". */
+function Variant({ text }: { text?: string }) {
+	return text ? (
+		<span className="font-semibold text-muted-foreground">{text}</span>
+	) : null;
+}
+
 /**
  * Patch changes grouped by kind. Added and changed records link to their
  * entry; removed ones are gone from the latest data, so they are plain names.
@@ -31,14 +38,16 @@ export function ChangeList({
 							<li key={item.key}>
 								{linked ? (
 									<Link
-										className="inline-flex rounded-lg bg-card px-3 py-1.5 font-bold text-sm shadow-[0_3px_0_var(--surface-lip)] hover:bg-accent"
+										className="inline-flex gap-1.5 rounded-lg bg-card px-3 py-1.5 font-bold text-sm shadow-[0_3px_0_var(--surface-lip)] hover:bg-accent"
 										href={entityHref(item.kind, item.slug)}
 									>
 										{item.name}
+										<Variant text={item.variant} />
 									</Link>
 								) : (
-									<span className="inline-flex rounded-lg bg-muted px-3 py-1.5 font-bold text-muted-foreground text-sm line-through decoration-2">
+									<span className="inline-flex gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-bold text-muted-foreground text-sm line-through decoration-2">
 										{item.name}
+										<Variant text={item.variant} />
 									</span>
 								)}
 							</li>

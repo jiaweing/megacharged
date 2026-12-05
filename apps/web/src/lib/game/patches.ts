@@ -31,7 +31,7 @@ const shelfIndex = (kind: EntityKind): number => {
 	return index < 0 ? SHELF_ORDER.length : index;
 };
 
-/** Changes grouped by kind in shelf order, names A to Z inside each group. */
+/** Changes grouped by kind in shelf order, names A to Z inside each group, variants in number order. */
 export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
 	const groups = new Map<EntityKind, DiffChange[]>();
 	for (const change of changes) {
@@ -40,7 +40,13 @@ export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
 	return [...groups.entries()]
 		.sort(([a], [b]) => shelfIndex(a) - shelfIndex(b))
 		.map(([kind, items]) => ({
-			items: [...items].sort((a, b) => a.name.localeCompare(b.name)),
+			items: [...items].sort(
+				(a, b) =>
+					a.name.localeCompare(b.name) ||
+					(a.variant ?? "").localeCompare(b.variant ?? "", undefined, {
+						numeric: true,
+					})
+			),
 			kind,
 		}));
 }

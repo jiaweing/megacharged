@@ -211,6 +211,21 @@ describe("summariseWorld", () => {
 		]);
 	});
 
+	test("uses the variants of the game data where an area has one", () => {
+		const copy = {
+			...area("C01_FOREST", "Forest", [], []),
+			variant: "Campaign 1",
+		};
+		const withCopy = summariseWorld([
+			{ detail: forest, link: forestLink },
+			{ detail: copy, link: ref("area", "C01_FOREST", "Forest") },
+		]);
+		expect(withCopy.areas.map((a) => a.hint)).toEqual([
+			undefined,
+			"Campaign 1",
+		]);
+	});
+
 	test("links a visit to the area map with its marker selected", () => {
 		const visit = summary.residents.boss[0]?.visits[0];
 		expect(visit && visitHref(visit)).toMatch(VISIT_HREF);

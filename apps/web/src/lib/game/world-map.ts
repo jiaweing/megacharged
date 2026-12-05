@@ -32,7 +32,7 @@ export interface WorldPlaces {
 /** One place a boss or monster spawns in, with a marker to open the map at. */
 export interface Visit {
 	count: number;
-	/** The area's slug when another area of the world has the same name. */
+	/** What tells the area apart when another area of the world has the same name. */
 	hint?: string;
 	markerId: string;
 	place: MarkerLink;
@@ -50,11 +50,16 @@ export interface WorldArea {
 	/** Distinct bosses on this area's map, most markers first. */
 	bosses: MarkerLink[];
 	counts: LayerCounts;
-	/** Set when another area of the world has the same name: its slug, to tell them apart. */
+	/**
+	 * Set when another area of the world has the same name, to tell them
+	 * apart: the game data's variant ("Campaign 1"), or the slug without one.
+	 */
 	hint?: string;
 	link: MarkerLink;
 	/** Layout image path, when the API sent the area and it has a released map. */
 	mapImageUrl?: string;
+	/** The API's variant of the area, when it has one. */
+	variant?: string;
 }
 
 export interface WorldSummary {
@@ -74,20 +79,27 @@ const isResidentKind = (kind: EntityKind): kind is ResidentKind =>
 const byTotalThenName = (a: Resident, b: Resident) =>
 	b.total - a.total || a.link.name.localeCompare(b.link.name);
 
-/** Sets `hint` to the slug on every item whose name another item in the list shares. */
-function hintRepeatedNames<T extends { hint?: string }>(
+/**
+ * Sets `hint` on every item whose name another item in the list shares: the
+ * variants of the game data when the group has any (an item without one is
+ * the plain record and needs no hint), else each item's slug.
+ */
+function hintRepeatedNames<T extends { hint?: string; variant?: string }>(
 	items: T[],
 	linkOf: (item: T) => MarkerLink
 ): void {
-	const counts = new Map<string, number>();
+	const groups = new Map<string, T[]>();
 	for (const item of items) {
 		const { name } = linkOf(item);
-		counts.set(name, (counts.get(name) ?? 0) + 1);
+		groups.set(name, [...(groups.get(name) ?? []), item]);
 	}
-	for (const item of items) {
-		const link = linkOf(item);
-		if ((counts.get(link.name) ?? 0) > 1) {
-			item.hint = link.slug;
+	for (const group of groups.values()) {
+		if (group.length < 2) {
+			continue;
+		}
+		const hasVariants = group.some((item) => item.variant !== undefined);
+		for (const item of group) {
+			item.hint = hasVariants ? item.variant : linkOf(item).slug;
 		}
 	}
 }
@@ -153,7 +165,13 @@ function summariseArea(
 		.sort((a, b) => b.n - a.n || a.link.name.localeCompare(b.link.name))
 		.map((entry) => entry.link);
 	return {
-		area: { bosses, counts, link, mapImageUrl: detail.mapImageUrl },
+		area: {
+			bosses,
+			counts,
+			link,
+			mapImageUrl: detail.mapImageUrl,
+			variant: detail.variant,
+		},
 		legend: map.legend,
 	};
 }
