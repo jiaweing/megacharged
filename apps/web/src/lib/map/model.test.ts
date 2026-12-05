@@ -41,3 +41,26 @@ describe("the grouping choice in a map link", () => {
 		expect(GROUPABLE).toContain("monster");
 	});
 });
+
+describe("things switched off one by one in a map link", () => {
+	test("each id rides in its own xo parameter and comes back whole", () => {
+		const ids = [
+			"boss:TID_DRAGONLING_BOSS_MEDIUM_OPEN",
+			"monster:Spirit Frenzy, Night!",
+		];
+		const query = writeLink({
+			area: "tangled-tunnels",
+			off: [],
+			offItems: ids,
+		});
+		const params = new URLSearchParams(query);
+		expect(params.getAll("xo")).toEqual(ids);
+		const query2: Record<string, string[]> = { xo: params.getAll("xo") };
+		expect(readLink(query2).offItems).toEqual(ids);
+	});
+
+	test("a link without them has none", () => {
+		expect(readLink({ a: "tangled-tunnels" }).offItems).toBeUndefined();
+		expect(readLink({ a: "tangled-tunnels", xo: "" }).offItems).toBeUndefined();
+	});
+});

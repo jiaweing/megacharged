@@ -40,6 +40,7 @@ import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
+import { useMapFilters } from "./use-map-filters";
 
 const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
@@ -81,7 +82,8 @@ export function MapApp({
 	const searchRef = useRef<HTMLInputElement | null>(null);
 	const [pending, startTransition] = useTransition();
 
-	const [hidden, setHidden] = useState<Category[]>(link.off);
+	const filters = useMapFilters(stage, link);
+	const { hidden, offItems, shownMarkers } = filters;
 	const [loose, setLoose] = useState<Category[]>(link.loose ?? []);
 	const [focus, setFocus] = useState(() =>
 		stage.groups.some((group) => group.id === link.focus)
@@ -98,7 +100,7 @@ export function MapApp({
 	const [sheet, setSheet] = useState<"closed" | "filters" | "search">("closed");
 	const [panelOpen, setPanelOpen] = useState(true);
 
-	const selected = stage.markers.find((marker) => marker.id === selectedId);
+	const selected = shownMarkers.find((marker) => marker.id === selectedId);
 	const selectedGroup = selected
 		? stage.groups.find((group) => group.id === selected.g)
 		: undefined;
@@ -146,7 +148,7 @@ export function MapApp({
 		const untouched =
 			stage.param === atlas.defaultArea &&
 			!(focus || selectedId || view) &&
-			hidden.length === 0 &&
+			filters.allOn &&
 			loose.length === 0;
 		const query = untouched
 			? ""
@@ -156,13 +158,24 @@ export function MapApp({
 					loose,
 					marker: selectedId,
 					off: hidden,
+					offItems,
 					view,
 				});
 		const url = query ? `/?${query}` : "/";
 		if (url !== `${window.location.pathname}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [atlas.defaultArea, stage.param, focus, selectedId, hidden, loose, view]);
+	}, [
+		atlas.defaultArea,
+		stage.param,
+		focus,
+		selectedId,
+		hidden,
+		offItems,
+		filters.allOn,
+		loose,
+		view,
+	]);
 
 	const select = (id: string | undefined) => {
 		setSelectedId(id);
@@ -177,6 +190,8 @@ export function MapApp({
 		if (!group) {
 			return;
 		}
+		// Picking a thing that is switched off turns it on.
+		filters.reveal(group);
 		if (selected && selected.g !== group) {
 			setSelectedId(undefined);
 		}
@@ -222,11 +237,18 @@ export function MapApp({
 
 	const visible = CATEGORIES.filter(
 		(cat) =>
-			!hidden.includes(cat) &&
-			stage.markers.some((marker) => marker.cat === cat)
+			!hidden.includes(cat) && shownMarkers.some((marker) => marker.cat === cat)
 	).length;
 
-	const body = (ref?: typeof searchRef) => (
+	const toggleItem = (group: string) => {
+		if (focus === group && !offItems.includes(group)) {
+			setFocus(undefined);
+		}
+		filters.toggleItem(group);
+	};
+
+	/** `compact`: the phone sheet, where every category starts folded. */
+	const body = (ref?: typeof searchRef, compact = false) => (
 		<MapSearch
 			inputRef={ref}
 			onGo={go}
@@ -234,20 +256,19 @@ export function MapApp({
 			stage={stage}
 		>
 			<FilterPanel
+				allOn={filters.allOn}
+				compact={compact}
 				focus={focus}
 				hidden={hidden}
 				loose={loose}
+				offItems={offItems}
 				onFocus={pickGroup}
 				onGroup={setGrouped}
-				onSetAll={(on) => setHidden(on ? [] : [...CATEGORIES])}
-				onToggle={(cat) =>
-					setHidden(
-						hidden.includes(cat)
-							? hidden.filter((item) => item !== cat)
-							: [...hidden, cat]
-					)
-				}
+				onSetAll={filters.setAll}
+				onToggle={filters.toggleCategory}
+				onToggleItem={toggleItem}
 				stage={stage}
+				stateOf={filters.stateOf}
 			/>
 		</MapSearch>
 	);
@@ -309,7 +330,7 @@ export function MapApp({
 					initialView={link.view}
 					label={stage.name}
 					loose={loose}
-					markers={stage.markers}
+					markers={shownMarkers}
 					onSelect={select}
 					onViewChange={setView}
 					popup={card()}
@@ -457,7 +478,7 @@ export function MapApp({
 									<XIcon className="size-4 stroke-3" />
 								</button>
 							</div>
-							{body(searchRef)}
+							{body(searchRef, true)}
 						</div>
 					</div>
 				)}

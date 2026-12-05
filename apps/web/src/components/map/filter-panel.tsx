@@ -15,39 +15,65 @@ import {
 } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import type { Shown } from "./use-map-filters";
 
 const number = new Intl.NumberFormat("en");
 
 /** From this many markers on, a category offers to show them ungrouped. */
 const GROUP_SWITCH_FROM = 12;
 
-/** The on and off light of a category row. */
+/**
+ * The on and off light of a category row. `some`: only part of the category is
+ * on; the knob rests in the middle on a half strength fill.
+ */
 function Light({
 	on,
 	color,
 	small = false,
+	some = false,
 }: {
 	on: boolean;
 	color: string;
 	small?: boolean;
+	some?: boolean;
 }) {
+	let knob: string | false = false;
+	if (some) {
+		knob = small ? "translate-x-1.5" : "translate-x-2";
+	} else if (on) {
+		knob = small ? "translate-x-3" : "translate-x-4";
+	}
+	let fill: string | undefined;
+	if (some) {
+		fill = `color-mix(in oklab, ${color} 60%, transparent)`;
+	} else if (on) {
+		fill = color;
+	}
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
 				"relative shrink-0 rounded-full transition-colors motion-reduce:transition-none",
 				small ? "h-4 w-7" : "h-5 w-9",
-				on ? "" : "bg-foreground/15"
+				fill ? "" : "bg-foreground/15"
 			)}
-			style={on ? { background: color } : undefined}
+			style={fill ? { background: fill } : undefined}
 		>
 			<span
 				className={cn(
 					"absolute top-0.5 left-0.5 rounded-full bg-white shadow-[0_1px_0_rgb(29_5_42/35%)] transition-transform motion-reduce:transition-none",
+					"flex items-center justify-center",
 					small ? "size-3" : "size-4",
-					on && (small ? "translate-x-3" : "translate-x-4")
+					knob
 				)}
-			/>
+			>
+				{some ? (
+					<span
+						className="h-0.5 w-2 rounded-full"
+						style={{ background: color }}
+					/>
+				) : null}
+			</span>
 		</span>
 	);
 }
@@ -88,45 +114,142 @@ function GroupSwitch({
 	);
 }
 
-function GroupRow({
-	active,
-	group,
-	onPick,
+/**
+ * The switch of a whole category. When only some of its things are on it reads
+ * as mixed, and a press turns all of them on.
+ */
+function CategoryToggle({
+	cat,
+	count,
+	glyph,
+	onToggle,
+	shown,
+	state,
 }: {
-	active: boolean;
-	group: StageGroup;
-	onPick: () => void;
+	cat: Category;
+	count: number;
+	glyph: StageGroup["glyph"];
+	onToggle: () => void;
+	/** Markers still on when only some things are. */
+	shown: number;
+	state: Shown;
 }) {
+	const look = CATEGORY_STYLE[cat];
+	const on = state !== "off";
+	const some = state === "some";
 	return (
 		<button
-			aria-pressed={active}
-			className={cn(
-				"flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60",
-				active
-					? "bg-primary text-primary-foreground"
-					: "text-foreground hover:bg-card"
-			)}
-			onClick={onPick}
+			aria-label={
+				some
+					? `${look.plural}, ${shown} of ${count} markers shown. Show all`
+					: `${look.plural}, ${count} markers`
+			}
+			aria-pressed={some ? "mixed" : on}
+			className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+			onClick={onToggle}
 			type="button"
 		>
 			<CategoryBadge
-				cat={group.cat}
-				className="size-7"
-				glyph={group.glyph}
-				iconUrl={group.iconUrl}
+				cat={cat}
+				className={cn(
+					"size-9 shadow-[0_3px_0_rgb(29_5_42/30%)] transition-[filter,opacity]",
+					!on && "opacity-45 grayscale"
+				)}
+				glyph={glyph}
 			/>
-			<span className="min-w-0 flex-1 truncate font-bold text-sm">
-				{group.name}
-			</span>
 			<span
 				className={cn(
-					"font-black font-heading text-xs tabular-nums",
-					active ? "text-primary-foreground/80" : "text-muted-foreground"
+					"min-w-0 flex-1 truncate font-black font-heading text-sm uppercase tracking-wide",
+					on ? "text-heading" : "text-muted-foreground"
 				)}
 			>
-				{number.format(group.count)}
+				{look.plural}
 			</span>
+			<span className="font-black font-heading text-muted-foreground text-xs tabular-nums">
+				{some
+					? `${number.format(shown)}/${number.format(count)}`
+					: number.format(count)}
+			</span>
+			<Light color={look.color} on={on} some={some} />
 		</button>
+	);
+}
+
+/**
+ * One thing in a category: the name picks it out on the map ("Only showing"),
+ * the switch at the end shows or hides its pins on their own.
+ */
+function GroupRow({
+	active,
+	color,
+	group,
+	on,
+	onPick,
+	onToggle,
+}: {
+	active: boolean;
+	color: string;
+	group: StageGroup;
+	on: boolean;
+	onPick: () => void;
+	onToggle: () => void;
+}) {
+	return (
+		<div
+			className={cn(
+				"flex items-center rounded-xl transition-colors",
+				active ? "bg-primary text-primary-foreground" : "text-foreground"
+			)}
+		>
+			<button
+				aria-pressed={active}
+				className={cn(
+					"flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 pr-1 pl-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+					!active && "hover:bg-card"
+				)}
+				onClick={onPick}
+				title={`Only show ${group.name}`}
+				type="button"
+			>
+				<CategoryBadge
+					cat={group.cat}
+					className={cn(
+						"size-7 transition-[filter,opacity]",
+						!on && "opacity-45 grayscale"
+					)}
+					glyph={group.glyph}
+					iconUrl={group.iconUrl}
+				/>
+				<span
+					className={cn(
+						"min-w-0 flex-1 truncate font-bold text-sm",
+						!(on || active) && "text-muted-foreground"
+					)}
+				>
+					{group.name}
+				</span>
+				<span
+					className={cn(
+						"font-black font-heading text-xs tabular-nums",
+						active ? "text-primary-foreground/80" : "text-muted-foreground"
+					)}
+				>
+					{number.format(group.count)}
+				</span>
+			</button>
+			<button
+				aria-label={`${on ? "Hide" : "Show"} ${group.name}`}
+				aria-pressed={on}
+				className={cn(
+					"flex h-10 w-12 shrink-0 items-center justify-center rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+					!active && "hover:bg-card"
+				)}
+				onClick={onToggle}
+				type="button"
+			>
+				<Light color={color} on={on} small />
+			</button>
+		</div>
 	);
 }
 
@@ -196,30 +319,54 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
  * things in that category. Picking one shows only its markers.
  */
 export function FilterPanel({
+	allOn,
+	compact = false,
 	focus,
 	hidden,
 	loose = [],
+	offItems = [],
 	onFocus,
 	onGroup,
 	onSetAll,
 	onToggle,
+	onToggleItem,
 	stage,
+	stateOf,
 }: {
+	/** Every category on and nothing switched off on its own. */
+	allOn: boolean;
+	/** The phone sheet: every category starts folded. */
+	compact?: boolean;
 	focus?: string;
 	hidden: readonly Category[];
 	/** Categories shown one pin per marker, with no count bubbles. */
 	loose?: readonly Category[];
+	/** Things switched off one by one inside a category that is on. */
+	offItems?: readonly string[];
 	onFocus: (group: string | undefined) => void;
 	/** Turns the count bubbles of one category on or off. Without it, the switch is not shown. */
 	onGroup?: (cat: Category, grouped: boolean) => void;
 	onSetAll: (on: boolean) => void;
 	onToggle: (cat: Category) => void;
+	onToggleItem: (group: string) => void;
 	stage: Stage;
+	stateOf: (cat: Category) => Shown;
 }) {
 	const [open, setOpen] = useState<readonly Category[]>(() => {
 		const focused = stage.groups.find((group) => group.id === focus);
-		return focused ? [focused.cat] : ["boss", "campaignBoss"];
+		if (focused) {
+			return [focused.cat];
+		}
+		// A category with things switched off opens, so the reader sees which.
+		const some = CATEGORIES.filter((cat) => stateOf(cat) === "some");
+		if (compact || some.length > 0) {
+			return some;
+		}
+		return ["boss", "campaignBoss"];
 	});
+	const unplaced = stage.unplaced.filter(
+		(group) => !hidden.includes(group.cat)
+	);
 
 	const rows = CATEGORIES.map((cat) => {
 		const groups = stage.groups.filter((group) => group.cat === cat);
@@ -231,7 +378,6 @@ export function FilterPanel({
 	}).filter((row) => row.count > 0);
 
 	const focused = stage.groups.find((group) => group.id === focus);
-	const allOn = hidden.length === 0;
 
 	if (rows.length === 0) {
 		return (
@@ -239,9 +385,7 @@ export function FilterPanel({
 				<p className="rounded-2xl bg-muted p-4 font-semibold text-muted-foreground text-sm">
 					The game data places no spawns or landmarks on this map.
 				</p>
-				{stage.unplaced.length > 0 ? (
-					<Unplaced groups={stage.unplaced} />
-				) : null}
+				{unplaced.length > 0 ? <Unplaced groups={unplaced} /> : null}
 			</div>
 		);
 	}
@@ -289,8 +433,15 @@ export function FilterPanel({
 			<ul className="flex flex-col gap-2">
 				{rows.map(({ cat, count, groups }) => {
 					const look = CATEGORY_STYLE[cat];
-					const on = !hidden.includes(cat);
+					const state = stateOf(cat);
+					const on = state !== "off";
 					const expanded = open.includes(cat);
+					const shown =
+						state === "some"
+							? groups
+									.filter((group) => !offItems.includes(group.id))
+									.reduce((sum, group) => sum + group.count, 0)
+							: count;
 					return (
 						<li
 							className={cn(
@@ -300,34 +451,14 @@ export function FilterPanel({
 							key={cat}
 						>
 							<div className="flex items-center">
-								<button
-									aria-label={`${look.plural}, ${count} markers`}
-									aria-pressed={on}
-									className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-									onClick={() => onToggle(cat)}
-									type="button"
-								>
-									<CategoryBadge
-										cat={cat}
-										className={cn(
-											"size-9 shadow-[0_3px_0_rgb(29_5_42/30%)] transition-[filter,opacity]",
-											!on && "opacity-45 grayscale"
-										)}
-										glyph={stage.glyphs[cat]}
-									/>
-									<span
-										className={cn(
-											"min-w-0 flex-1 truncate font-black font-heading text-sm uppercase tracking-wide",
-											on ? "text-heading" : "text-muted-foreground"
-										)}
-									>
-										{look.plural}
-									</span>
-									<span className="font-black font-heading text-muted-foreground text-xs tabular-nums">
-										{number.format(count)}
-									</span>
-									<Light color={look.color} on={on} />
-								</button>
+								<CategoryToggle
+									cat={cat}
+									count={count}
+									glyph={stage.glyphs[cat]}
+									onToggle={() => onToggle(cat)}
+									shown={shown}
+									state={state}
+								/>
 								<button
 									aria-expanded={expanded}
 									aria-label={`${expanded ? "Hide" : "List"} ${look.plural.toLowerCase()}`}
@@ -366,10 +497,13 @@ export function FilterPanel({
 										<li key={group.id}>
 											<GroupRow
 												active={group.id === focus}
+												color={look.color}
 												group={group}
+												on={on && !offItems.includes(group.id)}
 												onPick={() =>
 													onFocus(group.id === focus ? undefined : group.id)
 												}
+												onToggle={() => onToggleItem(group.id)}
 											/>
 										</li>
 									))}
@@ -380,7 +514,7 @@ export function FilterPanel({
 				})}
 			</ul>
 
-			{stage.unplaced.length > 0 ? <Unplaced groups={stage.unplaced} /> : null}
+			{unplaced.length > 0 ? <Unplaced groups={unplaced} /> : null}
 		</div>
 	);
 }

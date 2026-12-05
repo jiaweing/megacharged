@@ -204,6 +204,8 @@ export interface LinkState {
 	loose?: Category[];
 	marker?: string;
 	off: Category[];
+	/** Things (group ids) switched off one by one inside a category that is on. */
+	offItems?: string[];
 	view?: ViewState;
 }
 
@@ -220,6 +222,16 @@ const finite = (value: string | undefined): number | undefined => {
 	return Number.isFinite(parsed) ? parsed : undefined;
 };
 
+/** Group ids from repeated `xo` parameters; an id can hold any character. */
+const readItems = (
+	value: string | string[] | undefined
+): string[] | undefined => {
+	const items = (Array.isArray(value) ? value : [value]).filter(
+		(item): item is string => Boolean(item)
+	);
+	return items.length > 0 ? items : undefined;
+};
+
 /** Reads the map state out of the page's query string. */
 export function readLink(query: Query): LinkState {
 	const x = finite(first(query.x));
@@ -234,6 +246,7 @@ export function readLink(query: Query): LinkState {
 				: readCategories(first(query.ng)),
 		marker: first(query.m) || undefined,
 		off: readCategories(first(query.off)),
+		offItems: readItems(query.xo),
 		view:
 			x !== undefined && y !== undefined && z !== undefined && z > 0
 				? { x, y, z }
@@ -258,6 +271,9 @@ export function writeLink(state: LinkState): string {
 	}
 	if (state.off.length > 0) {
 		params.set("off", state.off.join(","));
+	}
+	for (const item of state.offItems ?? []) {
+		params.append("xo", item);
 	}
 	if (state.loose && state.loose.length > 0) {
 		params.set("ng", state.loose.join(","));
