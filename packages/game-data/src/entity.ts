@@ -1,4 +1,5 @@
 import type { EntityKind } from "./kinds";
+import type { StoryQuestData } from "./story-quest";
 
 /** One labelled number or value, always copied from a named column of the game data. */
 export interface Stat {
@@ -91,23 +92,27 @@ export interface EnemyModifiers {
 	small: EnemyModifier;
 }
 
-/** One of the RandomEvent1 to RandomEvent6 columns of a scene. */
-export interface RandomEvent {
-	/**
-	 * `RandomEvent<N>Chance` as the data stores it. The data does not state
-	 * the unit; the 14.4.0 values are 500, 1000 and 2500.
-	 */
-	chance?: number;
-	/** The characters.csv row the column names. */
+/** A characters.csv row named by another table, with its English name and record. */
+export interface CharacterLink {
+	/** The characters.csv row. */
 	character: string;
 	/** English name of the character (its EventTID, else its TID). */
 	name?: string;
 	/**
 	 * The monster, boss or event record of the character, when the import
 	 * has one (a character that no map spawns has none). The API drops the
-	 * whole entry when that record is not released.
+	 * whole link when that record is not released.
 	 */
 	ref?: EntityRef;
+}
+
+/** One of the RandomEvent1 to RandomEvent6 columns of a scene. */
+export interface RandomEvent extends CharacterLink {
+	/**
+	 * `RandomEvent<N>Chance` as the data stores it. The data does not state
+	 * the unit; the 14.4.0 values are 500, 1000 and 2500.
+	 */
+	chance?: number;
 }
 
 /**
@@ -216,6 +221,7 @@ export type EntityData =
 	| CreatureData
 	| GearData
 	| QuestlineData
+	| StoryQuestData
 	| EventData
 	| { areas: EntityRef[] };
 

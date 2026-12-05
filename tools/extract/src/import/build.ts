@@ -7,6 +7,7 @@ import { buildGear } from "./gear";
 import { holdNewRecords } from "./hold";
 import type { ExtractedData } from "./load";
 import { buildQuestlines } from "./quests";
+import { buildStoryQuests } from "./story-quests";
 
 export interface ImportBuild {
 	entities: DraftEntity[];
@@ -58,6 +59,7 @@ export function buildImport(
 		...buildGear(data),
 		...buildQuestlines(data, releasedAreas),
 	];
+	entities.push(...buildStoryQuests(data, entities));
 	const seen = new Set<string>();
 	for (const entity of entities) {
 		const id = refKey(entity);

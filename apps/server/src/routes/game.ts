@@ -9,8 +9,9 @@ import {
 	sitemapEntries,
 } from "@mocodb/db/game-queries";
 import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
+import { listStoryQuests } from "@mocodb/db/quest-queries";
 import { liveStatus } from "@mocodb/db/status-queries";
-import { isEntityKind } from "@mocodb/game-data/kinds";
+import { isEntityKind, SCENE_KINDS } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
 import { memoize } from "../memo";
@@ -124,6 +125,27 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 		}
 		c.header("Cache-Control", CACHE_SHORT);
 		return c.json({ areas });
+	});
+
+	/* Story quests; ?campaign=<slug> and one of ?area=, ?rift=, ?dojo= filter them. */
+	routes.get("/quests", async (c) => {
+		const places = SCENE_KINDS.flatMap((kind) => {
+			const slug = c.req.query(kind);
+			return slug ? [{ kind, slug }] : [];
+		});
+		if (places.length > 1) {
+			return c.json({ error: "give one of area, rift or dojo" }, 400);
+		}
+		const list = await listStoryQuests({
+			campaign: c.req.query("campaign"),
+			place: places[0],
+			version: c.req.query("version"),
+		});
+		if (!list) {
+			return c.json({ error: "not found" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json(list);
 	});
 
 	routes.get("/maps/:kind/:file", async (c) => {

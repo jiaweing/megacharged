@@ -2,6 +2,7 @@ import type { Stat } from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	BombIcon,
+	BookOpenIcon,
 	CpuIcon,
 	DumbbellIcon,
 	FlagIcon,
@@ -63,6 +64,11 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
 	questline: style("violet", ScrollTextIcon, "Questlines step by step."),
 	rift: style("blue", OrbitIcon, "Rifts, dojos and arenas."),
+	storyQuest: style(
+		"violet",
+		BookOpenIcon,
+		"Story quests step by step, with their places."
+	),
 	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
 	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
 	world: style("navy", GlobeIcon, "The worlds and the areas inside them."),

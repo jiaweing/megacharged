@@ -5,11 +5,10 @@ import type {
 	RandomEvent,
 	RiftDetails,
 } from "@mocodb/game-data/entity";
-import { displayName } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
-import { CHARACTERS, characterGroup } from "./characters";
-import { refKey } from "./entity-factory";
+import { characterLink } from "./characters";
+import { defined } from "./entity-factory";
 import { type ExtractedData, num, str } from "./load";
 import type { SpawnFound } from "./markers";
 
@@ -20,12 +19,6 @@ const ENEMY_SIZES = {
 	large: "Large",
 	small: "Small",
 } as const satisfies Record<keyof EnemyModifiers, string>;
-
-/** The object without its undefined fields, so stored data has no empty keys. */
-const defined = <T extends object>(value: T): T =>
-	Object.fromEntries(
-		Object.entries(value).filter(([, inner]) => inner !== undefined)
-	) as T;
 
 const enemyModifier = (row: CsvRow, size: string): EnemyModifier =>
 	defined({
@@ -42,16 +35,6 @@ const enemyModifiers = (row: CsvRow): EnemyModifiers => ({
 	small: enemyModifier(row, ENEMY_SIZES.small),
 });
 
-/** English name of a character: the map event name first, then its own name. */
-const characterName = (
-	data: ExtractedData,
-	character: string
-): string | undefined => {
-	const row = data.table(CHARACTERS).row(character);
-	const text = data.text(row?.EventTID) ?? data.text(row?.TID);
-	return text ? displayName(text) : undefined;
-};
-
 function randomEvents(
 	data: ExtractedData,
 	row: CsvRow,
@@ -63,13 +46,10 @@ function randomEvents(
 		if (!character) {
 			continue;
 		}
-		const group = characterGroup(data, character);
 		events.push(
 			defined({
+				...characterLink(data, character, creatures),
 				chance: num(row[`RandomEvent${slot}Chance`]),
-				character,
-				name: characterName(data, character),
-				ref: group && creatures.has(refKey(group)) ? group : undefined,
 			})
 		);
 	}

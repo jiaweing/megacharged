@@ -50,6 +50,12 @@ interface DraftInput {
 	variant?: string;
 }
 
+/** The object without its undefined fields, so stored data has no empty keys. */
+export const defined = <T extends object>(value: T): T =>
+	Object.fromEntries(
+		Object.entries(value).filter(([, inner]) => inner !== undefined)
+	) as T;
+
 /** The same value with object keys in sorted order, at every depth. */
 export const canonical = (value: unknown): unknown => {
 	if (Array.isArray(value)) {

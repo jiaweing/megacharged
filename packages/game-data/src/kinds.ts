@@ -11,6 +11,7 @@ export const ENTITY_KINDS = [
 	"passive",
 	"upgradeCore",
 	"questline",
+	"storyQuest",
 	"event",
 ] as const;
 
@@ -36,6 +37,11 @@ export const KIND_INFO: Record<EntityKind, KindInfo> = {
 	passive: { label: "Passive", path: "passives", plural: "Passives" },
 	questline: { label: "Questline", path: "quests", plural: "Questlines" },
 	rift: { label: "Rift", path: "rifts", plural: "Rifts" },
+	storyQuest: {
+		label: "Story Quest",
+		path: "story-quests",
+		plural: "Story Quests",
+	},
 	upgradeCore: {
 		label: "Upgrade Core",
 		path: "upgrade-cores",

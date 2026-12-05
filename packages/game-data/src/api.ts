@@ -1,6 +1,7 @@
 import type { EntityArt } from "./art";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
+import type { StoryQuestData } from "./story-quest";
 
 /** One-URL art shortcuts on lists and details (see art.ts for the sizes). */
 export interface ArtShortcuts {
@@ -109,4 +110,21 @@ export type SearchResult = EntitySummary & { kindLabel: string };
 export interface SitemapEntry {
 	kind: EntityKind;
 	slug: string;
+}
+
+/** One released story quest in GET /api/quests, with its steps. */
+export interface StoryQuestItem {
+	data: StoryQuestData;
+	key: string;
+	/** Names and slugs of the released records referenced inside `data`, by "kind:key". */
+	linked: Record<string, ResolvedRef>;
+	name: string;
+	slug: string;
+	/** Tells apart quests with the same name, for example "Variation 2". */
+	variant?: string;
+}
+
+/** GET /api/quests: released story quests, filtered by campaign or area. */
+export interface StoryQuestList {
+	quests: StoryQuestItem[];
 }

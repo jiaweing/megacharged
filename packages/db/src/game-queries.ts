@@ -136,7 +136,7 @@ const toSummary = (doc: SummaryDoc): EntitySummary => ({
 });
 
 /** By name, then by variant, with numbers in order ("Tier 2" before "Tier 10"). */
-const byNameAndVariant = (
+export const byNameAndVariant = (
 	a: { name: string; variant?: string },
 	b: { name: string; variant?: string }
 ): number =>
@@ -187,8 +187,7 @@ export function stripUnreleased(value: unknown, index: ReleasedIndex): unknown {
 	if (typeof value === "object" && value !== null) {
 		const out: Record<string, unknown> = {};
 		for (const [key, inner] of Object.entries(value)) {
-			const ref = asRef(inner);
-			if (ref && !releasedRef(ref)) {
+			if (aboutUnreleased(inner)) {
 				continue;
 			}
 			out[key] = stripUnreleased(inner, index);
@@ -213,6 +212,26 @@ function collectRefs(value: unknown, visit: (ref: EntityRef) => void): void {
 			collectRefs(inner, visit);
 		}
 	}
+}
+
+/**
+ * Embedded data without its references to unreleased records, and the
+ * names and slugs of the released records it still references, by "kind:key".
+ */
+export function linkData<T>(
+	value: T,
+	index: ReleasedIndex
+): { data: T; linked: Record<string, ResolvedRef> } {
+	const data = stripUnreleased(value, index) as T;
+	const linked: Record<string, ResolvedRef> = {};
+	collectRefs(data, (ref) => {
+		const id = refId(ref.kind, ref.key);
+		const hit = index.get(id);
+		if (hit) {
+			linked[id] = { ...ref, ...hit };
+		}
+	});
+	return { data, linked };
 }
 
 /** The asked version when it is live, else undefined; the latest live one when none is asked. */
@@ -270,15 +289,7 @@ export async function getEntity(
 			refs.push({ ...raw, ...hit });
 		}
 	}
-	const data = stripUnreleased(doc.data, index) as EntityDetail["data"];
-	const linked: Record<string, ResolvedRef> = {};
-	collectRefs(data, (ref) => {
-		const id = refId(ref.kind, ref.key);
-		const hit = index.get(id);
-		if (hit) {
-			linked[id] = { ...ref, ...hit };
-		}
-	});
+	const { data, linked } = linkData(doc.data as EntityDetail["data"], index);
 	const hasMap =
 		typeof data === "object" &&
 		data !== null &&
