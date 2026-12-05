@@ -71,7 +71,8 @@ export async function latestVersion(): Promise<string | undefined> {
 	return (await listVersions())[0]?.gameVersion;
 }
 
-const refId = (kind: string, key: string): string => `${kind}:${key}`;
+/** "kind:key", the id of a record in `linked` and in the released index. */
+export const refId = (kind: string, key: string): string => `${kind}:${key}`;
 
 export type ReleasedIndex = Map<
 	string,

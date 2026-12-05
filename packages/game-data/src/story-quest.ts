@@ -7,11 +7,14 @@ import type { CharacterLink, EntityRef } from "./entity";
  * a field is absent when the row leaves the cell empty.
  */
 
-/** A scene a quest row names, resolved to its record. */
+/**
+ * A scene a quest row names, resolved to its record. A scene that is no
+ * area, rift or dojo record (the PvP arenas, the social hub) gives no place.
+ */
 export interface QuestPlace {
 	/**
 	 * The area, rift or dojo record. The API drops the whole place when that
-	 * record is not released.
+	 * record is not released; GET /api/quests gives its map pictures in `maps`.
 	 */
 	area: EntityRef;
 	/** Campaign whose world file lists the area, when one does. */
@@ -101,13 +104,16 @@ export interface StoryQuestData {
 }
 
 /**
- * Places where a quest's objectives take the player (QuestLocCond) and whose
- * daily missions its steps unlock (UnlockDailyMissionsFor), in step order.
+ * Places a quest names, in step order: where its objectives take the player
+ * (QuestLocCond), the scenes they unlock (QuestMapReward) and the areas whose
+ * daily missions its steps unlock (UnlockDailyMissionsFor).
  */
 export const questPlaces = (steps: StoryQuestStep[]): QuestPlace[] =>
 	steps.flatMap((step) => [
 		...step.quests.flatMap((quest) =>
-			quest.questLocCond ? [quest.questLocCond] : []
+			[quest.questLocCond, quest.questMapReward].filter(
+				(place): place is QuestPlace => place !== undefined
+			)
 		),
 		...(step.unlockDailyMissionsFor ? [step.unlockDailyMissionsFor] : []),
 	]);

@@ -1,6 +1,15 @@
-import type { StoryQuestItem, StoryQuestList } from "@mocodb/game-data/api";
+import type {
+	StoryQuestItem,
+	StoryQuestList,
+	StoryQuestMap,
+} from "@mocodb/game-data/api";
+import { entityArt } from "@mocodb/game-data/art";
 import type { EntityRef } from "@mocodb/game-data/entity";
-import type { EntityKind, SceneKind } from "@mocodb/game-data/kinds";
+import {
+	type EntityKind,
+	SCENE_KINDS,
+	type SceneKind,
+} from "@mocodb/game-data/kinds";
 import {
 	questPlaces,
 	type StoryQuestData,
@@ -9,6 +18,8 @@ import {
 import {
 	byNameAndVariant,
 	linkData,
+	mapImagePath,
+	refId,
 	releasedIndex,
 	resolveVersion,
 } from "./game-queries";
@@ -58,7 +69,7 @@ export async function listStoryQuests(
 ): Promise<StoryQuestList | undefined> {
 	const version = await resolveVersion(filter.version);
 	if (!version) {
-		return { quests: [] };
+		return { maps: {}, quests: [] };
 	}
 	const campaign = filter.campaign
 		? await releasedRef("campaign", filter.campaign, version)
@@ -95,5 +106,48 @@ export async function listStoryQuests(
 						sameRef(item.area, place)
 					))
 		);
-	return { quests: quests.sort(byOrder) };
+	return {
+		maps: await placeMaps(
+			quests.flatMap((quest) =>
+				questPlaces(quest.data.steps).map((item) => item.area)
+			),
+			version
+		),
+		quests: quests.sort(byOrder),
+	};
+}
+
+/** Map pictures of released places by "kind:key", the way getEntity gives them. */
+async function placeMaps(
+	places: EntityRef[],
+	gameVersion: string
+): Promise<Record<string, StoryQuestMap>> {
+	if (places.length === 0) {
+		return {};
+	}
+	const docs = await GameEntityModel.find(
+		{
+			gameVersion,
+			key: { $in: [...new Set(places.map((place) => place.key))] },
+			kind: { $in: [...SCENE_KINDS] },
+			released: true,
+		},
+		{ art: 1, "data.map.width": 1, key: 1, kind: 1, slug: 1 }
+	).lean();
+	const wanted = new Set(places.map((place) => refId(place.kind, place.key)));
+	const maps: Record<string, StoryQuestMap> = {};
+	for (const doc of docs) {
+		const kind = doc.kind as SceneKind;
+		const id = refId(kind, doc.key);
+		const mapArtUrl = entityArt(kind, doc.slug, doc.art ?? undefined)?.map?.url;
+		const hasMap = (doc.data as { map?: unknown } | undefined)?.map;
+		if (!(wanted.has(id) && (mapArtUrl || hasMap))) {
+			continue;
+		}
+		maps[id] = {
+			...(mapArtUrl ? { mapArtUrl } : {}),
+			...(hasMap ? { mapImageUrl: mapImagePath(kind, doc.slug) } : {}),
+		};
+	}
+	return maps;
 }

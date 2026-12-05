@@ -11,7 +11,7 @@ import type { QuestPlace, StoryQuestData } from "@mocodb/game-data/story-quest";
 import { Hono } from "hono";
 
 import { createGameRoutes } from "../src/routes/game";
-import { HIDDEN_WORD, shown, versionRow } from "./game-fixtures";
+import { areaData, HIDDEN_WORD, shown, versionRow } from "./game-fixtures";
 
 /*
  * GET /api/quests: released story quests, by campaign or place, through the
@@ -74,9 +74,16 @@ const quest = (key: string, name: string, data: StoryQuestData) =>
 
 const RECORDS = [
 	shown(VERSION, "campaign", CAMPAIGN.key, "Campaign Nine"),
-	shown(VERSION, "area", DOCKS.key, "Docks"),
+	shown(VERSION, "area", DOCKS.key, "Docks", {
+		data: areaData(DOCKS.key, CAMPAIGN),
+	}),
 	shown(VERSION, "dojo", PIT.key, "Pit Dojo"),
-	{ ...shown(VERSION, "area", HIDDEN_CAVE.key, HIDDEN_WORD), released: false },
+	{
+		...shown(VERSION, "area", HIDDEN_CAVE.key, HIDDEN_WORD, {
+			data: areaData(HIDDEN_CAVE.key, CAMPAIGN),
+		}),
+		released: false,
+	},
 	quest("Harbour", "Harbour Trouble", harbourData),
 	quest("Training", "Training Day", trainingData),
 	{
@@ -132,6 +139,14 @@ test("a hidden place leaves the objective without any trace of it", async () => 
 		"area:c09_docks": { slug: "docks" },
 	});
 	expect(JSON.stringify(items)).not.toContain(HIDDEN_WORD);
+});
+
+test("maps of the released places come along, hidden ones never", async () => {
+	const list = await quests();
+	expect(list.maps).toEqual({
+		"area:c09_docks": { mapImageUrl: "/api/maps/area/docks.png" },
+	});
+	expect(JSON.stringify(list)).not.toContain(HIDDEN_WORD);
 });
 
 test("an unknown or hidden filter answers 404, two places 400", async () => {

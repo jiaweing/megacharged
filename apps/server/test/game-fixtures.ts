@@ -44,7 +44,7 @@ const LEGEND: Record<MarkerLayer, string> = {
 	poi: "Point of interest",
 };
 
-const areaData = (scene: string, campaign?: EntityRef): AreaData => ({
+export const areaData = (scene: string, campaign?: EntityRef): AreaData => ({
 	campaign,
 	map: {
 		height: 4,

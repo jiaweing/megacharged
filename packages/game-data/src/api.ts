@@ -124,7 +124,20 @@ export interface StoryQuestItem {
 	variant?: string;
 }
 
+/** Map pictures of a released area, rift or dojo that a story quest names. */
+export interface StoryQuestMap {
+	/** Top-down map base (WebP), the same as `mapArtUrl` of the record. */
+	mapArtUrl?: string;
+	/** Layout image (PNG), the same as `mapImageUrl` of the record. */
+	mapImageUrl?: string;
+}
+
 /** GET /api/quests: released story quests, filtered by campaign or area. */
 export interface StoryQuestList {
+	/**
+	 * Map pictures of the places in `quests` (QuestLocCond, QuestMapReward,
+	 * UnlockDailyMissionsFor), by "kind:key"; a place without any map is absent.
+	 */
+	maps: Record<string, StoryQuestMap>;
 	quests: StoryQuestItem[];
 }

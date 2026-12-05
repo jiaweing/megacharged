@@ -250,8 +250,10 @@ describe("import mapping", () => {
 			kind: "area",
 		});
 		expect(start.campaigns).toEqual([{ key: "campaign_1", kind: "campaign" }]);
+		/* Places a quest names: its objective places, map rewards and daily missions. */
 		expect(quest("Start").refs).toEqual([
 			{ key: "c01_m01_Field", kind: "area" },
+			{ key: "W01_DG_PIT", kind: "rift" },
 			{ key: "campaign_1", kind: "campaign" },
 		]);
 	});
