@@ -168,6 +168,8 @@ export async function storeVersion(
 	options: StoreOptions = {}
 ): Promise<StoreSummary> {
 	await dropAbandoned(gameVersion);
+	/* Repairs a run that died between its live mark and its recompute below. */
+	await recomputeSeenVersions();
 	await GameVersionModel.updateOne(
 		{ gameVersion },
 		{

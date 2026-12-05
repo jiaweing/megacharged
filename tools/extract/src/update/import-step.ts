@@ -8,6 +8,7 @@ import type {
 	UpdateResult,
 } from "@mocodb/game-data/update";
 
+import { loadArtManifest } from "../import/art-links";
 import { copyArtFiles } from "../import/art-store";
 import { ExtractedData } from "../import/load";
 import {
@@ -16,9 +17,15 @@ import {
 	publishImport,
 	unreadableFiles,
 } from "../import/pipeline";
-import { buildCounts, type StoreHooks } from "../import/store";
+import {
+	buildCounts,
+	recomputeSeenVersions,
+	type StoreHooks,
+} from "../import/store";
 import {
 	type BrakeFigures,
+	type BrakeInput,
+	brakeNotes,
 	evaluateBrakes,
 	missingTables,
 	trippedBrakes,
@@ -52,6 +59,8 @@ export interface ImportStepResult {
 	gameVersion: string;
 	liveVersion?: string;
 	newlyVisible?: NewlyVisible[];
+	/** Brakes that could not be checked, and why. */
+	notes: string[];
 	releasedCounts?: KindCounts;
 	result: Extract<
 		UpdateResult,
@@ -70,8 +79,14 @@ const liveFigures = (
 		counts: live.version.counts,
 		pictures: live.pictures,
 		releasedCounts: live.version.releasedCounts,
-		unreadable: live.version.unreadableFiles ?? 0,
+		/* A version imported before the count was kept has no baseline. */
+		unreadable: live.version.unreadableFiles ?? undefined,
 	};
+
+/** The brakes and the notes on what they could not check. */
+function brakesFor(input: BrakeInput, accept: readonly BrakeName[]) {
+	return { brakes: evaluateBrakes(input, accept), notes: brakeNotes(input) };
+}
 
 /** Refuses an older version, and a changed re-import, unless forced. */
 function guardVersion(
@@ -102,18 +117,17 @@ export async function importStep(
 	guardVersion(gameVersion, live, options.force);
 	const missing = missingTables(dataDir);
 	if (missing.length > 0 && !options.accept.includes("missing-table")) {
-		const brakes = evaluateBrakes(
+		/* The records cannot be built; every brake that needs no build is checked. */
+		const checked = brakesFor(
 			{
-				counts: {},
-				hasArtManifest: true,
+				hasArtManifest: loadArtManifest(dataDir) !== undefined,
+				live: liveFigures(live),
 				missingTables: missing,
-				pictures: 0,
-				releasedCounts: {},
-				unreadable: 0,
+				unreadable: unreadableFiles(data),
 			},
 			options.accept
 		);
-		return { brakes, gameVersion, liveVersion, result: "brake-tripped" };
+		return { ...checked, gameVersion, liveVersion, result: "brake-tripped" };
 	}
 	const prepared = await steps.run("build", () =>
 		prepareImport(data, {
@@ -127,10 +141,14 @@ export async function importStep(
 	const base = { counts, gameVersion, liveVersion, releasedCounts };
 	const target = await versionRecord(gameVersion);
 	if (target && target.live !== false && target.importHash === hash) {
-		if (prepared.art && options.artDir && !options.dryRun) {
-			copyArtFiles(dataDir, options.artDir, prepared.needed);
+		if (!options.dryRun) {
+			if (prepared.art && options.artDir) {
+				copyArtFiles(dataDir, options.artDir, prepared.needed);
+			}
+			/* Repairs a run that died between the live mark and this step. */
+			await recomputeSeenVersions();
 		}
-		return { ...base, brakes: [], result: "identical" };
+		return { ...base, brakes: [], notes: [], result: "identical" };
 	}
 	if (target && target.live !== false && !options.force) {
 		throw new UpdateFailure(
@@ -139,7 +157,7 @@ export async function importStep(
 		);
 	}
 	const comparison = compareWithLive(prepared.build.entities, live?.records);
-	const brakes = evaluateBrakes(
+	const checked = brakesFor(
 		{
 			counts,
 			hasArtManifest: prepared.art !== undefined,
@@ -151,8 +169,8 @@ export async function importStep(
 		},
 		options.accept
 	);
-	const outcome = { ...base, ...comparison, brakes };
-	if (trippedBrakes(brakes).length > 0) {
+	const outcome = { ...base, ...comparison, ...checked };
+	if (trippedBrakes(checked.brakes).length > 0) {
 		return { ...outcome, result: "brake-tripped" };
 	}
 	if (options.dryRun) {

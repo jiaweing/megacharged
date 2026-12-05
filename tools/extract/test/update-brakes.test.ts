@@ -4,6 +4,7 @@ import { draftEntity } from "../src/import/entity-factory";
 import { HOLD_RULE, holdNewRecords } from "../src/import/hold";
 import {
 	type BrakeInput,
+	brakeNotes,
 	evaluateBrakes,
 	trippedBrakes,
 } from "../src/update/brakes";
@@ -74,6 +75,15 @@ describe("brakes", () => {
 	test("the first import has nothing to shrink from", () => {
 		const first = { ...healthy, live: undefined, pictures: 0 };
 		expect(evaluateBrakes(first, [])).toEqual([]);
+	});
+
+	test("a brake without its figures is skipped and named in the notes", () => {
+		const noBaseline = { ...healthy, live: { ...live, unreadable: undefined } };
+		expect(evaluateBrakes({ ...noBaseline, unreadable: 50 }, [])).toEqual([]);
+		expect(brakeNotes(noBaseline)).toEqual([
+			"unreadable-growth not checked: the live version has no unreadable file count (no baseline)",
+		]);
+		expect(brakeNotes(healthy)).toEqual([]);
 	});
 
 	test("an accepted brake is listed but does not stop the run", () => {

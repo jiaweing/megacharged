@@ -72,6 +72,10 @@ describe("import step", () => {
 		]);
 		expect(result.diff).toEqual({ added: 5, changed: 0, removed: 0 });
 		expect(await latestVersion()).toBe("1.0.0");
+		expect(
+			(await GameVersionModel.findOne({ gameVersion: "1.0.0" }).lean())
+				?.unreadableFiles
+		).toBe(0);
 		expect(readdirSync(artDir)).toHaveLength(10);
 		expect(steps.steps.map((step) => step.name)).toEqual([
 			"compare",
@@ -117,6 +121,21 @@ describe("import step", () => {
 		expect(await latestVersion()).toBe("1.1.0");
 	});
 
+	test("an identical run repairs first and last seen versions a killed run left", async () => {
+		const sword = { gameVersion: "1.0.0", key: "Sword" };
+		await GameEntityModel.updateOne(sword, {
+			$set: { lastSeenVersion: "1.0.0" },
+		});
+		const result = await importStep(
+			writeGame("1.1.0", [...WEAPONS, "Hammer"], { reworded: ["Bow", "Axe"] }),
+			options()
+		);
+		expect(result.result).toBe("identical");
+		expect((await GameEntityModel.findOne(sword).lean())?.lastSeenVersion).toBe(
+			"1.1.0"
+		);
+	});
+
 	test("an older version than the live one needs --force", async () => {
 		expect(
 			(await failureOf(importStep(writeGame("0.9.0", WEAPONS), options())))
@@ -149,9 +168,13 @@ describe("brakes", () => {
 		expect(await GameVersionModel.exists({ gameVersion: "1.2.0" })).toBeNull();
 	});
 
-	test("a missing required table trips before anything is built", async () => {
+	test("a missing required table lists every brake it can check without a build", async () => {
 		const result = await importStep(
-			writeGame("1.2.0", all, { withoutGear: true }),
+			writeGame("1.2.0", all, {
+				noArt: true,
+				unreadable: 6,
+				withoutGear: true,
+			}),
 			options()
 		);
 		expect(result.result).toBe("brake-tripped");
@@ -161,7 +184,40 @@ describe("brakes", () => {
 				message: "required tables missing: csv_logic/gear",
 				name: "missing-table",
 			},
+			{
+				accepted: false,
+				message: "6 unreadable game files (live 0, at most 5 more allowed)",
+				name: "unreadable-growth",
+			},
+			{
+				accepted: false,
+				message: "no art manifest (art/manifest.json)",
+				name: "art-drop",
+			},
 		]);
+		expect(result.notes).toEqual([
+			"record-drop and the art-drop picture count not checked: the records cannot be built while a required table is missing",
+		]);
+	});
+
+	test("a live version without an unreadable file count is no baseline, not 0", async () => {
+		await GameVersionModel.updateOne(
+			{ gameVersion: "1.1.0" },
+			{ $unset: { unreadableFiles: 1 } }
+		);
+		const result = await importStep(
+			writeGame("1.2.0", all, { unreadable: 6 }),
+			options({ dryRun: true })
+		);
+		expect(result.result).toBe("would-import");
+		expect(result.brakes).toEqual([]);
+		expect(result.notes).toEqual([
+			"unreadable-growth not checked: the live version has no unreadable file count (no baseline)",
+		]);
+		await GameVersionModel.updateOne(
+			{ gameVersion: "1.1.0" },
+			{ $set: { unreadableFiles: 0 } }
+		);
 	});
 
 	test("missing art and more unreadable files trip their brakes", async () => {

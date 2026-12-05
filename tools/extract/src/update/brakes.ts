@@ -31,11 +31,18 @@ export const KEEP_SHARE = 0.7;
 /** Unreadable game files may grow by at most this many over the live version. */
 export const MAX_NEW_UNREADABLE = 5;
 
+/**
+ * Figures of a build or of the live version. Counts and pictures are
+ * undefined when the records could not be built (a required table is
+ * missing); `unreadable` is undefined for a live version imported before
+ * the count was kept (no baseline). A brake without its figures is skipped
+ * and named in brakeNotes.
+ */
 export interface BrakeFigures {
-	counts: KindCounts;
-	pictures: number;
-	releasedCounts: KindCounts;
-	unreadable: number;
+	counts?: KindCounts;
+	pictures?: number;
+	releasedCounts?: KindCounts;
+	unreadable?: number;
 }
 
 export interface BrakeInput extends BrakeFigures {
@@ -62,42 +69,78 @@ function drops(label: string, now: KindCounts, live: KindCounts): string[] {
 		);
 }
 
-function problems(input: BrakeInput): [BrakeName, string][] {
-	const found: [BrakeName, string][] = [];
-	if (input.missingTables.length > 0) {
-		found.push([
-			"missing-table",
-			`required tables missing: ${input.missingTables.join(", ")}`,
-		]);
-	}
+function recordDrop(input: BrakeInput): string | undefined {
 	const { live } = input;
-	if (live) {
-		const fewer = [
-			...drops("records", input.counts, live.counts),
-			...drops("released", input.releasedCounts, live.releasedCounts),
-		];
-		if (fewer.length > 0) {
-			found.push([
-				"record-drop",
-				`below ${KEEP_SHARE * 100}% of the live version: ${fewer.join("; ")}`,
-			]);
-		}
-		if (input.unreadable > live.unreadable + MAX_NEW_UNREADABLE) {
-			found.push([
-				"unreadable-growth",
-				`${input.unreadable} unreadable game files (live ${live.unreadable}, at most ${MAX_NEW_UNREADABLE} more allowed)`,
-			]);
-		}
+	if (!(live?.counts && input.counts)) {
+		return;
 	}
+	const fewer = [
+		...drops("records", input.counts, live.counts),
+		...drops("released", input.releasedCounts ?? {}, live.releasedCounts ?? {}),
+	];
+	return fewer.length > 0
+		? `below ${KEEP_SHARE * 100}% of the live version: ${fewer.join("; ")}`
+		: undefined;
+}
+
+function unreadableGrowth(input: BrakeInput): string | undefined {
+	const before = input.live?.unreadable;
+	if (before === undefined || input.unreadable === undefined) {
+		return;
+	}
+	return input.unreadable > before + MAX_NEW_UNREADABLE
+		? `${input.unreadable} unreadable game files (live ${before}, at most ${MAX_NEW_UNREADABLE} more allowed)`
+		: undefined;
+}
+
+function artDrop(input: BrakeInput): string | undefined {
 	if (!input.hasArtManifest) {
-		found.push(["art-drop", "no art manifest (art/manifest.json)"]);
-	} else if (live && input.pictures < KEEP_SHARE * live.pictures) {
-		found.push([
-			"art-drop",
-			`${input.pictures} pictures, below ${KEEP_SHARE * 100}% of the live version's ${live.pictures}`,
-		]);
+		return "no art manifest (art/manifest.json)";
 	}
-	return found;
+	const before = input.live?.pictures;
+	if (before === undefined || input.pictures === undefined) {
+		return;
+	}
+	return input.pictures < KEEP_SHARE * before
+		? `${input.pictures} pictures, below ${KEEP_SHARE * 100}% of the live version's ${before}`
+		: undefined;
+}
+
+function problems(input: BrakeInput): [BrakeName, string][] {
+	const found: [BrakeName, string | undefined][] = [
+		[
+			"missing-table",
+			input.missingTables.length > 0
+				? `required tables missing: ${input.missingTables.join(", ")}`
+				: undefined,
+		],
+		["record-drop", recordDrop(input)],
+		["unreadable-growth", unreadableGrowth(input)],
+		["art-drop", artDrop(input)],
+	];
+	return found.filter(
+		(item): item is [BrakeName, string] => item[1] !== undefined
+	);
+}
+
+/** The brakes that could not be checked against a live version, and why. */
+export function brakeNotes(input: BrakeInput): string[] {
+	const { live } = input;
+	if (!live) {
+		return [];
+	}
+	const notes: string[] = [];
+	if (input.counts === undefined) {
+		notes.push(
+			"record-drop and the art-drop picture count not checked: the records cannot be built while a required table is missing"
+		);
+	}
+	if (live.unreadable === undefined) {
+		notes.push(
+			"unreadable-growth not checked: the live version has no unreadable file count (no baseline)"
+		);
+	}
+	return notes;
 }
 
 /** Every brake that applies, marked accepted when a person overrode it. */

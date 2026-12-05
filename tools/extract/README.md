@@ -152,6 +152,11 @@ exit 12. `missing-table`: a required table file is missing. `record-drop`: the
 records or released records of a kind fall below 70% of the live version's.
 `unreadable-growth`: more than 5 unreadable files over the live version's.
 `art-drop`: no art manifest, or fewer than 70% of the live version's pictures.
+Every tripped brake is listed, also when a required table is missing (then the
+records cannot be built, and `note` says that `record-drop` and the picture
+count were not checked). A live version imported before the unreadable file
+count was kept has no baseline: `unreadable-growth` is skipped and `note` says
+"no baseline"; every import now keeps the count.
 
 ### The inbox
 

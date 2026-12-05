@@ -47,7 +47,12 @@ export function importOutcome(
 		liveVersion: step.liveVersion,
 		newlyVisible: step.newlyVisible,
 		note:
-			step.result === "identical" ? "identical, nothing written" : undefined,
+			[
+				step.result === "identical" ? "identical, nothing written" : "",
+				...step.notes,
+			]
+				.filter(Boolean)
+				.join("; ") || undefined,
 		releasedCounts: step.releasedCounts,
 		result: step.result,
 	};
