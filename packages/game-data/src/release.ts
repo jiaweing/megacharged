@@ -79,8 +79,8 @@ export const isAllowlisted = (
 export const NOT_LIVE_NAME =
 	/(^|[_\s-])(test|testing|debug|tmp|temp|wip|placeholder|playground|dpstest|healtest|old)([_\s\d-]|$)/i;
 
-/** Words of a developer identifier that mark prototypes and vertical slices. */
-const NOT_LIVE_KEY_WORDS = new Set(["proto", "prototype", "slice"]);
+/** Words of a developer identifier that mark prototypes, vertical slices and scaffolds. */
+const NOT_LIVE_KEY_WORDS = new Set(["proto", "prototype", "slice", "template"]);
 /** Ordinary words that end in "test". */
 const NOT_TEST_WORDS = new Set([
 	"contest",

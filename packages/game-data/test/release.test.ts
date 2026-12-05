@@ -96,6 +96,7 @@ test("spots test, prototype and slice markers in developer identifiers", () => {
 		"w04_eduard_tile_testground",
 		"pf_generic_npc_andrei_test2",
 		"boss_prototype",
+		"W03_BOSSROOM_TEMPLATE_02",
 		"Debug Arena",
 	]) {
 		expect(isNotLiveKey(key)).toBe(true);
