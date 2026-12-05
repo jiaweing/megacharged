@@ -1,14 +1,4 @@
-import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import {
-	convertToModelMessages,
-	createUIMessageStreamResponse,
-	streamText,
-	toUIMessageStream,
-	wrapLanguageModel,
-} from "ai";
 import { initLogger } from "evlog";
-import { createAILogger, createEvlogIntegration } from "evlog/ai";
 import {
 	type BetterAuthInstance,
 	createAuthMiddleware,
@@ -72,28 +62,6 @@ app.get("/polar/success", (c) => {
 	}
 
 	return c.redirect(redirectUrl.toString(), 302);
-});
-
-app.post("/ai", async (c) => {
-	const body = await c.req.json();
-	const uiMessages = body.messages || [];
-	const ai = createAILogger(c.get("log"));
-	const model = wrapLanguageModel({
-		middleware: devToolsMiddleware(),
-		model: google("gemini-2.5-flash"),
-	});
-	const result = streamText({
-		messages: await convertToModelMessages(uiMessages),
-		model: ai.wrap(model),
-		telemetry: {
-			integrations: [createEvlogIntegration(ai)],
-			isEnabled: true,
-		},
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
 });
 
 app.get("/", (c) => c.text("OK"));

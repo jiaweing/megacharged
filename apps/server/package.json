@@ -12,12 +12,9 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@ai-sdk/devtools": "^1.0.73",
-    "@ai-sdk/google": "^4.0.118",
     "@mocodb/auth": "workspace:*",
     "@mocodb/db": "workspace:*",
     "@mocodb/game-data": "workspace:*",
-    "ai": "catalog:",
     "better-auth": "catalog:",
     "evlog": "catalog:",
     "hono": "^4.13.18",
