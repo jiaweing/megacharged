@@ -43,7 +43,7 @@ const built = buildImport(
 			TID_MQ_TWIN: "Twin",
 			TID_OVERRIDE: "Defeat the <cff0000>GRUB</c>",
 			TID_PIT: "Pit",
-			TID_START_1: "Welcome, hunter!",
+			TID_START_1: "Welcome, <B>hunter</B>!",
 			TID_START_2: "Grab a sword.",
 			TID_SWORD: "Sword",
 			TID_WANDERER: "Wanderer",

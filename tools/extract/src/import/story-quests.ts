@@ -8,7 +8,7 @@ import {
 	type StoryQuestObjective,
 	type StoryQuestStep,
 } from "@mocodb/game-data/story-quest";
-import { cleanGameText, displayName } from "@mocodb/game-data/text";
+import { displayName, plainGameText } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
 import { characterLink } from "./characters";
@@ -72,7 +72,7 @@ const englishText = (
 	tid: string | undefined
 ): string | undefined => {
 	const text = data.text(tid);
-	return text ? cleanGameText(text) : undefined;
+	return text ? plainGameText(text) : undefined;
 };
 
 function objective(
