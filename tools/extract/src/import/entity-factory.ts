@@ -51,7 +51,7 @@ interface DraftInput {
 }
 
 /** The same value with object keys in sorted order, at every depth. */
-const canonical = (value: unknown): unknown => {
+export const canonical = (value: unknown): unknown => {
 	if (Array.isArray(value)) {
 		return value.map(canonical);
 	}

@@ -9,7 +9,7 @@ import { type DraftEntity, draftEntity, refKey } from "./entity-factory";
 import { type ExtractedData, type ExtractedMap, str } from "./load";
 import { BATTLE_SCENES, sceneMapName } from "./scene-release";
 
-const QUESTLINES = "csv_logic/questlines";
+export const QUESTLINES = "csv_logic/questlines";
 const RESOURCES = "csv_logic/resources";
 const QUEST_PREFAB_PREFIX = /^pf_(quest_)?/;
 
