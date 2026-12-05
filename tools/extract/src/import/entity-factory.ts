@@ -122,11 +122,15 @@ export function draftEntity(input: DraftInput): DraftEntity {
 	};
 }
 
-/** Stats for the listed columns of a row, skipping empty cells. */
+/**
+ * Stats for the listed columns of a row, skipping empty cells. A column's
+ * label is made from its name unless `labels` gives one.
+ */
 export function statsFrom(
 	row: CsvRow | undefined,
 	table: string,
-	columns: readonly string[]
+	columns: readonly string[],
+	labels: Readonly<Record<string, string>> = {}
 ): Stat[] {
 	if (!row) {
 		return [];
@@ -138,7 +142,7 @@ export function statsFrom(
 			continue;
 		}
 		stats.push({
-			label: columnLabel(column),
+			label: labels[column] ?? columnLabel(column),
 			source: `${table}.${column}`,
 			value,
 		});

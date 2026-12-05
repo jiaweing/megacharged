@@ -12,13 +12,21 @@ import {
 	artShortcuts,
 	entityArt,
 } from "@mocodb/game-data/art";
-import type { EntityRef, ResolvedRef } from "@mocodb/game-data/entity";
+import type {
+	EntityRef,
+	QuestlineData,
+	ResolvedRef,
+} from "@mocodb/game-data/entity";
 import {
 	type EntityKind,
 	isEntityKind,
 	KIND_INFO,
 	lineageId,
 } from "@mocodb/game-data/kinds";
+import {
+	legacyQuestline,
+	type QuestlineDetails,
+} from "@mocodb/game-data/questline";
 
 import {
 	GameEntityModel,
@@ -290,7 +298,14 @@ export async function getEntity(
 			refs.push({ ...raw, ...hit });
 		}
 	}
-	const { data, linked } = linkData(doc.data as EntityDetail["data"], index);
+	// Questlines keep their plain form here; GET /api/quests gives the rich one.
+	const stored =
+		doc.kind === "questline"
+			? legacyQuestline(doc.data as QuestlineDetails | QuestlineData, (ref) =>
+					index.has(refId(ref.kind, ref.key))
+				)
+			: doc.data;
+	const { data, linked } = linkData(stored as EntityDetail["data"], index);
 	const hasMap =
 		typeof data === "object" &&
 		data !== null &&

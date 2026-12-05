@@ -10,26 +10,30 @@ import {
 	SCENE_KINDS,
 	type SceneKind,
 } from "@mocodb/game-data/kinds";
-import {
-	questPlaces,
-	type StoryQuestData,
-} from "@mocodb/game-data/story-quest";
+import { questPlaces } from "@mocodb/game-data/story-quest";
 
 import {
 	byNameAndVariant,
-	linkData,
 	mapImagePath,
+	type ReleasedIndex,
 	refId,
 	releasedIndex,
 	resolveVersion,
 } from "./game-queries";
 import { GameEntityModel } from "./models/game.model";
+import {
+	listQuestlines,
+	type QuestFilterRefs,
+	releasedQuestItems,
+	sameRef,
+	storyQuestForm,
+} from "./questline-queries";
 
 /**
- * Story quests for the campaign map: every released story quest, or the ones
- * of one campaign or one area, rift or dojo. Built on the released-only
- * helpers of game-queries.ts, so hidden steps' places and hidden records
- * never leave the API.
+ * Story quests and questlines for the campaign map: every released one, or
+ * the ones of one campaign or one area, rift or dojo. Built on the
+ * released-only helpers of game-queries.ts, so hidden steps' places and
+ * hidden records never leave the API.
  */
 
 export interface StoryQuestFilter {
@@ -39,9 +43,6 @@ export interface StoryQuestFilter {
 	place?: { kind: SceneKind; slug: string };
 	version?: string;
 }
-
-const sameRef = (a: EntityRef | undefined, b: EntityRef): boolean =>
-	a?.kind === b.kind && a.key === b.key;
 
 /** The key of a released record of one kind by its slug. */
 async function releasedRef(
@@ -60,43 +61,19 @@ const byOrder = (a: StoryQuestItem, b: StoryQuestItem): number =>
 	(a.data.orderNumber ?? Number.POSITIVE_INFINITY) -
 		(b.data.orderNumber ?? Number.POSITIVE_INFINITY) || byNameAndVariant(a, b);
 
-/**
- * Released story quests by OrderNumber, then name. Undefined when a filter
- * names no released record; an empty list when no version is live.
- */
-export async function listStoryQuests(
-	filter: StoryQuestFilter = {}
-): Promise<StoryQuestList | undefined> {
-	const version = await resolveVersion(filter.version);
-	if (!version) {
-		return { maps: {}, quests: [] };
-	}
-	const campaign = filter.campaign
-		? await releasedRef("campaign", filter.campaign, version)
-		: undefined;
-	const place = filter.place
-		? await releasedRef(filter.place.kind, filter.place.slug, version)
-		: undefined;
-	if ((filter.campaign && !campaign) || (filter.place && !place)) {
-		return;
-	}
-	const docs = await GameEntityModel.find(
-		{ gameVersion: version, kind: "storyQuest", released: true },
-		{ data: 1, key: 1, name: 1, slug: 1, variant: 1 }
-	).lean();
-	const index = await releasedIndex(version);
-	const quests = docs
-		.map((doc): StoryQuestItem => {
-			const { data, linked } = linkData(doc.data as StoryQuestData, index);
-			return {
-				data,
-				key: doc.key,
-				linked,
-				name: doc.name,
-				slug: doc.slug,
-				variant: doc.variant ?? undefined,
-			};
-		})
+/** Released story quests by OrderNumber, then name, through the filter. */
+async function listStoryQuestItems(
+	gameVersion: string,
+	index: ReleasedIndex,
+	{ campaign, place }: QuestFilterRefs
+): Promise<StoryQuestItem[]> {
+	const items = await releasedQuestItems(
+		"storyQuest",
+		gameVersion,
+		index,
+		storyQuestForm
+	);
+	return items
 		.filter(
 			(quest) =>
 				(!campaign ||
@@ -105,15 +82,47 @@ export async function listStoryQuests(
 					questPlaces(quest.data.steps).some((item) =>
 						sameRef(item.area, place)
 					))
-		);
+		)
+		.sort(byOrder);
+}
+
+/**
+ * Released story quests and questlines. Undefined when a filter names no
+ * released record; empty lists when no version is live.
+ */
+export async function listStoryQuests(
+	filter: StoryQuestFilter = {}
+): Promise<StoryQuestList | undefined> {
+	const version = await resolveVersion(filter.version);
+	if (!version) {
+		return { maps: {}, questlines: [], quests: [] };
+	}
+	const refs: QuestFilterRefs = {
+		campaign: filter.campaign
+			? await releasedRef("campaign", filter.campaign, version)
+			: undefined,
+		place: filter.place
+			? await releasedRef(filter.place.kind, filter.place.slug, version)
+			: undefined,
+	};
+	if ((filter.campaign && !refs.campaign) || (filter.place && !refs.place)) {
+		return;
+	}
+	const index = await releasedIndex(version);
+	const quests = await listStoryQuestItems(version, index, refs);
+	const questlines = await listQuestlines(version, index, refs);
 	return {
 		maps: await placeMaps(
-			quests.flatMap((quest) =>
-				questPlaces(quest.data.steps).map((item) => item.area)
-			),
+			[
+				...quests.flatMap((quest) =>
+					questPlaces(quest.data.steps).map((item) => item.area)
+				),
+				...questlines.flatMap((questline) => questline.data.areas),
+			],
 			version
 		),
-		quests: quests.sort(byOrder),
+		questlines,
+		quests,
 	};
 }
 

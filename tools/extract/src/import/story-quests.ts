@@ -20,7 +20,9 @@ import {
 	refKey,
 	statsFrom,
 } from "./entity-factory";
+import { GEAR_RECORD_KINDS } from "./gear";
 import { type ExtractedData, num, str } from "./load";
+import { questDescText } from "./quest-desc";
 import { type NamedItem, resolveSameNames } from "./same-names";
 
 export const MAIN_QUESTS = "csv_logic/main_quests";
@@ -28,8 +30,8 @@ export const MAIN_QUEST_STEPS = "csv_logic/main_quest_steps";
 export const MAIN_QUEST_STEP_QUESTS = "csv_logic/main_quest_step_quests";
 
 const CREATURE_KINDS = new Set(["monster", "boss", "event"]);
-const GEAR_KINDS = new Set(["weapon", "gadget", "passive", "upgradeCore"]);
 const QUEST_STAT_COLUMNS = ["XpLevelReq", "Season"] as const;
+const QUEST_STAT_LABELS = { XpLevelReq: "XP level needed" } as const;
 
 /** What the quest rows can link to, read from the records built before them. */
 interface QuestLinks {
@@ -52,7 +54,7 @@ function questLinks(data: ExtractedData, built: DraftEntity[]): QuestLinks {
 		const ref: EntityRef = { key: entity.key, kind: entity.kind };
 		if (CREATURE_KINDS.has(entity.kind)) {
 			links.creatures.add(refKey(ref));
-		} else if (GEAR_KINDS.has(entity.kind)) {
+		} else if (GEAR_RECORD_KINDS.has(entity.kind)) {
 			links.gear.set(entity.key, ref);
 		} else if (isSceneKind(entity.kind)) {
 			const { campaign, scene } = entity.data as AreaData;
@@ -82,6 +84,7 @@ function objective(
 ): StoryQuestObjective {
 	const monster = str(row.QuestMonsterCond);
 	const gear = str(row.QuestGearCond);
+	const questType = num(row.QuestType);
 	const built: StoryQuestObjective = {
 		key: entry,
 		questBossRequired: row.QuestBossRequired === true ? true : undefined,
@@ -96,11 +99,17 @@ function objective(
 			: undefined,
 		questSkinTokenReward: num(row.QuestSkinTokenReward),
 		questTargetProgress: num(row.QuestTargetProgress),
-		questType: num(row.QuestType),
+		questType,
 		questVanityItemReward: str(row.QuestVanityItemReward),
 		questXpReward: num(row.QuestXpReward),
 		questXpTopUpToPassReward: num(row.QuestXpTopUpToPassReward),
-		text: englishText(links.data, str(row.TID)),
+		text:
+			englishText(links.data, str(row.TID)) ??
+			questDescText(links.data, {
+				gearLevel: num(row.QuestGearLevelReq),
+				progress: num(row.QuestTargetProgress),
+				questType,
+			}),
 	};
 	return defined(built);
 }
@@ -262,7 +271,7 @@ export function buildStoryQuests(
 			refs: distinct([...places.map((place) => place.area), ...campaigns]),
 			release: item.release,
 			stats: [
-				...statsFrom(row, "main_quests", QUEST_STAT_COLUMNS),
+				...statsFrom(row, "main_quests", QUEST_STAT_COLUMNS, QUEST_STAT_LABELS),
 				{
 					label: "Steps",
 					source: "main_quest_steps",

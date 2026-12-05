@@ -1,5 +1,3 @@
-import { isSceneKind } from "@mocodb/game-data/kinds";
-
 import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
 import { type DraftEntity, refKey } from "./entity-factory";
@@ -48,17 +46,12 @@ export function buildImport(
 	options: BuildOptions = {}
 ): ImportBuild {
 	const areas = buildAreas(data);
-	const releasedAreas = new Set(
-		areas.entities
-			.filter((entity) => isSceneKind(entity.kind) && entity.released)
-			.map((entity) => refKey(entity))
-	);
 	const entities = [
 		...areas.entities,
 		...buildCreatures(data, areas.spawns),
 		...buildGear(data),
-		...buildQuestlines(data, releasedAreas),
 	];
+	entities.push(...buildQuestlines(data, entities));
 	entities.push(...buildStoryQuests(data, entities));
 	const seen = new Set<string>();
 	for (const entity of entities) {

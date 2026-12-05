@@ -1,6 +1,7 @@
 import type { EntityArt } from "./art";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
+import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
 
 /** One-URL art shortcuts on lists and details (see art.ts for the sizes). */
@@ -112,9 +113,9 @@ export interface SitemapEntry {
 	slug: string;
 }
 
-/** One released story quest in GET /api/quests, with its steps. */
-export interface StoryQuestItem {
-	data: StoryQuestData;
+/** One released quest record in GET /api/quests, with its steps. */
+export interface QuestListItem<TData> {
+	data: TData;
 	key: string;
 	/** Names and slugs of the released records referenced inside `data`, by "kind:key". */
 	linked: Record<string, ResolvedRef>;
@@ -124,6 +125,12 @@ export interface StoryQuestItem {
 	variant?: string;
 }
 
+/** One released story quest in GET /api/quests. */
+export type StoryQuestItem = QuestListItem<StoryQuestData>;
+
+/** One released questline in GET /api/quests. */
+export type QuestlineItem = QuestListItem<QuestlineDetails>;
+
 /** Map pictures of a released area, rift or dojo that a story quest names. */
 export interface StoryQuestMap {
 	/** Top-down map base (WebP), the same as `mapArtUrl` of the record. */
@@ -132,12 +139,16 @@ export interface StoryQuestMap {
 	mapImageUrl?: string;
 }
 
-/** GET /api/quests: released story quests, filtered by campaign or area. */
+/** GET /api/quests: released story quests and questlines, filtered by campaign or area. */
 export interface StoryQuestList {
 	/**
 	 * Map pictures of the places in `quests` (QuestLocCond, QuestMapReward,
-	 * UnlockDailyMissionsFor), by "kind:key"; a place without any map is absent.
+	 * UnlockDailyMissionsFor) and of the areas in `questlines`, by "kind:key";
+	 * a place without any map is absent.
 	 */
 	maps: Record<string, StoryQuestMap>;
+	/** Released questlines by name; the data gives no play order. */
+	questlines: QuestlineItem[];
+	/** Released story quests by OrderNumber, then name. */
 	quests: StoryQuestItem[];
 }

@@ -1,4 +1,5 @@
 import type { EntityKind } from "./kinds";
+import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
 
 /** One labelled number or value, always copied from a named column of the game data. */
@@ -198,12 +199,17 @@ export interface GearData {
 	skill?: string;
 }
 
+/** A step in the plain form of a questline (GET /api/entities/questline). */
 export interface QuestStep {
 	objectives: string[];
 	reward?: string;
 	text: string;
 }
 
+/**
+ * Plain form of a questline as GET /api/entities/questline gives it. The
+ * record stores QuestlineDetails (questline.ts); this form is built from it.
+ */
 export interface QuestlineData {
 	area?: EntityRef;
 	steps: QuestStep[];
@@ -221,6 +227,7 @@ export type EntityData =
 	| CreatureData
 	| GearData
 	| QuestlineData
+	| QuestlineDetails
 	| StoryQuestData
 	| EventData
 	| { areas: EntityRef[] };
