@@ -1,15 +1,15 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { ArrowLeftIcon, ArrowRightIcon, RouteIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, RouteIcon, XIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { PlacePicture } from "@/components/game/place-picture";
 import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
 
-import { CampaignRoute, RouteDrawing, routeBox } from "./campaign-route";
+import { RouteDrawing, routeBox } from "./campaign-route";
 
 const GRID =
 	"grid grid-cols-2 gap-3 *:min-w-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
@@ -98,8 +98,8 @@ function StoryCard({
 					{campaign.name}
 				</span>
 				<span className="font-medium text-sm text-white/75">
-					{campaign.stops.length} areas in the order the story opens them. Drag
-					and zoom the route, then pick an area.
+					Every boss, monster and event of its {campaign.stops.length} areas on
+					one map, laid out the way the story links them.
 				</span>
 			</span>
 			<span className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-moco-yellow px-3.5 py-2 font-black font-heading text-moco-plum text-xs uppercase tracking-wide shadow-[0_3px_0_#c99a00] sm:self-center">
@@ -174,46 +174,37 @@ export function AreaAtlas({
 	onPick,
 }: {
 	atlas: Atlas;
-	/** Slug of the area on screen. */
+	/** Address value of the map on screen: an area slug, or "campaign:" and a campaign slug. */
 	current: string;
 	onClose: () => void;
 	onPick: (slug: string) => void;
 }) {
-	const [story, setStory] = useState<string | undefined>(undefined);
 	const list = useRef<HTMLDivElement>(null);
-	const campaign = atlas.campaigns.find((item) => item.slug === story);
 
-	// Escape steps back from the story map, then closes the picker.
+	// Escape closes the picker.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
-				if (story) {
-					setStory(undefined);
-				} else {
-					onClose();
-				}
+				onClose();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose, story]);
+	}, [onClose]);
 
 	// Arrow keys move between the cards of the list.
 	useEffect(() => {
 		const root = list.current;
-		if (!root || story) {
+		if (!root) {
 			return;
 		}
 		const onKey = (event: KeyboardEvent) => moveFocus(event, root);
 		root.addEventListener("keydown", onKey);
 		return () => root.removeEventListener("keydown", onKey);
-	}, [story]);
+	}, []);
 
 	// Open on the area on screen, so a neighbour is one arrow key away.
 	useLayoutEffect(() => {
-		if (story) {
-			return;
-		}
 		const here = list.current?.querySelector<HTMLElement>(
 			'[data-pick][aria-current="true"]'
 		);
@@ -228,7 +219,7 @@ export function AreaAtlas({
 				here.offsetHeight / 2;
 			here.focus({ preventScroll: true });
 		}
-	}, [story]);
+	}, []);
 
 	return (
 		<div
@@ -238,20 +229,9 @@ export function AreaAtlas({
 			role="dialog"
 		>
 			<div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 md:px-8 md:pt-6">
-				{campaign ? (
-					<button
-						className="inline-flex h-10 items-center gap-2 rounded-xl bg-muted px-3.5 font-black font-heading text-heading text-sm uppercase tracking-wide shadow-[0_4px_0_var(--surface-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
-						onClick={() => setStory(undefined)}
-						type="button"
-					>
-						<ArrowLeftIcon aria-hidden="true" className="size-4 stroke-3" />
-						All maps
-					</button>
-				) : (
-					<h2 className="moco-display text-3xl text-heading md:text-4xl">
-						Pick a <span className="text-heading-accent">map</span>
-					</h2>
-				)}
+				<h2 className="moco-display text-3xl text-heading md:text-4xl">
+					Pick a <span className="text-heading-accent">map</span>
+				</h2>
 				<button
 					aria-label="Close the map picker"
 					className="flex size-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-[0_4px_0_var(--secondary-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
@@ -262,114 +242,97 @@ export function AreaAtlas({
 				</button>
 			</div>
 
-			{campaign ? (
-				<div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 md:px-8 md:pb-6">
-					<h2 className="moco-display text-2xl text-heading md:text-3xl">
-						{campaign.name}{" "}
-						<span className="text-heading-accent">story map</span>
-					</h2>
-					<CampaignRoute
-						campaign={campaign}
-						className="min-h-0 flex-1"
-						current={current}
-						onPick={onPick}
-					/>
-				</div>
-			) : (
-				<div
-					className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-1 pb-10 md:px-8"
-					ref={list}
-				>
-					{atlas.campaigns.length > 0 ? (
-						<section aria-label="Story maps" className="flex flex-col gap-3">
-							{atlas.campaigns.map((item) => (
-								<StoryCard
-									campaign={item}
-									current={item.stops.some(
-										(stop) => stop.area.slug === current
-									)}
-									key={item.slug}
-									onOpen={() => setStory(item.slug)}
-								/>
-							))}
-						</section>
-					) : null}
+			<div
+				className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-1 pb-10 md:px-8"
+				ref={list}
+			>
+				{atlas.campaigns.length > 0 ? (
+					<section aria-label="Story maps" className="flex flex-col gap-3">
+						{atlas.campaigns.map((item) => (
+							<StoryCard
+								campaign={item}
+								current={current === `campaign:${item.slug}`}
+								key={item.slug}
+								onOpen={() => onPick(`campaign:${item.slug}`)}
+							/>
+						))}
+					</section>
+				) : null}
 
-					{atlas.worlds.map((world) => {
-						const plain = world.areas.filter((area) => !area.variant);
-						const copies = world.areas.filter((area) => area.variant);
-						return (
-							<section
-								aria-labelledby={`world-${world.slug}`}
-								className="flex flex-col gap-3"
-								key={world.slug}
-							>
-								<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-background px-1 py-2">
-									<h3
-										className="flex items-center gap-2.5 text-xl"
-										id={`world-${world.slug}`}
-									>
-										{world.iconUrl ? (
-											// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
-											<img
-												alt=""
-												className="size-9 object-contain"
-												decoding="async"
-												height={96}
-												src={world.iconUrl}
-												width={96}
-											/>
-										) : null}
-										{world.name}
-										<span className="font-black font-heading text-muted-foreground text-sm">
-											{world.areas.length}
-										</span>
-									</h3>
-									<Link
-										className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-										href={`/map/${world.slug}` as Route}
-									>
-										Who spawns where
-										<ArrowRightIcon
-											aria-hidden="true"
-											className="size-3.5 stroke-3"
+				{atlas.worlds.map((world) => {
+					const plain = world.areas.filter((area) => !area.variant);
+					const copies = world.areas.filter((area) => area.variant);
+					return (
+						<section
+							aria-labelledby={`world-${world.slug}`}
+							className="flex flex-col gap-3"
+							key={world.slug}
+						>
+							<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-background px-1 py-2">
+								<h3
+									className="flex items-center gap-2.5 text-xl"
+									id={`world-${world.slug}`}
+								>
+									{world.iconUrl ? (
+										// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
+										<img
+											alt=""
+											className="size-9 object-contain"
+											decoding="async"
+											height={96}
+											src={world.iconUrl}
+											width={96}
 										/>
-									</Link>
-								</div>
-								<ul className={GRID}>
-									{plain.map((area) => (
-										<li key={area.slug}>
-											<AreaCard
-												area={area}
-												current={area.slug === current}
-												onPick={onPick}
-											/>
-										</li>
-									))}
-								</ul>
-								{copies.length > 0 ? (
-									<>
-										<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
-											Story and tutorial copies
-										</h4>
-										<ul className={GRID}>
-											{copies.map((area) => (
-												<li key={area.slug}>
-													<AreaCard
-														area={area}
-														current={area.slug === current}
-														onPick={onPick}
-													/>
-												</li>
-											))}
-										</ul>
-									</>
-								) : null}
-							</section>
-						);
-					})}
-				</div>
-			)}
+									) : null}
+									{world.name}
+									<span className="font-black font-heading text-muted-foreground text-sm">
+										{world.areas.length}
+									</span>
+								</h3>
+								<Link
+									className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+									href={`/map/${world.slug}` as Route}
+								>
+									Who spawns where
+									<ArrowRightIcon
+										aria-hidden="true"
+										className="size-3.5 stroke-3"
+									/>
+								</Link>
+							</div>
+							<ul className={GRID}>
+								{plain.map((area) => (
+									<li key={area.slug}>
+										<AreaCard
+											area={area}
+											current={area.slug === current}
+											onPick={onPick}
+										/>
+									</li>
+								))}
+							</ul>
+							{copies.length > 0 ? (
+								<>
+									<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
+										Story and tutorial copies
+									</h4>
+									<ul className={GRID}>
+										{copies.map((area) => (
+											<li key={area.slug}>
+												<AreaCard
+													area={area}
+													current={area.slug === current}
+													onPick={onPick}
+												/>
+											</li>
+										))}
+									</ul>
+								</>
+							) : null}
+						</section>
+					);
+				})}
+			</div>
 		</div>
 	);
 }

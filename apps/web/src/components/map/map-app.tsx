@@ -39,6 +39,7 @@ import { FilterPanel } from "./filter-panel";
 import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
+import { StoryGround } from "./story-ground";
 
 const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
@@ -258,7 +259,11 @@ export function MapApp({
 				facts={stage.facts[selected.f] ?? []}
 				focused={focus === selected.g}
 				group={selectedGroup}
-				kindLabel={stage.legend[selected.cat]}
+				kindLabel={
+					selected.p === undefined
+						? stage.legend[selected.cat]
+						: `${stage.legend[selected.cat]} in ${stage.places?.[selected.p]?.name ?? stage.name}`
+				}
 				marker={selected}
 				onClose={() => setSelectedId(undefined)}
 				onCopy={copyLink}
@@ -312,7 +317,15 @@ export function MapApp({
 					ref={stageRef}
 					selectedId={selectedId}
 					width={stage.width}
-				/>
+				>
+					{stage.places ? (
+						<StoryGround
+							onOpen={(area) => go({ area })}
+							places={stage.places}
+							routes={stage.routes ?? []}
+						/>
+					) : null}
+				</MapStage>
 
 				{/* Phone: the area and the search sit on top of the map. */}
 				<div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start gap-2 *:pointer-events-auto lg:hidden">

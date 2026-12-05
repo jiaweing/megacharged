@@ -24,6 +24,7 @@ import type {
 	StageGroup,
 	StageMarker,
 } from "./model";
+import { CAMPAIGN_PARAM, mergeStory, type StoryPart } from "./story";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
@@ -366,10 +367,13 @@ const paramOf = (entity: EntityDetail): string =>
 
 const RIFT_PARAM = "rift:";
 
-/** One area or rift ready for the map, or null when no released place has that address value. */
+/** One area, rift or story map ready for the map, or null when no released place has that address value. */
 export async function getStage(
 	param: string
 ): Promise<Stage | null | undefined> {
+	if (param.startsWith(CAMPAIGN_PARAM)) {
+		return storyStage(param.slice(CAMPAIGN_PARAM.length));
+	}
 	const entity = param.startsWith(RIFT_PARAM)
 		? await getEntity("rift", param.slice(RIFT_PARAM.length))
 		: await getEntity("area", param);
@@ -470,4 +474,55 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		width: map.width,
 		world: data.worldType,
 	};
+}
+
+/** Every area of a campaign on one map, or null when no released campaign has that slug. */
+async function storyStage(slug: string): Promise<Stage | null | undefined> {
+	const campaign = await getEntity("campaign", slug);
+	if (!campaign) {
+		return campaign;
+	}
+	const data = campaign.data as CampaignData;
+	const placed = data.areas.flatMap((placement) => {
+		const ref = campaign.linked[refId(placement.area)];
+		return ref?.kind === "area" ? [{ placement, ref }] : [];
+	});
+	const details = await Promise.all(
+		placed.map(({ ref }) => getEntity("area", ref.slug))
+	);
+	// One area the API could not send would leave a hole in the story: show the offline state instead.
+	if (details.some((detail) => detail === undefined)) {
+		return;
+	}
+	const stages = await Promise.all(
+		details.map((detail) => (detail ? stageOf(detail) : null))
+	);
+	const parts: StoryPart[] = [];
+	const indexOf = new Map<string, number>();
+	for (const [i, stage] of stages.entries()) {
+		const entry = placed[i];
+		if (!(entry && stage)) {
+			continue;
+		}
+		indexOf.set(refId(entry.placement.area), parts.length);
+		parts.push({
+			code: entry.placement.code,
+			place: {
+				height: entry.placement.height,
+				width: entry.placement.width,
+				x: entry.placement.worldX,
+				y: entry.placement.worldY,
+			},
+			stage,
+		});
+	}
+	const links: [number, number][] = [];
+	for (const { from, to } of data.links) {
+		const a = indexOf.get(refId(from));
+		const b = indexOf.get(refId(to));
+		if (a !== undefined && b !== undefined) {
+			links.push([a, b]);
+		}
+	}
+	return mergeStory(campaign, parts, links);
 }

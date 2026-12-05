@@ -5,8 +5,6 @@ import type { CSSProperties } from "react";
 
 import type { AtlasCampaign, AtlasCampaignStop } from "@/lib/map/model";
 
-import { PanZoomFrame } from "./pan-zoom-frame";
-
 const ROUTE_PAD = 24;
 
 const shapeOf = (url: string): CSSProperties => ({
@@ -180,33 +178,5 @@ export function RouteDrawing({
 				);
 			})}
 		</div>
-	);
-}
-
-/** The campaign route on the map canvas: drag, zoom and pick an area. */
-export function CampaignRoute({
-	campaign,
-	className,
-	current,
-	onPick,
-}: {
-	campaign: AtlasCampaign;
-	className?: string;
-	current: string;
-	onPick: (slug: string) => void;
-}) {
-	if (campaign.stops.length === 0) {
-		return null;
-	}
-	const { width, height } = routeBox(campaign);
-	return (
-		<PanZoomFrame
-			className={cn("rounded-3xl", className)}
-			height={height}
-			label={`the ${campaign.name} story route`}
-			width={width}
-		>
-			<RouteDrawing campaign={campaign} current={current} onPick={onPick} />
-		</PanZoomFrame>
 	);
 }

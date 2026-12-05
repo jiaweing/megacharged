@@ -1,20 +1,30 @@
 import { cn } from "@mocodb/ui/lib/utils";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, RouteIcon } from "lucide-react";
 
 import { PlacePicture } from "@/components/game/place-picture";
 import type { Stage } from "@/lib/map/model";
 
 /** The shape of the map's ground, white on violet. */
-function ShapeTile({ className, url }: { className?: string; url?: string }) {
+function ShapeTile({
+	className,
+	story = false,
+	url,
+}: {
+	className?: string;
+	/** A story map has no one shape: it shows the route sign instead. */
+	story?: boolean;
+	url?: string;
+}) {
 	const mask = url ? `url("${url}") center / contain no-repeat` : undefined;
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative shrink-0 overflow-hidden rounded-xl bg-moco-purple",
+				"relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-moco-purple",
 				className
 			)}
 		>
+			{story ? <RouteIcon className="size-1/2 stroke-3 text-white" /> : null}
 			{mask ? (
 				<span
 					className="absolute inset-1 bg-white"
@@ -68,6 +78,7 @@ export function AreaButton({
 			>
 				<ShapeTile
 					className={compact ? "size-9" : "size-12"}
+					story={Boolean(stage.places)}
 					url={stage.ground.maskUrl}
 				/>
 				<span className="flex min-w-0 flex-1 flex-col gap-1">

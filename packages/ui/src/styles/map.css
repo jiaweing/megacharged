@@ -92,6 +92,89 @@
 		filter: brightness(0) invert(0.46) drop-shadow(0 7px 0 var(--map-art-shade));
 	}
 
+	/* Story map: the paths between areas, and a name plate on top of each area. */
+	.moco-story-routes {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+		pointer-events: none;
+	}
+	.moco-story-routes line {
+		opacity: 0.55;
+		stroke: var(--moco-cyan);
+		stroke-width: 3;
+		stroke-linecap: round;
+		stroke-dasharray: 8 7;
+		transition: opacity 160ms ease-out;
+	}
+	/* Up close the paths only cross other areas' pins. */
+	.moco-map[data-lod="near"] .moco-story-routes line {
+		opacity: 0;
+	}
+	.moco-story-plate {
+		position: absolute;
+		/* Over the pins: a plate is small and says where the pins are. */
+		z-index: 1;
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		padding: 4px;
+		font-family: var(--font-moco-heading);
+		font-weight: 900;
+		line-height: 1;
+		color: #ffffff;
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		cursor: pointer;
+		outline: none;
+		background: rgb(29 5 42 / 86%);
+		border: 0;
+		border-radius: 999px;
+		box-shadow: 0 3px 0 rgb(29 5 42 / 45%);
+		transform-origin: 50% 100%;
+		scale: var(--inv);
+		translate: -50% calc(-100% - 6px);
+		transition: background-color 120ms ease-out;
+	}
+	.moco-story-plate:hover,
+	.moco-story-plate:focus-visible {
+		background: var(--moco-purple);
+	}
+	.moco-story-plate:focus-visible {
+		box-shadow:
+			0 3px 0 rgb(29 5 42 / 45%),
+			0 0 0 3px var(--ring);
+	}
+	.moco-story-code {
+		display: grid;
+		place-items: center;
+		min-width: 24px;
+		height: 24px;
+		padding: 0 6px;
+		font-size: 12px;
+		color: var(--moco-plum);
+		background: var(--moco-yellow);
+		border-radius: 999px;
+	}
+	.moco-story-name {
+		padding-right: 6px;
+		font-size: 12px;
+	}
+	/* On a phone zoomed out, the names would cover the pins: the number stays,
+	   the name comes back when zooming in, and on focus. */
+	@media (max-width: 63.99rem) {
+		.moco-map[data-lod~="far"] .moco-story-name {
+			display: none;
+		}
+	}
+	.moco-map .moco-story-plate:hover .moco-story-name,
+	.moco-map .moco-story-plate:focus-visible .moco-story-name {
+		display: inline;
+	}
+
 	/* A spawn zone, painted in the colour of its pin. */
 	.moco-zone {
 		position: absolute;

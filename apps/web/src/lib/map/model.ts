@@ -54,7 +54,24 @@ export interface StageMarker {
 	/** Stable within the area, used in shared links. */
 	id: string;
 	label: string;
+	/** On a story map: index into the stage's places, the area the marker is in. */
+	p?: number;
 	/** Position in tiles from the top left corner. */
+	x: number;
+	y: number;
+}
+
+/** One area of a story map, where the campaign layout puts it. */
+export interface StagePlace {
+	code: number;
+	ground: Ground;
+	/** Size in tiles on the story map. */
+	h: number;
+	name: string;
+	/** Address value of the area's own map. */
+	param: string;
+	w: number;
+	/** Top left corner in tiles on the story map. */
 	x: number;
 	y: number;
 }
@@ -106,8 +123,15 @@ export interface Stage {
 	legend: Record<Category, string>;
 	markers: StageMarker[];
 	name: string;
-	/** Value of the map in the address: an area slug, or "rift:" and a rift slug. */
+	/** Value of the map in the address: an area slug, "rift:" and a rift slug, or "campaign:" and a campaign slug. */
 	param: string;
+	/**
+	 * A story map: every area of a campaign at its place on the campaign
+	 * layout, with all their markers on one map. Absent on an area's own map.
+	 */
+	places?: StagePlace[];
+	/** Pairs of indices into `places` joined by a path on the story map. */
+	routes?: [number, number][];
 	/**
 	 * Things the game data names for this place without a spot on the map, such
 	 * as the swatches of a level's zone key. Listed in the panel, never pinned.
