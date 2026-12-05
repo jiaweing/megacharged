@@ -51,7 +51,7 @@ export function ShelfList({
 	return (
 		<div className="flex flex-col gap-6">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-				<label className="flex h-12 flex-1 items-center gap-3 rounded-2xl bg-card px-4 shadow-[0_4px_0_var(--surface-lip)] focus-within:ring-3 focus-within:ring-ring/50">
+				<label className="flex h-12 shrink-0 items-center gap-3 rounded-2xl bg-card px-4 shadow-[0_4px_0_var(--surface-lip)] focus-within:ring-3 focus-within:ring-ring/50 sm:flex-1">
 					<FilterIcon
 						aria-hidden="true"
 						className="size-4.5 shrink-0 stroke-[2.75] text-heading-accent"
