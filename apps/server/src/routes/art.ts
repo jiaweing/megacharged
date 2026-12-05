@@ -28,13 +28,14 @@ const sizeOf = (file: string): string | undefined =>
 /**
  * Game art from the folder the art import fills (ART_DIR). Every picture is
  * looked up through the release gate in @mocodb/db/art-queries first; the
- * folder itself is never listed or served by file name.
+ * folder itself is never listed or served by file name. Without a folder
+ * (ART_DIR not set) no picture is found.
  */
-export function createArtRoutes(artDir: string): Hono {
+export function createArtRoutes(artDir: string | undefined): Hono {
 	const routes = new Hono();
 
 	const send = async (c: Context, file: string | undefined) => {
-		if (!(file && ART_FILE.test(file))) {
+		if (!(artDir && file && ART_FILE.test(file))) {
 			return notFound(c);
 		}
 		let bytes: Uint8Array<ArrayBuffer>;

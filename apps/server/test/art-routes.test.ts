@@ -193,6 +193,15 @@ describe("record pictures", () => {
 		}
 	});
 
+	test("a server without an art folder starts and finds no picture", async () => {
+		const bare = new Hono().route("/api", createArtRoutes(undefined));
+		const picture = await bare.request(
+			"/api/art/icon/monster/meadow-grub/256.webp"
+		);
+		expect(picture.status).toBe(404);
+		expect((await bare.request("/api/art/ui")).status).toBe(200);
+	});
+
 	test("a picture whose file is missing is not found", async () => {
 		await setArt(NEW_VERSION, "weapon", "plain_blade", {
 			icon: square({ "256": FILES.missing }),
