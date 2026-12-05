@@ -4,10 +4,8 @@ import {
 	GameVersionModel,
 	UiArtModel,
 } from "@mocodb/db/models/game.model";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import { type EntityKind, lineageId } from "@mocodb/game-data/kinds";
 import type { GameVersionRecord } from "@mocodb/game-data/records";
-
-import { refKey } from "../import/entity-factory";
 
 /**
  * What the update compares a new build with: the newest live version, its
@@ -26,7 +24,7 @@ export interface LiveRecord {
 export interface LiveSnapshot {
 	/** Released records with art plus UI pictures. */
 	pictures: number;
-	/** By "kind:key". */
+	/** By lineage id ("kind:key", "scene:key" for areas, rifts and dojos). */
 	records: Map<string, LiveRecord>;
 	version: GameVersionRecord;
 }
@@ -61,7 +59,7 @@ export async function loadLiveSnapshot(): Promise<LiveSnapshot | undefined> {
 	const records = new Map<string, LiveRecord>();
 	let pictures = uiPictures;
 	for (const doc of docs) {
-		records.set(refKey(doc), {
+		records.set(lineageId(doc), {
 			contentHash: doc.contentHash,
 			kind: doc.kind,
 			name: doc.name,

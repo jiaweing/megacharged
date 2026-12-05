@@ -5,13 +5,12 @@ import {
 	MapImageModel,
 	UiArtModel,
 } from "@mocodb/db/models/game.model";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import { type EntityKind, lineageId } from "@mocodb/game-data/kinds";
 import type { GameEntityRecord, KindCounts } from "@mocodb/game-data/records";
 import type { AnyBulkWriteOperation, Model } from "mongoose";
 
 import type { UiArtDraft } from "./art-links";
 import type { ImportBuild } from "./build";
-import { refKey } from "./entity-factory";
 
 const BATCH = 500;
 
@@ -96,7 +95,7 @@ async function dropAbandoned(current: string): Promise<void> {
 	});
 }
 
-/** Live versions (other than `except`) each key appears in, by "kind:key". */
+/** Live versions (other than `except`) each record appears in, by lineage id. */
 async function seenIn(except: string): Promise<Map<string, string[]>> {
 	const versions = (await liveVersionNames()).filter((v) => v !== except);
 	const rows = await GameEntityModel.find(
@@ -105,7 +104,7 @@ async function seenIn(except: string): Promise<Map<string, string[]>> {
 	).lean();
 	const seen = new Map<string, string[]>();
 	for (const row of rows) {
-		const id = refKey(row);
+		const id = lineageId(row);
 		seen.set(id, [...(seen.get(id) ?? []), row.gameVersion]);
 	}
 	return seen;
@@ -186,7 +185,7 @@ export async function storeVersion(
 	);
 	const seen = await seenIn(gameVersion);
 	const records: GameEntityRecord[] = build.entities.map((entity) => {
-		const versions = [...(seen.get(refKey(entity)) ?? []), gameVersion].sort(
+		const versions = [...(seen.get(lineageId(entity)) ?? []), gameVersion].sort(
 			compareVersions
 		);
 		return {
@@ -258,12 +257,12 @@ export async function recomputeSeenVersions(): Promise<number> {
 	).lean();
 	const versions = new Map<string, string[]>();
 	for (const row of rows) {
-		const id = refKey(row);
+		const id = lineageId(row);
 		versions.set(id, [...(versions.get(id) ?? []), row.gameVersion]);
 	}
 	const updates: AnyBulkWriteOperation<GameEntityRecord>[] = [];
 	for (const row of rows) {
-		const sorted = (versions.get(refKey(row)) ?? []).sort(compareVersions);
+		const sorted = (versions.get(lineageId(row)) ?? []).sort(compareVersions);
 		const [first] = sorted;
 		const last = sorted.at(-1);
 		if (row.firstSeenVersion !== first || row.lastSeenVersion !== last) {

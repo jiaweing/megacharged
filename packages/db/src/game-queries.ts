@@ -17,6 +17,7 @@ import {
 	type EntityKind,
 	isEntityKind,
 	KIND_INFO,
+	lineageId,
 } from "@mocodb/game-data/kinds";
 
 import {
@@ -361,6 +362,7 @@ interface HashRow {
 	variant?: string | null;
 }
 
+/** Released records of a version by lineage id, so a scene that moved kind is "changed". */
 const releasedHashes = async (
 	gameVersion: string
 ): Promise<Map<string, HashRow>> => {
@@ -368,7 +370,7 @@ const releasedHashes = async (
 		{ gameVersion, ...RELEASED },
 		{ contentHash: 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
 	).lean();
-	return new Map(docs.map((doc) => [refId(doc.kind, doc.key), doc]));
+	return new Map(docs.map((doc) => [lineageId(doc), doc]));
 };
 
 const toChange = (row: HashRow): DiffChange => ({

@@ -1,3 +1,5 @@
+import { isSceneKind } from "@mocodb/game-data/kinds";
+
 import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
 import { type DraftEntity, refKey } from "./entity-factory";
@@ -47,10 +49,7 @@ export function buildImport(
 	const areas = buildAreas(data);
 	const releasedAreas = new Set(
 		areas.entities
-			.filter(
-				(entity) =>
-					(entity.kind === "area" || entity.kind === "rift") && entity.released
-			)
+			.filter((entity) => isSceneKind(entity.kind) && entity.released)
 			.map((entity) => refKey(entity))
 	);
 	const entities = [

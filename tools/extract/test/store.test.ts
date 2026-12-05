@@ -232,3 +232,18 @@ describe("staged import", () => {
 		expect(await recomputeSeenVersions()).toBe(0);
 	});
 });
+
+test("a scene that moved from rift to dojo keeps its first seen version", async () => {
+	const BEFORE = "1.20.0";
+	const AFTER = "1.21.0";
+	const scene = (gameVersion: string, kind: EntityKind): ImportBuild => ({
+		entities: [draft(gameVersion, kind, "W00_SOLO_DG01", true)],
+		images: new Map(),
+	});
+	await storeVersion(scene(BEFORE, "rift"), BEFORE, `${BEFORE}.1`);
+	await storeVersion(scene(AFTER, "dojo"), AFTER, `${AFTER}.1`);
+	expect(await seen("W00_SOLO_DG01")).toEqual([
+		`${BEFORE}: ${BEFORE} to ${AFTER}`,
+		`${AFTER}: ${BEFORE} to ${AFTER}`,
+	]);
+});

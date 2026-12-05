@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { lineageId } from "@mocodb/game-data/kinds";
 import type { NewlyVisible, UpdateDiffCounts } from "@mocodb/game-data/update";
 
 import { canonical, type DraftEntity, refKey } from "../import/entity-factory";
@@ -31,7 +32,7 @@ export function compareWithLive(
 		if (!entity.released) {
 			continue;
 		}
-		const id = refKey(entity);
+		const id = lineageId(entity);
 		shown.add(id);
 		const before = live?.get(id);
 		if (before?.released) {

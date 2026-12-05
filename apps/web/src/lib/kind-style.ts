@@ -3,6 +3,7 @@ import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	BombIcon,
 	CpuIcon,
+	DumbbellIcon,
 	FlagIcon,
 	GlobeIcon,
 	type LucideIcon,
@@ -55,6 +56,7 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		FlagIcon,
 		"Story campaigns and how their areas link up."
 	),
+	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
 	monster: style("violet", PawPrintIcon, "Every chaos monster and its stats."),

@@ -74,6 +74,85 @@ export interface AreaData {
 	worldType?: string;
 }
 
+/** Enemy changes for one enemy size, in percent, copied from battle_scenes.csv. */
+export interface EnemyModifier {
+	/** `<Size>EnemyDamageAndHealingIncreasePercent`. */
+	damageAndHealingIncreasePercent?: number;
+	/** `<Size>EnemyHealthIncreasePercent`. */
+	healthIncreasePercent?: number;
+	/** `<Size>EnemySpeedBoostPercent`. */
+	speedBoostPercent?: number;
+}
+
+/** Enemy changes by size: Small, Large and Boss columns of battle_scenes.csv. */
+export interface EnemyModifiers {
+	boss: EnemyModifier;
+	large: EnemyModifier;
+	small: EnemyModifier;
+}
+
+/** One of the RandomEvent1 to RandomEvent6 columns of a scene. */
+export interface RandomEvent {
+	/**
+	 * `RandomEvent<N>Chance` as the data stores it. The data does not state
+	 * the unit; the 14.4.0 values are 500, 1000 and 2500.
+	 */
+	chance?: number;
+	/** The characters.csv row the column names. */
+	character: string;
+	/** English name of the character (its EventTID, else its TID). */
+	name?: string;
+	/**
+	 * The monster, boss or event record of the character, when the import
+	 * has one (a character that no map spawns has none). The API drops the
+	 * whole entry when that record is not released.
+	 */
+	ref?: EntityRef;
+}
+
+/**
+ * What battle_scenes.csv says about a rift or dojo. Field names follow the
+ * game's column names; a field is absent when the row leaves the cell empty.
+ * Rewards are not here: no table links a loot profile to a scene.
+ */
+export interface RiftDetails {
+	/** Bosses that the scene's map spawns (the API keeps released ones). */
+	bosses: EntityRef[];
+	/** `DungeonSet`, number of the rift or dojo set the scene belongs to. */
+	dungeonSet?: number;
+	/** `DungeonWinCondition`, for example KillAllMonsters or Objective. */
+	dungeonWinCondition?: string;
+	enemyModifiers: EnemyModifiers;
+	/** `EstimatedXpLevelReg`. */
+	estimatedXpLevelReg?: number;
+	/** `GearScore`. */
+	gearScore?: number;
+	/** Monsters that the scene's map spawns (the API keeps released ones). */
+	monsters: EntityRef[];
+	/** `oneButtonDifficulty`, difficulty tier, 1 to 5 in 14.4.0 (some rows hold -1). */
+	oneButtonDifficulty?: number;
+	/** `oneButtonRarity`. */
+	oneButtonRarity?: number;
+	/** `oneButtonRarityTier`. */
+	oneButtonRarityTier?: number;
+	/** `ParagonSeason`, season number (99 marks parked scenes, which stay hidden). */
+	paragonSeason?: number;
+	/** `PlayerCount`, most players in one run. */
+	playerCount?: number;
+	/** `RandomEventLevel`. */
+	randomEventLevel?: number;
+	randomEvents: RandomEvent[];
+	/** `TimeInSeconds`, time limit of one run. */
+	timeInSeconds?: number;
+	/** `VisibleOnlyInMatchingSeason`. */
+	visibleOnlyInMatchingSeason?: boolean;
+	/** `XpLevelReg`. */
+	xpLevelReg?: number;
+}
+
+/** Data of a rift or dojo: its scene and map like an area, plus its battle details. */
+export type RiftData = AreaData & RiftDetails;
+
 export interface CampaignAreaPlacement {
 	area: EntityRef;
 	code: number;
@@ -132,6 +211,7 @@ export interface EventData {
 
 export type EntityData =
 	| AreaData
+	| RiftData
 	| CampaignData
 	| CreatureData
 	| GearData

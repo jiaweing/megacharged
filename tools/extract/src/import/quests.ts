@@ -7,6 +7,7 @@ import { displayName } from "@mocodb/game-data/text";
 import { GEAR } from "./creatures";
 import { type DraftEntity, draftEntity, refKey } from "./entity-factory";
 import { type ExtractedData, type ExtractedMap, str } from "./load";
+import { sceneKind } from "./scene-kind";
 import { BATTLE_SCENES, sceneMapName } from "./scene-release";
 
 export const QUESTLINES = "csv_logic/questlines";
@@ -152,10 +153,10 @@ function stepsByQuestline(data: ExtractedData): Map<string, QuestlineSteps> {
 function areasByMap(data: ExtractedData): Map<string, EntityRef[]> {
 	const byMap = new Map<string, EntityRef[]>();
 	for (const entry of data.table(BATTLE_SCENES).entries) {
-		const scene = sceneMapName(entry.rows[0] ?? {});
-		const kind =
-			str(entry.rows[0]?.SceneType) === "OpenWorld" ? "area" : "rift";
-		if (scene) {
+		const row = entry.rows[0] ?? {};
+		const scene = sceneMapName(row);
+		const kind = sceneKind(entry.name, row);
+		if (scene && kind) {
 			byMap.set(scene, [
 				...(byMap.get(scene) ?? []),
 				{ key: entry.name, kind },

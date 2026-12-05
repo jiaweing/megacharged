@@ -333,7 +333,7 @@ All routes are read only and live under `/api` in `apps/server`.
 | `GET /api/diff/:version` | Added, changed and removed records against the version before |
 | `GET /api/sitemap` | Kind and slug of every released record |
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
-| `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift |
+| `GET /api/markers/:kind/:slug` | Light marker list of a released area, rift or dojo |
 | `GET /api/spawns/:kind/:slug` | Released areas where a monster, boss or event spawns, with its marker ids |
 | `GET /api/art/:role/:kind/:slug/:size.webp` | Cover (640, 1280, full) or icon (96, 256) of a released record |
 | `GET /api/art/map/:kind/:slug.webp` | Top-down map base of a released area, 16 px per tile |
@@ -347,6 +347,57 @@ corner of the map, so a marker sits at pixel `x * pixelsPerTile`,
 
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
 response types are in `packages/game-data/src/api.ts`.
+
+### Rifts and dojos
+
+Every Dungeon and Arena row of `battle_scenes.csv` is a rift or a dojo
+(`tools/extract/src/import/scene-kind.ts`). A scene is a dojo when its
+`WorldType` is `MocoGym` or its row name has the word `DOJO`; every other
+Dungeon or Arena scene is a rift. The game names the MocoGym world type
+"MO.CO DOJO" (`TID_WORLD_MOCOGYM`), and its Dojo main quests (CH2_Dojo1 and
+on) send the player to MocoGym scenes; the name rule adds the few dojo rows
+filed under another world type (W00_DG_DOJO_SPIN0_*, SOLO_DOJO_01_*,
+SOLO_DOJO_02_*). The release gate is the same for both kinds, so
+`/api/entities/rift` and `/api/entities/dojo` list them apart. A scene keeps
+its first seen version and counts as changed, not removed and added, in the
+patch diff and the update job when it moves between rift and dojo.
+
+`data` of a rift or dojo is `RiftData` (`packages/game-data/src/entity.ts`):
+the area fields (`scene`, `sceneType`, `worldType`, `gameMode`, `map`) plus
+these, named after their `battle_scenes.csv` columns and left out when the
+cell is empty:
+
+| Field | Type | Column |
+| --- | --- | --- |
+| `oneButtonDifficulty` | number | oneButtonDifficulty |
+| `oneButtonRarity` | number | oneButtonRarity |
+| `oneButtonRarityTier` | number | oneButtonRarityTier |
+| `xpLevelReg` | number | XpLevelReg |
+| `estimatedXpLevelReg` | number | EstimatedXpLevelReg |
+| `gearScore` | number | GearScore |
+| `timeInSeconds` | number | TimeInSeconds (time limit) |
+| `playerCount` | number | PlayerCount |
+| `dungeonWinCondition` | string | DungeonWinCondition |
+| `dungeonSet` | number | DungeonSet |
+| `paragonSeason` | number | ParagonSeason |
+| `visibleOnlyInMatchingSeason` | true | VisibleOnlyInMatchingSeason |
+| `randomEventLevel` | number | RandomEventLevel |
+| `enemyModifiers` | `{ small, large, boss }`, each `{ healthIncreasePercent?, damageAndHealingIncreasePercent?, speedBoostPercent? }` | Small, Large and Boss EnemyHealthIncreasePercent, EnemyDamageAndHealingIncreasePercent, EnemySpeedBoostPercent |
+| `randomEvents` | `{ character, chance?, name?, ref? }[]` | RandomEvent1 to RandomEvent6 and RandomEvent1Chance to RandomEvent6Chance |
+| `monsters`, `bosses` | `EntityRef[]` | the monsters and bosses that the scene's map spawns |
+
+Not in the data, so not in the API:
+
+- Rewards. No table links a loot profile to a scene (`battle_scenes.csv`
+  only has the Small, Large and Boss EnemyLootIncreasePercent columns).
+- The unit of a random event chance. The value is handed out as stored.
+- Names for difficulty tiers, rarities, dungeon sets and win conditions. No
+  column links them to a text, so the API gives the numbers and codes.
+
+A random event links its creature in `ref` only when the import has a
+record for it (a character that no map spawns has none, and keeps its name
+alone). An event whose `ref` is an unreleased record is left out of the
+response, like every other reference to a hidden record.
 
 ## Tests
 

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import type { EntityKind } from "@mocodb/game-data/kinds";
+
 import { draftEntity } from "../src/import/entity-factory";
 import { HOLD_RULE, holdNewRecords } from "../src/import/hold";
 import {
@@ -100,15 +102,16 @@ describe("brakes", () => {
 	});
 });
 
-const weapon = (key: string, released = true) =>
+const draft = (kind: EntityKind, key: string, released = true) =>
 	draftEntity({
 		data: { areas: [] },
 		gameVersion: "2.0.0",
 		key,
-		kind: "weapon",
+		kind,
 		name: key,
 		release: { released, rule: released ? "fixture" : "hidden: fixture" },
 	});
+const weapon = (key: string, released = true) => draft("weapon", key, released);
 
 describe("hold mode", () => {
 	test("hides released records that are new to the live version", () => {
@@ -129,6 +132,17 @@ describe("hold mode", () => {
 		);
 	});
 
+	test("a scene that moved from rift to dojo is not new", () => {
+		const moved = draft("dojo", "W00_DG_DOJO_ZAPPER1");
+		const held = holdNewRecords(
+			[moved],
+			new Set(["scene:W00_DG_DOJO_ZAPPER1"]),
+			() => false
+		);
+		expect(held).toBe(0);
+		expect(moved.released).toBe(true);
+	});
+
 	test("never releases anything", () => {
 		const hidden = weapon("hidden", false);
 		holdNewRecords([hidden], new Set(), () => true);
@@ -144,6 +158,17 @@ describe("live comparison", () => {
 		name: "x",
 		released,
 		slug: "x",
+	});
+
+	test("a scene that moved from rift to dojo counts as changed, not added and removed", () => {
+		const result = compareWithLive(
+			[draft("dojo", "W00_SOLO_DG01")],
+			new Map([
+				["scene:W00_SOLO_DG01", { ...record("before"), kind: "rift" as const }],
+			])
+		);
+		expect(result.diff).toEqual({ added: 0, changed: 1, removed: 0 });
+		expect(result.newlyVisible).toEqual([]);
 	});
 
 	test("counts added, changed and removed released records", () => {
