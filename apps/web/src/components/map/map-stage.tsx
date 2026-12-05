@@ -1,89 +1,35 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
+
+import type { StageMarker, ViewState } from "@/lib/map/model";
+
+import { stageInput } from "./stage-input";
 import {
-	type CSSProperties,
-	type KeyboardEvent as ReactKeyboardEvent,
-	type MouseEvent as ReactMouseEvent,
-	type ReactNode,
-	type PointerEvent as ReactPointerEvent,
-	type Ref,
-	useEffect,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-} from "react";
+	easeOut,
+	FIT_MAX_TILE_PX,
+	FIT_MIN_TILES,
+	FLY_MS,
+	type Gesture,
+	LOD_FAR,
+	LOD_NEAR,
+	LOD_TINY,
+	MAX_TILE_PX,
+	type MapStageProps,
+	MIN_FIT,
+	NO_INSETS,
+	PINCH_STEP,
+	REVEAL_TILE_PX,
+	reducedMotion,
+	type Transform,
+	UNIT,
+	WHEEL_SETTLE_MS,
+	WHEEL_STEP,
+} from "./stage-model";
+import { StageWorld } from "./stage-world";
 
-import type {
-	Category,
-	Ground,
-	StageGroup,
-	StageMarker,
-	ViewState,
-} from "@/lib/map/model";
-
-import { CATEGORY_STYLE } from "./category-style";
-
-/** World pixels per tile at scale 1. */
-const UNIT = 8;
-/** Closest zoom, in screen pixels per tile. */
-const MAX_TILE_PX = 72;
-/** Furthest zoom, as a share of the zoom that fits the area. */
-const MIN_FIT = 0.55;
-const DRAG_START_PX = 5;
-const FLY_MS = 340;
-const WHEEL_SETTLE_MS = 180;
-const KEY_PAN_PX = 80;
-const KEY_ZOOM = 1.4;
-/** Screen pixels per tile below which spawns are dots, and above which pins are full size. */
-/** Below this, on a phone showing a whole large area, dots get smaller still. */
-const LOD_TINY = 3.6;
-const LOD_FAR = 7;
-const LOD_NEAR = 13;
-/** A fit on a few markers never zooms closer than this many pixels per tile. */
-const FIT_MAX_TILE_PX = 22;
-const FIT_MIN_TILES = 14;
-const REVEAL_TILE_PX = 9;
-const WHEEL_STEP = 0.0016;
-const PINCH_STEP = 0.012;
-
-interface Transform {
-	s: number;
-	tx: number;
-	ty: number;
-}
-
-export interface Insets {
-	bottom: number;
-	left: number;
-	right: number;
-	top: number;
-}
-
-interface Gesture {
-	/** True once the pointer has travelled far enough to count as a drag. */
-	moved: boolean;
-	/** Distance between two fingers at the last move, 0 before the first. */
-	pinch: number;
-	startX: number;
-	startY: number;
-}
-
-const NO_INSETS: Insets = { bottom: 0, left: 0, right: 0, top: 0 };
-
-export interface StageHandle {
-	/** Fit the whole area, or just the given markers, on screen. */
-	fit: (ids?: string[]) => void;
-	/** Bring one marker into view, with room above it for its card. */
-	reveal: (id: string, room?: Partial<Insets>) => void;
-	view: () => ViewState | undefined;
-	zoomBy: (factor: number) => void;
-}
-
-const easeOut = (t: number): number => 1 - (1 - t) ** 3;
-
-const reducedMotion = (): boolean =>
-	window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export type { Insets, StageHandle } from "./stage-model";
 
 /**
  * The map canvas. Drag to pan, wheel or pinch to zoom, arrow keys and plus and
@@ -108,33 +54,7 @@ export function MapStage({
 	selectedId,
 	wheel = "always",
 	width,
-}: {
-	className?: string;
-	/** Group id to pick out; every other pin steps back. */
-	focus?: string;
-	ground: Ground;
-	groups: StageGroup[];
-	/** Area height in tiles. */
-	height: number;
-	hidden?: readonly Category[];
-	initialView?: ViewState;
-	/** Screen space covered by panels, kept clear when fitting. */
-	insets?: Insets;
-	label: string;
-	markers: StageMarker[];
-	onSelect?: (id: string | undefined) => void;
-	onViewChange?: (view: ViewState) => void;
-	/** Card of the picked marker, drawn standing on its pin. */
-	popup?: ReactNode;
-	/** Classes of the card's holder, to hide it where the card is shown elsewhere. */
-	popupClassName?: string;
-	ref?: Ref<StageHandle>;
-	selectedId?: string;
-	/** "ctrl" leaves the plain wheel to the page, for maps inside an article. */
-	wheel?: "always" | "ctrl";
-	/** Area width in tiles. */
-	width: number;
-}) {
+}: MapStageProps) {
 	const boxRef = useRef<HTMLDivElement>(null);
 	const layerRef = useRef<HTMLDivElement>(null);
 	const transform = useRef<Transform>({ s: 1, tx: 0, ty: 0 });
@@ -359,7 +279,9 @@ export function MapStage({
 			fly((ids && fitMarkers(ids)) || fitAll());
 		},
 		reveal: (id, room) => {
-			const marker = live.current.markers.find((m) => m.id === id);
+			const marker: StageMarker | undefined = live.current.markers.find(
+				(m) => m.id === id
+			);
 			if (!marker) {
 				return;
 			}
@@ -491,147 +413,27 @@ export function MapStage({
 		};
 	}, [wheel]);
 
-	const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-		if (event.pointerType === "mouse" && event.button !== 0) {
-			return;
-		}
-		if ((event.target as Element).closest(".moco-map-pop")) {
-			return;
-		}
-		stopFlight();
-		pointers.current.set(event.pointerId, {
-			x: event.clientX,
-			y: event.clientY,
-		});
-		if (pointers.current.size === 1) {
-			gesture.current = {
-				moved: false,
-				pinch: 0,
-				startX: event.clientX,
-				startY: event.clientY,
-			};
-		} else {
-			gesture.current.pinch = 0;
-		}
-	};
-
-	const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-		const previous = pointers.current.get(event.pointerId);
-		if (!previous) {
-			return;
-		}
-		const box = event.currentTarget;
-		const state = gesture.current;
-		pointers.current.set(event.pointerId, {
-			x: event.clientX,
-			y: event.clientY,
-		});
-
-		if (pointers.current.size >= 2) {
-			const [a, b] = [...pointers.current.values()];
-			if (!(a && b)) {
-				return;
-			}
-			const distance = Math.hypot(a.x - b.x, a.y - b.y);
-			const rect = box.getBoundingClientRect();
-			const midX = (a.x + b.x) / 2 - rect.left;
-			const midY = (a.y + b.y) / 2 - rect.top;
-			if (state.pinch > 0 && distance > 0) {
-				state.moved = true;
-				jump(zoomAt(midX, midY, distance / state.pinch));
-			}
-			state.pinch = distance;
-			return;
-		}
-
-		if (!state.moved) {
-			const travelled = Math.hypot(
-				event.clientX - state.startX,
-				event.clientY - state.startY
-			);
-			if (travelled < DRAG_START_PX) {
-				return;
-			}
-			state.moved = true;
-			box.setPointerCapture(event.pointerId);
-			box.dataset.dragging = "";
-		}
-		const { s, tx, ty } = transform.current;
-		jump({
-			s,
-			tx: tx + event.clientX - previous.x,
-			ty: ty + event.clientY - previous.y,
-		});
-	};
-
-	const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-		if (!pointers.current.delete(event.pointerId)) {
-			return;
-		}
-		gesture.current.pinch = 0;
-		if (pointers.current.size > 0) {
-			return;
-		}
-		delete event.currentTarget.dataset.dragging;
-		if (gesture.current.moved) {
-			// The click that ends a drag is not a pick.
-			swallowClick.current = true;
-			setTimeout(() => {
-				swallowClick.current = false;
-			}, 0);
-			report();
-		}
-	};
-
-	const onClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
-		if (swallowClick.current) {
-			swallowClick.current = false;
-			event.stopPropagation();
-			event.preventDefault();
-		}
-	};
-
-	const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-		if (!(event.target as Element).closest(".moco-pin, .moco-map-pop")) {
-			onSelect?.(undefined);
-		}
-	};
-
-	const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-		if (event.target !== event.currentTarget) {
-			return;
-		}
-		const { s, tx, ty } = transform.current;
-		const { w, h } = size.current;
-		const moves: Record<string, Transform> = {
-			"-": zoomAt(w / 2, h / 2, 1 / KEY_ZOOM),
-			"+": zoomAt(w / 2, h / 2, KEY_ZOOM),
-			"=": zoomAt(w / 2, h / 2, KEY_ZOOM),
-			"0": fitAll(),
-			ArrowDown: { s, tx, ty: ty - KEY_PAN_PX },
-			ArrowLeft: { s, tx: tx + KEY_PAN_PX, ty },
-			ArrowRight: { s, tx: tx - KEY_PAN_PX, ty },
-			ArrowUp: { s, tx, ty: ty + KEY_PAN_PX },
-		};
-		const move = moves[event.key];
-		if (move) {
-			event.preventDefault();
-			fly(move);
-		}
-	};
-
-	const icons = new Map<string, string>();
-	for (const group of groups) {
-		if (group.iconUrl) {
-			icons.set(group.id, group.iconUrl);
-		}
-	}
-	const selected = markers.find((marker) => marker.id === selectedId);
-	const zones = markers.filter(
-		(marker) =>
-			marker.bounds &&
-			(marker.id === selectedId || (focus !== undefined && marker.g === focus))
-	);
+	const {
+		onClick,
+		onClickCapture,
+		onKeyDown,
+		onPointerDown,
+		onPointerEnd,
+		onPointerMove,
+	} = stageInput({
+		fitAll,
+		fly,
+		gesture,
+		jump,
+		onSelect,
+		pointers,
+		report,
+		size,
+		stopFlight,
+		swallowClick,
+		transform,
+		zoomAt,
+	});
 
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the map is a pan and zoom surface with keyboard support
@@ -653,106 +455,19 @@ export function MapStage({
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: the map takes keyboard panning
 			tabIndex={0}
 		>
-			<div
-				className="moco-map-world"
+			<StageWorld
+				focus={focus}
+				ground={ground}
+				groups={groups}
+				markers={markers}
+				onSelect={onSelect}
+				popup={popup}
+				popupClassName={popupClassName}
 				ref={layerRef}
-				style={{ height: worldH, width: worldW }}
-			>
-				{ground.artUrl ? (
-					// biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size
-					<img
-						alt=""
-						className="moco-ground-art"
-						draggable={false}
-						height={worldH}
-						src={ground.artUrl}
-						width={worldW}
-					/>
-				) : null}
-				{!ground.artUrl && ground.maskUrl ? (
-					<div
-						aria-hidden="true"
-						style={{ "--mask": `url("${ground.maskUrl}")` } as CSSProperties}
-					>
-						<div className="moco-ground-lip" />
-						<div className="moco-ground-fill" />
-					</div>
-				) : null}
-
-				{zones.map((marker) => {
-					const [minX, minY, maxX, maxY] = marker.bounds ?? [0, 0, 0, 0];
-					return (
-						<span
-							aria-hidden="true"
-							className="moco-zone"
-							key={`zone-${marker.id}`}
-							style={
-								{
-									"--zone": CATEGORY_STYLE[marker.cat].color,
-									height: (maxY - minY + 1) * UNIT,
-									left: minX * UNIT,
-									top: minY * UNIT,
-									width: (maxX - minX + 1) * UNIT,
-								} as CSSProperties
-							}
-						/>
-					);
-				})}
-
-				{markers.map((marker) => {
-					const look = CATEGORY_STYLE[marker.cat];
-					const Glyph = look.glyph;
-					const icon = icons.get(marker.g);
-					const active = marker.id === selectedId;
-					return (
-						<button
-							aria-label={marker.label}
-							aria-pressed={active}
-							className="moco-pin"
-							data-cat={marker.cat}
-							data-hit={
-								focus !== undefined && marker.g === focus ? "" : undefined
-							}
-							data-label={marker.label}
-							key={marker.id}
-							onClick={() => onSelect?.(active ? undefined : marker.id)}
-							style={
-								{
-									"--pin-fill": look.color,
-									color: look.ink,
-									left: marker.x * UNIT,
-									top: marker.y * UNIT,
-								} as CSSProperties
-							}
-							tabIndex={active ? 0 : -1}
-							type="button"
-						>
-							{icon ? (
-								// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-								<img
-									alt=""
-									decoding="async"
-									height={96}
-									loading="lazy"
-									src={icon}
-									width={96}
-								/>
-							) : (
-								<Glyph />
-							)}
-						</button>
-					);
-				})}
-
-				{selected && popup ? (
-					<div
-						className={cn("moco-map-pop", popupClassName)}
-						style={{ left: selected.x * UNIT, top: selected.y * UNIT }}
-					>
-						{popup}
-					</div>
-				) : null}
-			</div>
+				selectedId={selectedId}
+				worldH={worldH}
+				worldW={worldW}
+			/>
 		</div>
 	);
 }

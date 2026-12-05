@@ -1,0 +1,98 @@
+import type { ReactNode, Ref } from "react";
+
+import type {
+	Category,
+	Ground,
+	StageGroup,
+	StageMarker,
+	ViewState,
+} from "@/lib/map/model";
+
+/** World pixels per tile at scale 1. */
+export const UNIT = 8;
+/** Closest zoom, in screen pixels per tile. */
+export const MAX_TILE_PX = 72;
+/** Furthest zoom, as a share of the zoom that fits the area. */
+export const MIN_FIT = 0.55;
+export const DRAG_START_PX = 5;
+export const FLY_MS = 340;
+export const WHEEL_SETTLE_MS = 180;
+export const KEY_PAN_PX = 80;
+export const KEY_ZOOM = 1.4;
+/** Screen pixels per tile below which spawns are dots, and above which pins are full size. */
+/** Below this, on a phone showing a whole large area, dots get smaller still. */
+export const LOD_TINY = 3.6;
+export const LOD_FAR = 7;
+export const LOD_NEAR = 13;
+/** A fit on a few markers never zooms closer than this many pixels per tile. */
+export const FIT_MAX_TILE_PX = 22;
+export const FIT_MIN_TILES = 14;
+export const REVEAL_TILE_PX = 9;
+export const WHEEL_STEP = 0.0016;
+export const PINCH_STEP = 0.012;
+
+export interface Transform {
+	s: number;
+	tx: number;
+	ty: number;
+}
+
+export interface Insets {
+	bottom: number;
+	left: number;
+	right: number;
+	top: number;
+}
+
+export interface Gesture {
+	/** True once the pointer has travelled far enough to count as a drag. */
+	moved: boolean;
+	/** Distance between two fingers at the last move, 0 before the first. */
+	pinch: number;
+	startX: number;
+	startY: number;
+}
+
+export const NO_INSETS: Insets = { bottom: 0, left: 0, right: 0, top: 0 };
+
+export interface StageHandle {
+	/** Fit the whole area, or just the given markers, on screen. */
+	fit: (ids?: string[]) => void;
+	/** Bring one marker into view, with room above it for its card. */
+	reveal: (id: string, room?: Partial<Insets>) => void;
+	view: () => ViewState | undefined;
+	zoomBy: (factor: number) => void;
+}
+
+export const easeOut = (t: number): number => 1 - (1 - t) ** 3;
+
+export const reducedMotion = (): boolean =>
+	window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export interface MapStageProps {
+	className?: string;
+	/** Group id to pick out; every other pin steps back. */
+	focus?: string;
+	ground: Ground;
+	groups: StageGroup[];
+	/** Area height in tiles. */
+	height: number;
+	hidden?: readonly Category[];
+	initialView?: ViewState;
+	/** Screen space covered by panels, kept clear when fitting. */
+	insets?: Insets;
+	label: string;
+	markers: StageMarker[];
+	onSelect?: (id: string | undefined) => void;
+	onViewChange?: (view: ViewState) => void;
+	/** Card of the picked marker, drawn standing on its pin. */
+	popup?: ReactNode;
+	/** Classes of the card's holder, to hide it where the card is shown elsewhere. */
+	popupClassName?: string;
+	ref?: Ref<StageHandle>;
+	selectedId?: string;
+	/** "ctrl" leaves the plain wheel to the page, for maps inside an article. */
+	wheel?: "always" | "ctrl";
+	/** Area width in tiles. */
+	width: number;
+}
