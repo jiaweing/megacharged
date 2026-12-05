@@ -335,7 +335,7 @@ All routes are read only and live under `/api` in `apps/server`.
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
 | `GET /api/markers/:kind/:slug` | Light marker list of a released area, rift or dojo |
 | `GET /api/spawns/:kind/:slug` | Released areas where a monster, boss or event spawns, with its marker ids |
-| `GET /api/quests` | Released story quests with their steps (`?campaign=`, one of `?area=`, `?rift=`, `?dojo=`, `?version=`) |
+| `GET /api/quests` | Released story quests and questlines with their steps (`?campaign=`, one of `?area=`, `?rift=`, `?dojo=`, `?version=`) |
 | `GET /api/art/:role/:kind/:slug/:size.webp` | Cover (640, 1280, full) or icon (96, 256) of a released record |
 | `GET /api/art/map/:kind/:slug.webp` | Top-down map base of a released area, 16 px per tile |
 | `GET /api/art/ui` | Map glyphs, currencies and world icons with their URLs |
@@ -347,130 +347,10 @@ corner of the map, so a marker sits at pixel `x * pixelsPerTile`,
 `y * pixelsPerTile` of the map base.
 
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
-response types are in `packages/game-data/src/api.ts`.
-
-### Rifts and dojos
-
-Every Dungeon and Arena row of `battle_scenes.csv` is a rift or a dojo
-(`tools/extract/src/import/scene-kind.ts`). A scene is a dojo when its
-`WorldType` is `MocoGym` or its row name has the word `DOJO`; every other
-Dungeon or Arena scene is a rift. The game names the MocoGym world type
-"MO.CO DOJO" (`TID_WORLD_MOCOGYM`), and its Dojo main quests (CH2_Dojo1 and
-on) send the player to MocoGym scenes; the name rule adds the few dojo rows
-filed under another world type (W00_DG_DOJO_SPIN0_*, SOLO_DOJO_01_*,
-SOLO_DOJO_02_*). The release gate is the same for both kinds, so
-`/api/entities/rift` and `/api/entities/dojo` list them apart. A scene keeps
-its first seen version and counts as changed, not removed and added, in the
-patch diff and the update job when it moves between rift and dojo.
-
-`data` of a rift or dojo is `RiftData` (`packages/game-data/src/entity.ts`):
-the area fields (`scene`, `sceneType`, `worldType`, `gameMode`, `map`) plus
-these, named after their `battle_scenes.csv` columns and left out when the
-cell is empty:
-
-| Field | Type | Column |
-| --- | --- | --- |
-| `oneButtonDifficulty` | number | oneButtonDifficulty |
-| `oneButtonRarity` | number | oneButtonRarity |
-| `oneButtonRarityTier` | number | oneButtonRarityTier |
-| `xpLevelReg` | number | XpLevelReg |
-| `estimatedXpLevelReg` | number | EstimatedXpLevelReg |
-| `gearScore` | number | GearScore |
-| `timeInSeconds` | number | TimeInSeconds (time limit) |
-| `playerCount` | number | PlayerCount |
-| `dungeonWinCondition` | string | DungeonWinCondition |
-| `dungeonSet` | number | DungeonSet |
-| `paragonSeason` | number | ParagonSeason |
-| `visibleOnlyInMatchingSeason` | true | VisibleOnlyInMatchingSeason |
-| `randomEventLevel` | number | RandomEventLevel |
-| `enemyModifiers` | `{ small, large, boss }`, each `{ healthIncreasePercent?, damageAndHealingIncreasePercent?, speedBoostPercent? }` | Small, Large and Boss EnemyHealthIncreasePercent, EnemyDamageAndHealingIncreasePercent, EnemySpeedBoostPercent |
-| `randomEvents` | `{ character, chance?, name?, ref? }[]` | RandomEvent1 to RandomEvent6 and RandomEvent1Chance to RandomEvent6Chance |
-| `monsters`, `bosses` | `EntityRef[]` | the monsters and bosses that the scene's map spawns |
-
-Not in the data, so not in the API:
-
-- Rewards. No table links a loot profile to a scene (`battle_scenes.csv`
-  only has the Small, Large and Boss EnemyLootIncreasePercent columns).
-- The unit of a random event chance. The value is handed out as stored.
-- Names for difficulty tiers, rarities, dungeon sets and win conditions. No
-  column links them to a text, so the API gives the numbers and codes.
-
-A random event links its creature in `ref` only when the import has a
-record for it (a character that no map spawns has none, and keeps its name
-alone). An event whose `ref` is an unreleased record is left out of the
-response, like every other reference to a hidden record.
-
-### Story quests
-
-Kind `storyQuest`, one record per row of `main_quests.csv`
-(`tools/extract/src/import/story-quests.ts`). It is a kind of its own and not
-part of `questline`: questlines come from the quest steps placed on the maps
-(`questlines.csv`), story quests are the main quest chain of the main quest
-tables, with their own keys, order and rewards. As a kind they get slugs, the
-release gate, search, the sitemap and the patch diff like every other record.
-
-Release rule: a story quest is released when its `main_quests.csv` row is not
-`Disabled`, its `TID` has an English text and it has at least one step that
-is not `Disabled`. A `Disabled` step is left out of its quest. In 14.4.0 that
-releases 2 of the 78 quests (Tutorial_1 and Tutorial_2, both named
-"#welcome2moco"); the game marks the other 76 `Disabled`.
-
-`data` of a story quest is `StoryQuestData`
-(`packages/game-data/src/story-quest.ts`), named after the table columns and
-left out when the cell is empty:
-
-| Field | Type | Column |
-| --- | --- | --- |
-| `orderNumber`, `appearOrder`, `variation`, `season`, `xpLevelReq` | number | OrderNumber, AppearOrder, Variation, Season, XpLevelReq |
-| `mainQuestLine` | true | MainQuestLine |
-| `mainQuestReq` | `EntityRef` (storyQuest) | MainQuestReq |
-| `campaigns` | `EntityRef[]` | the campaigns of the quest's places |
-| `steps` | `StoryQuestStep[]` | main_quest_steps.csv rows of the quest, by StepNumber |
-
-A step (`StoryQuestStep`): `key` (row name), `stepNumber` (StepNumber),
-`chatCharacter` (ChatCharacter as `{ character, name?, ref? }`), `text` (the
-chat line, from the text key TID_ plus the step name in capitals; no column
-names it; plain text except the game's inline emoji tags such as
-`<i:emoji_fire>`, kept as the data writes them), `unlockDailyMissionsFor` (UnlockDailyMissionsFor as a place) and
-`quests`, the step's `main_quest_step_quests.csv` rows in table order.
-
-An objective (`StoryQuestObjective`): `key`, `questType` (QuestType, a
-number), `questTargetProgress` (QuestTargetProgress), `questLocCond`
-(QuestLocCond as a place), `questMonsterCond` (QuestMonsterCond as
-`{ character, name?, ref? }`), `questBossRequired` (true),
-`questEventTypeCond`, `questGearCond` (`EntityRef` of the gear record),
-`questGearTypeCond`, `questGearLevelReq`, the rewards `questXpReward`,
-`questXpTopUpToPassReward`, `questSkinTokenReward`, `questMapReward` (a
-place) and `questVanityItemReward` (the item id as stored), and `text` (the
-row's own TID text, which replaces the objective text).
-
-A place (`QuestPlace`) is `{ area, campaign?, scene }`: `area` is the area,
-rift or dojo record of the scene, `campaign` the campaign whose world lists
-it, `scene` its map scene. A place whose record is hidden is left out.
-
-`GET /api/quests` answers `{ quests, maps }`. `quests` are `StoryQuestItem`s
-(`key`, `slug`, `name`, `variant?`, `data`, and `linked`: names and slugs of
-the released records inside `data`, by "kind:key") in OrderNumber order, then
-by name. `maps` gives `{ mapArtUrl?, mapImageUrl? }` of every released place
-in them, by "kind:key". `?campaign=<slug>` keeps the quests with a place in
-that campaign; `?area=<slug>`, `?rift=<slug>` or `?dojo=<slug>` (one of them)
-keeps the quests that name that place. A filter that names no released
-record answers 404, two places 400. Cached like the other routes (5 minutes).
-
-Not in the data, so not in the API:
-
-- Daily jobs. The client files hold only interface texts for them
-  (`TID_JOBS_DAILY`, `TID_JOBS_NEW_JOBS`, `TID_JOBS_GAINED` and similar), no
-  job definitions and no rotation; `UnlockDailyMissionsFor` only says which
-  area's daily missions a step opens.
-- A name for each objective type. The game words objectives with
-  `TID_QUEST_DESC_<type>` text templates and picks a variant in code, so the
-  API gives `questType` as the number.
-- Places that are no area, rift or dojo record (QuestLocCond of the PvP
-  arenas and the social hub): the objective has no `questLocCond`.
-- The vanity item behind `questVanityItemReward`: no table row has that id
-  (in 14.4.0 the one value is `cos_mount_bird_01`), so the id is handed out
-  as stored.
+response types are in `packages/game-data/src/api.ts`. The data of rifts and
+dojos, story quests and questlines (with the questlines in `/api/quests`) is
+described in [API.md](API.md), sections "Rifts and dojos", "Story quests" and
+"Questlines in /api/quests", with what the game files do not hold.
 
 ## Tests
 

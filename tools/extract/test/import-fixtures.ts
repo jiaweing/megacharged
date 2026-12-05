@@ -10,7 +10,10 @@ type Rows = Record<string, unknown>[];
 export type FixtureTables = Record<string, { name: string; rows: Rows }[]>;
 
 export interface FixtureMap {
+	/** Prefab names; prefab N (from 0) gets code N + 1 at tile (N + 0.5, 1.5). */
 	prefabs?: string[];
+	/** Map scripts as the extractor writes them (quest step lists, encounters). */
+	scripts?: unknown[];
 	/** Zone names; each becomes one single-tile spawn placement. */
 	zones?: string[];
 }
@@ -95,7 +98,7 @@ export function writeExtract(fixture: Fixture): ExtractedData {
 				x: index + 0.5,
 				y: 1.5,
 			})),
-			scripts: [],
+			scripts: map.scripts ?? [],
 			width: 8,
 			zoneNames: map.zones ?? [],
 			zones: (map.zones ?? []).map((zone, index) => ({

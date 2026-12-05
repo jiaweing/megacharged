@@ -127,7 +127,7 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 		return c.json({ areas });
 	});
 
-	/* Story quests; ?campaign=<slug> and one of ?area=, ?rift=, ?dojo= filter them. */
+	/* Story quests and questlines; ?campaign=<slug> and one of ?area=, ?rift=, ?dojo= filter both. */
 	routes.get("/quests", async (c) => {
 		const places = SCENE_KINDS.flatMap((kind) => {
 			const slug = c.req.query(kind);

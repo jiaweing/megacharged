@@ -43,6 +43,11 @@ const built = buildImport(
 			TID_MQ_TWIN: "Twin",
 			TID_OVERRIDE: "Defeat the <cff0000>GRUB</c>",
 			TID_PIT: "Pit",
+			TID_QUEST_DESC_1_SINGLE: "Defeat a monster",
+			TID_QUEST_DESC_1_WITH_PROG: "Defeat <PROG> monsters",
+			TID_QUEST_DESC_6_WITH_LEVEL: "Find Gear of Power <GEARLEVEL>",
+			TID_QUEST_DESC_13: "Beat <LOC>",
+			TID_QUEST_DESC_16_SINGLE_WITH_GEAR: "Equip <GEAR>",
 			TID_START_1: "Welcome, <B>hunter</B>!",
 			TID_START_2: "Grab a sword.",
 			TID_SWORD: "Sword",
@@ -93,6 +98,16 @@ const built = buildImport(
 					QuestType: 13,
 				}),
 				entry("Later_1_1", { MainQuestStep: "Later_1", QuestType: 1 }),
+				entry("Later_1_2", {
+					MainQuestStep: "Later_1",
+					QuestTargetProgress: 4,
+					QuestType: 1,
+				}),
+				entry("Later_1_3", {
+					MainQuestStep: "Later_1",
+					QuestGearLevelReq: 5,
+					QuestType: 6,
+				}),
 			],
 			main_quest_steps: [
 				step("Start_2", "Start", 2, {
@@ -256,5 +271,30 @@ describe("import mapping", () => {
 			{ key: "W01_DG_PIT", kind: "rift" },
 			{ key: "campaign_1", kind: "campaign" },
 		]);
+	});
+});
+
+describe("objective texts from the TID_QUEST_DESC templates", () => {
+	test("the row's own TID wins, else the variant that fits the count", () => {
+		/* Start_2_1 (Equip <GEAR>) and Start_2_2 (Beat <LOC>) would name records, so they stay without. */
+		const startTexts = dataOf("Start").steps.flatMap((s) =>
+			s.quests.map((q) => q.text)
+		);
+		expect(startTexts).toEqual(["Defeat the GRUB", undefined, undefined]);
+		expect(dataOf("Later").steps[0]?.quests.map((q) => q.text)).toEqual([
+			"Defeat a monster",
+			"Defeat 4 monsters",
+			"Find Gear of Power 5",
+		]);
+	});
+});
+
+describe("stats", () => {
+	test("XpLevelReq is labelled XP level needed", () => {
+		expect(quest("Start").stats).toContainEqual({
+			label: "XP level needed",
+			source: "main_quests.XpLevelReq",
+			value: 3,
+		});
 	});
 });
