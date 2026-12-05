@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { processGameFile } from "../bundle-verdicts";
 import type { CommandOutcome, RunContext } from "../context";
 import { checkFreeDisk } from "../disk";
 import { extractBundle } from "../extract-step";
@@ -8,11 +9,12 @@ import {
 	type GameFile,
 	requireSetting,
 	waitingFor,
-	withGameFile,
 } from "../game-file";
 import { writeHandover } from "../handover";
 import { InboxSource } from "../sources";
+import { isNewer } from "../state";
 import { fetchStoreVersion } from "../store-version";
+import { checkOutcome, liveVersionOf } from "./check";
 
 /** The game file of `--apk`, else the newest settled file of the inbox. */
 export function findGameFile(ctx: RunContext): GameFile | undefined {
@@ -44,6 +46,23 @@ export const extractGameFile = (
 	});
 
 /**
+ * An empty inbox: up to date when the store version is already live (from
+ * the database, or MOCODB_UPDATE_STATUS_URL as for fetch), else waiting.
+ */
+async function nothingToExtract(
+	ctx: RunContext,
+	storeVersion: string | undefined
+): Promise<CommandOutcome> {
+	if (storeVersion) {
+		const liveVersion = await liveVersionOf(ctx);
+		if (!isNewer(storeVersion, liveVersion)) {
+			return checkOutcome(storeVersion, liveVersion);
+		}
+	}
+	return waitingFor(storeVersion);
+}
+
+/**
  * `extract` (build-1): takes the game file, checks that it holds the store
  * version (any version with --force) and the pinned signature, extracts
  * the data, draws the art and writes the hand-over tarball and its JSON.
@@ -59,9 +78,9 @@ export async function runExtract(ctx: RunContext): Promise<CommandOutcome> {
 		: await ctx.steps.run("check", () => fetchStoreVersion(ctx.deps.fetcher));
 	const file = findGameFile(ctx);
 	if (!file) {
-		return waitingFor(expected);
+		return await nothingToExtract(ctx, expected);
 	}
-	return await withGameFile(ctx, file, async () => {
+	return await processGameFile(ctx, file, expected, async () => {
 		const { bundle, manifest } = await extractGameFile(ctx, file, expected);
 		const out = ctx.config.out ?? join(ctx.config.workDir, "handover");
 		const handover = await ctx.steps.run("handover", () =>

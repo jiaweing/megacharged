@@ -5,13 +5,14 @@ import type {
 
 import { type SignerPin, SUPERCELL_SIGNER } from "../apk-signature";
 import type { StoreHooks } from "../import/store";
-import { ApkpureSource } from "./apkpure";
+import { APKPURE_XAPK_URL, ApkpureSource, BROWSER_HEADERS } from "./apkpure";
 import type { UpdateConfig } from "./config";
 import { connectDatabase, disconnectDatabase } from "./database";
 import { freeBytes } from "./disk";
 import type { ExtractData } from "./extract-step";
 import { type LockDeps, systemLockDeps } from "./lock";
 import type { StepRecorder } from "./measure";
+import { MirrorCheckedSource, peekMirrorVersion } from "./mirror";
 import type { FetchSource } from "./sources";
 import type { StateStore } from "./state-store";
 import type { Fetcher } from "./store-version";
@@ -49,7 +50,9 @@ export const systemDeps = (
 	connect: connectDatabase,
 	disconnect: disconnectDatabase,
 	fetcher: fetch,
-	fetchSource: new ApkpureSource(),
+	fetchSource: new MirrorCheckedSource(new ApkpureSource(), () =>
+		peekMirrorVersion(fetch, APKPURE_XAPK_URL, { ...BROWSER_HEADERS })
+	),
 	freeBytes,
 	lockDeps: systemLockDeps,
 	log: (line) => process.stdout.write(`${line}\n`),

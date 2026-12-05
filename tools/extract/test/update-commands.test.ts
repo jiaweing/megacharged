@@ -279,7 +279,7 @@ describe("run, the one-host form", () => {
 			name: "fake",
 		};
 		const first = await update(["run"], {
-			fetcher: storeAt("1.2.0"),
+			fetcher: storeAt("1.3.0"),
 			fetchSource: failing,
 		});
 		expect(first).toMatchObject({
@@ -287,9 +287,9 @@ describe("run, the one-host form", () => {
 			fetch: { result: "gave-up" },
 			notify: true,
 			result: "waiting",
-			waitingFor: "1.2.0",
+			waitingFor: "1.3.0",
 		});
-		const again = await update(["run"], { fetcher: storeAt("1.2.0") });
+		const again = await update(["run"], { fetcher: storeAt("1.3.0") });
 		expect(again).toMatchObject({ exitCode: 10, notify: false });
 	});
 

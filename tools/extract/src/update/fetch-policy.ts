@@ -8,6 +8,8 @@ import type { FetchOutcome } from "./sources";
  * one download per version (a success or a hard failure ends it), at most
  * two retries per run with minutes of backoff, and the version is given up
  * after three failed runs. Then the job waits for a file put in the inbox.
+ * A mirror that still offers an older version is a failed attempt that is
+ * not counted: the next run tries again.
  */
 
 /** Waits before each retry; one entry per retry. */
@@ -74,6 +76,14 @@ export function recordAttempt(
 			failedRuns: failedBefore,
 			lastAttemptAt: now,
 			result: "downloaded",
+			version,
+		};
+	} else if ("mirrorBehind" in outcome && outcome.mirrorBehind) {
+		attempt = {
+			error: outcome.error,
+			failedRuns: failedBefore,
+			lastAttemptAt: now,
+			result: "failed",
 			version,
 		};
 	} else {

@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { latestVersion } from "@mocodb/db/game-queries";
 
+import { processGameFile } from "../bundle-verdicts";
 import type { CommandOutcome, RunContext } from "../context";
 import { checkFreeDisk } from "../disk";
 import {
@@ -9,7 +10,6 @@ import {
 	fetchIntoInbox,
 	type GameFile,
 	waitingFor,
-	withGameFile,
 } from "../game-file";
 import { isNewer } from "../state";
 import { checkOutcome, checkStore } from "./check";
@@ -63,7 +63,7 @@ export async function runAll(ctx: RunContext): Promise<CommandOutcome> {
 	if (!("path" in file)) {
 		return file;
 	}
-	return await withGameFile(ctx, file, async () => {
+	return await processGameFile(ctx, file, storeVersion, async () => {
 		const { bundle } = await extractGameFile(ctx, file, storeVersion);
 		const outcome = await importData(ctx, join(ctx.runDir, "data"));
 		if (!KEEP_FILE.has(outcome.result)) {

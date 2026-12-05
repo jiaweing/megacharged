@@ -120,7 +120,7 @@ except writing to the database, the art folder, the inbox and the state, and
 | `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record whose key is not in the live version hidden unless the allowlist releases it |
 | `MOCODB_UPDATE_MIN_FREE_GB` | 10 | free disk fetch, extract and run need before they start (import needs 1 GB) |
 | `MOCODB_UPDATE_MAX_TARBALL_MB` | 512 | size cap of a tarball on stdin |
-| `MOCODB_UPDATE_STATUS_URL` | none | fetch without a database reads the live version from this `GET /api/status` URL |
+| `MOCODB_UPDATE_STATUS_URL` | none | fetch, and extract with an empty inbox, read the live version from this `GET /api/status` URL when there is no database |
 | `SSH_ORIGINAL_COMMAND` | set by sshd | forced-import |
 
 ### Exit codes and summary
@@ -140,10 +140,13 @@ versions, bundle (file, SHA-256, size), counts, diff, brakes, `newlyVisible`
 (kind, name and slug of every record shown for the first time), the steps
 with seconds and peak memory (`peakRssMb`, and `childPeakRssMb` for astcenc),
 and `notify`. `notify` is true only the first time an event is seen for a
-version (waiting, imported, a failed check, a tripped brake), so a schedule
-does not report the same thing every 6 hours; a good run makes failures
-reportable again, and every rejected file is reported. The state record is
-`update_state` and the last 50 runs are in `update_runs`.
+version (waiting, imported, rejected, a failed check, a tripped brake, a
+skipped game file), so a schedule does not report the same thing every 6
+hours. Waiting for a game file is one event whatever the reason (nothing
+tried yet, the download failed, or it was given up), and the wait after a
+rejected file is not reported again. A good run makes failures reportable
+again. The state record is `update_state` and the last 50 runs are in
+`update_runs`.
 
 ### Brakes
 
@@ -166,6 +169,11 @@ younger than 2 minutes and names ending in `.part`, `.tmp` or `.crdownload` are
 left alone. After a good extract or run the file is deleted (its SHA-256, size
 and version stay in the run record); a file that fails the signature or
 version check moves to `inbox/rejected` with a `.reason.txt` next to it.
+A file that trips a brake or fails in extract or import stays in the inbox,
+and the job remembers its SHA-256: later runs do not unpack it again (the
+summary says so, `notify` the first time) until a person runs with `--force`
+or `--accept <brake>`, or replaces the file. `extract` with an empty inbox
+reports `up-to-date` (exit 0) when the store version is already live.
 
 `fetch` downloads `https://d.apkpure.com/b/XAPK/com.supercell.moco?version=latest`
 with browser headers (approved by the site owner) into
@@ -175,6 +183,13 @@ state record and not repeated), at most 2 retries per run after 2 and 5
 minutes, the version is given up after 3 failed runs, a broken download
 resumes with a range request when the server answers 206. An HTML page, a bot
 check or a body that is not a zip is a failure and is never worked around.
+Before downloading, one HEAD request asks which version the mirror offers
+(the file name in `Content-Disposition`, or in the final URL after
+redirects). When that is older than the store version, nothing is downloaded
+and the attempt is recorded as "mirror not updated yet": retried next run and
+not counted towards the 3 failed runs. A downloaded bundle that holds an
+older version than the store's counts the same way: it is deleted (its
+`.reason.txt` stays in `inbox/rejected`) and the next run downloads again.
 
 ### On build-1 (updater image)
 
@@ -185,6 +200,7 @@ docker run --rm \
   -v /home/build/mocodb-inbox:/inbox -v <work folder>:/work \
   mocodb-updater fetch
 docker run --rm \
+  -e MOCODB_UPDATE_STATUS_URL=https://mocodb.titan.tf/api/status \
   -v /home/build/mocodb-inbox:/inbox -v <work folder>:/work \
   mocodb-updater extract
 ```

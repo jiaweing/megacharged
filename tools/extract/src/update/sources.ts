@@ -16,7 +16,13 @@ export interface FileSource {
 
 export type FetchOutcome =
 	| { file: string; ok: true }
-	| { error: string; hard: boolean; ok: false };
+	| {
+			error: string;
+			hard: boolean;
+			/** The mirror still offers an older version: soft, not counted. */
+			mirrorBehind?: boolean;
+			ok: false;
+	  };
 
 export interface FetchSource {
 	/** Downloads the game file of `version` into `inbox`. */
