@@ -1,8 +1,8 @@
 import { Chip } from "@mocodb/ui/components/tag";
 import Link from "next/link";
-
 import { type Resident, visitHref } from "@/lib/game/world-map";
 import { entityHref } from "@/lib/kind-style";
+import type { KindGlyphs } from "@/lib/map/glyphs";
 
 import { KindTile } from "./bits";
 
@@ -12,7 +12,17 @@ const SHOWN_VISITS = 6;
  * Bosses or monsters of a world, each with the areas it spawns in. An area
  * link opens that area's map with one of the creature's markers selected.
  */
-export function ResidentList({ residents }: { residents: Resident[] }) {
+export function ResidentList({
+	glyphs,
+	icons,
+	residents,
+}: {
+	/** Legend signs for creatures without an icon of their own. */
+	glyphs?: KindGlyphs;
+	/** Game icons of creatures, by "kind:slug". */
+	icons?: Map<string, string>;
+	residents: Resident[];
+}) {
 	return (
 		<ul className="grid gap-4 *:min-w-0 md:grid-cols-2">
 			{residents.map(({ hint, link, total, visits }) => (
@@ -21,7 +31,12 @@ export function ResidentList({ residents }: { residents: Resident[] }) {
 					key={link.slug}
 				>
 					<div className="flex items-center gap-3">
-						<KindTile kind={link.kind} size="sm" />
+						<KindTile
+							glyph={glyphs?.[link.kind]}
+							iconUrl={icons?.get(`${link.kind}:${link.slug}`)}
+							kind={link.kind}
+							size="sm"
+						/>
 						<div className="min-w-0 flex-1">
 							<Link
 								className="block truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight hover:text-heading-accent"

@@ -8,8 +8,11 @@ import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
 
-import { iconUrlOf } from "@/lib/asset";
+import { GlyphMark } from "@/components/map/category-style";
+import { coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
+import type { KindGlyphs } from "@/lib/map/glyphs";
+import type { Glyph } from "@/lib/map/model";
 
 /**
  * Navy hero band with the stepped slash at the bottom. Behind it sits the
@@ -60,22 +63,49 @@ export function PageBand({
 }
 
 /**
- * The tilted tile of an entry: the game's own icon when the API has one, else
- * the glyph of its kind.
+ * The tilted tile of an entry: the game's own icon or picture of it when the
+ * API has one, else the game's legend sign of its kind, else our own sign.
  */
 export function KindTile({
 	kind,
 	size = "md",
 	className,
+	coverUrl,
+	glyph,
 	iconUrl,
 }: {
 	kind: EntityKind;
 	size?: "sm" | "md" | "lg";
 	className?: string;
+	/** Absolute URL of the scenic picture of a place. */
+	coverUrl?: string;
+	/** The game's legend sign of the kind. */
+	glyph?: Glyph;
 	/** Absolute URL of the entry's game icon. */
 	iconUrl?: string;
 }) {
 	const { icon: Icon, tile } = KIND_STYLE[kind];
+	let mark = <Icon className="stroke-[2.5]" />;
+	if (iconUrl || coverUrl) {
+		mark = (
+			// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+			<img
+				alt=""
+				className={
+					iconUrl
+						? "size-full rotate-6 scale-110 object-contain"
+						: "size-full rotate-6 scale-125 object-cover"
+				}
+				decoding="async"
+				height={256}
+				loading="lazy"
+				src={iconUrl ?? coverUrl}
+				width={256}
+			/>
+		);
+	} else if (glyph) {
+		mark = <GlyphMark className="size-[62%] rotate-6" glyph={glyph} />;
+	}
 	return (
 		<span
 			aria-hidden="true"
@@ -88,20 +118,7 @@ export function KindTile({
 				className
 			)}
 		>
-			{iconUrl ? (
-				// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-				<img
-					alt=""
-					className="size-full rotate-6 scale-110 object-contain"
-					decoding="async"
-					height={256}
-					loading="lazy"
-					src={iconUrl}
-					width={256}
-				/>
-			) : (
-				<Icon className="stroke-[2.5]" />
-			)}
+			{mark}
 		</span>
 	);
 }
@@ -122,9 +139,12 @@ export function KindTag({
 
 /** A database entry as a chunky card: kind tile, name, the lead stat. */
 export function EntityCard({
+	glyphs,
 	item,
 	showKind = false,
 }: {
+	/** Legend signs for entries without an icon of their own. */
+	glyphs?: KindGlyphs;
 	item: EntitySummary;
 	showKind?: boolean;
 }) {
@@ -137,6 +157,8 @@ export function EntityCard({
 		>
 			<KindTile
 				className="transition-transform group-hover:rotate-0"
+				coverUrl={coverUrlOf(item)}
+				glyph={glyphs?.[item.kind]}
 				iconUrl={iconUrlOf(item)}
 				kind={item.kind}
 			/>

@@ -1,4 +1,4 @@
-import { type AreaData, MARKER_LAYERS } from "@mocodb/game-data/entity";
+import { MARKER_LAYERS } from "@mocodb/game-data/entity";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,10 +8,11 @@ import { Offline, PageBand, SectionHead } from "@/components/game/bits";
 import { ResidentList } from "@/components/game/resident-list";
 import { ShelfList } from "@/components/game/shelf-list";
 import { WorldAreaCard } from "@/components/game/world-area-card";
-import { bandCoverOf, coverUrlOf } from "@/lib/asset";
 import { summariseWorld, worldPlaces } from "@/lib/game/world-map";
 import { getEntities, getEntity } from "@/lib/game-api";
 import { entityHref, leadStat } from "@/lib/kind-style";
+import { getKindGlyphs } from "@/lib/map/glyphs";
+import { worldArt } from "@/lib/map/world-art";
 
 type Params = Promise<{ world: string }>;
 
@@ -69,9 +70,17 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 
 	const places = worldPlaces(world);
 	const riftSlugs = new Set(places.rifts.map((rift) => rift.slug));
-	const [areaDetails, allRifts] = await Promise.all([
-		Promise.all(places.areas.map((area) => getEntity("area", area.slug))),
-		places.rifts.length > 0 ? getEntities("rift") : Promise.resolve([]),
+	const [areaDetails, allRifts, glyphs, allBosses, allMonsters] =
+		await Promise.all([
+			Promise.all(places.areas.map((area) => getEntity("area", area.slug))),
+			places.rifts.length > 0 ? getEntities("rift") : Promise.resolve([]),
+			getKindGlyphs(),
+			getEntities("boss"),
+			getEntities("monster"),
+		]);
+	const { bandCover, covers, icons } = worldArt(world, areaDetails, [
+		...(allBosses ?? []),
+		...(allMonsters ?? []),
 	]);
 	const summary = summariseWorld(
 		places.areas.map((link, index) => ({ detail: areaDetails[index], link }))
@@ -82,24 +91,6 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 	const shownLayers = MARKER_LAYERS.filter(
 		(layer) => summary.totals[layer] > 0
 	);
-
-	const covers = new Map<string, string>();
-	for (const detail of areaDetails) {
-		const cover = coverUrlOf(detail ?? undefined);
-		if (detail && cover) {
-			covers.set(detail.slug, cover);
-		}
-	}
-
-	// The world's own picture is too small for a band, so its busiest area stands in.
-	const markersOf = (detail: (typeof areaDetails)[number]): number =>
-		(detail?.data as AreaData | undefined)?.map?.markers.length ?? 0;
-	const bandCover =
-		bandCoverOf(world) ??
-		[...areaDetails]
-			.sort((a, b) => markersOf(b) - markersOf(a))
-			.map((detail) => bandCoverOf(detail ?? undefined))
-			.find(Boolean);
 
 	return (
 		<>
@@ -191,7 +182,7 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 								Tap an area to open its map at that boss.
 							</p>
 						</SectionHead>
-						<ResidentList residents={bosses} />
+						<ResidentList glyphs={glyphs} icons={icons} residents={bosses} />
 					</section>
 				) : null}
 
@@ -203,7 +194,7 @@ export default async function WorldMapPage({ params }: { params: Params }) {
 							title="The"
 							tone="violet"
 						/>
-						<ResidentList residents={monsters} />
+						<ResidentList glyphs={glyphs} icons={icons} residents={monsters} />
 					</section>
 				) : null}
 

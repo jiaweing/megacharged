@@ -8,6 +8,7 @@ import { KindTile, Offline, PageBand } from "@/components/game/bits";
 import { ShelfList } from "@/components/game/shelf-list";
 import { getEntities } from "@/lib/game-api";
 import { KIND_STYLE, leadStat } from "@/lib/kind-style";
+import { getKindGlyphs } from "@/lib/map/glyphs";
 
 type Params = Promise<{ kind: string }>;
 
@@ -31,7 +32,10 @@ export default async function ShelfPage({ params }: { params: Params }) {
 	if (!kind) {
 		notFound();
 	}
-	const items = await getEntities(kind);
+	const [items, glyphs] = await Promise.all([
+		getEntities(kind),
+		getKindGlyphs(),
+	]);
 	const info = KIND_INFO[kind];
 	const statLabel = items
 		?.map((item) => leadStat(item.stats)?.label)
@@ -49,7 +53,7 @@ export default async function ShelfPage({ params }: { params: Params }) {
 					</Link>
 				</nav>
 				<div className="flex items-center gap-5 md:gap-7">
-					<KindTile kind={kind} size="lg" />
+					<KindTile glyph={glyphs[kind]} kind={kind} size="lg" />
 					<div className="flex flex-col items-start gap-3">
 						<Tag tone={KIND_STYLE[kind].tone}>
 							{items ? `${items.length} released` : "Shelf"}
@@ -66,7 +70,7 @@ export default async function ShelfPage({ params }: { params: Params }) {
 
 			{items ? (
 				<section className="mx-auto w-full max-w-6xl px-5 pt-2 pb-20 md:px-8 md:pb-28">
-					<ShelfList items={items} statLabel={statLabel} />
+					<ShelfList glyphs={glyphs} items={items} statLabel={statLabel} />
 				</section>
 			) : (
 				<Offline what={`the ${info.plural.toLowerCase()}`} />

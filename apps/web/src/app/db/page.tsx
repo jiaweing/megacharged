@@ -12,6 +12,7 @@ import {
 } from "@/components/game/bits";
 import { getVersions, search } from "@/lib/game-api";
 import { KIND_STYLE, kindHref, SHELF_ORDER } from "@/lib/kind-style";
+import { getKindGlyphs } from "@/lib/map/glyphs";
 
 export const metadata: Metadata = {
 	description: "Search every boss, monster, area and piece of gear in mo.co.",
@@ -27,9 +28,10 @@ export default async function DatabasePage({
 }) {
 	const raw = (await searchParams).q;
 	const query = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
-	const [versions, results] = await Promise.all([
+	const [versions, results, glyphs] = await Promise.all([
 		getVersions(),
 		query ? search(query) : Promise.resolve([]),
+		getKindGlyphs(),
 	]);
 
 	const counts = versions?.versions[0]?.counts ?? {};
@@ -76,7 +78,7 @@ export default async function DatabasePage({
 						<ul className="mt-8 grid gap-4 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
 							{results.map((item) => (
 								<li key={`${item.kind}-${item.slug}`}>
-									<EntityCard item={item} showKind />
+									<EntityCard glyphs={glyphs} item={item} showKind />
 								</li>
 							))}
 						</ul>
@@ -111,6 +113,7 @@ export default async function DatabasePage({
 								>
 									<KindTile
 										className="transition-transform group-hover:rotate-0"
+										glyph={glyphs[kind]}
 										kind={kind}
 									/>
 									<div className="min-w-0 flex-1">

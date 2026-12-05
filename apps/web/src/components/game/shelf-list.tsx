@@ -7,6 +7,7 @@ import { FilterIcon } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { leadStat } from "@/lib/kind-style";
+import type { KindGlyphs } from "@/lib/map/glyphs";
 
 import { EntityCard } from "./bits";
 
@@ -21,9 +22,12 @@ const leadNumber = (item: EntitySummary): number => {
 
 /** The entries of one shelf with a quick filter, a sort and paging. */
 export function ShelfList({
+	glyphs,
 	items,
 	statLabel,
 }: {
+	/** Legend signs for entries without an icon of their own. */
+	glyphs?: KindGlyphs;
 	items: EntitySummary[];
 	statLabel?: string;
 }) {
@@ -96,7 +100,7 @@ export function ShelfList({
 				<ul className="grid gap-4 *:min-w-0 sm:grid-cols-2 lg:grid-cols-3">
 					{shown.map((item) => (
 						<li key={item.slug}>
-							<EntityCard item={item} />
+							<EntityCard glyphs={glyphs} item={item} />
 						</li>
 					))}
 				</ul>

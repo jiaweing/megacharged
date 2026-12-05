@@ -32,6 +32,7 @@ import {
 	PLACES,
 	toLinks,
 } from "@/lib/map/entry-links";
+import { getKindGlyphs } from "@/lib/map/glyphs";
 
 type Params = Promise<{ kind: string; slug: string }>;
 type Search = Promise<{ area?: string }>;
@@ -73,7 +74,10 @@ export default async function EntityPage({
 	if (!kind) {
 		notFound();
 	}
-	const entity = await getEntity(kind, slug);
+	const [entity, glyphs] = await Promise.all([
+		getEntity(kind, slug),
+		getKindGlyphs(),
+	]);
 	if (entity === null) {
 		notFound();
 	}
@@ -107,6 +111,7 @@ export default async function EntityPage({
 					<div className="flex min-w-0 items-start gap-5 md:gap-7">
 						<KindTile
 							className="hidden sm:flex"
+							glyph={glyphs[kind]}
 							iconUrl={iconUrlOf(entity)}
 							kind={kind}
 							size="lg"

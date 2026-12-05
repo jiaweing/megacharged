@@ -1,3 +1,5 @@
+import type { EntityKind } from "@mocodb/game-data/kinds";
+
 import { assetUrl } from "@/lib/asset";
 import { getUiArt } from "@/lib/game-api";
 
@@ -64,6 +66,28 @@ export async function getGlyphs(): Promise<Glyphs> {
 	// An empty answer means the API had no art yet; ask again next time.
 	if (byName.size > 0) {
 		cache = { at: Date.now(), value };
+	}
+	return value;
+}
+
+/** The legend sign that stands for a kind of entry that has no icon of its own. */
+const KIND_GLYPH: Partial<Record<EntityKind, string>> = {
+	boss: "boss",
+	event: "event-moco",
+	monster: "event-more-monsters",
+};
+
+export type KindGlyphs = Partial<Record<EntityKind, Glyph>>;
+
+/** The legend signs of the kinds that have one, for tiles of entries without an icon. */
+export async function getKindGlyphs(): Promise<KindGlyphs> {
+	const { byName } = await getGlyphs();
+	const value: KindGlyphs = {};
+	for (const [kind, name] of Object.entries(KIND_GLYPH) as [
+		EntityKind,
+		string,
+	][]) {
+		value[kind] = byName.get(name);
 	}
 	return value;
 }
