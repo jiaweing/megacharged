@@ -67,11 +67,21 @@ const refId = (kind: string, key: string): string => `${kind}:${key}`;
 
 export type ReleasedIndex = Map<
 	string,
-	{ iconUrl?: string; name: string; slug: string }
+	{ iconUrl?: string; name: string; slug: string; variant?: string }
 >;
 
-/** Projection of the art a list item or link needs. */
-const SHORTCUT_ART = { "art.cover.files": 1, "art.icon.files": 1 } as const;
+/** Projection of what a list item needs. */
+const SUMMARY_FIELDS = {
+	"art.cover.files": 1,
+	"art.icon.files": 1,
+	description: 1,
+	key: 1,
+	kind: 1,
+	name: 1,
+	slug: 1,
+	stats: 1,
+	variant: 1,
+} as const;
 
 const shortcutsOf = (doc: {
 	art?: ArtFileSets | null;
@@ -84,7 +94,7 @@ export async function releasedIndex(
 ): Promise<ReleasedIndex> {
 	const docs = await GameEntityModel.find(
 		{ gameVersion, ...RELEASED },
-		{ "art.icon.files": 1, key: 1, kind: 1, name: 1, slug: 1 }
+		{ "art.icon.files": 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
 	).lean();
 	return new Map(
 		docs.map((doc) => [
@@ -93,10 +103,39 @@ export async function releasedIndex(
 				iconUrl: shortcutsOf(doc).iconUrl,
 				name: doc.name,
 				slug: doc.slug,
+				variant: doc.variant ?? undefined,
 			},
 		])
 	);
 }
+
+type SummaryDoc = Parameters<typeof shortcutsOf>[0] &
+	Pick<EntitySummary, "key" | "name"> & {
+		description?: string | null;
+		stats: unknown;
+		variant?: string | null;
+	};
+
+const toSummary = (doc: SummaryDoc): EntitySummary => ({
+	...shortcutsOf(doc),
+	description: doc.description ?? undefined,
+	key: doc.key,
+	kind: doc.kind as EntityKind,
+	name: doc.name,
+	slug: doc.slug,
+	stats: doc.stats as EntitySummary["stats"],
+	variant: doc.variant ?? undefined,
+});
+
+/** By name, then by variant, with numbers in order ("Tier 2" before "Tier 10"). */
+const byNameAndVariant = (
+	a: { name: string; variant?: string },
+	b: { name: string; variant?: string }
+): number =>
+	a.name.localeCompare(b.name) ||
+	(a.variant ?? "").localeCompare(b.variant ?? "", undefined, {
+		numeric: true,
+	});
 
 const asRef = (value: unknown): EntityRef | undefined => {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -182,27 +221,9 @@ export async function listEntities(
 	}
 	const docs = await GameEntityModel.find(
 		{ gameVersion: version, kind, ...RELEASED },
-		{
-			...SHORTCUT_ART,
-			description: 1,
-			key: 1,
-			kind: 1,
-			name: 1,
-			slug: 1,
-			stats: 1,
-		}
-	)
-		.sort({ name: 1 })
-		.lean();
-	return docs.map((doc) => ({
-		...shortcutsOf(doc),
-		description: doc.description ?? undefined,
-		key: doc.key,
-		kind: doc.kind as EntityKind,
-		name: doc.name,
-		slug: doc.slug,
-		stats: doc.stats as EntitySummary["stats"],
-	}));
+		SUMMARY_FIELDS
+	).lean();
+	return docs.map(toSummary).sort(byNameAndVariant);
 }
 
 export const mapImagePath = (kind: EntityKind, slug: string): string =>
@@ -248,9 +269,10 @@ export async function getEntity(
 		data !== null &&
 		"map" in data &&
 		data.map !== undefined;
+	const art = entityArt(doc.kind as EntityKind, doc.slug, doc.art ?? undefined);
 	return {
 		...shortcutsOf(doc),
-		art: entityArt(doc.kind as EntityKind, doc.slug, doc.art ?? undefined),
+		art,
 		data,
 		description: doc.description ?? undefined,
 		descriptionKey: doc.descriptionKey ?? undefined,
@@ -260,6 +282,7 @@ export async function getEntity(
 		kind: doc.kind as EntityKind,
 		lastSeenVersion: doc.lastSeenVersion,
 		linked,
+		mapArtUrl: art?.map?.url,
 		mapImageUrl: hasMap
 			? mapImagePath(doc.kind as EntityKind, doc.slug)
 			: undefined,
@@ -269,6 +292,7 @@ export async function getEntity(
 		releaseRule: doc.releaseRule,
 		slug: doc.slug,
 		stats: doc.stats as EntityDetail["stats"],
+		variant: doc.variant ?? undefined,
 	};
 }
 
@@ -292,15 +316,7 @@ export async function searchEntities(
 				searchText: { $regex: escapeRegex(word) },
 			})),
 		},
-		{
-			...SHORTCUT_ART,
-			description: 1,
-			key: 1,
-			kind: 1,
-			name: 1,
-			slug: 1,
-			stats: 1,
-		}
+		SUMMARY_FIELDS
 	)
 		.limit(SEARCH_LIMIT * 4)
 		.lean();
@@ -313,19 +329,12 @@ export async function searchEntities(
 		return n.startsWith(lowered) ? 1 : 2;
 	};
 	return docs
-		.sort(
-			(a, b) => score(a.name) - score(b.name) || a.name.localeCompare(b.name)
-		)
+		.map((doc) => toSummary({ ...doc, stats: [] }))
+		.sort((a, b) => score(a.name) - score(b.name) || byNameAndVariant(a, b))
 		.slice(0, SEARCH_LIMIT)
-		.map((doc) => ({
-			...shortcutsOf(doc),
-			description: doc.description ?? undefined,
-			key: doc.key,
-			kind: doc.kind as EntityKind,
-			kindLabel: KIND_INFO[doc.kind as EntityKind].label,
-			name: doc.name,
-			slug: doc.slug,
-			stats: [],
+		.map((summary) => ({
+			...summary,
+			kindLabel: KIND_INFO[summary.kind].label,
 		}));
 }
 
@@ -335,6 +344,7 @@ interface HashRow {
 	kind: string;
 	name: string;
 	slug: string;
+	variant?: string | null;
 }
 
 const releasedHashes = async (
@@ -342,7 +352,7 @@ const releasedHashes = async (
 ): Promise<Map<string, HashRow>> => {
 	const docs = await GameEntityModel.find(
 		{ gameVersion, ...RELEASED },
-		{ contentHash: 1, key: 1, kind: 1, name: 1, slug: 1 }
+		{ contentHash: 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
 	).lean();
 	return new Map(docs.map((doc) => [refId(doc.kind, doc.key), doc]));
 };
@@ -352,6 +362,7 @@ const toChange = (row: HashRow): DiffChange => ({
 	kind: row.kind as EntityKind,
 	name: row.name,
 	slug: row.slug,
+	variant: row.variant ?? undefined,
 });
 
 /** Added, changed and removed released records between a version and the one before it. */

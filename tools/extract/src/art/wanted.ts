@@ -1,9 +1,8 @@
 import type { UiArtGroup } from "@mocodb/game-data/art";
 import type { CellValue } from "../csv";
-
-import { BATTLE_SCENES, sceneMapName } from "../import/areas";
 import { GEAR } from "../import/creatures";
 import { type ExtractedData, str } from "../import/load";
+import { BATTLE_SCENES, sceneMapName } from "../import/scene-release";
 
 /**
  * Which sprites and maps the art step draws: every sprite a game table points

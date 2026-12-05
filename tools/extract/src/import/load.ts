@@ -83,6 +83,13 @@ export class ExtractedData {
 		return table;
 	}
 
+	/** A table that older or cut-down data may not have; empty when missing. */
+	optionalTable(name: string): Table {
+		return existsSync(join(this.dir, "tables", `${name}.json`))
+			? this.table(name)
+			: new Table([]);
+	}
+
 	worlds(): WorldFile[] {
 		return this.manifest.worlds.map((name) =>
 			readJson<WorldFile>(join(this.dir, "worlds", `${name}.json`))

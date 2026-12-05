@@ -3,6 +3,8 @@ import { expect, test } from "bun:test";
 import {
 	allowlistEntryProblems,
 	isAllowlisted,
+	isNotLiveKey,
+	isSceneCodeName,
 	NOT_LIVE_NAME,
 	parseAllowlist,
 	releaseAllowlist,
@@ -84,5 +86,41 @@ test("spots names the developers use for content that is not live", () => {
 	}
 	for (const name of ["Contest Hall", "Temple Ruins", "Oldtown", "Latest"]) {
 		expect(NOT_LIVE_NAME.test(name)).toBe(false);
+	}
+});
+
+test("spots test, prototype and slice markers in developer identifiers", () => {
+	for (const key of [
+		"W02_OA02_PROTO",
+		"SLICE1_JOSHTEST",
+		"w04_eduard_tile_testground",
+		"pf_generic_npc_andrei_test2",
+		"boss_prototype",
+		"Debug Arena",
+	]) {
+		expect(isNotLiveKey(key)).toBe(true);
+	}
+	for (const key of [
+		"W02_OA02",
+		"dance_contest_2",
+		"pf_teleport_gate_coming_soon",
+		"Protector",
+		"TutorialAreaBasic",
+	]) {
+		expect(isNotLiveKey(key)).toBe(false);
+	}
+});
+
+test("spots English names that are still a scene code", () => {
+	for (const name of [
+		"W01 Dg Freeze In Time",
+		"Ch3 Dg05",
+		"Obd Wave Machine - Easy",
+		"W02 Oa02 Monsterhunt",
+	]) {
+		expect(isSceneCodeName(name)).toBe(true);
+	}
+	for (const name of ["Dead End", "Boss Rumble", "Chaos Arena", "Oasis"]) {
+		expect(isSceneCodeName(name)).toBe(false);
 	}
 });

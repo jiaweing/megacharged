@@ -10,6 +10,26 @@ export interface ImportBuild {
 	images: Map<string, Uint8Array>;
 }
 
+/**
+ * Gives every record a slug that is unique within its kind. Released records
+ * choose first, so a hidden record never takes the clean slug of a shown one.
+ */
+function assignSlugs(entities: DraftEntity[]): void {
+	const taken = new Set<string>();
+	const shownFirst = [
+		...entities.filter((entity) => entity.released),
+		...entities.filter((entity) => !entity.released),
+	];
+	for (const entity of shownFirst) {
+		let { slug } = entity;
+		for (let n = 2; taken.has(`${entity.kind}/${slug}`); n += 1) {
+			slug = `${entity.slug}-${n}`;
+		}
+		taken.add(`${entity.kind}/${slug}`);
+		entity.slug = slug;
+	}
+}
+
 /** Turns one extracted game version into entities with their release decision. */
 export function buildImport(data: ExtractedData): ImportBuild {
 	const areas = buildAreas(data);
@@ -28,19 +48,13 @@ export function buildImport(data: ExtractedData): ImportBuild {
 		...buildQuestlines(data, releasedAreas),
 	];
 	const seen = new Set<string>();
-	const slugs = new Set<string>();
 	for (const entity of entities) {
 		const id = refKey(entity);
 		if (seen.has(id)) {
 			throw new Error(`duplicate entity ${id}`);
 		}
 		seen.add(id);
-		let { slug } = entity;
-		for (let n = 2; slugs.has(`${entity.kind}/${slug}`); n += 1) {
-			slug = `${entity.slug}-${n}`;
-		}
-		slugs.add(`${entity.kind}/${slug}`);
-		entity.slug = slug;
 	}
+	assignSlugs(entities);
 	return { entities, images: areas.images };
 }

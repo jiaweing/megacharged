@@ -222,8 +222,14 @@ describe("art in record responses", () => {
 			pixelsPerTile: 16,
 			url: `/api/art/map/area/open-meadow.webp?v=${version(FILES.map)}`,
 		});
+		expect(entity.mapArtUrl).toBe(entity.art?.map?.url as string);
 		const grubRef = entity.refs.find((ref) => ref.key === "meadow_grub");
 		expect(grubRef?.iconUrl).toBe(items[0]?.iconUrl as string);
+		const grub = await getJson<{ entity: EntityDetail }>(
+			"/entities/monster/meadow-grub"
+		);
+		expect(grub.entity.iconUrl).toBe(items[0]?.iconUrl as string);
+		expect(grub.entity.mapArtUrl).toBeUndefined();
 	});
 
 	test("an old version keeps its own icon URL", async () => {

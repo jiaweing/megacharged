@@ -46,6 +46,8 @@ interface DraftInput {
 	refs?: EntityRef[];
 	release: Release;
 	stats?: Stat[];
+	/** What tells this record apart from others with the same name (see same-names.ts). */
+	variant?: string;
 }
 
 /** The same value with object keys in sorted order, at every depth. */
@@ -80,8 +82,15 @@ export function draftEntity(input: DraftInput): DraftEntity {
 		: undefined;
 	const stats = input.stats ?? [];
 	const refs = input.refs ?? [];
+	const { variant } = input;
 	return {
-		contentHash: hashContent({ data: input.data, description, name, stats }),
+		contentHash: hashContent({
+			data: input.data,
+			description,
+			name,
+			stats,
+			variant,
+		}),
 		data: input.data,
 		description,
 		descriptionKey: input.descriptionKey,
@@ -93,11 +102,17 @@ export function draftEntity(input: DraftInput): DraftEntity {
 		refs,
 		released: input.release.released,
 		releaseRule: input.release.rule,
-		searchText: [name, input.key, description ?? "", ...(input.keywords ?? [])]
+		searchText: [
+			variant ? `${name} ${variant}` : name,
+			input.key,
+			description ?? "",
+			...(input.keywords ?? []),
+		]
 			.join(" ")
 			.toLowerCase(),
-		slug: slugify(name) || slugify(input.key),
+		slug: slugify(`${name} ${variant ?? ""}`) || slugify(input.key),
 		stats,
+		variant,
 	};
 }
 

@@ -83,6 +83,7 @@ export async function spawnAreas(
 			kind: 1,
 			name: 1,
 			slug: 1,
+			variant: 1,
 		}
 	).lean();
 	const self = refId(entity);
@@ -102,6 +103,7 @@ export async function spawnAreas(
 				markers: markers.length,
 				name: doc.name,
 				slug: doc.slug,
+				variant: doc.variant ?? undefined,
 			};
 		})
 		.sort((a, b) => b.markers - a.markers || a.name.localeCompare(b.name));

@@ -78,3 +78,45 @@ export const isAllowlisted = (
 /** Markers in names that the developers use for content that is not live. */
 export const NOT_LIVE_NAME =
 	/(^|[_\s-])(test|testing|debug|tmp|temp|wip|placeholder|playground|dpstest|healtest|old)([_\s\d-]|$)/i;
+
+/** Words of a developer identifier that mark prototypes and vertical slices. */
+const NOT_LIVE_KEY_WORDS = new Set(["proto", "prototype", "slice"]);
+/** Ordinary words that end in "test". */
+const NOT_TEST_WORDS = new Set([
+	"contest",
+	"fastest",
+	"greatest",
+	"latest",
+	"protest",
+]);
+const NOT_LETTERS = /[^a-z]+/;
+
+/**
+ * True when a developer identifier (row name, map or prop file name) carries
+ * a test, debug or prototype marker. Stricter than NOT_LIVE_NAME: a word that
+ * starts or ends in "test" counts too (joshtest, testground). Not for English
+ * names, where "slice" is an ordinary word.
+ */
+export const isNotLiveKey = (key: string): boolean =>
+	NOT_LIVE_NAME.test(key) ||
+	key
+		.toLowerCase()
+		.split(NOT_LETTERS)
+		.some(
+			(word) =>
+				NOT_LIVE_KEY_WORDS.has(word) ||
+				((word.startsWith("test") || word.endsWith("test")) &&
+					!NOT_TEST_WORDS.has(word))
+		);
+
+/** Scene code words of the developers: w01, ch3, c01, dg, dg05, oa02, rd02, soa, obd. */
+const SCENE_CODE_WORD =
+	/(^|[\s_-])(w\d{2}|ch\d{1,2}|c\d{2}|dg\d*|oa\d*|rd\d+|soa|obd)([\s_-]|$)/i;
+
+/**
+ * True when the "English name" of a scene is still its code written out
+ * ("W01 Dg Freeze In Time", "Ch3 Dg05", "Obd Wave Machine - Easy"): the
+ * developers have not named it for players yet.
+ */
+export const isSceneCodeName = (name: string): boolean =>
+	SCENE_CODE_WORD.test(name);

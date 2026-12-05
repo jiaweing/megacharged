@@ -5,9 +5,9 @@ import type {
 	EntityRef,
 } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
-import { isAllowlisted, NOT_LIVE_NAME } from "@mocodb/game-data/release";
+import { displayName } from "@mocodb/game-data/text";
 
-import type { CsvRow, TableEntry } from "../csv";
+import type { CsvRow } from "../csv";
 import {
 	type DraftEntity,
 	draftEntity,
@@ -17,16 +17,17 @@ import {
 } from "./entity-factory";
 import { type ExtractedData, num, str, type WorldFile } from "./load";
 import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
-
-export const BATTLE_SCENES = "csv_logic/battle_scenes";
+import { type NamedItem, resolveSameNames, timeLabel } from "./same-names";
+import {
+	BATTLE_SCENES,
+	sceneFacts,
+	sceneMapName,
+	sceneRelease,
+} from "./scene-release";
 
 const AREA_SCENE_TYPES = new Set(["OpenWorld"]);
 const RIFT_SCENE_TYPES = new Set(["Dungeon", "Arena"]);
-const TEST_WORLD_TYPE = "Testing";
-/** ParagonSeason value the data uses for scenes that are parked for later. */
-const PARKED_SEASON = 99;
-const SCENE_DIR_PREFIX = /^scene\//;
-const JSON_SUFFIX = /\.json$/;
+const SCENE_KINDS = ["area", "rift"] as const;
 /** Leading campaign map code of a scene name, for example c1_m2b. */
 const CAMPAIGN_MAP_CODE = /^c\d+_m\d+b?/i;
 
@@ -39,6 +40,7 @@ const SCENE_STAT_COLUMNS = [
 	"PlayerCount",
 	"RespawnSeconds",
 	"ParagonSeason",
+	"oneButtonDifficulty",
 ] as const;
 
 export type SpawnRecord = SpawnFound & {
@@ -53,46 +55,12 @@ export interface AreaBuild {
 	spawns: SpawnRecord[];
 }
 
-export const sceneMapName = (row: CsvRow): string | undefined =>
-	str(row.SceneJSON)
-		?.replace(SCENE_DIR_PREFIX, "")
-		.replace(JSON_SUFFIX, "")
-		.toLowerCase();
-
-/** Release rule for scenes: the data's own flags, then the allowlist. */
-export function sceneRelease(
-	data: ExtractedData,
-	kind: EntityKind,
-	name: string,
-	row: CsvRow
-): Release {
-	const mapName = sceneMapName(row) ?? "";
-	const blockers: string[] = [];
-	if (row.Disabled === true) {
-		blockers.push("Disabled");
-	}
-	if (str(row.WorldType) === TEST_WORLD_TYPE) {
-		blockers.push("WorldType Testing");
-	}
-	if (num(row.ParagonSeason) === PARKED_SEASON) {
-		blockers.push(`ParagonSeason ${PARKED_SEASON}`);
-	}
-	if (NOT_LIVE_NAME.test(name) || NOT_LIVE_NAME.test(mapName)) {
-		blockers.push("test or debug name");
-	}
-	if (!data.text(row.TID)) {
-		blockers.push("no English name");
-	}
-	if (blockers.length === 0) {
-		return {
-			released: true,
-			rule: "battle_scenes flags: enabled, not a test scene, has an English name",
-		};
-	}
-	if (isAllowlisted(kind, name)) {
-		return { released: true, rule: "release allowlist" };
-	}
-	return { released: false, rule: `hidden: ${blockers.join(", ")}` };
+/** One area or rift row of battle_scenes.csv with its release decision. */
+interface Scene extends NamedItem {
+	campaignWorld?: WorldFile;
+	kind: EntityKind;
+	mapName: string;
+	row: CsvRow;
 }
 
 function campaignScenes(worlds: WorldFile[]): Map<string, WorldFile> {
@@ -118,31 +86,74 @@ const sceneKind = (sceneType: string): EntityKind | undefined => {
 	return RIFT_SCENE_TYPES.has(sceneType) ? "rift" : undefined;
 };
 
+/** Every area and rift row with the release decision of its own flags. */
+function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
+	const facts = sceneFacts(data, worlds);
+	const campaignOf = campaignScenes(worlds);
+	const scenes: Scene[] = [];
+	for (const entry of data.table(BATTLE_SCENES).entries) {
+		const row: CsvRow = entry.rows[0] ?? {};
+		const kind = sceneKind(str(row.SceneType) ?? "");
+		const mapName = sceneMapName(row);
+		if (!(kind && mapName)) {
+			continue;
+		}
+		scenes.push({
+			campaignWorld: campaignOf.get(entry.name),
+			key: entry.name,
+			kind,
+			mapName,
+			name: displayName(data.text(row.TID) ?? entry.name),
+			rank: facts.progression.has(entry.name) ? 1 : 0,
+			release: sceneRelease(data, facts, kind, entry.name, row),
+			row,
+		});
+	}
+	return scenes;
+}
+
+const tierLabel = (row: CsvRow): string | undefined => {
+	const tier = num(row.oneButtonDifficulty);
+	return tier !== undefined && tier > 0 ? `Tier ${tier}` : undefined;
+};
+
+/**
+ * What the game's flags say about scenes with the same name: the campaign a
+ * copy belongs to, its time limit when the limits differ, its difficulty tier.
+ */
+function sceneLabels(group: Scene[]): string[] {
+	const limits = new Set(group.map((scene) => num(scene.row.TimeInSeconds)));
+	return group.map((scene) =>
+		[
+			scene.campaignWorld
+				? displayName(
+						scene.campaignWorld.name ?? campaignKey(scene.campaignWorld)
+					)
+				: undefined,
+			limits.size > 1 ? timeLabel(num(scene.row.TimeInSeconds)) : undefined,
+			tierLabel(scene.row),
+		]
+			.filter((part) => part !== undefined)
+			.join(", ")
+	);
+}
+
 /** Shared inputs and outputs of one buildAreas run. */
 interface SceneContext {
 	build: AreaBuild;
-	campaignOf: Map<string, WorldFile>;
 	data: ExtractedData;
 	legend: ReturnType<typeof legendFor>;
 	releasedAreas: Set<string>;
 	worldAreas: Map<string, EntityRef[]>;
 }
 
-/** Builds one area or rift row of battle_scenes, with its map, image and spawns. */
-function buildScene(ctx: SceneContext, entry: TableEntry): void {
+/** Builds the record of one area or rift, with its map, image and spawns. */
+function buildScene(ctx: SceneContext, scene: Scene): void {
 	const { data, build } = ctx;
-	const row = entry.rows[0] ?? {};
-	const sceneType = str(row.SceneType) ?? "";
-	const kind = sceneKind(sceneType);
-	const mapName = sceneMapName(row);
-	if (!(kind && mapName)) {
-		return;
-	}
-	const ref: EntityRef = { key: entry.name, kind };
-	const release = sceneRelease(data, kind, entry.name, row);
-	const campaignWorld = ctx.campaignOf.get(entry.name);
+	const { campaignWorld, kind, mapName, release, row } = scene;
+	const ref: EntityRef = { key: scene.key, kind };
 	const map = data.map(mapName);
-	const scene = map
+	const markers = map
 		? buildSceneMarkers(
 				data,
 				map,
@@ -151,13 +162,14 @@ function buildScene(ctx: SceneContext, entry: TableEntry): void {
 				ctx.legend
 			)
 		: undefined;
-	for (const spawn of scene?.spawns ?? []) {
+	for (const spawn of markers?.spawns ?? []) {
 		build.spawns.push({ ...spawn, area: ref, areaReleased: release.released });
 	}
 	const image = release.released && map ? data.mapImage(mapName) : undefined;
 	if (image) {
 		build.images.set(mapName, image);
 	}
+	const sceneType = str(row.SceneType) ?? "";
 	const worldType = str(row.WorldType);
 	if (release.released) {
 		ctx.releasedAreas.add(refKey(ref));
@@ -173,7 +185,7 @@ function buildScene(ctx: SceneContext, entry: TableEntry): void {
 			? { key: campaignKey(campaignWorld), kind: "campaign" }
 			: undefined,
 		gameMode: str(row.GameMode),
-		map: scene?.map,
+		map: markers?.map,
 		scene: mapName,
 		sceneType,
 		worldType,
@@ -182,10 +194,10 @@ function buildScene(ctx: SceneContext, entry: TableEntry): void {
 		draftEntity({
 			data: areaData,
 			gameVersion: data.manifest.gameVersion,
-			key: entry.name,
+			key: scene.key,
 			keywords: [worldType ?? "", sceneType, mapName],
 			kind,
-			name: data.text(row.TID) ?? entry.name,
+			name: scene.name,
 			nameKey: str(row.TID),
 			refs: [
 				...(worldType ? [{ key: worldType, kind: "world" as const }] : []),
@@ -193,6 +205,7 @@ function buildScene(ctx: SceneContext, entry: TableEntry): void {
 			],
 			release,
 			stats: statsFrom(row, "battle_scenes", SCENE_STAT_COLUMNS),
+			variant: scene.variant,
 		})
 	);
 }
@@ -200,16 +213,22 @@ function buildScene(ctx: SceneContext, entry: TableEntry): void {
 /** Builds areas, rifts, worlds and campaigns, with their maps and the spawns on them. */
 export function buildAreas(data: ExtractedData): AreaBuild {
 	const worlds = data.worlds();
+	const scenes = readScenes(data, worlds);
+	for (const kind of SCENE_KINDS) {
+		resolveSameNames(
+			scenes.filter((scene) => scene.kind === kind),
+			sceneLabels
+		);
+	}
 	const ctx: SceneContext = {
 		build: { entities: [], images: new Map(), spawns: [] },
-		campaignOf: campaignScenes(worlds),
 		data,
 		legend: legendFor(data),
 		releasedAreas: new Set(),
 		worldAreas: new Map(),
 	};
-	for (const entry of data.table(BATTLE_SCENES).entries) {
-		buildScene(ctx, entry);
+	for (const scene of scenes) {
+		buildScene(ctx, scene);
 	}
 	const { entities } = ctx.build;
 	for (const [worldType, areas] of ctx.worldAreas) {

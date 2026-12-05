@@ -23,11 +23,11 @@ import {
 	spriteRef,
 	uiName,
 } from "../art/wanted";
-import { BATTLE_SCENES } from "./areas";
 import { CHARACTERS } from "./characters";
 import { GEAR } from "./creatures";
 import type { DraftEntity } from "./entity-factory";
 import { type ExtractedData, str } from "./load";
+import { BATTLE_SCENES } from "./scene-release";
 
 /**
  * Links the drawn art (art/manifest.json of the art step) to records by the

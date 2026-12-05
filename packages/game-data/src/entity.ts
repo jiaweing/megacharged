@@ -19,6 +19,8 @@ export type ResolvedRef = EntityRef & {
 	iconUrl?: string;
 	name: string;
 	slug: string;
+	/** Tells apart records with the same name, for example "Tier 2". */
+	variant?: string;
 };
 
 export const MARKER_LAYERS = [
@@ -157,4 +159,10 @@ export interface GameEntity {
 	releaseRule: string;
 	slug: string;
 	stats: Stat[];
+	/**
+	 * What the game's own flags say apart from the name, set only when another
+	 * released record of the kind has the same name: a rift's "Tier 2" or
+	 * "1 min, Tier 3", an area's "Campaign 1". Show it next to the name.
+	 */
+	variant?: string;
 }

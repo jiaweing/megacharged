@@ -5,6 +5,7 @@ import type {
 	MarkerLayer,
 	Stat,
 } from "@mocodb/game-data/entity";
+import { isNotLiveKey } from "@mocodb/game-data/release";
 import { displayName } from "@mocodb/game-data/text";
 import { characterGroup, ZONES, zoneCharacter } from "./characters";
 import { statsFrom } from "./entity-factory";
@@ -212,6 +213,10 @@ export function buildSceneMarkers(
 	});
 
 	map.prefabs.forEach((prefab, index) => {
+		// Props the developers left on a map with a test name are not landmarks.
+		if (isNotLiveKey(prefab.name)) {
+			return;
+		}
 		markers.push({
 			id: `p${index}`,
 			label: prefabLabel(prefab.name),

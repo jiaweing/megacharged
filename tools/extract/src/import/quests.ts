@@ -4,11 +4,10 @@ import type {
 	QuestStep,
 } from "@mocodb/game-data/entity";
 import { displayName } from "@mocodb/game-data/text";
-
-import { BATTLE_SCENES, sceneMapName } from "./areas";
 import { GEAR } from "./creatures";
 import { type DraftEntity, draftEntity, refKey } from "./entity-factory";
 import { type ExtractedData, type ExtractedMap, str } from "./load";
+import { BATTLE_SCENES, sceneMapName } from "./scene-release";
 
 const QUESTLINES = "csv_logic/questlines";
 const RESOURCES = "csv_logic/resources";

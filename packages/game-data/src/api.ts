@@ -18,6 +18,8 @@ export interface EntitySummary extends ArtShortcuts {
 	name: string;
 	slug: string;
 	stats: Stat[];
+	/** Tells apart records with the same name, for example "Tier 2". */
+	variant?: string;
 }
 
 export type EntityDetail = Omit<
@@ -30,6 +32,11 @@ export type EntityDetail = Omit<
 		refs: ResolvedRef[];
 		/** Names and slugs of the released entities referenced inside `data`, by "kind:key". */
 		linked: Record<string, ResolvedRef>;
+		/**
+		 * Top-down map base of an area or rift (WebP). It covers the whole tile
+		 * grid: (0, 0) to (data.map.width, data.map.height) tiles, see `art.map`.
+		 */
+		mapArtUrl?: string;
 		/** Images the page may show; only maps of released areas. */
 		mapImageUrl?: string;
 	};
@@ -57,6 +64,7 @@ export interface SpawnArea {
 	markers: number;
 	name: string;
 	slug: string;
+	variant?: string;
 }
 
 export interface VersionInfo {
@@ -71,6 +79,7 @@ export interface DiffChange {
 	kind: EntityKind;
 	name: string;
 	slug: string;
+	variant?: string;
 }
 
 export interface VersionDiff {

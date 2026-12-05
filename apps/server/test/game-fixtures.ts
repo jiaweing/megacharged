@@ -100,11 +100,14 @@ interface Seed {
 	name: string;
 	refs?: EntityRef[];
 	released: boolean;
+	/** Tells this record apart from another with the same name. */
+	variant?: string;
 	version: string;
 }
 
 const record = (seed: Seed): GameEntityRecord => {
 	const description = `${seed.name} description`;
+	const shownAs = seed.variant ? `${seed.name} ${seed.variant}` : seed.name;
 	return {
 		contentHash: seed.hash ?? seed.key,
 		data: seed.data ?? { areas: [] },
@@ -118,13 +121,14 @@ const record = (seed: Seed): GameEntityRecord => {
 		refs: seed.refs ?? [],
 		released: seed.released,
 		releaseRule: seed.released ? "fixture: released" : "hidden: fixture",
-		searchText: `${seed.name} ${seed.key} ${description}`.toLowerCase(),
-		slug: slugify(seed.name),
+		searchText: `${shownAs} ${seed.key} ${description}`.toLowerCase(),
+		slug: slugify(shownAs),
 		stats: [],
+		variant: seed.variant,
 	};
 };
 
-const shown = (
+export const shown = (
 	version: string,
 	kind: EntityKind,
 	key: string,
@@ -198,7 +202,10 @@ const countBy = (records: GameEntityRecord[]): KindCounts => {
 	return counts;
 };
 
-const versionRow = (gameVersion: string, records: GameEntityRecord[]) => ({
+export const versionRow = (
+	gameVersion: string,
+	records: GameEntityRecord[]
+) => ({
 	contentVersion: `${gameVersion}.1`,
 	counts: countBy(records),
 	gameVersion,

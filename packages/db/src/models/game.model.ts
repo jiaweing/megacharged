@@ -62,6 +62,7 @@ const gameEntitySchema = new Schema<GameEntityRecord>(
 		searchText: { required: true, type: String },
 		slug: { required: true, type: String },
 		stats: { default: [], type: [statSchema] },
+		variant: { type: String },
 	},
 	{ collection: "game_entities", minimize: false }
 );

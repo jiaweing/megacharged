@@ -1,8 +1,9 @@
 import type { GearData, Stat } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
-import { isAllowlisted, NOT_LIVE_NAME } from "@mocodb/game-data/release";
+import { isAllowlisted, isNotLiveKey } from "@mocodb/game-data/release";
+import { displayName } from "@mocodb/game-data/text";
 
-import type { CsvRow } from "../csv";
+import type { CsvRow, TableEntry } from "../csv";
 import { GEAR, SKILLS } from "./creatures";
 import {
 	type DraftEntity,
@@ -11,6 +12,7 @@ import {
 	statsFrom,
 } from "./entity-factory";
 import { type ExtractedData, num, str } from "./load";
+import { type NamedItem, resolveSameNames } from "./same-names";
 
 /** gear.csv Type values and the entity kind each becomes. */
 const GEAR_KINDS: Record<string, EntityKind> = {
@@ -87,8 +89,8 @@ export function gearRelease(
 	if (name.startsWith(EVENT_PREFIX)) {
 		blockers.push("event-only gear");
 	}
-	if (NOT_LIVE_NAME.test(name)) {
-		blockers.push("test or debug name");
+	if (isNotLiveKey(name)) {
+		blockers.push("test or prototype name");
 	}
 	if (
 		NEEDS_PROGRESSION_LEVEL.has(kind) &&
@@ -108,16 +110,41 @@ export function gearRelease(
 	return { released: false, rule: `hidden: ${blockers.join(", ")}` };
 }
 
-export function buildGear(data: ExtractedData): DraftEntity[] {
-	const entities: DraftEntity[] = [];
+/** One player gear row with its kind and the release decision of its own flags. */
+interface GearItem extends NamedItem {
+	entry: TableEntry;
+	kind: EntityKind;
+}
+
+function readGear(data: ExtractedData): GearItem[] {
+	const items: GearItem[] = [];
 	for (const entry of data.table(GEAR).entries) {
 		const row = entry.rows[0] ?? {};
-		const gearType = str(row.Type) ?? "";
-		const kind = GEAR_KINDS[gearType];
+		const kind = GEAR_KINDS[str(row.Type) ?? ""];
 		if (!kind || row.ForPlayer !== true) {
 			continue;
 		}
 		const name = data.text(row.TID);
+		items.push({
+			entry,
+			key: entry.name,
+			kind,
+			name: displayName(name ?? entry.name),
+			release: gearRelease(kind, entry.name, row, name !== undefined),
+		});
+	}
+	return items;
+}
+
+export function buildGear(data: ExtractedData): DraftEntity[] {
+	const items = readGear(data);
+	for (const kind of new Set(items.map((item) => item.kind))) {
+		// Gear has no flag that tells same-named rows apart: the first row is shown.
+		resolveSameNames(items.filter((item) => item.kind === kind));
+	}
+	return items.map(({ entry, kind, name, release }) => {
+		const row = entry.rows[0] ?? {};
+		const gearType = str(row.Type) ?? "";
 		const skillName = str(row.Skill);
 		const skillStats: Stat[] = statsFrom(
 			data.table(SKILLS).row(skillName),
@@ -131,21 +158,18 @@ export function buildGear(data: ExtractedData): DraftEntity[] {
 					)
 				: [];
 		const gearData: GearData = { gearType, levels, skill: skillName };
-		entities.push(
-			draftEntity({
-				data: gearData,
-				description: data.text(row.InfoTID),
-				descriptionKey: str(row.InfoTID),
-				gameVersion: data.manifest.gameVersion,
-				key: entry.name,
-				keywords: [gearType, str(row.Role) ?? ""],
-				kind,
-				name: name ?? entry.name,
-				nameKey: str(row.TID),
-				release: gearRelease(kind, entry.name, row, name !== undefined),
-				stats: [...statsFrom(row, "gear", numericColumns(row)), ...skillStats],
-			})
-		);
-	}
-	return entities;
+		return draftEntity({
+			data: gearData,
+			description: data.text(row.InfoTID),
+			descriptionKey: str(row.InfoTID),
+			gameVersion: data.manifest.gameVersion,
+			key: entry.name,
+			keywords: [gearType, str(row.Role) ?? ""],
+			kind,
+			name,
+			nameKey: str(row.TID),
+			release,
+			stats: [...statsFrom(row, "gear", numericColumns(row)), ...skillStats],
+		});
+	});
 }
