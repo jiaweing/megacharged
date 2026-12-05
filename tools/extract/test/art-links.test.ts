@@ -94,7 +94,7 @@ function writeData(): ExtractedData {
 	};
 	write("manifest.json", { gameVersion: "1.0.0", worlds: [] });
 	write("localization/en.json", {
-		TID_COIN: "<c1>Coins</c>",
+		TID_COIN: "<c1>COINS</c>",
 		TID_GEMS: "Gems",
 	});
 	for (const [name, entries] of Object.entries(TABLES)) {

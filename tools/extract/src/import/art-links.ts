@@ -12,7 +12,7 @@ import type {
 	CreatureData,
 	EventData,
 } from "@mocodb/game-data/entity";
-import { cleanGameText } from "@mocodb/game-data/text";
+import { displayName } from "@mocodb/game-data/text";
 
 import { ART_DIR, type ArtManifest } from "../art/extract-art";
 import {
@@ -231,7 +231,7 @@ export function uiArt(
 		items.set(name, {
 			art,
 			group: "currency",
-			label: cleanGameText(label),
+			label: displayName(label),
 			name,
 		});
 	}
