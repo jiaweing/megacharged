@@ -50,8 +50,14 @@ interface DraftInput {
 	variant?: string;
 }
 
+/** The object without its undefined fields, so stored data has no empty keys. */
+export const defined = <T extends object>(value: T): T =>
+	Object.fromEntries(
+		Object.entries(value).filter(([, inner]) => inner !== undefined)
+	) as T;
+
 /** The same value with object keys in sorted order, at every depth. */
-const canonical = (value: unknown): unknown => {
+export const canonical = (value: unknown): unknown => {
 	if (Array.isArray(value)) {
 		return value.map(canonical);
 	}
@@ -116,11 +122,15 @@ export function draftEntity(input: DraftInput): DraftEntity {
 	};
 }
 
-/** Stats for the listed columns of a row, skipping empty cells. */
+/**
+ * Stats for the listed columns of a row, skipping empty cells. A column's
+ * label is made from its name unless `labels` gives one.
+ */
 export function statsFrom(
 	row: CsvRow | undefined,
 	table: string,
-	columns: readonly string[]
+	columns: readonly string[],
+	labels: Readonly<Record<string, string>> = {}
 ): Stat[] {
 	if (!row) {
 		return [];
@@ -132,7 +142,7 @@ export function statsFrom(
 			continue;
 		}
 		stats.push({
-			label: columnLabel(column),
+			label: labels[column] ?? columnLabel(column),
 			source: `${table}.${column}`,
 			value,
 		});

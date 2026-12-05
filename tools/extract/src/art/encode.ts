@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import sharp from "sharp";
 
+import { ART_HASH_LENGTH } from "./art-files";
 import { cropImage, opaqueBounds, padToSquare, type RgbaImage } from "./image";
 
 /**
@@ -19,9 +20,6 @@ export interface ArtVariants {
 }
 
 const WEBP = { alphaQuality: 90, effort: 5, quality: 84 } as const;
-const HASH_LENGTH = 20;
-/** Name of every file the art step writes: content hash plus ".webp". */
-export const ART_FILE_NAME = new RegExp(`^[0-9a-f]{${HASH_LENGTH}}\\.webp$`);
 /** Transparent margin around square icons, as a share of the side. */
 const ICON_MARGIN = 0.04;
 
@@ -35,7 +33,7 @@ const raw = (image: RgbaImage) =>
 	});
 
 function store(dir: string, bytes: Buffer): string {
-	const name = `${createHash("sha256").update(bytes).digest("hex").slice(0, HASH_LENGTH)}.webp`;
+	const name = `${createHash("sha256").update(bytes).digest("hex").slice(0, ART_HASH_LENGTH)}.webp`;
 	const path = join(dir, name);
 	if (!existsSync(path)) {
 		mkdirSync(dir, { recursive: true });

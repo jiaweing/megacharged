@@ -34,8 +34,17 @@ export interface GameVersionRecord {
 	counts: KindCounts;
 	gameVersion: string;
 	importedAt: Date;
+	/** Hash of the built records and the art manifest; equal means "identical". */
+	importHash?: string;
+	/**
+	 * False while an import of this version is still being written. Readers
+	 * ignore a version that is not live; records without the field are live.
+	 */
+	live?: boolean;
 	/** Released records per kind; the only counts the API shows. */
 	releasedCounts: KindCounts;
+	/** Game files the extractor could not read. */
+	unreadableFiles?: number;
 }
 
 /** Layout image of one map scene (collection game_map_images). */

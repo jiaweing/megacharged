@@ -2,7 +2,9 @@ import type { Stat } from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	BombIcon,
+	BookOpenIcon,
 	CpuIcon,
+	DumbbellIcon,
 	FlagIcon,
 	GlobeIcon,
 	type LucideIcon,
@@ -55,12 +57,18 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		FlagIcon,
 		"Story campaigns and how their areas link up."
 	),
+	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
 	monster: style("violet", PawPrintIcon, "Every chaos monster and its stats."),
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
 	questline: style("violet", ScrollTextIcon, "Questlines step by step."),
-	rift: style("blue", OrbitIcon, "Rifts, dojos and arenas."),
+	rift: style("blue", OrbitIcon, "Rifts and arenas with their time limits."),
+	storyQuest: style(
+		"violet",
+		BookOpenIcon,
+		"Story quests step by step, with their places."
+	),
 	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
 	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
 	world: style("navy", GlobeIcon, "The worlds and the areas inside them."),
@@ -72,11 +80,13 @@ export const SHELF_ORDER: EntityKind[] = [
 	"monster",
 	"area",
 	"rift",
+	"dojo",
 	"weapon",
 	"gadget",
 	"passive",
 	"upgradeCore",
 	"questline",
+	"storyQuest",
 	"event",
 	"world",
 	"campaign",

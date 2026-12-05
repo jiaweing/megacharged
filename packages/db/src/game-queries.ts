@@ -12,12 +12,21 @@ import {
 	artShortcuts,
 	entityArt,
 } from "@mocodb/game-data/art";
-import type { EntityRef, ResolvedRef } from "@mocodb/game-data/entity";
+import type {
+	EntityRef,
+	QuestlineData,
+	ResolvedRef,
+} from "@mocodb/game-data/entity";
 import {
 	type EntityKind,
 	isEntityKind,
 	KIND_INFO,
+	lineageId,
 } from "@mocodb/game-data/kinds";
+import {
+	legacyQuestline,
+	type QuestlineDetails,
+} from "@mocodb/game-data/questline";
 
 import {
 	GameEntityModel,
@@ -47,8 +56,15 @@ export const compareVersions = (a: string, b: string): number => {
 	return 0;
 };
 
+/**
+ * Versions readers may see. An import marks its version live in its last
+ * write; records from before the field existed count as live.
+ */
+export const LIVE_VERSION = { live: { $ne: false } } as const;
+
+/** Live versions, newest first. */
 export async function listVersions(): Promise<VersionInfo[]> {
-	const versions = await GameVersionModel.find().lean();
+	const versions = await GameVersionModel.find(LIVE_VERSION).lean();
 	return versions
 		.map((version) => ({
 			contentVersion: version.contentVersion,
@@ -63,7 +79,8 @@ export async function latestVersion(): Promise<string | undefined> {
 	return (await listVersions())[0]?.gameVersion;
 }
 
-const refId = (kind: string, key: string): string => `${kind}:${key}`;
+/** "kind:key", the id of a record in `linked` and in the released index. */
+export const refId = (kind: string, key: string): string => `${kind}:${key}`;
 
 export type ReleasedIndex = Map<
 	string,
@@ -128,7 +145,7 @@ const toSummary = (doc: SummaryDoc): EntitySummary => ({
 });
 
 /** By name, then by variant, with numbers in order ("Tier 2" before "Tier 10"). */
-const byNameAndVariant = (
+export const byNameAndVariant = (
 	a: { name: string; variant?: string },
 	b: { name: string; variant?: string }
 ): number =>
@@ -179,8 +196,7 @@ export function stripUnreleased(value: unknown, index: ReleasedIndex): unknown {
 	if (typeof value === "object" && value !== null) {
 		const out: Record<string, unknown> = {};
 		for (const [key, inner] of Object.entries(value)) {
-			const ref = asRef(inner);
-			if (ref && !releasedRef(ref)) {
+			if (aboutUnreleased(inner)) {
 				continue;
 			}
 			out[key] = stripUnreleased(inner, index);
@@ -207,9 +223,36 @@ function collectRefs(value: unknown, visit: (ref: EntityRef) => void): void {
 	}
 }
 
-export const resolveVersion = async (
+/**
+ * Embedded data without its references to unreleased records, and the
+ * names and slugs of the released records it still references, by "kind:key".
+ */
+export function linkData<T>(
+	value: T,
+	index: ReleasedIndex
+): { data: T; linked: Record<string, ResolvedRef> } {
+	const data = stripUnreleased(value, index) as T;
+	const linked: Record<string, ResolvedRef> = {};
+	collectRefs(data, (ref) => {
+		const id = refId(ref.kind, ref.key);
+		const hit = index.get(id);
+		if (hit) {
+			linked[id] = { ...ref, ...hit };
+		}
+	});
+	return { data, linked };
+}
+
+/** The asked version when it is live, else undefined; the latest live one when none is asked. */
+export async function resolveVersion(
 	gameVersion?: string
-): Promise<string | undefined> => gameVersion ?? (await latestVersion());
+): Promise<string | undefined> {
+	if (gameVersion === undefined) {
+		return await latestVersion();
+	}
+	const live = await GameVersionModel.exists({ gameVersion, ...LIVE_VERSION });
+	return live ? gameVersion : undefined;
+}
 
 export async function listEntities(
 	kind: EntityKind,
@@ -255,15 +298,14 @@ export async function getEntity(
 			refs.push({ ...raw, ...hit });
 		}
 	}
-	const data = stripUnreleased(doc.data, index) as EntityDetail["data"];
-	const linked: Record<string, ResolvedRef> = {};
-	collectRefs(data, (ref) => {
-		const id = refId(ref.kind, ref.key);
-		const hit = index.get(id);
-		if (hit) {
-			linked[id] = { ...ref, ...hit };
-		}
-	});
+	// Questlines keep their plain form here; GET /api/quests gives the rich one.
+	const stored =
+		doc.kind === "questline"
+			? legacyQuestline(doc.data as QuestlineDetails | QuestlineData, (ref) =>
+					index.has(refId(ref.kind, ref.key))
+				)
+			: doc.data;
+	const { data, linked } = linkData(stored as EntityDetail["data"], index);
 	const hasMap =
 		typeof data === "object" &&
 		data !== null &&
@@ -347,6 +389,7 @@ interface HashRow {
 	variant?: string | null;
 }
 
+/** Released records of a version by lineage id, so a scene that moved kind is "changed". */
 const releasedHashes = async (
 	gameVersion: string
 ): Promise<Map<string, HashRow>> => {
@@ -354,7 +397,7 @@ const releasedHashes = async (
 		{ gameVersion, ...RELEASED },
 		{ contentHash: 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
 	).lean();
-	return new Map(docs.map((doc) => [refId(doc.kind, doc.key), doc]));
+	return new Map(docs.map((doc) => [lineageId(doc), doc]));
 };
 
 const toChange = (row: HashRow): DiffChange => ({

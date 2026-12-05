@@ -10,13 +10,20 @@ type Rows = Record<string, unknown>[];
 export type FixtureTables = Record<string, { name: string; rows: Rows }[]>;
 
 export interface FixtureMap {
+	/** Prefab names; prefab N (from 0) gets code N + 1 at tile (N + 0.5, 1.5). */
 	prefabs?: string[];
+	/** Map scripts as the extractor writes them (quest step lists, encounters). */
+	scripts?: unknown[];
 	/** Zone names; each becomes one single-tile spawn placement. */
 	zones?: string[];
 }
 
 export interface Fixture {
 	english: Record<string, string>;
+	/** Files the extractor could not read, for the unreadable-files brake. */
+	failures?: { error: string; file: string }[];
+	/** Game version of the manifest; 1.0.0 when not given. */
+	gameVersion?: string;
 	maps?: Record<string, FixtureMap>;
 	/** By table name inside csv_logic. */
 	tables: FixtureTables;
@@ -59,8 +66,11 @@ export function writeExtract(fixture: Fixture): ExtractedData {
 	};
 	const maps = fixture.maps ?? {};
 	const worlds = fixture.worlds ?? {};
+	const gameVersion = fixture.gameVersion ?? "1.0.0";
 	write("manifest.json", {
-		gameVersion: "1.0.0",
+		contentVersion: `${gameVersion}.1`,
+		failures: fixture.failures ?? [],
+		gameVersion,
 		maps: Object.keys(maps),
 		mapTilePixels: 4,
 		worlds: Object.keys(worlds),
@@ -88,7 +98,7 @@ export function writeExtract(fixture: Fixture): ExtractedData {
 				x: index + 0.5,
 				y: 1.5,
 			})),
-			scripts: [],
+			scripts: map.scripts ?? [],
 			width: 8,
 			zoneNames: map.zones ?? [],
 			zones: (map.zones ?? []).map((zone, index) => ({

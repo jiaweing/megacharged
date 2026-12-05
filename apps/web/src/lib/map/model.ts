@@ -123,7 +123,7 @@ export interface Stage {
 	legend: Record<Category, string>;
 	markers: StageMarker[];
 	name: string;
-	/** Value of the map in the address: an area slug, "rift:" and a rift slug, or "campaign:" and a campaign slug. */
+	/** Value of the map in the address: an area slug, "rift:" or "dojo:" and that record's slug, or "campaign:" and a campaign slug. */
 	param: string;
 	/**
 	 * A story map: every area of a campaign at its place on the campaign

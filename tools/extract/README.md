@@ -44,6 +44,269 @@ folder on the server's data volume that is filled on each game update.
 Keep the APK and the output folder outside the repo. No game file belongs in
 git; the tests use small fixtures written by hand.
 
+## Live import (mocodb.titan.tf)
+
+How the live site gets a new import, as Infra runs it on the titan.tf box:
+
+1. The import runs as a one-off container of the live `mocodb-platform`
+   image. The extracted data folder (from `run.ts` and `art.ts`) and
+   `secrets/api.env` are copied into a temporary folder on the box, and the
+   data folder is mounted read-only. The 03:00 SGT import of 5 Dec 2026 ran
+   this way without art, and the art import of 13:55 SGT the same day with
+   art:
+
+   ```sh
+   docker run --rm --network mocodb_mocodb \
+     --env-file /etc/dokploy/mocodb/secrets/api.env \
+     --user 10001:10001 --memory 800m \
+     -v <data folder>:/import:ro -v /var/lib/mocodb/art:/data/art \
+     mocodb-platform:<tag> \
+     bun tools/extract/import.ts --data /import --version <game version> --art-dir /data/art
+   ```
+
+2. The compose project is `mocodb` in `/etc/dokploy/mocodb`, and the API is its
+   service `api` (container `mocodb-api-1`). The `mocodb-platform` image has
+   Bun 1.4.4 and this repo's `tools/extract` with the `@mocodb/extract`
+   workspace installed, so the import runs inside it, not from a checkout on
+   the host.
+3. The art folder is `/var/lib/mocodb/art` on the host, owned by uid 10001.
+   The API mounts it read-only at `/data/art` with `ART_DIR=/data/art`; the
+   import mounts it read-write. For 14.4.0 it holds 637 files (17 MB).
+4. `DATABASE_URL` (in `secrets/api.env`) points at the compose service
+   `mongo`, port 27017, database `mocodb`, on the network `mocodb_mocodb`.
+
+The import needs no API restart: the API reads the newest version on the next
+request (its responses are cached for up to 5 minutes).
+
+Evidence (Infra, 5 Dec 2026): on the titan.tf box, `secrets/api.env` (host part
+only), `docker-compose.yml`, `find /var/lib/mocodb/art` and
+`/var/log/mocodb-art-ship.log`; the live `/api/versions` showed area 60, rift
+497, imported 05:55:19 UTC.
+
+## Automatic updates
+
+`bun tools/extract/update.ts <command>` finds a new game version, turns it
+into data and art and publishes it without an empty window. The code is in
+`src/update/`. The work is split over two hosts: build-1 downloads and
+extracts (it has the disk and memory for the 3.9 GB bundle), the titan.tf box
+checks and imports (in the live `mocodb-platform` image).
+
+| Command | Where | What it does |
+| --- | --- | --- |
+| `check` | box | One GET of the Google Play page, compared with the live version; writes the state record. |
+| `fetch` | build-1 | When the store has a newer version, downloads its XAPK from APKPure into the inbox (limits below). |
+| `extract` | build-1 | Takes the inbox file (or `--apk`), checks the pinned signature of every APK and that the bundle holds the store version, extracts, draws the art and writes the hand-over tarball plus a JSON file next to it. |
+| `import --from <tarball> --sha256 <hex>` | box | Checks the SHA-256 before unpacking, refuses paths that leave the unpack folder, then brakes, diff, import, publish. |
+| `import --stdin --sha256 <hex>` | box | The same with the tarball on stdin (size cap `MOCODB_UPDATE_MAX_TARBALL_MB`). |
+| `forced-import` | box | For the SSH forced command: the SHA-256 only from `SSH_ORIGINAL_COMMAND`, the tarball only from stdin, no arguments. |
+| `run` | one host | check, game file, verify, extract, art, brakes, diff, import, publish in one go (local use and the proof). |
+
+Flags: `--apk <file or folder>` takes that game file instead of the inbox (it
+is never moved or deleted), `--force` processes the bundle's own version even
+when it is not newer (the store is not asked), `--dry-run` does everything
+except writing to the database, the art folder, the inbox and the state, and
+`--accept <brake>` lets a person override one named brake (repeatable).
+`extract` also takes `--out <folder>` (default `<work dir>/handover`).
+
+### Environment
+
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `DATABASE_URL` | local port 27019 | check, import, forced-import, run; fetch and extract keep their state in the database only when it is set, else in `state.json` in the work folder. Only host and database name are ever printed. |
+| `ART_DIR` | none | import, run (the folder the server serves art from) |
+| `ASTCENC` | none | extract, run (absolute path of the astcenc binary) |
+| `MOCODB_UPDATE_INBOX` | none | fetch, extract, run |
+| `MOCODB_UPDATE_WORK_DIR` | `<os temp>/mocodb-update` | all (lock, per-run folder, hand-over output) |
+| `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record whose key is not in the live version hidden unless the allowlist releases it |
+| `MOCODB_UPDATE_MIN_FREE_GB` | 10 | free disk fetch, extract and run need before they start (import needs 1 GB) |
+| `MOCODB_UPDATE_MAX_TARBALL_MB` | 512 | size cap of a tarball on stdin |
+| `MOCODB_UPDATE_STATUS_URL` | none | fetch, and extract with an empty inbox, read the live version from this `GET /api/status` URL when there is no database |
+| `SSH_ORIGINAL_COMMAND` | set by sshd | forced-import |
+
+### Exit codes and summary
+
+| Code | Result |
+| --- | --- |
+| 0 | `up-to-date`, `downloaded`, `extracted`, `imported`, `identical` ("identical, nothing written"), `would-import` (dry run) |
+| 1 | `failed` or `rejected` (the game file failed the signature or version check) |
+| 10 | `waiting`: a newer store version and no game file for it yet |
+| 11 | `check-failed`: the store page could not be read or parsed (never "no new version") |
+| 12 | `brake-tripped`: nothing published, the reasons are in `brakes` |
+| 13 | `refused`: a bad SHA-256, `SSH_ORIGINAL_COMMAND` not exactly 64 lower-case hex digits, an argument to forced-import, a tarball over the cap or with an escaping path; nothing imported |
+
+Progress lines go to stdout and the last line is always one JSON summary
+(`packages/game-data/src/update.ts`, `UpdateSummary`): result, exit code,
+versions, bundle (file, SHA-256, size), counts, diff, brakes, `newlyVisible`
+(kind, name and slug of every record shown for the first time), the steps
+with seconds and peak memory (`peakRssMb`, and `childPeakRssMb` for astcenc),
+and `notify`. `notify` is true only the first time an event is seen for a
+version (waiting, imported, rejected, a failed check, a tripped brake, a
+skipped game file), so a schedule does not report the same thing every 6
+hours. Waiting for a game file is one event whatever the reason (nothing
+tried yet, the download failed, or it was given up), and the wait after a
+rejected file is not reported again. A good run makes failures reportable
+again. The state record is `update_state` and the last 50 runs are in
+`update_runs`.
+
+### Brakes
+
+Checked before anything is published; a tripped brake means no publish and
+exit 12. `missing-table`: a required table file is missing. `record-drop`: the
+records or released records of a kind fall below 70% of the live version's.
+`unreadable-growth`: more than 5 unreadable files over the live version's.
+`art-drop`: no art manifest, or fewer than 70% of the live version's pictures.
+Every tripped brake is listed, also when a required table is missing (then the
+records cannot be built, and `note` says that `record-drop` and the picture
+count were not checked). A live version imported before the unreadable file
+count was kept has no baseline: `unreadable-growth` is skipped and `note` says
+"no baseline"; every import now keeps the count.
+
+### The inbox
+
+Put one game file (`.apkm`, `.xapk`, `.apks` or `.apk`) into the inbox. Its
+version is read from inside the bundle, never from the file name. Files
+younger than 2 minutes and names ending in `.part`, `.tmp` or `.crdownload` are
+left alone. After a good extract or run the file is deleted (its SHA-256, size
+and version stay in the run record); a file that fails the signature or
+version check moves to `inbox/rejected` with a `.reason.txt` next to it.
+A file that trips a brake or fails in extract or import stays in the inbox,
+and the job remembers its SHA-256: later runs do not unpack it again (the
+summary says so, `notify` the first time) until a person runs with `--force`
+or `--accept <brake>`, or replaces the file. A failure that had nothing to do
+with the file (the database was away during the import) needs the same
+`--force` once the cause is fixed. `extract` with an empty inbox
+reports `up-to-date` (exit 0) when the store version is already live.
+
+`fetch` downloads `https://d.apkpure.com/b/XAPK/com.supercell.moco?version=latest`
+with browser headers (approved by the site owner) into
+`mo.co-<version>.xapk.part` and renames it when the whole zip is there. Limits:
+one download per store version (a success or a hard failure is recorded in the
+state record and not repeated), at most 2 retries per run after 2 and 5
+minutes, the version is given up after 3 failed runs, a broken download
+resumes with a range request when the server answers 206. An HTML page, a bot
+check or a body that is not a zip is a failure and is never worked around.
+Before downloading, one HEAD request asks which version the mirror offers
+(the file name in `Content-Disposition`, or in the final URL after
+redirects). When that is older than the store version, nothing is downloaded
+and the attempt is recorded as "mirror not updated yet": retried next run and
+not counted towards the 3 failed runs. A downloaded bundle that holds an
+older version than the store's counts the same way: it is deleted (its
+`.reason.txt` stays in `inbox/rejected`) and the next run downloads again.
+
+### On build-1 (updater image)
+
+```sh
+docker build -f tools/extract/Dockerfile -t mocodb-updater .
+docker run --rm \
+  -e MOCODB_UPDATE_STATUS_URL=https://mocodb.titan.tf/api/status \
+  -v /home/build/mocodb-inbox:/inbox -v <work folder>:/work \
+  mocodb-updater fetch
+docker run --rm \
+  -e MOCODB_UPDATE_STATUS_URL=https://mocodb.titan.tf/api/status \
+  -v /home/build/mocodb-inbox:/inbox -v <work folder>:/work \
+  mocodb-updater extract
+```
+
+The image (Bun 1.4.4 and astcenc 5.7.1 pinned by digest and SHA-256, runs as
+uid 10001) sets `ASTCENC`, `ART_DIR=/data/art`, `MOCODB_UPDATE_INBOX=/inbox`
+and `MOCODB_UPDATE_WORK_DIR=/work`. Both mounted folders must be writable by
+uid 10001. Choose `--memory` from the measured peaks of the proof run. `extract` writes `mocodb-<content version>.tar.gz` and
+`mocodb-<content version>.json` (game and content version, tarball SHA-256
+and size, bundle SHA-256, signer certificate, step timings and memory peaks)
+into `/work/handover`. The tarball holds only what the import reads
+(manifest, tables, localization, worlds, maps, events, art).
+
+### On the titan.tf box (mocodb-platform image)
+
+The import needs nothing beyond the platform image: the tarball is unpacked
+by our own code, and sharp and astcenc are never loaded. Temporary files go
+under `MOCODB_UPDATE_WORK_DIR`; mount a work folder owned by uid 10001 so the
+lock is shared by the timer and the SSH import:
+
+```sh
+docker run --rm --network mocodb_mocodb \
+  --env-file /etc/dokploy/mocodb/secrets/api.env \
+  --user 10001:10001 --memory 800m \
+  -e MOCODB_UPDATE_WORK_DIR=/work -v /var/lib/mocodb/update:/work \
+  -v <folder with the tarball>:/import:ro -v /var/lib/mocodb/art:/data/art \
+  -e ART_DIR=/data/art \
+  mocodb-platform:<tag> \
+  bun tools/extract/update.ts import --from /import/mocodb-<content version>.tar.gz --sha256 <sha256>
+```
+
+`check` is the same command with `check` and without the tarball and art
+mounts. With the tarball on stdin, add `-i` and use
+`import --stdin --sha256 <sha256> < mocodb-<content version>.tar.gz`.
+
+The forced SSH command for build-1's key, one line in `authorized_keys` of
+the import user on the box:
+
+```text
+command="docker run --rm -i --network mocodb_mocodb --env-file /etc/dokploy/mocodb/secrets/api.env --user 10001:10001 --memory 800m -e SSH_ORIGINAL_COMMAND -e MOCODB_UPDATE_WORK_DIR=/work -v /var/lib/mocodb/update:/work -e ART_DIR=/data/art -v /var/lib/mocodb/art:/data/art mocodb-platform:<tag> bun tools/extract/update.ts forced-import",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 <build-1 public key>
+```
+
+build-1 then sends `ssh <box> <sha256> < mocodb-<content version>.tar.gz`.
+sshd puts the requested command (the SHA-256) into `SSH_ORIGINAL_COMMAND`;
+anything that is not exactly 64 lower-case hex digits is refused with exit 13
+and nothing is imported.
+
+`DATABASE_URL` comes from the env file and points at `mongo:27017`, database
+`mocodb`. A run reads the newest live version on the next request; no API
+restart.
+
+### Stopping the job
+
+Stop the timer (`systemctl stop` / `disable` of Infra's unit) and remove the
+forced command line from `authorized_keys`. A running import can be stopped
+at any point: nothing of a version is visible before its last write marks it
+live, and the next run drops the half-written version and starts clean. One
+run at a time: `update.lock` in the work folder holds the owner's command,
+host and pid, and the owner touches the file every minute. A lock is taken
+over when its file has not been touched for 10 minutes (whatever host wrote
+it, so a killed container blocks the next run for at most 10 minutes), or at
+once when its process is gone on the same host. The run that takes the lock
+also removes the `run-*` folders killed runs left in the work folder.
+
+### What the job guarantees
+
+- Nothing of a new version is visible before the last write of its import
+  marks it live; a run killed before that leaves the site on the previous
+  version, and the next run drops the half-written one and starts clean.
+- A second run on the same data writes nothing ("identical, nothing written").
+- No version is published while a brake is tripped, unless a person accepts
+  that brake by name.
+- One exception, inherent in replacing records key by key: a forced
+  re-import (`--force`) of the version that is already live writes over its
+  live records in place. If that run is killed in the middle, the live
+  version is left with a mix of old and new records (each record whole, but
+  not all from the same import) until the same forced import is run again
+  to the end. A new version never has this window.
+
+### What the job never does
+
+- It never installs or runs the APK and never calls a Supercell server.
+- It never solves a CAPTCHA, uses a proxy or unblocker, or works around a bot
+  check; it downloads from APKPure only within the limits above.
+- It never publishes a bundle whose APKs are not all signed with the pinned
+  Supercell certificate, or that holds another version than the store's
+  (unless forced by a person).
+- It never changes the release gate; hold mode only hides more.
+- It never prints `DATABASE_URL` or any secret, only host and database name.
+- It never deletes or moves a file given with `--apk`.
+
+### Proof tools
+
+`example-version.ts` imports extracted data relabelled as an older EXAMPLE
+version (no art, the last 5 released records left out) into a scratch
+database, so a following `run` shows the new-version path. It refuses a
+database named `mocodb`, and `--drop-database` drops the scratch database
+afterwards:
+
+```sh
+DATABASE_URL=<scratch> bun tools/extract/example-version.ts --data <folder written by run.ts> --version 14.3.0
+DATABASE_URL=<scratch> bun tools/extract/example-version.ts --drop-database
+```
+
 ## Release gate
 
 A record is shown only when `released` is true. The import sets it from the
@@ -63,14 +326,16 @@ All routes are read only and live under `/api` in `apps/server`.
 | Route | Returns |
 | --- | --- |
 | `GET /api/versions` | Imported game versions with released counts per kind |
+| `GET /api/status` | The live version: game and content version, `updatedAt`, `checkedAt`, and `storeVersion` and `waitingFor` from the update job (read from the database at most once per 5 minutes per server process) |
 | `GET /api/entities/:kind` | List of one kind (`?version=` for an older version) |
 | `GET /api/entities/:kind/:slug` | One record with its data, stats and links |
 | `GET /api/search?q=` | Search over all kinds |
 | `GET /api/diff/:version` | Added, changed and removed records against the version before |
 | `GET /api/sitemap` | Kind and slug of every released record |
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
-| `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift |
+| `GET /api/markers/:kind/:slug` | Light marker list of a released area, rift or dojo |
 | `GET /api/spawns/:kind/:slug` | Released areas where a monster, boss or event spawns, with its marker ids |
+| `GET /api/quests` | Released story quests and questlines with their steps (`?campaign=`, one of `?area=`, `?rift=`, `?dojo=`, `?version=`) |
 | `GET /api/art/:role/:kind/:slug/:size.webp` | Cover (640, 1280, full) or icon (96, 256) of a released record |
 | `GET /api/art/map/:kind/:slug.webp` | Top-down map base of a released area, 16 px per tile |
 | `GET /api/art/ui` | Map glyphs, currencies and world icons with their URLs |
@@ -82,7 +347,10 @@ corner of the map, so a marker sits at pixel `x * pixelsPerTile`,
 `y * pixelsPerTile` of the map base.
 
 Kinds and their URL segments are in `packages/game-data/src/kinds.ts`; the
-response types are in `packages/game-data/src/api.ts`.
+response types are in `packages/game-data/src/api.ts`. The data of rifts and
+dojos, story quests and questlines (with the questlines in `/api/quests`) is
+described in [API.md](API.md), sections "Rifts and dojos", "Story quests" and
+"Questlines in /api/quests", with what the game files do not hold.
 
 ## Tests
 
