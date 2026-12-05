@@ -86,6 +86,8 @@ export default async function EntityPage({
 	}
 	const links = toLinks(entity);
 	const onMap = mapTarget(entity, links);
+	// The API may leave the stats out; an entry without them still gets a page.
+	const stats = entity.stats ?? [];
 
 	return (
 		<>
@@ -149,7 +151,7 @@ export default async function EntityPage({
 					</p>
 				</div>
 				<div className="mt-8">
-					<HeroStats stats={entity.stats} />
+					<HeroStats stats={stats} />
 				</div>
 			</PageBand>
 
@@ -179,8 +181,7 @@ export default async function EntityPage({
 					<WorldSections entity={entity} links={links} />
 				) : null}
 
-				{entity.stats.length > 4 ||
-				(!GEAR.includes(kind) && entity.stats.length > 0) ? (
+				{stats.length > 4 || (!GEAR.includes(kind) && stats.length > 0) ? (
 					<section className="flex flex-col gap-6">
 						<SectionHead
 							accent="number"
@@ -188,7 +189,7 @@ export default async function EntityPage({
 							title="Every"
 							tone="navy"
 						/>
-						<StatSheet stats={entity.stats} />
+						<StatSheet stats={stats} />
 						<p className="font-medium text-muted-foreground text-sm">
 							Hover a row to see which table and column of the game data it
 							comes from.

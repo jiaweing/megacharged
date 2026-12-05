@@ -1,7 +1,6 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
 import type {
 	AreaData,
-	CreatureData,
 	EntityRef,
 	GearData,
 	QuestlineData,
@@ -14,6 +13,8 @@ import { MapEmbed } from "@/components/map/map-embed";
 import { entityHref, showStat } from "@/lib/kind-style";
 import { getStage, stageOf } from "@/lib/map/atlas";
 import {
+	creatureOf,
+	dataOf,
 	groupSpawns,
 	mapParam,
 	refId,
@@ -61,7 +62,7 @@ export async function CreatureSections({
 	links: Record<string, MarkerLink>;
 	pick?: string;
 }) {
-	const data = entity.data as CreatureData;
+	const data = creatureOf(entity);
 	const groups = groupSpawns(data.spawns, links);
 	const current = groups.find((g) => g.link.slug === pick) ?? groups[0];
 	const stage = current ? await getStage(mapParam(current.link)) : undefined;
@@ -260,8 +261,8 @@ export async function PlaceSections({
 }
 
 export function GearSections({ entity }: { entity: EntityDetail }) {
-	const data = entity.data as GearData;
-	const levels = data.levels.filter((level) => level.length > 0);
+	const data = dataOf<GearData>(entity);
+	const levels = (data.levels ?? []).filter((level) => level.length > 0);
 	const columns = levels[0]?.map((stat) => showStat(stat).label) ?? [];
 	return (
 		<>
@@ -332,7 +333,7 @@ export function QuestSections({
 	entity: EntityDetail;
 	links: Record<string, MarkerLink>;
 }) {
-	const data = entity.data as QuestlineData;
+	const data = dataOf<QuestlineData>(entity);
 	const area = data.area ? links[refId(data.area)] : undefined;
 	return (
 		<section className="flex flex-col gap-8">
@@ -351,7 +352,7 @@ export function QuestSections({
 				) : null}
 			</SectionHead>
 			<ol className="flex max-w-3xl flex-col gap-4 *:min-w-0">
-				{data.steps.map((step, index) => (
+				{(data.steps ?? []).map((step, index) => (
 					<li
 						className="flex gap-4 rounded-3xl bg-card p-5 shadow-[0_6px_0_var(--surface-lip)]"
 						// biome-ignore lint/suspicious/noArrayIndexKey: quest steps are an ordered list
@@ -362,7 +363,7 @@ export function QuestSections({
 							<p className="whitespace-pre-line font-semibold text-base/relaxed text-card-foreground">
 								{step.text}
 							</p>
-							{step.objectives.length > 0 ? (
+							{step.objectives?.length ? (
 								<ul className="flex flex-wrap gap-2">
 									{step.objectives.map((objective) => (
 										<li

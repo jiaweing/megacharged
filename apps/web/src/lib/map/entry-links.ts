@@ -1,6 +1,7 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
 import type {
 	AreaData,
+	CharacterVariant,
 	CreatureData,
 	EntityRef,
 	QuestlineData,
@@ -22,13 +23,38 @@ export const refId = (ref: EntityRef) => `${ref.kind}:${ref.key}`;
 
 export const toLinks = (entity: EntityDetail): Record<string, MarkerLink> => {
 	const out: Record<string, MarkerLink> = {};
-	for (const [id, ref] of Object.entries(entity.linked)) {
+	const { linked = {}, refs = [] } = entity as Partial<EntityDetail>;
+	for (const [id, ref] of Object.entries(linked)) {
 		out[id] = { kind: ref.kind, name: ref.name, slug: ref.slug };
 	}
-	for (const ref of entity.refs) {
+	for (const ref of refs) {
 		out[refId(ref)] = { kind: ref.kind, name: ref.name, slug: ref.slug };
 	}
 	return out;
+};
+
+/**
+ * The data of an entry as the API may really send it: any field can be
+ * missing, whatever the type says.
+ */
+export const dataOf = <T>(entity: EntityDetail): Partial<T> =>
+	((entity as Partial<EntityDetail>).data ?? {}) as Partial<T>;
+
+/**
+ * The creature data of an entry with both lists present. The API leaves a list
+ * out when it has nothing to say: an event carries spawns but no variants. On
+ * 5 Dec 2026 that took every event page down on the server.
+ */
+export const creatureOf = (entity: EntityDetail): CreatureData => {
+	const { spawns = [], variants = [] } = dataOf<CreatureData>(entity);
+	return {
+		spawns,
+		variants: variants.map((variant: Partial<CharacterVariant>) => ({
+			character: variant.character ?? "",
+			characterType: variant.characterType ?? "",
+			stats: variant.stats ?? [],
+		})),
+	};
 };
 
 /** The address value of a place on the map: areas by slug, rifts with a prefix. */
@@ -47,7 +73,7 @@ export function mapTarget(
 			: undefined;
 	}
 	if (CREATURES.includes(entity.kind)) {
-		const [busiest] = groupSpawns((entity.data as CreatureData).spawns, links);
+		const [busiest] = groupSpawns(creatureOf(entity).spawns, links);
 		return busiest ? mapHref(mapParam(busiest.link), focus) : undefined;
 	}
 	if (entity.kind === "questline") {
