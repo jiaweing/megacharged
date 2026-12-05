@@ -172,7 +172,9 @@ version check moves to `inbox/rejected` with a `.reason.txt` next to it.
 A file that trips a brake or fails in extract or import stays in the inbox,
 and the job remembers its SHA-256: later runs do not unpack it again (the
 summary says so, `notify` the first time) until a person runs with `--force`
-or `--accept <brake>`, or replaces the file. `extract` with an empty inbox
+or `--accept <brake>`, or replaces the file. A failure that had nothing to do
+with the file (the database was away during the import) needs the same
+`--force` once the cause is fixed. `extract` with an empty inbox
 reports `up-to-date` (exit 0) when the store version is already live.
 
 `fetch` downloads `https://d.apkpure.com/b/XAPK/com.supercell.moco?version=latest`
@@ -265,6 +267,21 @@ it, so a killed container blocks the next run for at most 10 minutes), or at
 once when its process is gone on the same host. The run that takes the lock
 also removes the `run-*` folders killed runs left in the work folder.
 
+### What the job guarantees
+
+- Nothing of a new version is visible before the last write of its import
+  marks it live; a run killed before that leaves the site on the previous
+  version, and the next run drops the half-written one and starts clean.
+- A second run on the same data writes nothing ("identical, nothing written").
+- No version is published while a brake is tripped, unless a person accepts
+  that brake by name.
+- One exception, inherent in replacing records key by key: a forced
+  re-import (`--force`) of the version that is already live writes over its
+  live records in place. If that run is killed in the middle, the live
+  version is left with a mix of old and new records (each record whole, but
+  not all from the same import) until the same forced import is run again
+  to the end. A new version never has this window.
+
 ### What the job never does
 
 - It never installs or runs the APK and never calls a Supercell server.
@@ -309,7 +326,7 @@ All routes are read only and live under `/api` in `apps/server`.
 | Route | Returns |
 | --- | --- |
 | `GET /api/versions` | Imported game versions with released counts per kind |
-| `GET /api/status` | The live version: game and content version, `updatedAt`, `checkedAt`, and `storeVersion` and `waitingFor` from the update job |
+| `GET /api/status` | The live version: game and content version, `updatedAt`, `checkedAt`, and `storeVersion` and `waitingFor` from the update job (read from the database at most once per 5 minutes per server process) |
 | `GET /api/entities/:kind` | List of one kind (`?version=` for an older version) |
 | `GET /api/entities/:kind/:slug` | One record with its data, stats and links |
 | `GET /api/search?q=` | Search over all kinds |

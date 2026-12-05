@@ -13,7 +13,11 @@ import { liveStatus } from "@mocodb/db/status-queries";
 import { isEntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
+import { memoize } from "../memo";
+
 const CACHE_SHORT = "public, max-age=300";
+/** /api/status is read from the database at most once per 5 minutes. */
+const STATUS_MEMO_MS = 5 * 60 * 1000;
 const CACHE_IMAGE = "public, max-age=86400";
 const PNG_SUFFIX = ".png";
 
@@ -21,8 +25,20 @@ const PNG_SUFFIX = ".png";
  * Read-only game data API. Every handler goes through @mocodb/db/game-queries,
  * which only returns released records.
  */
-export function createGameRoutes(): Hono {
+export interface GameRouteOptions {
+	/** Clock of the /api/status memo (tests). */
+	now?: () => number;
+	/** How long /api/status is remembered; 5 minutes by default. */
+	statusMemoMs?: number;
+}
+
+export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 	const routes = new Hono();
+	const status = memoize(
+		liveStatus,
+		options.statusMemoMs ?? STATUS_MEMO_MS,
+		options.now
+	);
 
 	routes.get("/versions", async (c) => {
 		c.header("Cache-Control", CACHE_SHORT);
@@ -33,12 +49,12 @@ export function createGameRoutes(): Hono {
 	});
 
 	routes.get("/status", async (c) => {
-		const status = await liveStatus();
-		if (!status) {
+		const live = await status();
+		if (!live) {
 			return c.json({ error: "no live version" }, 404);
 		}
 		c.header("Cache-Control", CACHE_SHORT);
-		return c.json(status);
+		return c.json(live);
 	});
 
 	routes.get("/entities/:kind", async (c) => {

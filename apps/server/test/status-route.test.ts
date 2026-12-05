@@ -14,7 +14,8 @@ import { NEW_VERSION, seedGameFixtures } from "./game-fixtures";
 
 /* GET /api/status: the live version and the update job's last check. */
 
-const app = new Hono().route("/api", createGameRoutes());
+/* No memo here: each test changes the database and reads the change. */
+const app = new Hono().route("/api", createGameRoutes({ statusMemoMs: 0 }));
 let database: TestDatabase | undefined;
 
 const status = async (): Promise<{ body: StatusInfo; response: Response }> => {
@@ -77,4 +78,24 @@ test("ignores a newer version that is not live yet", async () => {
 	});
 	const { body } = await status();
 	expect(body.gameVersion).toBe(NEW_VERSION);
+});
+
+test("remembers the status for 5 minutes in the process", async () => {
+	let clock = 0;
+	const memoApp = new Hono().route(
+		"/api",
+		createGameRoutes({ now: () => clock })
+	);
+	const read = async () =>
+		((await (await memoApp.request("/api/status")).json()) as StatusInfo)
+			.storeVersion;
+	expect(await read()).toBe("1.3.0");
+	await UpdateStateModel.updateOne(
+		{ key: UPDATE_STATE_KEY },
+		{ $set: { storeVersion: "1.4.0" } }
+	);
+	clock = 5 * 60 * 1000 - 1;
+	expect(await read()).toBe("1.3.0");
+	clock = 5 * 60 * 1000;
+	expect(await read()).toBe("1.4.0");
 });
