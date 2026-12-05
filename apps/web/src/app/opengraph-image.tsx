@@ -3,27 +3,21 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 /*
- * The share card. Our own mark and name say whose site it is; Supercell's
- * unmodified mo.co logo (see GameLogo) says which game it is about, under the
- * word "unofficial". Drawn once at build time.
+ * The share card: our own mark and name, what the site holds, and the fan
+ * site notice. No Supercell or mo.co art. Drawn once at build time.
  */
 
-export const alt = "mocodb, the unofficial field guide to mo.co";
+export const alt = "mocodb, the unofficial mo.co field guide";
 export const size = { height: 630, width: 1200 };
 export const contentType = "image/png";
 
 const file = (path: string) => readFile(join(process.cwd(), path));
 
-// The drawn part of the logo file: 672 by 366 of 1000 by 500, from 152, 60.
-const LOGO_WIDTH = 450;
-const SCALE = LOGO_WIDTH / 672;
-
 export default async function OpenGraphImage() {
-	const [bungee, golos, figtree, logo] = await Promise.all([
+	const [bungee, golos, figtree] = await Promise.all([
 		file("assets/og/bungee-400.woff"),
 		file("assets/og/golos-text-900.woff"),
 		file("assets/og/figtree-600.woff"),
-		file("public/game/moco-logo-white-stroke.png"),
 	]);
 
 	return new ImageResponse(
@@ -83,34 +77,34 @@ export default async function OpenGraphImage() {
 				</div>
 			</div>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+			<div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
 				<div
 					style={{
 						color: "#00bcfe",
 						display: "flex",
 						fontFamily: "Bungee",
-						fontSize: 38,
+						fontSize: 34,
 						lineHeight: 1,
 					}}
 				>
-					THE UNOFFICIAL FIELD GUIDE TO
+					THE UNOFFICIAL FIELD GUIDE
 				</div>
 				<div
 					style={{
 						display: "flex",
-						height: 366 * SCALE,
-						overflow: "hidden",
-						width: LOGO_WIDTH,
+						flexDirection: "column",
+						fontFamily: "Golos Text",
+						fontSize: 84,
+						fontWeight: 900,
+						letterSpacing: -2.5,
+						lineHeight: 1,
+						maxWidth: 760,
 					}}
 				>
-					{/* biome-ignore lint/performance/noImgElement: next/og draws plain img elements */}
-					<img
-						alt="mo.co"
-						height={500 * SCALE}
-						src={`data:image/png;base64,${logo.toString("base64")}`}
-						style={{ marginLeft: -152 * SCALE, marginTop: -60 * SCALE }}
-						width={1000 * SCALE}
-					/>
+					<span>Every boss, monster</span>
+					<span>
+						and <span style={{ color: "#ffe100", marginLeft: 20 }}>map</span>
+					</span>
 				</div>
 			</div>
 
@@ -123,7 +117,8 @@ export default async function OpenGraphImage() {
 					fontWeight: 600,
 				}}
 			>
-				Maps, bosses, monsters and gear. A fan site, not endorsed by Supercell.
+				Maps, bosses, monsters and gear for mo.co. A fan site, not endorsed by
+				Supercell.
 			</div>
 		</div>,
 		{
