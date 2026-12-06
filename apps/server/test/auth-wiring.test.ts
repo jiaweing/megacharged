@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { authOptions } from "@mocodb/auth";
-import { advancedOptions, rateLimitOptions } from "@mocodb/auth/advanced";
+import {
+	advancedOptions,
+	rateLimitOptions,
+	sessionOptions,
+} from "@mocodb/auth/advanced";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 
@@ -69,6 +73,11 @@ describe("what auth is started with", () => {
 			ENV.CLIENT_IP_HEADER,
 		]);
 		expect(auth.options.rateLimit).toEqual(rateLimitOptions(ENV));
+	});
+
+	test("a session read never writes: renewal waits for the browser's own call", () => {
+		expect(auth.options.session).toEqual(sessionOptions());
+		expect(auth.options.session.deferSessionRefresh).toBe(true);
 	});
 
 	test("the public address, the secret and every web origin", () => {

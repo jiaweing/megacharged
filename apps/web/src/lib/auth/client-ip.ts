@@ -2,9 +2,10 @@ import { isIP } from "node:net";
 
 /**
  * CLIENT_IP_HEADER as a header name in lower case, nothing when it is not set.
- * Whether the value can be a header name at all is checked in one place, at
- * the start of the API (packages/auth/src/advanced.ts), which gets the same
- * value. Here a value that cannot be one makes every read of it throw.
+ * Whether the value can be a header name at all is checked when each app
+ * loads its environment (the rule on CLIENT_IP_HEADER in .env.schema), so a
+ * typo stops the web server and the API at their start. Should one get past
+ * that, every read of it here throws: it is never a silent off.
  */
 export const clientIpHeaderName = (
 	value: string | undefined

@@ -2,10 +2,6 @@ import { ENV } from "@/env";
 
 const TRAILING_SLASH = /\/$/;
 
-/** An address without its trailing slash, so a path can follow it. */
-export const withoutTrailingSlash = (address: string): string =>
-	address.replace(TRAILING_SLASH, "");
-
 /** The environment value, or nothing where the environment is not loaded. */
 const fromEnv = (): string | undefined => {
 	try {
@@ -27,7 +23,7 @@ export const apiBase = (): string => {
 		typeof document === "undefined"
 			? undefined
 			: document.documentElement.dataset.api;
-	return withoutTrailingSlash(onPage || fromEnv() || "");
+	return (onPage || fromEnv() || "").replace(TRAILING_SLASH, "");
 };
 
 /**

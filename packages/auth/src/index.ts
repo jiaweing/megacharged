@@ -4,7 +4,7 @@ import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 
-import { advancedOptions, rateLimitOptions } from "./advanced";
+import { advancedOptions, rateLimitOptions, sessionOptions } from "./advanced";
 import { createPolarClient } from "./lib/payments";
 
 export interface AuthConfig {
@@ -34,8 +34,11 @@ export function authOptions(
 			polar({
 				client: createPolarClient(env),
 				// Off: a new account must not depend on the billing service being
-				// reachable. Polar creates the customer at the first checkout, from
-				// the user id the checkout carries as external customer id.
+				// reachable. The first checkout carries the user id as external
+				// customer id. The plugin ties two more things to this switch: it
+				// no longer passes a changed name or address on to Polar, and no
+				// longer removes the Polar customer of a deleted account. This
+				// server offers no change of address and no account deletion.
 				createCustomerOnSignUp: false,
 				use: [
 					checkout({
@@ -50,6 +53,7 @@ export function authOptions(
 		],
 		rateLimit: rateLimitOptions(env),
 		secret: env.BETTER_AUTH_SECRET,
+		session: sessionOptions(),
 		trustedOrigins: [
 			env.CORS_ORIGIN,
 			...desktopOrigins,

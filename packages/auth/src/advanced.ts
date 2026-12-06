@@ -48,6 +48,21 @@ export function advancedOptions(env: { CLIENT_IP_HEADER?: string }) {
 }
 
 /**
+ * A session read never writes. When the session is due for its daily renewal
+ * the read says so, and the browser's auth client then asks for the renewal
+ * with a call of its own, through the web origin, and gets the renewed cookie.
+ * Without this the first read of the day renews: on a signed-in page that is
+ * the server component's read, which cannot hand a cookie on to the browser,
+ * so the renewal would be lost and the visitor signed out a week after sign in.
+ * It holds for every route that needs a session, the billing routes included.
+ */
+export function sessionOptions() {
+	return {
+		deferSessionRefresh: true,
+	} satisfies BetterAuthOptions["session"];
+}
+
+/**
  * The limiter when the deployment names no visitor address header.
  * better-auth then counts the whole site as one visitor per path. For sign in
  * and sign up that stays as it is: three tries in ten seconds for everyone

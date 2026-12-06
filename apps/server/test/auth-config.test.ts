@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { ENV } from "varlock/env";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { ENV, initVarlockEnv } from "varlock/env";
 
 import { authConfig } from "../src/auth-config";
 
@@ -22,9 +22,57 @@ const envLikeTheRealOne = (values: Record<string, string | undefined>) =>
 		typeof authConfig
 	>[0];
 
+/*
+ * The real environment object, loaded with the example values the way the
+ * server's start loads the real ones. The load also writes them to
+ * process.env, which is put back after this file.
+ */
+const LOADED = "__VARLOCK_ENV";
+const before = new Map<string, string | undefined>();
+
+beforeAll(() => {
+	for (const name of [LOADED, ...Object.keys(VALUES)]) {
+		before.set(name, process.env[name]);
+	}
+	process.env[LOADED] = JSON.stringify({
+		config: Object.fromEntries(
+			Object.entries(VALUES).map(([name, value]) => [
+				name,
+				{ isSensitive: true, value },
+			])
+		),
+		settings: {},
+	});
+	initVarlockEnv();
+});
+
+afterAll(() => {
+	for (const [name, value] of before) {
+		if (value === undefined) {
+			delete process.env[name];
+		} else {
+			process.env[name] = value;
+		}
+	}
+});
+
+/* The server reads the same object through its own typed name for it. */
+const realEnv = ENV as unknown as Parameters<typeof authConfig>[0];
+
 describe("the auth settings from the environment", () => {
-	test("the real environment object lists no names, so a spread of it is empty", () => {
-		expect(Object.keys({ ...ENV })).toEqual([]);
+	test("the real environment object answers a read of a name and lists no names, so a spread of it is empty", () => {
+		expect(realEnv.POLAR_ACCESS_TOKEN).toBe(VALUES.POLAR_ACCESS_TOKEN);
+		expect(realEnv.CLIENT_IP_HEADER).toBe(VALUES.CLIENT_IP_HEADER);
+		expect(Object.keys({ ...realEnv })).toEqual([]);
+	});
+
+	test("read by name, every setting comes out of the real environment object", () => {
+		const config = authConfig(realEnv, "https://mocodb.example");
+		expect(config.POLAR_ACCESS_TOKEN).toBe(VALUES.POLAR_ACCESS_TOKEN);
+		expect(config.POLAR_SUCCESS_URL).toBe(VALUES.POLAR_SUCCESS_URL);
+		expect(config.BETTER_AUTH_SECRET).toBe(VALUES.BETTER_AUTH_SECRET);
+		expect(config.BETTER_AUTH_URL).toBe(VALUES.BETTER_AUTH_URL);
+		expect(config.CLIENT_IP_HEADER).toBe(VALUES.CLIENT_IP_HEADER);
 	});
 
 	test("a spread of the environment object copies nothing", () => {

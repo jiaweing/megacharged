@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+	ANSWER_HEADERS,
 	BROWSER_HEADERS,
 	downstreamHeaders,
 	SESSION_HEADERS,
@@ -176,17 +177,23 @@ describe("what comes back", () => {
 		expect(cookie?.toLowerCase()).not.toContain("domain=");
 	});
 
-	test("hop headers and CORS grants stay behind, the rest passes", () => {
+	test("only the named headers come back: hop headers, CORS grants and a proxy's own stay behind", () => {
 		const sent = downstreamHeaders(
 			new Headers({
 				"access-control-allow-credentials": "true",
 				"access-control-allow-origin": WEB,
+				"alt-svc": 'h3=":443"',
 				connection: "keep-alive",
 				"content-encoding": "gzip",
 				"content-length": "11",
 				"content-type": "application/json",
 				location: `${WEB}/dashboard`,
+				pragma: "no-cache",
+				"retry-after": "7",
+				server: "proxy",
+				"strict-transport-security": "max-age=1",
 				"transfer-encoding": "chunked",
+				"x-powered-by": "api",
 				"x-retry-after": "7",
 			})
 		);
@@ -194,8 +201,11 @@ describe("what comes back", () => {
 			"cache-control",
 			"content-type",
 			"location",
+			"pragma",
+			"retry-after",
 			"x-retry-after",
 		]);
+		expect([...ANSWER_HEADERS]).not.toContain("set-cookie");
 	});
 
 	test("an answer without a caching rule is no-store; a stated rule is kept", () => {

@@ -34,19 +34,21 @@ export const BROWSER_HEADERS = [
 /** What a server component sends when it asks the auth API who the visitor is. */
 export const SESSION_HEADERS = ["cookie", "user-agent"] as const;
 
-/** Response headers that describe one hop or its encoding, not the answer. */
-const HOP_RESPONSE_HEADERS = new Set([
-	"connection",
-	"content-encoding",
-	"content-length",
-	"keep-alive",
-	"proxy-authenticate",
-	"proxy-authorization",
-	"te",
-	"trailer",
-	"transfer-encoding",
-	"upgrade",
-]);
+/**
+ * Response headers of the auth API that go back to the browser, next to
+ * Set-Cookie. Everything else stays behind: hop headers, the CORS grants the
+ * API adds for other origins, and whatever a proxy or CDN in front of the API
+ * put on its answer for the API's own host. A plugin that answers with one
+ * more header has to add it here.
+ */
+export const ANSWER_HEADERS = [
+	"cache-control",
+	"content-type",
+	"location",
+	"pragma",
+	"retry-after",
+	"x-retry-after",
+] as const;
 
 /**
  * Set on every call passed on, and refused on the way in: a deployment whose
@@ -126,20 +128,15 @@ export const upstreamHeaders = (
 };
 
 /**
- * The API's answer for the browser. Set-Cookie goes through unchanged, one
- * header per cookie. Left out: hop headers, and the CORS grants the API adds
- * for other origins, which mean nothing on a same-origin answer. An answer
- * that says nothing about caching is marked no-store, because it now sits
- * behind the same CDN as the pages.
+ * The API's answer for the browser: the named headers, and Set-Cookie
+ * unchanged, one header per cookie. An answer that says nothing about caching
+ * is marked no-store, because it now sits behind the same CDN as the pages.
  */
 export const downstreamHeaders = (upstream: Headers): Headers => {
 	const headers = new Headers();
-	for (const [name, value] of upstream) {
-		const skipped =
-			name === "set-cookie" ||
-			HOP_RESPONSE_HEADERS.has(name) ||
-			name.startsWith("access-control-");
-		if (!skipped) {
+	for (const name of ANSWER_HEADERS) {
+		const value = upstream.get(name);
+		if (value !== null) {
 			headers.set(name, value);
 		}
 	}
