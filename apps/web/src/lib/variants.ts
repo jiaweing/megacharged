@@ -23,7 +23,8 @@ const LOWER_THEN_UPPER = /([a-z])([A-Z0-9])/g;
 const DIGIT_THEN_LETTER = /([0-9])([A-Za-z])/g;
 const LOWER = /[a-z]/;
 
-const spaceWords = (text: string) =>
+/** "BeetleVaultElite" reads "Beetle Vault Elite": game ids run words together. */
+export const spaceWords = (text: string): string =>
 	text
 		.replace(LOWER_THEN_UPPER, "$1 $2")
 		.replace(DIGIT_THEN_LETTER, "$1 $2")
