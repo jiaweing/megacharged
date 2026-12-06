@@ -61,35 +61,37 @@ function Light({
 }
 
 /**
- * The switch under a busy category: on, markers close together merge into a
- * count bubble; off, every marker keeps its own pin at every zoom.
+ * One switch of the map settings: a name, what it does right now, and the
+ * game's toggle. A setting counts for every marker type on every map.
  */
-export function GroupSwitch({
-	grouped,
+export function SettingSwitch({
+	hint,
+	label,
+	on,
 	onToggle,
-	plural,
 }: {
-	grouped: boolean;
+	hint: string;
+	label: string;
+	on: boolean;
 	onToggle: () => void;
-	plural: string;
 }) {
 	return (
 		<button
-			aria-label={`Group nearby ${plural.toLowerCase()} into count bubbles`}
-			aria-pressed={grouped}
-			className="mx-1.5 mb-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-xl bg-card/70 py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
+			aria-label={`${label}. ${hint}`}
+			aria-pressed={on}
+			className="flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
 			onClick={onToggle}
 			type="button"
 		>
 			<span className="min-w-0 flex-1">
-				<span className="block font-black font-heading text-[0.7rem] text-heading uppercase italic tracking-wide">
-					Group nearby
+				<span className="block font-black font-heading text-heading text-xs uppercase italic tracking-wide">
+					{label}
 				</span>
 				<span className="block truncate font-medium text-[0.7rem] text-muted-foreground leading-tight">
-					{grouped ? "Close pins share a count" : "Every pin on its own"}
+					{hint}
 				</span>
 			</span>
-			<Light on={grouped} small />
+			<Light on={on} small />
 		</button>
 	);
 }

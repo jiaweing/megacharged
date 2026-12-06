@@ -189,15 +189,19 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 			});
 		}
 	}
-	// The first numbered area of the first world opens by default.
+	// The first campaign's story map opens by default: every area of the first
+	// world on one map. Without one, the first numbered area of the first world.
 	const [firstPlain] = (atlasWorlds[0]?.areas ?? [])
 		.filter((area) => !area.variant && NUMBERED_AREA.test(area.key))
 		.sort((a, b) =>
 			a.key.localeCompare(b.key, "en", { numeric: true, sensitivity: "base" })
 		);
+	const fallbackArea = firstPlain?.slug ?? atlasWorlds[0]?.areas[0]?.slug;
+	const story = atlasCampaigns.find((campaign) => campaign.stops.length > 0);
 	const value: Atlas = {
 		campaigns: atlasCampaigns,
-		defaultArea: firstPlain?.slug ?? atlasWorlds[0]?.areas[0]?.slug,
+		defaultArea: story ? `${CAMPAIGN_PARAM}${story.slug}` : fallbackArea,
+		fallbackArea,
 		gameVersion: versions?.latest,
 		worlds: atlasWorlds,
 	};

@@ -17,13 +17,14 @@ import {
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { entityHref } from "@/lib/kind-style";
 import {
 	type Atlas,
 	CATEGORIES,
+	GROUPABLE,
 	type LinkState,
 	type Stage,
 	type StageGroup,
@@ -38,8 +39,8 @@ import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
-import { useLoose } from "./use-loose";
 import { useMapFilters } from "./use-map-filters";
+import { useMapSettings } from "./use-map-settings";
 
 const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
@@ -71,7 +72,8 @@ export function MapApp({
 
 	const filters = useMapFilters(stage);
 	const { hidden, offItems, shownMarkers } = filters;
-	const { loose, setGrouped } = useLoose(link.loose);
+	const options = useMapSettings(stage);
+	const { found, settings } = options;
 	const [focus, setFocus] = useState(() =>
 		stage.groups.some((group) => group.id === link.focus)
 			? link.focus
@@ -87,6 +89,16 @@ export function MapApp({
 	const [sheet, setSheet] = useState<"closed" | "filters" | "search">("closed");
 	const [panelOpen, setPanelOpen] = useState(true);
 
+	// Found markers get no pin when the reader hides them; a picked one stays.
+	const pins = useMemo(
+		() =>
+			settings.hideFound && found.size > 0
+				? shownMarkers.filter(
+						(marker) => marker.id === selectedId || !found.has(marker.id)
+					)
+				: shownMarkers,
+		[found, selectedId, settings.hideFound, shownMarkers]
+	);
 	const selected = shownMarkers.find((marker) => marker.id === selectedId);
 	const selectedGroup = selected
 		? stage.groups.find((group) => group.id === selected.g)
@@ -110,17 +122,14 @@ export function MapApp({
 	// Keep the address in step with the screen, without a page load.
 	useEffect(() => {
 		const untouched =
-			stage.param === atlas.defaultArea &&
-			!(focus || selectedId || view) &&
-			loose.length === 0;
+			stage.param === atlas.defaultArea && !(focus || selectedId || view);
 		const query = untouched
 			? ""
 			: writeLink({
 					area: stage.param,
 					focus,
-					loose,
 					marker: selectedId,
-					// Filters are the reader's own, kept in the browser for every map.
+					// Filters and settings are the reader's own, kept in the browser for every map.
 					off: [],
 					view,
 				});
@@ -128,7 +137,7 @@ export function MapApp({
 		if (url !== `${window.location.pathname}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [atlas.defaultArea, stage.param, focus, selectedId, loose, view]);
+	}, [atlas.defaultArea, stage.param, focus, selectedId, view]);
 
 	const select = (id: string | undefined) => {
 		setSelectedId(id);
@@ -212,15 +221,16 @@ export function MapApp({
 				anyFilters={filters.anyFilters}
 				compact={compact}
 				focus={focus}
+				foundCount={options.foundEverywhere}
 				hidden={hidden}
-				loose={loose}
 				offItems={offItems}
+				onClearFound={options.clearFound}
 				onFocus={pickGroup}
-				onGroup={setGrouped}
-				onReset={filters.reset}
 				onSetAll={filters.setAll}
+				onSetting={options.set}
 				onToggle={filters.toggleCategory}
 				onToggleItem={toggleItem}
+				settings={settings}
 				stage={stage}
 				stateOf={filters.stateOf}
 			/>
@@ -233,6 +243,7 @@ export function MapApp({
 				className={className}
 				facts={stage.facts[selected.f] ?? []}
 				focused={focus === selected.g}
+				found={found.has(selected.id)}
 				group={selectedGroup}
 				kindLabel={
 					selected.p === undefined
@@ -243,6 +254,7 @@ export function MapApp({
 				onClose={() => setSelectedId(undefined)}
 				onCopy={copyLink}
 				onFocus={() => pickGroup(focus === selected.g ? undefined : selected.g)}
+				onFound={() => options.toggleFound(selected)}
 			/>
 		) : null;
 
@@ -277,14 +289,16 @@ export function MapApp({
 				<MapStage
 					className="absolute inset-0"
 					focus={focus}
+					found={found}
 					ground={stage.ground}
 					groups={stage.groups}
 					height={stage.height}
 					hidden={hidden}
 					initialView={link.view}
 					label={stage.name}
-					loose={loose}
-					markers={shownMarkers}
+					loose={settings.grouped ? undefined : GROUPABLE}
+					markers={pins}
+					names={settings.names}
 					onSelect={select}
 					onViewChange={setView}
 					popup={card()}

@@ -55,6 +55,7 @@ const sizesOf = (url: string): string | undefined =>
 export function StageWorld({
 	children,
 	focus,
+	found,
 	ground,
 	groups,
 	hidden,
@@ -72,6 +73,7 @@ export function StageWorld({
 }: {
 	children?: ReactNode;
 	focus?: string;
+	found?: ReadonlySet<string>;
 	ground: Ground;
 	groups: StageGroup[];
 	hidden?: readonly Category[];
@@ -128,6 +130,7 @@ export function StageWorld({
 		const Fallback = look.glyph;
 		const group = byId.get(marker.g);
 		const active = marker.id === selectedId;
+		const done = found?.has(marker.id) ?? false;
 		let mark = <Fallback />;
 		if (group?.iconUrl) {
 			mark = (
@@ -149,10 +152,11 @@ export function StageWorld({
 		}
 		return (
 			<button
-				aria-label={marker.label}
+				aria-label={done ? `${marker.label}, found` : marker.label}
 				aria-pressed={active}
 				className="moco-pin"
 				data-cat={marker.cat}
+				data-found={done ? "" : undefined}
 				data-hit={focus !== undefined && marker.g === focus ? "" : undefined}
 				data-label={marker.label}
 				key={marker.id}
@@ -168,6 +172,7 @@ export function StageWorld({
 				type="button"
 			>
 				{mark}
+				{done ? <span aria-hidden="true" className="moco-pin-tick" /> : null}
 			</button>
 		);
 	});

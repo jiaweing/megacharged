@@ -183,7 +183,10 @@ export interface AtlasCampaign {
 
 export interface Atlas {
 	campaigns: AtlasCampaign[];
+	/** Address value of the map the home page opens with: the first campaign's story map. */
 	defaultArea?: string;
+	/** A single area to open when the default map cannot be built. */
+	fallbackArea?: string;
 	gameVersion?: string;
 	worlds: AtlasWorld[];
 }
