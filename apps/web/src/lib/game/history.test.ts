@@ -5,7 +5,6 @@ import {
 	type LinkedRefs,
 	labelOf,
 	moreChanges,
-	releaseDay,
 	showChange,
 	showValue,
 } from "./history";
@@ -166,8 +165,7 @@ describe("showChange", () => {
 	});
 });
 
-test("moreChanges and releaseDay", () => {
+test("moreChanges counts the left-out field changes", () => {
 	expect(moreChanges(1)).toBe("and 1 more change");
 	expect(moreChanges(1200)).toBe("and 1,200 more changes");
-	expect(releaseDay("2026-12-01")).toBe("1 Dec 2026");
 });

@@ -3,11 +3,13 @@ import { describe, expect, test } from "bun:test";
 import type { DiffChange, VersionInfo } from "@mocodb/game-data/api";
 
 import {
+	countTotal,
 	diffSize,
 	groupByKind,
 	importedOn,
 	kindCounts,
 	neighbours,
+	releaseDay,
 	versionTotal,
 } from "./patches";
 
@@ -52,6 +54,7 @@ describe("version helpers", () => {
 				added: [change("boss", "A")],
 				changed: [change("boss", "B"), change("boss", "C")],
 				gameVersion: "2.0.0",
+				linked: {},
 				previousVersion: "1.0.0",
 				removed: [],
 			})
@@ -82,5 +85,13 @@ describe("version helpers", () => {
 
 	test("the import date is the UTC day", () => {
 		expect(importedOn(version("1.0.0"))).toBe("3 Dec 2026");
+	});
+
+	test("a release day reads as a date, never shifted by time zone", () => {
+		expect(releaseDay("2026-12-01")).toBe("1 Dec 2026");
+	});
+
+	test("countTotal adds the three counts", () => {
+		expect(countTotal({ added: 2, changed: 0, removed: 1 })).toBe(3);
 	});
 });

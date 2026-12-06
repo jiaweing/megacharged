@@ -5,7 +5,7 @@ import { Tag } from "@mocodb/ui/components/tag";
 import { MapIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
 	HeroStats,
 	KindTile,
@@ -22,10 +22,15 @@ import {
 	QuestSections,
 	WorldSections,
 } from "@/components/game/entry-sections";
+import {
+	HistorySection,
+	RemovedNotice,
+	VersionNote,
+} from "@/components/game/history-section";
 import { ModelViewer } from "@/components/game/model-viewer";
 import { artOf, assetUrl, bandCoverOf, iconUrlOf } from "@/lib/asset";
-import { getEntity } from "@/lib/game-api";
-import { KIND_STYLE, kindHref } from "@/lib/kind-style";
+import { getEntity, getHistory } from "@/lib/game-api";
+import { entityHref, KIND_STYLE, kindHref } from "@/lib/kind-style";
 import {
 	CREATURES,
 	GEAR,
@@ -56,6 +61,8 @@ export async function generateMetadata({
 		description:
 			entity.description ??
 			`${entity.name}, a ${KIND_INFO[kind].label.toLowerCase()} in mo.co.`,
+		// A record that left the game keeps its page for the patch notes, out of search.
+		...(entity.removedInVersion ? { robots: { index: false } } : {}),
 		title: `${entity.name} (${KIND_INFO[kind].label})`,
 	};
 }
@@ -75,15 +82,20 @@ export default async function EntityPage({
 	if (!kind) {
 		notFound();
 	}
-	const [entity, glyphs] = await Promise.all([
+	const [entity, glyphs, history] = await Promise.all([
 		getEntity(kind, slug),
 		getKindGlyphs(),
+		getHistory(kind, slug),
 	]);
 	if (entity === null) {
 		notFound();
 	}
 	if (!entity) {
 		return <Offline what="this entry" />;
+	}
+	// An old slug of a renamed record answers with the record as it is now.
+	if (entity.slug !== slug) {
+		redirect(entityHref(kind, entity.slug));
 	}
 	const links = toLinks(entity);
 	const onMap = mapTarget(entity, links);
@@ -111,6 +123,7 @@ export default async function EntityPage({
 						{KIND_INFO[kind].plural}
 					</Link>
 				</nav>
+				<RemovedNotice entity={entity} />
 				<div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
 					<div className="flex min-w-0 items-start gap-5 md:gap-7">
 						<KindTile
@@ -161,11 +174,7 @@ export default async function EntityPage({
 								/>
 							</ModelViewer>
 						) : null}
-						<p className="font-semibold text-sm text-white/60 md:text-right">
-							Game version {entity.gameVersion}
-							<br />
-							In the data since {entity.firstSeenVersion}
-						</p>
+						<VersionNote entity={entity} />
 					</div>
 				</div>
 				<div className="mt-8">
@@ -214,6 +223,8 @@ export default async function EntityPage({
 						</p>
 					</section>
 				) : null}
+
+				<HistorySection history={history} />
 			</div>
 		</>
 	);

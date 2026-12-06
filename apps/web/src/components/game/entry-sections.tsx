@@ -8,6 +8,7 @@ import type {
 import { Chip, Tag } from "@mocodb/ui/components/tag";
 import Link from "next/link";
 import { KindTile, SectionHead, StatSheet } from "@/components/game/bits";
+import { MoreDetails } from "@/components/game/more-details";
 import { CategoryBadge } from "@/components/map/category-style";
 import { MapEmbed } from "@/components/map/map-embed";
 import { entityHref, showStat } from "@/lib/kind-style";
@@ -124,15 +125,10 @@ export async function CreatureSections({
 								))}
 						</ul>
 						{places.length > FIRST_PLACES ? (
-							<details className="group/more">
-								<summary className="moco-slab inline-flex h-9 cursor-pointer list-none items-center px-4 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--moco-night)] [--slab:var(--moco-tab-off)] hover:[--slab:var(--moco-row)] [&::-webkit-details-marker]:hidden">
-									<span className="group-open/more:hidden">
-										{places.length - FIRST_PLACES} more places
-									</span>
-									<span className="hidden group-open/more:inline">
-										Fewer places
-									</span>
-								</summary>
+							<MoreDetails
+								fewer="Fewer places"
+								more={`${places.length - FIRST_PLACES} more places`}
+							>
 								<ul className="mt-3 flex flex-wrap gap-2.5">
 									{places
 										.filter(
@@ -151,7 +147,7 @@ export async function CreatureSections({
 											</li>
 										))}
 								</ul>
-							</details>
+							</MoreDetails>
 						) : null}
 					</div>
 				) : null}

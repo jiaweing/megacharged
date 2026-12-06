@@ -1,5 +1,6 @@
 import type {
 	EntityDetail,
+	EntityHistory,
 	EntitySummary,
 	SearchResult,
 	VersionInfo,
@@ -76,6 +77,17 @@ export async function getEntity(
 	} catch {
 		// The API is down or slow; the caller shows its offline state.
 	}
+}
+
+/** The version history of one record; undefined when the API did not answer or does not know it. */
+export async function getHistory(
+	kind: EntityKind,
+	slug: string
+): Promise<EntityHistory | undefined> {
+	const body = await get<{ history: EntityHistory }>(
+		`/entities/${kind}/${encodeURIComponent(slug)}/history`
+	);
+	return body?.history;
 }
 
 /** A map legend glyph, currency or world icon of the game's own interface. */

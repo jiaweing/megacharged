@@ -295,14 +295,3 @@ export function showChange(
 /** "and 3 more changes", for the field changes left out by the API. */
 export const moreChanges = (count: number): string =>
 	`and ${number.format(count)} more ${count === 1 ? "change" : "changes"}`;
-
-/** A store release day (YYYY-MM-DD) as "1 Dec 2026". */
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-	day: "numeric",
-	month: "short",
-	timeZone: "UTC",
-	year: "numeric",
-});
-
-export const releaseDay = (day: string): string =>
-	dayFormat.format(new Date(`${day}T00:00:00Z`));

@@ -4,8 +4,7 @@ import Link from "next/link";
 
 import { Offline, PageBand } from "@/components/game/bits";
 import { DiffCounts, PatchesCrumb } from "@/components/game/patch-bits";
-import { getDiff } from "@/lib/game/patch-api";
-import { importedOn, versionTotal } from "@/lib/game/patches";
+import { importedOn, releaseDay, versionTotal } from "@/lib/game/patches";
 import { getVersions } from "@/lib/game-api";
 
 export const metadata: Metadata = {
@@ -16,9 +15,6 @@ export const metadata: Metadata = {
 
 export default async function PatchesPage() {
 	const versions = await getVersions();
-	const diffs = versions
-		? await Promise.all(versions.versions.map((v) => getDiff(v.gameVersion)))
-		: [];
 
 	return (
 		<>
@@ -39,7 +35,7 @@ export default async function PatchesPage() {
 			{versions ? (
 				<section className="mx-auto w-full max-w-6xl px-5 pt-2 pb-20 md:px-8 md:pb-28">
 					<ol className="flex flex-col gap-4">
-						{versions.versions.map((info, index) => (
+						{versions.versions.map((info) => (
 							<li key={info.gameVersion}>
 								<Link
 									className="flex flex-col gap-4 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 md:flex-row md:items-center md:justify-between"
@@ -55,11 +51,17 @@ export default async function PatchesPage() {
 											) : null}
 										</p>
 										<p className="font-semibold text-muted-foreground text-sm">
+											{info.releasedAt
+												? `Released ${releaseDay(info.releasedAt)}. `
+												: ""}
 											Content {info.contentVersion}, read {importedOn(info)},{" "}
 											{versionTotal(info)} released entries
 										</p>
 									</div>
-									<DiffCounts diff={diffs[index]} />
+									<DiffCounts
+										changes={info.changes}
+										previousVersion={info.previousVersion}
+									/>
 								</Link>
 							</li>
 						))}
