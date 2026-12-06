@@ -62,9 +62,21 @@ export function PageBand({
 	);
 }
 
+/** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
+const PLATE_INK = {
+	amber: "text-moco-gold",
+	blue: "text-moco-lavender",
+	mint: "text-moco-cyan",
+	navy: "text-moco-cyan",
+	orange: "text-moco-orange",
+	violet: "text-moco-pink",
+} as const;
+
 /**
  * The tilted tile of an entry: the game's own icon or picture of it when the
  * API has one, else the game's legend sign of its kind, else our own sign.
+ * In lists, `plate` puts the signs on the same dark plate as the pictures, so
+ * a row of entries with and without art reads as one set.
  */
 export function KindTile({
 	kind,
@@ -73,9 +85,12 @@ export function KindTile({
 	coverUrl,
 	glyph,
 	iconUrl,
+	plate = false,
 }: {
 	kind: EntityKind;
 	size?: "sm" | "md" | "lg";
+	/** Draw a sign without art on the dark picture plate. */
+	plate?: boolean;
 	className?: string;
 	/** Absolute URL of the scenic picture of a place. */
 	coverUrl?: string;
@@ -84,7 +99,7 @@ export function KindTile({
 	/** Absolute URL of the entry's game icon. */
 	iconUrl?: string;
 }) {
-	const { icon: Icon, tile } = KIND_STYLE[kind];
+	const { icon: Icon, tile, tone } = KIND_STYLE[kind];
 	let mark = <Icon className="stroke-[2.5]" />;
 	if (iconUrl || coverUrl) {
 		mark = (
@@ -116,9 +131,10 @@ export function KindTile({
 				size === "lg" && "size-20 rounded-xl [&_svg]:size-10",
 				// Game art sits on the game's dark picture plate; our own signs keep
 				// the colour of their kind.
-				iconUrl || coverUrl
+				iconUrl || coverUrl || plate
 					? "bg-moco-night shadow-[inset_0_-3px_0_rgb(0_0_0/35%)]"
 					: tile,
+				plate && !(iconUrl || coverUrl) && PLATE_INK[tone],
 				className
 			)}
 		>
@@ -165,6 +181,7 @@ export function EntityCard({
 				glyph={glyphs?.[item.kind]}
 				iconUrl={iconUrlOf(item)}
 				kind={item.kind}
+				plate
 			/>
 			<div className="min-w-0 flex-1">
 				{showKind ? (
@@ -229,7 +246,7 @@ export function SearchBox({
 				defaultValue={defaultValue}
 				id="db-search"
 				name="q"
-				placeholder="Search bosses, monsters, gear, areas"
+				placeholder="Search mocodb"
 				type="search"
 			/>
 			<button
@@ -294,7 +311,7 @@ export function HeroStats({ stats }: { stats: Stat[] }) {
 							"flex flex-col-reverse gap-1.5 rounded-2xl px-4 py-3",
 							index === 0
 								? "bg-moco-orange text-white shadow-[0_3px_0_var(--cta-lip)]"
-								: "bg-white/10 text-white"
+								: "bg-moco-tab-off text-white"
 						)}
 						key={`${stat.source}-${stat.label}`}
 					>

@@ -35,6 +35,7 @@ export function ResidentList({
 							glyph={glyphs?.[link.kind]}
 							iconUrl={icons?.get(`${link.kind}:${link.slug}`)}
 							kind={link.kind}
+							plate
 							size="sm"
 						/>
 						<div className="min-w-0 flex-1">

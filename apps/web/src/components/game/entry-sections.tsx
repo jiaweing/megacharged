@@ -23,6 +23,7 @@ import {
 	refId,
 } from "@/lib/map/entry-links";
 import type { EntryLink as MarkerLink } from "@/lib/map/model";
+import { sameStats, variantTags } from "@/lib/variants";
 
 const FIRST_PLACES = 6;
 
@@ -80,7 +81,10 @@ export async function CreatureSections({
 	const places = mergePlaces(groups, current);
 	const isCurrent = (place: PlaceChoice) => place.group === current;
 	const stage = current ? await getStage(mapParam(current.link)) : undefined;
-	const variants = data.variants.filter((v) => v.stats.length > 0);
+	// Variants with the very same numbers add nothing to the stat sheet below.
+	const withStats = data.variants.filter((v) => v.stats.length > 0);
+	const variants = sameStats(withStats) ? [] : withStats;
+	const tags = variantTags(variants);
 
 	return (
 		<>
@@ -99,13 +103,18 @@ export async function CreatureSections({
 				</SectionHead>
 				{groups.length > 0 ? (
 					<div className="flex flex-col gap-3">
-						<ul className="flex flex-wrap gap-2.5">
+						{/* One swipeable row on a phone, so long place names do not stack
+						    one per line; wrapping rows from sm up. */}
+						<ul className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
 							{places
 								.filter(
 									(place, index) => index < FIRST_PLACES || isCurrent(place)
 								)
 								.map((place) => (
-									<li key={refId(place.versions[0]?.ref ?? place.group.ref)}>
+									<li
+										className="shrink-0"
+										key={refId(place.versions[0]?.ref ?? place.group.ref)}
+									>
 										<PlaceChip
 											active={isCurrent(place)}
 											entity={entity}
@@ -184,10 +193,10 @@ export async function CreatureSections({
 								key={variant.character}
 							>
 								<div className="flex items-center justify-between gap-3">
-									<p className="break-all font-black font-heading text-heading text-lg uppercase">
-										{variant.character}
+									<p className="min-w-0 font-black font-heading text-heading text-lg uppercase">
+										{entity.name}
 									</p>
-									<Tag tone="navy">{variant.characterType}</Tag>
+									<Tag tone="navy">{tags.get(variant.character)}</Tag>
 								</div>
 								<StatSheet className="sm:grid-cols-1" stats={variant.stats} />
 							</li>
