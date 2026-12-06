@@ -1,7 +1,13 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { apiBase, assetUrl, coverUrlOf, iconUrlOf } from "./asset";
+import {
+	apiBase,
+	assetUrl,
+	coverUrlOf,
+	iconUrlOf,
+	withoutTrailingSlash,
+} from "./asset";
 
 /* The browser of a production build: a page, and no environment values. */
 
@@ -13,6 +19,18 @@ const openPage = (api?: string) => {
 
 afterEach(() => {
 	page.document = undefined;
+});
+
+describe("an address a path can follow", () => {
+	test("loses one trailing slash and nothing else", () => {
+		expect(withoutTrailingSlash("http://api.example.test:3000/")).toBe(
+			"http://api.example.test:3000"
+		);
+		expect(withoutTrailingSlash("http://api.example.test")).toBe(
+			"http://api.example.test"
+		);
+		expect(withoutTrailingSlash("")).toBe("");
+	});
 });
 
 describe("the API address in the browser", () => {

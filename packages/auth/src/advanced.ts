@@ -1,5 +1,7 @@
 import type { BetterAuthOptions } from "better-auth";
 
+type RateLimitOptions = NonNullable<BetterAuthOptions["rateLimit"]>;
+
 /**
  * CLIENT_IP_HEADER as the list of headers better-auth may read the visitor's
  * address from. Unset means none: X-Forwarded-For and its kind can be sent by
@@ -27,8 +29,10 @@ export function clientIpHeaders(value: string | undefined): string[] {
  * Cookie and visitor address settings. The web app serves /api/auth on its own
  * origin and passes the calls on, so the session cookie is first-party there:
  * no Domain (the cookie stays on the one host that received it) and
- * SameSite=Lax. Nothing needs SameSite=None any more; the native app keeps its
- * session in its own secure store, not in a browser cookie.
+ * SameSite=Lax. The native app on a phone keeps its session in its own secure
+ * store, not in a browser cookie. Its browser preview (expo start --web) does
+ * use the cookie, and with Lax that works where the preview and the API are on
+ * one site, as on localhost.
  */
 export function advancedOptions(env: { CLIENT_IP_HEADER?: string }) {
 	return {
@@ -41,4 +45,24 @@ export function advancedOptions(env: { CLIENT_IP_HEADER?: string }) {
 			ipAddressHeaders: clientIpHeaders(env.CLIENT_IP_HEADER),
 		},
 	} satisfies BetterAuthOptions["advanced"];
+}
+
+/**
+ * The limiter when the deployment names no visitor address header.
+ * better-auth then counts the whole site as one visitor per path. For sign in
+ * and sign up that stays as it is: three tries in ten seconds for everyone
+ * together is the safe side, and the reason a deployment should set
+ * CLIENT_IP_HEADER. The session read is taken out of the count, because every
+ * page view makes one, and a ceiling shared by all visitors would show
+ * signed-in people as signed out under ordinary traffic. With CLIENT_IP_HEADER
+ * set nothing is changed: each visitor has their own allowance on every path.
+ */
+export function rateLimitOptions(env: {
+	CLIENT_IP_HEADER?: string;
+}): RateLimitOptions {
+	const hasVisitorAddress = clientIpHeaders(env.CLIENT_IP_HEADER).length > 0;
+	const customRules: RateLimitOptions["customRules"] = hasVisitorAddress
+		? {}
+		: { "/get-session": false };
+	return { customRules };
 }

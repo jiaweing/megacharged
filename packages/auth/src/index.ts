@@ -1,10 +1,10 @@
 import { expo } from "@better-auth/expo";
 import type { Database } from "@mocodb/db";
 import { checkout, polar, portal } from "@polar-sh/better-auth";
-import { betterAuth } from "better-auth";
+import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 
-import { advancedOptions } from "./advanced";
+import { advancedOptions, rateLimitOptions } from "./advanced";
 import { createPolarClient } from "./lib/payments";
 
 export interface AuthConfig {
@@ -16,15 +16,19 @@ export interface AuthConfig {
 	POLAR_SUCCESS_URL: string;
 }
 
-export function createAuth(
+/**
+ * Everything better-auth is started with, on any store. Kept apart from
+ * createAuth so a test can run the same settings on a store in memory.
+ */
+export function authOptions(
 	env: AuthConfig,
-	database: Database,
+	database: NonNullable<BetterAuthOptions["database"]>,
 	desktopOrigins: readonly string[] = []
 ) {
-	return betterAuth({
+	return {
 		advanced: advancedOptions(env),
 		baseURL: env.BETTER_AUTH_URL,
-		database: mongodbAdapter(database),
+		database,
 		emailAndPassword: { enabled: true },
 		plugins: [
 			polar({
@@ -41,6 +45,7 @@ export function createAuth(
 			}),
 			expo(),
 		],
+		rateLimit: rateLimitOptions(env),
 		secret: env.BETTER_AUTH_SECRET,
 		trustedOrigins: [
 			env.CORS_ORIGIN,
@@ -49,7 +54,15 @@ export function createAuth(
 			"exp://",
 			"http://localhost:8081",
 		],
-	});
+	} satisfies BetterAuthOptions;
+}
+
+export function createAuth(
+	env: AuthConfig,
+	database: Database,
+	desktopOrigins: readonly string[] = []
+) {
+	return betterAuth(authOptions(env, mongodbAdapter(database), desktopOrigins));
 }
 
 export type Session = ReturnType<typeof createAuth>["$Infer"]["Session"];

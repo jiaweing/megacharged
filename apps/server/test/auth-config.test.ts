@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { ENV } from "varlock/env";
 
 import { authConfig } from "../src/auth-config";
 
@@ -22,6 +23,10 @@ const envLikeTheRealOne = (values: Record<string, string | undefined>) =>
 	>[0];
 
 describe("the auth settings from the environment", () => {
+	test("the real environment object lists no names, so a spread of it is empty", () => {
+		expect(Object.keys({ ...ENV })).toEqual([]);
+	});
+
 	test("a spread of the environment object copies nothing", () => {
 		expect(Object.keys({ ...envLikeTheRealOne(VALUES) })).toEqual([]);
 	});

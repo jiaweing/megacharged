@@ -48,11 +48,19 @@ const HOP_RESPONSE_HEADERS = new Set([
 	"upgrade",
 ]);
 
+/**
+ * Set on every call passed on, and refused on the way in: a deployment whose
+ * API address points back at the web app answers once, it does not call itself
+ * until the timeout.
+ */
+export const FORWARD_MARK = "x-mocodb-auth-forwarded";
+
 /** Sign-in bodies are a few fields of JSON. */
 const MAX_BODY_BYTES = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 const BAD_GATEWAY = 502;
+const LOOP_DETECTED = 508;
 const METHOD_NOT_ALLOWED = 405;
 const NOT_FOUND = 404;
 const PAYLOAD_TOO_LARGE = 413;
@@ -63,6 +71,11 @@ export interface ForwardOptions {
 	clientIpHeader?: string;
 	/** Replaces fetch in tests. */
 	fetch?: typeof fetch;
+	/**
+	 * Told when the API gave no answer, for the server log: the path and the
+	 * name of the error, never a header or a body.
+	 */
+	onUnreachable?: (failure: { cause: string; path: string }) => void;
 	timeoutMs?: number;
 	/** Origin of the auth API, such as http://api:3000. */
 	upstream: string;
@@ -195,6 +208,13 @@ export const forwardAuth = async (
 			{ allow: "GET, POST" }
 		);
 	}
+	if (request.headers.has(FORWARD_MARK)) {
+		return problem(
+			LOOP_DETECTED,
+			"AUTH_FORWARD_LOOP",
+			"The auth API address points at the web app itself"
+		);
+	}
 	const target = upstreamUrl(request.url, options.upstream);
 	if (!target) {
 		return problem(NOT_FOUND, "NOT_FOUND", "Not found");
@@ -208,26 +228,33 @@ export const forwardAuth = async (
 		);
 	}
 
+	const headers = upstreamHeaders(
+		request.headers,
+		BROWSER_HEADERS,
+		options.clientIpHeader
+	);
+	headers.set(FORWARD_MARK, "1");
+
 	let answer: Response;
 	try {
 		answer = await (options.fetch ?? fetch)(target, {
 			body,
 			cache: "no-store",
-			headers: upstreamHeaders(
-				request.headers,
-				BROWSER_HEADERS,
-				options.clientIpHeader
-			),
+			headers,
 			method,
 			// A redirect is the browser's to follow, cookies and all.
 			redirect: "manual",
 			signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
 		});
-	} catch {
+	} catch (cause) {
+		options.onUnreachable?.({
+			cause: cause instanceof Error ? cause.name : "unknown",
+			path: target.pathname,
+		});
 		return problem(
 			BAD_GATEWAY,
 			"AUTH_UNREACHABLE",
-			"Sign-in is not reachable right now. Try again in a moment."
+			"The auth API gave no answer"
 		);
 	}
 	return new Response(

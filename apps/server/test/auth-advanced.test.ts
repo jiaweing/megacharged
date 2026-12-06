@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { advancedOptions, clientIpHeaders } from "@mocodb/auth/advanced";
+import {
+	advancedOptions,
+	clientIpHeaders,
+	rateLimitOptions,
+} from "@mocodb/auth/advanced";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 
@@ -16,6 +20,8 @@ const OK = 200;
 const TOO_MANY_REQUESTS = 429;
 /* better-auth allows three sign-in calls per address in ten seconds. */
 const SIGN_IN_LIMIT = 3;
+/* And a hundred calls of any other path. */
+const DEFAULT_LIMIT = 100;
 
 const createTestAuth = (clientIpHeader?: string) =>
 	betterAuth({
@@ -29,7 +35,11 @@ const createTestAuth = (clientIpHeader?: string) =>
 			verification: [],
 		}),
 		emailAndPassword: { enabled: true },
-		rateLimit: { enabled: true, storage: "database" },
+		rateLimit: {
+			...rateLimitOptions({ CLIENT_IP_HEADER: clientIpHeader }),
+			enabled: true,
+			storage: "database",
+		},
 		secret: "test-secret-test-secret-test-secret-0123",
 		trustedOrigins: [WEB],
 	});
@@ -154,5 +164,44 @@ describe("the visitor address for sign-in limits", () => {
 			);
 		}
 		expect(statuses.at(-1)).toBe(TOO_MANY_REQUESTS);
+	});
+});
+
+describe("the session read and the limiter", () => {
+	const readSession = async (
+		auth: TestAuth,
+		headers: Record<string, string> = {}
+	): Promise<number> => {
+		const response = await auth.handler(
+			new Request(`${WEB}/api/auth/get-session`, { headers })
+		);
+		return response.status;
+	};
+
+	test("without CLIENT_IP_HEADER the session read is not counted, so visitors cannot use up each other's", async () => {
+		expect(rateLimitOptions({})).toEqual({
+			customRules: { "/get-session": false },
+		});
+		const auth = createTestAuth();
+		const statuses = new Set<number>();
+		for (let call = 0; call < DEFAULT_LIMIT + SIGN_IN_LIMIT; call += 1) {
+			// biome-ignore lint/performance/noAwaitInLoops: the limit counts calls in order
+			statuses.add(await readSession(auth));
+		}
+		expect([...statuses]).toEqual([OK]);
+	});
+
+	test("with CLIENT_IP_HEADER each visitor has the ordinary allowance", async () => {
+		expect(rateLimitOptions({ CLIENT_IP_HEADER })).toEqual({ customRules: {} });
+		const auth = createTestAuth(CLIENT_IP_HEADER);
+		const first = { [CLIENT_IP_HEADER]: "203.0.113.1" };
+		for (let call = 0; call < DEFAULT_LIMIT; call += 1) {
+			// biome-ignore lint/performance/noAwaitInLoops: the limit counts calls in order
+			expect(await readSession(auth, first)).toBe(OK);
+		}
+		expect(await readSession(auth, first)).toBe(TOO_MANY_REQUESTS);
+		expect(await readSession(auth, { [CLIENT_IP_HEADER]: "203.0.113.2" })).toBe(
+			OK
+		);
 	});
 });

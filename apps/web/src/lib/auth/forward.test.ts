@@ -52,21 +52,22 @@ describe("where a call goes", () => {
 	});
 
 	test("the request cannot choose another host", () => {
-		for (const url of [
-			"https://evil.example/api/auth/get-session",
-			`${WEB}/api/auth/@evil.example/get-session`,
-			`${WEB}/api/auth/get-session?next=https://evil.example`,
-			`${WEB}/api/auth/http:%2f%2fevil.example`,
-		]) {
-			const target = upstreamUrl(url, API);
-			if (target) {
-				expect(target.origin).toBe(API);
-				expect(target.pathname.startsWith("/api/auth/")).toBe(true);
-			}
-		}
+		// The host the request came in on is not used at all.
 		expect(
-			upstreamUrl("https://evil.example/api/auth/get-session", API)?.host
-		).toBe("api.internal:3000");
+			upstreamUrl("https://evil.example/api/auth/get-session", API)?.href
+		).toBe(`${API}/api/auth/get-session`);
+		// A host written into the path or the query stays path and query.
+		expect(
+			upstreamUrl(`${WEB}/api/auth/@evil.example/get-session`, API)?.href
+		).toBe(`${API}/api/auth/@evil.example/get-session`);
+		expect(
+			upstreamUrl(`${WEB}/api/auth/get-session?next=https://evil.example`, API)
+				?.href
+		).toBe(`${API}/api/auth/get-session?next=https://evil.example`);
+		// An encoded separator is refused outright.
+		expect(
+			upstreamUrl(`${WEB}/api/auth/http:%2f%2fevil.example`, API)
+		).toBeNull();
 	});
 });
 
@@ -158,15 +159,21 @@ describe("what a call carries", () => {
 });
 
 describe("what comes back", () => {
-	test("Set-Cookie is unchanged, one header per cookie, and names no Domain", () => {
+	test("Set-Cookie is passed through unchanged, one header per cookie", () => {
 		const answer = new Headers({ "content-type": "application/json" });
 		answer.append("set-cookie", SESSION_COOKIE);
 		answer.append("set-cookie", OTHER_COOKIE);
-		const cookies = downstreamHeaders(answer).getSetCookie();
-		expect(cookies).toEqual([SESSION_COOKIE, OTHER_COOKIE]);
-		for (const cookie of cookies) {
-			expect(cookie.toLowerCase()).not.toContain("domain=");
-		}
+		expect(downstreamHeaders(answer).getSetCookie()).toEqual([
+			SESSION_COOKIE,
+			OTHER_COOKIE,
+		]);
+	});
+
+	test("nothing is added to a cookie: one without a Domain stays without", () => {
+		const answer = new Headers();
+		answer.append("set-cookie", SESSION_COOKIE);
+		const [cookie] = downstreamHeaders(answer).getSetCookie();
+		expect(cookie?.toLowerCase()).not.toContain("domain=");
 	});
 
 	test("hop headers and CORS grants stay behind, the rest passes", () => {

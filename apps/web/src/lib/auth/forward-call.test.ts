@@ -3,7 +3,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { serve } from "bun";
 
-import { forwardAuth } from "./forward";
+import { FORWARD_MARK, forwardAuth } from "./forward";
 import {
 	API,
 	CLIENT_IP_HEADER,
@@ -20,6 +20,9 @@ const NOT_FOUND = 404;
 const METHOD_NOT_ALLOWED = 405;
 const PAYLOAD_TOO_LARGE = 413;
 const BAD_GATEWAY = 502;
+const LOOP_DETECTED = 508;
+const NO_CONTENT = 204;
+const NOT_MODIFIED = 304;
 
 interface Call {
 	init: RequestInit;
@@ -159,8 +162,8 @@ describe("forwarding a call", () => {
 				)
 			).status
 		).toBe(NOT_FOUND);
-		for (const method of ["PUT", "PATCH", "DELETE"]) {
-			// biome-ignore lint/performance/noAwaitInLoops: three calls, order kept for readable failures
+		for (const method of ["PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) {
+			// biome-ignore lint/performance/noAwaitInLoops: five calls, order kept for readable failures
 			const response = await forwardAuth(
 				new Request(`${WEB}/api/auth/get-session`, { method }),
 				options
@@ -200,20 +203,76 @@ describe("forwarding a call", () => {
 		expect(api.calls).toHaveLength(0);
 	});
 
-	test("an API that cannot be reached gives 502 with a message for the form", async () => {
+	test("an API that cannot be reached gives 502, and the log gets the path and the error's name only", async () => {
 		const down = (() =>
 			Promise.reject(
 				new Error("connect ECONNREFUSED")
 			)) as unknown as typeof fetch;
-		const response = await forwardAuth(signIn(), {
+		const failures: unknown[] = [];
+		const response = await forwardAuth(signIn({ cookie: "theme=dark" }), {
 			fetch: down,
+			onUnreachable: (failure) => failures.push(failure),
 			upstream: API,
 		});
 		expect(response.status).toBe(BAD_GATEWAY);
 		expect(response.headers.get("cache-control")).toBe("no-store");
 		const body = (await response.json()) as { code: string; message: string };
 		expect(body.code).toBe("AUTH_UNREACHABLE");
-		expect(body.message.length).toBeGreaterThan(0);
+		expect(failures).toEqual([
+			{ cause: "Error", path: "/api/auth/sign-in/email" },
+		]);
+	});
+
+	test("an API that does not answer in time is given up on", async () => {
+		const never = ((_input: URL | RequestInfo, init?: RequestInit) =>
+			new Promise((_resolve, reject) => {
+				init?.signal?.addEventListener("abort", () =>
+					reject(init.signal?.reason)
+				);
+			})) as unknown as typeof fetch;
+		const failures: { cause: string; path: string }[] = [];
+		const response = await forwardAuth(
+			new Request(`${WEB}/api/auth/get-session`),
+			{
+				fetch: never,
+				onUnreachable: (failure) => failures.push(failure),
+				timeoutMs: 20,
+				upstream: API,
+			}
+		);
+		expect(response.status).toBe(BAD_GATEWAY);
+		expect(failures).toEqual([
+			{ cause: "TimeoutError", path: "/api/auth/get-session" },
+		]);
+	});
+
+	test("an answer that may have no body comes back without one", async () => {
+		for (const status of [NO_CONTENT, NOT_MODIFIED]) {
+			const api = upstream(() => new Response(null, { status }));
+			// biome-ignore lint/performance/noAwaitInLoops: two calls, order kept for readable failures
+			const response = await forwardAuth(
+				new Request(`${WEB}/api/auth/get-session`),
+				{ fetch: api.fetch, upstream: API }
+			);
+			expect(response.status).toBe(status);
+			expect(response.body).toBeNull();
+		}
+	});
+
+	test("every call passed on is marked, and a marked call is refused instead of passed on again", async () => {
+		const api = upstream();
+		const options = { fetch: api.fetch, upstream: API };
+		await forwardAuth(new Request(`${WEB}/api/auth/get-session`), options);
+		expect(sentHeaders(api.calls[0]).get(FORWARD_MARK)).toBe("1");
+
+		const looped = await forwardAuth(
+			new Request(`${WEB}/api/auth/get-session`, {
+				headers: { [FORWARD_MARK]: "1" },
+			}),
+			options
+		);
+		expect(looped.status).toBe(LOOP_DETECTED);
+		expect(api.calls).toHaveLength(1);
 	});
 });
 
