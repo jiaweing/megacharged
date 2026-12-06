@@ -56,7 +56,7 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   needs the meshopt decoder and nothing else.
 - The game's GLB files use Supercell's own layout (a FlatBuffer chunk, packed
   vertices and animations). They are read by Supercell-Flat-Converter
-  (github.com/Daniil-SV/Supercell-Flat-Converter, commit a0ac5f4), run as a
+  (github.com/Daniil-SV/Supercell-Flat-Converter, commit a0ac5f47b8e2088c088b0043f49508611f7bc660), run as a
   separate Python program through `src/models/decode_sc_gltf.py`. It is not
   part of this repo and has no license file, so it is a local tool like
   astcenc: clone it, check out that commit, and give it a Python with

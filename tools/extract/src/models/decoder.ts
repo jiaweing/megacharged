@@ -11,12 +11,14 @@ import { join } from "node:path";
  * we hand it. Set it up once:
  *
  *   git clone https://github.com/Daniil-SV/Supercell-Flat-Converter <dir>
- *   git -C <dir> checkout a0ac5f4
+ *   git -C <dir> checkout a0ac5f47b8e2088c088b0043f49508611f7bc660
  *   python3 -m venv <venv> && <venv>/bin/pip install binary-reader flatbuffers "numpy<2"
  *
  * "numpy<2": the converter's animation reader relies on NumPy 1 scalar rules.
+ * The checkout must be at exactly this commit; decodeFiles refuses any other,
+ * so a moved checkout never runs unread code.
  */
-export const DECODER_COMMIT = "a0ac5f4";
+export const DECODER_COMMIT = "a0ac5f47b8e2088c088b0043f49508611f7bc660";
 export const DECODER_REPO =
 	"https://github.com/Daniil-SV/Supercell-Flat-Converter";
 
@@ -37,14 +39,10 @@ export interface DecodeResult {
 
 /** Commit of the checkout, to record in the manifest. */
 export function decoderVersion(tool: DecoderTool): string {
-	const run = spawnSync(
-		"git",
-		["-C", tool.dir, "rev-parse", "--short=7", "HEAD"],
-		{
-			encoding: "utf8",
-		}
-	);
-	return run.status === 0 ? `${run.stdout.trim()}` : "unknown";
+	const run = spawnSync("git", ["-C", tool.dir, "rev-parse", "HEAD"], {
+		encoding: "utf8",
+	});
+	return run.status === 0 ? run.stdout.trim() : "unknown";
 }
 
 /**
@@ -60,6 +58,12 @@ export function decodeFiles(
 	if (!existsSync(join(tool.dir, "lib", "odin.py"))) {
 		throw new Error(
 			`${tool.dir} is not a Supercell-Flat-Converter checkout (see src/models/decoder.ts)`
+		);
+	}
+	const version = decoderVersion(tool);
+	if (version !== DECODER_COMMIT) {
+		throw new Error(
+			`${tool.dir} is at ${version}, not the pinned commit ${DECODER_COMMIT} (see src/models/decoder.ts)`
 		);
 	}
 	if (inputs.length === 0) {
