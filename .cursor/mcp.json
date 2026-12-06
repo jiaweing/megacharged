@@ -19,9 +19,6 @@
     "better-auth": {
       "url": "https://mcp.better-auth.com/mcp"
     },
-    "expo-mcp": {
-      "url": "https://mcp.expo.dev/mcp"
-    },
     "polar": {
       "url": "https://mcp.polar.sh/mcp/polar-mcp"
     }

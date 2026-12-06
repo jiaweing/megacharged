@@ -24,7 +24,6 @@
       "!**/src-tauri",
       "!**/.nuxt",
       "!bts.jsonc",
-      "!**/.expo",
       "!**/.wrangler",
       "!**/.alchemy",
       "!**/.svelte-kit",
