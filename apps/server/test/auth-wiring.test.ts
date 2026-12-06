@@ -7,7 +7,7 @@ import {
 } from "@mocodb/auth/advanced";
 import { betterAuth } from "better-auth";
 
-import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
+import { AUTH_ENV, billingServiceDown, memoryStore, OK } from "./auth-fixtures";
 
 /*
  * The settings createAuth starts better-auth with, run on a store in memory:
@@ -18,7 +18,6 @@ import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
 
 const ENV = AUTH_ENV;
 const OTHER_ORIGIN = "https://other.example";
-const OK = 200;
 
 const auth = betterAuth(
 	authOptions(ENV, memoryStore().adapter, [OTHER_ORIGIN])

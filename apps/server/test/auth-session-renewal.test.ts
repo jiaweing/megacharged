@@ -6,6 +6,7 @@ import {
 	AUTH_ENV,
 	billingServiceDown,
 	memoryStore,
+	OK,
 	SERVER_ERROR,
 } from "./auth-fixtures";
 
@@ -17,7 +18,6 @@ import {
  * web origin the server knows.
  */
 
-const OK = 200;
 const FORBIDDEN = 403;
 const DAY_MS = 86_400_000;
 /* Two days into a week's session: past the one day after which it is renewed. */

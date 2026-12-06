@@ -10,6 +10,7 @@ import {
 	AUTH_ENV,
 	CLIENT_IP_HEADER,
 	memoryStore,
+	OK,
 	WEB_ORIGIN,
 } from "./auth-fixtures";
 
@@ -21,7 +22,6 @@ import {
 
 /* Example origins, not real deployments. */
 const WEB = WEB_ORIGIN;
-const OK = 200;
 const TOO_MANY_REQUESTS = 429;
 /* better-auth allows three sign-in calls per address in ten seconds. */
 const SIGN_IN_LIMIT = 3;

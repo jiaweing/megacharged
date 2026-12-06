@@ -3,7 +3,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 /*
  * Shared by the auth tests. Example values, not real settings, and a billing
  * service that is down. While it is down no call leaves a test: one to any
- * other host fails the test that made it.
+ * other host is refused, and fails the test file when the service comes back.
  */
 
 export const WEB_ORIGIN = "https://mocodb.example";
@@ -19,6 +19,7 @@ export const AUTH_ENV = {
 	POLAR_SUCCESS_URL: `${WEB_ORIGIN}/success`,
 } as const;
 
+export const OK = 200;
 /** What the billing service answers while it is down. */
 export const SERVER_ERROR = 500;
 
@@ -41,11 +42,13 @@ export const memoryStore = () => {
 /**
  * Takes the billing service down while a test file runs: every call to it is
  * answered with a server error and counted. A call to any other host is
- * refused, so nothing reaches the network.
+ * refused, so nothing reaches the network, and stop() throws when there was
+ * one, also when the caller swallowed the refusal.
  */
 export const billingServiceDown = () => {
 	const realFetch = globalThis.fetch;
 	const calls: string[] = [];
+	const refused: string[] = [];
 	return {
 		calls,
 		start: () => {
@@ -59,6 +62,7 @@ export const billingServiceDown = () => {
 						Response.json({ detail: "down" }, { status: SERVER_ERROR })
 					);
 				}
+				refused.push(url.host);
 				return Promise.reject(
 					new Error(`A test called ${url.host}, which is not stood in for`)
 				);
@@ -66,6 +70,11 @@ export const billingServiceDown = () => {
 		},
 		stop: () => {
 			globalThis.fetch = realFetch;
+			if (refused.length > 0) {
+				throw new Error(
+					`Tests called hosts that are not stood in for: ${refused.join(", ")}`
+				);
+			}
 		},
 	};
 };
