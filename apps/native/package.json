@@ -4,17 +4,16 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "start": "expo start",
-    "dev": "expo start --clear",
     "android": "expo run:android",
+    "check-types": "tsc --noEmit",
+    "dev": "expo start --clear",
+    "env:generate": "varlock codegen",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
-    "web": "expo start --web",
-    "check-types": "tsc --noEmit",
-    "env:generate": "varlock codegen"
+    "start": "expo start",
+    "web": "expo start --web"
   },
   "dependencies": {
-    "@ai-sdk/react": "catalog:",
     "@better-auth/expo": "catalog:",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",
@@ -24,7 +23,6 @@
     "@tanstack/react-form": "catalog:",
     "@ungap/structured-clone": "^1.4.0",
     "@varlock/expo-integration": "1.2.2",
-    "ai": "catalog:",
     "better-auth": "catalog:",
     "expo": "~58.0.24",
     "expo-constants": "~58.0.16",

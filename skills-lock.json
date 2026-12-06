@@ -1,13 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "ai-sdk": {
-      "source": "vercel/ai",
-      "commit": "52a423fb060fb6526ca0d53655c2508aa33f3564",
-      "sourceType": "github",
-      "skillPath": "skills/ai-sdk/SKILL.md",
-      "computedHash": "59cd2dc82c5458f2819992fc3d27204ed16edfc9170870c6f8f04c44bac17772"
-    },
     "analyze-logs": {
       "source": "evlog.dev",
       "sourceUrl": "https://www.evlog.dev",
