@@ -29,9 +29,11 @@
     }
   },
   "globalEnv": [
+    "API_INTERNAL_URL",
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
     "CI",
+    "CLIENT_IP_HEADER",
     "CORS_ORIGIN",
     "DATABASE_URL",
     "EXPO_PUBLIC_SERVER_URL",

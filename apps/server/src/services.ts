@@ -1,6 +1,7 @@
 import { createAuth } from "@mocodb/auth";
 import { createDb } from "@mocodb/db";
 
+import { authConfig } from "./auth-config";
 import { ENV } from "./env.server";
 import { parseOrigins } from "./origins";
 
@@ -11,7 +12,7 @@ const [primaryOrigin, ...otherOrigins] = webOrigins as [string, ...string[]];
 
 export const db = await createDb(ENV);
 export const auth = createAuth(
-	{ ...ENV, CORS_ORIGIN: primaryOrigin },
+	authConfig(ENV, primaryOrigin),
 	db,
 	otherOrigins
 );
