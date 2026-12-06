@@ -12,10 +12,13 @@ import { apiBase } from "@/lib/asset";
 export const metadata: Metadata = {
 	description:
 		"A fan-made map and database for mo.co. Unofficial and not endorsed by Supercell.",
+	// Share cards need a full address for their picture.
+	metadataBase: new URL("https://mocodb.titan.tf"),
 	title: {
 		default: "mocodb, the unofficial mo.co field guide",
 		template: "%s | mocodb",
 	},
+	twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
