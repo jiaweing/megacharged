@@ -31,10 +31,23 @@ describe("the line a form shows for a refused call", () => {
 		).toBe("Invalid email or password");
 	});
 
+	test("a failure on our side never shows the server's own message", () => {
+		for (const status of [500, 502, 503]) {
+			const line = authErrorMessage({
+				message: "Polar customer creation failed. Error: 401",
+				status,
+				statusText: "Internal Server Error",
+			});
+			expect(line).toBe(
+				"Something went wrong on our side. Try again in a moment."
+			);
+		}
+	});
+
 	test("it is never empty", () => {
-		expect(
-			authErrorMessage({ status: 500, statusText: "Internal Server Error" })
-		).toBe("Internal Server Error");
+		expect(authErrorMessage({ statusText: "Unprocessable Entity" })).toBe(
+			"Unprocessable Entity"
+		);
 		for (const error of [
 			{},
 			{ message: "" },

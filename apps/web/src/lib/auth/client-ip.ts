@@ -1,26 +1,14 @@
 import { isIP } from "node:net";
 
 /**
- * CLIENT_IP_HEADER as a header name: lower case, nothing when it is not set.
- * A value that cannot be a header name throws, so a typo shows at once
- * instead of quietly turning the visitor address off.
+ * CLIENT_IP_HEADER as a header name in lower case, nothing when it is not set.
+ * Whether the value can be a header name at all is checked in one place, at
+ * the start of the API (packages/auth/src/advanced.ts), which gets the same
+ * value. Here a value that cannot be one makes every read of it throw.
  */
-export const parseClientIpHeader = (
+export const clientIpHeaderName = (
 	value: string | undefined
-): string | undefined => {
-	const name = value?.trim().toLowerCase();
-	if (!name) {
-		return;
-	}
-	try {
-		new Headers().has(name);
-	} catch (cause) {
-		throw new Error(`CLIENT_IP_HEADER is not a header name: ${value}`, {
-			cause,
-		});
-	}
-	return name;
-};
+): string | undefined => value?.trim().toLowerCase() || undefined;
 
 /**
  * The visitor's address from the one header the reverse proxy in front always

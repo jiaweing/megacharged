@@ -1,23 +1,17 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 
-import { clientIpOf, parseClientIpHeader } from "./client-ip";
+import { clientIpHeaderName, clientIpOf } from "./client-ip";
 
 describe("CLIENT_IP_HEADER", () => {
 	test("unset or blank means no header is trusted", () => {
-		expect(parseClientIpHeader(undefined)).toBeUndefined();
-		expect(parseClientIpHeader("")).toBeUndefined();
-		expect(parseClientIpHeader("   ")).toBeUndefined();
+		expect(clientIpHeaderName(undefined)).toBeUndefined();
+		expect(clientIpHeaderName("")).toBeUndefined();
+		expect(clientIpHeaderName("   ")).toBeUndefined();
 	});
 
 	test("a header name is read in lower case", () => {
-		expect(parseClientIpHeader(" X-Test-Client-IP ")).toBe("x-test-client-ip");
-	});
-
-	test("a value that cannot be a header name throws", () => {
-		for (const bad of ["x test", "x-test:1", "x-test,x-other", "x\ntest"]) {
-			expect(() => parseClientIpHeader(bad)).toThrow("not a header name");
-		}
+		expect(clientIpHeaderName(" X-Test-Client-IP ")).toBe("x-test-client-ip");
 	});
 });
 
@@ -40,6 +34,12 @@ describe("the visitor address", () => {
 			"999.1.1.1",
 		]) {
 			expect(read(bad)).toBeUndefined();
+		}
+	});
+
+	test("a configured name that cannot be a header name is an error, never a silent off", () => {
+		for (const bad of ["x test", "x-test:1", "x-test,x-other"]) {
+			expect(() => clientIpOf(new Headers(), bad)).toThrow();
 		}
 	});
 

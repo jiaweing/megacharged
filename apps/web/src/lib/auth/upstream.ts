@@ -1,7 +1,7 @@
 import { ENV } from "@/env";
 import { apiBase } from "@/lib/asset";
 
-import { parseClientIpHeader } from "./client-ip";
+import { clientIpHeaderName } from "./client-ip";
 
 const TRAILING_SLASH = /\/$/;
 
@@ -16,4 +16,4 @@ export const authUpstream = (): string =>
 
 /** The header the proxy in front of the web app puts the visitor's address in. */
 export const clientIpHeader = (): string | undefined =>
-	parseClientIpHeader(ENV.CLIENT_IP_HEADER);
+	clientIpHeaderName(ENV.CLIENT_IP_HEADER);
