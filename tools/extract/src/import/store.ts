@@ -1,4 +1,3 @@
-import { compareVersions } from "@mocodb/db/game-queries";
 import {
 	GameEntityModel,
 	GameVersionModel,
@@ -7,6 +6,7 @@ import {
 import type { EntityRef } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
+import { compareVersions } from "@mocodb/game-data/versions";
 import type { AnyBulkWriteOperation } from "mongoose";
 
 import type { ImportBuild } from "./build";

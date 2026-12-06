@@ -1,0 +1,177 @@
+import { expect, test } from "bun:test";
+
+import {
+	type ChangeSource,
+	computeChanges,
+	MAX_FIELDS_PER_CHANGE,
+} from "../src/changes";
+import type { EntityKind } from "../src/kinds";
+
+/* Made-up records; nothing here comes from the game. */
+
+const record = (
+	kind: EntityKind,
+	key: string,
+	extra: Partial<ChangeSource> = {}
+): ChangeSource => ({
+	data: { areas: [] },
+	key,
+	kind,
+	name: key.replaceAll("_", " "),
+	refs: [],
+	released: true,
+	slug: key.replaceAll("_", "-"),
+	stats: [],
+	...extra,
+});
+
+const damage = (value: number) => [
+	{ label: "Damage", source: "skills.Damage", value },
+];
+
+const OLD = "1.9.0";
+const NEW = "1.10.0";
+
+test("added, changed and removed against the version before", () => {
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				record("weapon", "sword", { stats: damage(12) }),
+				record("weapon", "bow"),
+				record("gadget", "late_gadget"),
+			],
+		},
+		{
+			gameVersion: OLD,
+			records: [
+				record("weapon", "sword", { stats: damage(10) }),
+				record("weapon", "bow"),
+				record("passive", "old_charm", { variant: "Tier 2" }),
+				record("gadget", "late_gadget", { released: false }),
+			],
+		}
+	);
+	expect(
+		changes.map((change) => [change.type, change.kind, change.key])
+	).toEqual([
+		["added", "gadget", "late_gadget"],
+		["changed", "weapon", "sword"],
+		["removed", "passive", "old_charm"],
+	]);
+	expect(changes[1]).toEqual({
+		fields: [{ after: 12, before: 10, path: "stats.Damage" }],
+		gameVersion: NEW,
+		key: "sword",
+		kind: "weapon",
+		moreFields: 0,
+		name: "sword",
+		previousVersion: OLD,
+		slug: "sword",
+		type: "changed",
+	});
+	expect(changes[2]?.variant).toBe("Tier 2");
+});
+
+test("a record hidden now counts as removed, and is never named while hidden", () => {
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [record("weapon", "secret_cannon", { released: false })],
+		},
+		{ gameVersion: OLD, records: [record("weapon", "secret_cannon")] }
+	);
+	expect(changes.map((change) => change.type)).toEqual(["removed"]);
+	const hiddenBoth = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [record("boss", "secret", { released: false })],
+		},
+		{
+			gameVersion: OLD,
+			records: [record("boss", "secret", { released: false })],
+		}
+	);
+	expect(hiddenBoth).toEqual([]);
+});
+
+test("a reference to a hidden record is not part of the view", () => {
+	const area = (refs: ChangeSource["refs"]) =>
+		record("world", "meadow", { data: { areas: refs }, refs });
+	const grub = { key: "grub", kind: "monster" as const };
+	const warden = { key: "secret_warden", kind: "boss" as const };
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				area([grub, warden]),
+				record("monster", "grub"),
+				record("boss", "secret_warden", { released: false }),
+			],
+		},
+		{ gameVersion: OLD, records: [area([grub]), record("monster", "grub")] }
+	);
+	expect(changes).toEqual([]);
+	expect(JSON.stringify(changes)).not.toContain("secret");
+});
+
+test("a reference that is released now shows as a new reference", () => {
+	const grub = { key: "grub", kind: "monster" as const };
+	const area = record("area", "meadow", { refs: [grub] });
+	const changes = computeChanges(
+		{ gameVersion: NEW, records: [area, record("monster", "grub")] },
+		{
+			gameVersion: OLD,
+			records: [area, record("monster", "grub", { released: false })],
+		}
+	);
+	expect(changes.map((change) => [change.type, change.key])).toEqual([
+		["added", "grub"],
+		["changed", "meadow"],
+	]);
+	expect(changes[1]?.fields).toEqual([
+		{ after: grub, path: "refs[monster:grub]" },
+	]);
+});
+
+test("only the public view counts, not art or hashes", () => {
+	const shown = record("weapon", "sword", { stats: damage(10) });
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				{
+					...shown,
+					art: { icon: "new.webp" },
+					contentHash: "b",
+				} as ChangeSource,
+			],
+		},
+		{
+			gameVersion: OLD,
+			records: [{ ...shown, contentHash: "a" } as ChangeSource],
+		}
+	);
+	expect(changes).toEqual([]);
+});
+
+test("more than 200 field changes are cut and counted", () => {
+	const many = (offset: number) =>
+		Array.from({ length: MAX_FIELDS_PER_CHANGE + 5 }, (_, index) => ({
+			label: `Stat ${index}`,
+			source: "table.column",
+			value: index + offset,
+		}));
+	const [change] = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [record("monster", "grub", { stats: many(1) })],
+		},
+		{
+			gameVersion: OLD,
+			records: [record("monster", "grub", { stats: many(0) })],
+		}
+	);
+	expect(change?.fields).toHaveLength(MAX_FIELDS_PER_CHANGE);
+	expect(change?.moreFields).toBe(5);
+});

@@ -13,11 +13,13 @@ import {
 	entityArt,
 } from "@mocodb/game-data/art";
 import type { EntityRef, ResolvedRef } from "@mocodb/game-data/entity";
+import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
-	type EntityKind,
-	isEntityKind,
-	KIND_INFO,
-} from "@mocodb/game-data/kinds";
+	collectRefs,
+	refId,
+	stripUnreleased,
+} from "@mocodb/game-data/public-view";
+import { compareVersions } from "@mocodb/game-data/versions";
 
 import {
 	GameEntityModel,
@@ -35,18 +37,6 @@ const SEARCH_LIMIT = 50;
 const WHITESPACE = /\s+/;
 const RELEASED = { released: true } as const;
 
-export const compareVersions = (a: string, b: string): number => {
-	const pa = a.split(".").map(Number);
-	const pb = b.split(".").map(Number);
-	for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
-		const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-		if (diff !== 0) {
-			return diff;
-		}
-	}
-	return 0;
-};
-
 export async function listVersions(): Promise<VersionInfo[]> {
 	const versions = await GameVersionModel.find().lean();
 	return versions
@@ -62,8 +52,6 @@ export async function listVersions(): Promise<VersionInfo[]> {
 export async function latestVersion(): Promise<string | undefined> {
 	return (await listVersions())[0]?.gameVersion;
 }
-
-const refId = (kind: string, key: string): string => `${kind}:${key}`;
 
 export type ReleasedIndex = Map<
 	string,
@@ -136,76 +124,6 @@ const byNameAndVariant = (
 	(a.variant ?? "").localeCompare(b.variant ?? "", undefined, {
 		numeric: true,
 	});
-
-const asRef = (value: unknown): EntityRef | undefined => {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) {
-		return;
-	}
-	const { kind, key } = value as Record<string, unknown>;
-	if (
-		typeof kind === "string" &&
-		isEntityKind(kind) &&
-		typeof key === "string"
-	) {
-		return { key, kind };
-	}
-};
-
-/** Keys whose reference makes the whole containing object about that entity. */
-const OWNER_KEYS = ["ref", "area", "from", "to"] as const;
-
-/** Removes every reference to an unreleased entity, and objects that are about one. */
-export function stripUnreleased(value: unknown, index: ReleasedIndex): unknown {
-	const releasedRef = (ref: EntityRef): boolean =>
-		index.has(refId(ref.kind, ref.key));
-	const aboutUnreleased = (item: unknown): boolean => {
-		const self = asRef(item);
-		if (self) {
-			return !releasedRef(self);
-		}
-		if (typeof item !== "object" || item === null) {
-			return false;
-		}
-		return OWNER_KEYS.some((key) => {
-			const ref = asRef((item as Record<string, unknown>)[key]);
-			return ref !== undefined && !releasedRef(ref);
-		});
-	};
-	if (Array.isArray(value)) {
-		return value
-			.filter((item) => !aboutUnreleased(item))
-			.map((item) => stripUnreleased(item, index));
-	}
-	if (typeof value === "object" && value !== null) {
-		const out: Record<string, unknown> = {};
-		for (const [key, inner] of Object.entries(value)) {
-			const ref = asRef(inner);
-			if (ref && !releasedRef(ref)) {
-				continue;
-			}
-			out[key] = stripUnreleased(inner, index);
-		}
-		return out;
-	}
-	return value;
-}
-
-function collectRefs(value: unknown, visit: (ref: EntityRef) => void): void {
-	const ref = asRef(value);
-	if (ref) {
-		visit(ref);
-		return;
-	}
-	if (Array.isArray(value)) {
-		for (const item of value) {
-			collectRefs(item, visit);
-		}
-	} else if (typeof value === "object" && value !== null) {
-		for (const inner of Object.values(value)) {
-			collectRefs(inner, visit);
-		}
-	}
-}
 
 export const resolveVersion = async (
 	gameVersion?: string

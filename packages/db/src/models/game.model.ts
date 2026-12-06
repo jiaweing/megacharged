@@ -2,6 +2,7 @@ import { UI_ART_GROUPS } from "@mocodb/game-data/art";
 import type { EntityRef, Stat } from "@mocodb/game-data/entity";
 import { ENTITY_KINDS } from "@mocodb/game-data/kinds";
 import type {
+	GameChangeRecord,
 	GameEntityRecord,
 	GameVersionRecord,
 	MapImageRecord,
@@ -76,10 +77,38 @@ const gameVersionSchema = new Schema<GameVersionRecord>(
 		counts: { default: {}, type: Schema.Types.Mixed },
 		gameVersion: { required: true, type: String, unique: true },
 		importedAt: { required: true, type: Date },
+		releasedAt: { type: Date },
 		releasedCounts: { default: {}, type: Schema.Types.Mixed },
 	},
 	{ collection: "game_versions" }
 );
+
+/**
+ * One released record that was added, changed or removed in a version against
+ * the version before it by number. The importer recomputes these; the version
+ * history and the patch pages read only this collection.
+ */
+const gameChangeSchema = new Schema<GameChangeRecord>(
+	{
+		fields: { default: [], type: [Schema.Types.Mixed] },
+		gameVersion: { required: true, type: String },
+		key: { required: true, type: String },
+		kind: { enum: [...ENTITY_KINDS], required: true, type: String },
+		moreFields: { default: 0, required: true, type: Number },
+		name: { required: true, type: String },
+		previousVersion: { required: true, type: String },
+		slug: { required: true, type: String },
+		type: {
+			enum: ["added", "changed", "removed"],
+			required: true,
+			type: String,
+		},
+		variant: { type: String },
+	},
+	{ collection: "game_changes", minimize: false }
+);
+gameChangeSchema.index({ gameVersion: 1, key: 1, kind: 1 }, { unique: true });
+gameChangeSchema.index({ key: 1, kind: 1 });
 
 /** Layout image of one map scene, rendered by tools/extract from the tile grid. */
 const mapImageSchema = new Schema<MapImageRecord>(
@@ -109,6 +138,9 @@ uiArtSchema.index({ gameVersion: 1, name: 1 }, { unique: true });
 export const GameEntityModel =
 	(models.GameEntity as Model<GameEntityRecord> | undefined) ??
 	model<GameEntityRecord>("GameEntity", gameEntitySchema);
+export const GameChangeModel =
+	(models.GameChange as Model<GameChangeRecord> | undefined) ??
+	model<GameChangeRecord>("GameChange", gameChangeSchema);
 export const GameVersionModel =
 	(models.GameVersion as Model<GameVersionRecord> | undefined) ??
 	model<GameVersionRecord>("GameVersion", gameVersionSchema);
