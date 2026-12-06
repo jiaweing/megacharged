@@ -1,5 +1,4 @@
-/** `[x, y, width, height]` in tiles, top left tile first. */
-export type TileBox = [number, number, number, number];
+import type { TileBox } from "./zone-shape";
 
 /** Do two boxes of tiles overlap or share a side (touching at a corner only does not count)? */
 export function boxesTouch(a: TileBox, b: TileBox): boolean {
@@ -33,9 +32,14 @@ export function connectedBoxes(boxes: TileBox[]): TileBox[][] {
 		}
 	}
 	const pieces = new Map<number, TileBox[]>();
-	boxes.forEach((box, i) => {
+	for (const [i, box] of boxes.entries()) {
 		const key = root(i);
-		pieces.set(key, [...(pieces.get(key) ?? []), box]);
-	});
+		const piece = pieces.get(key);
+		if (piece) {
+			piece.push(box);
+		} else {
+			pieces.set(key, [box]);
+		}
+	}
 	return [...pieces.values()];
 }

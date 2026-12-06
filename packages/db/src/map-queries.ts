@@ -1,6 +1,7 @@
 import type {
 	AreaMarkers,
 	LightMarker,
+	LightZone,
 	SpawnArea,
 } from "@mocodb/game-data/api";
 import { artShortcuts, type StoredArt } from "@mocodb/game-data/art";
@@ -41,11 +42,22 @@ export async function areaMarkers(
 		x: marker.x,
 		y: marker.y,
 	}));
+	const zones: LightZone[] = (map.zones ?? []).map((zone) => ({
+		center: zone.center,
+		circle: zone.circle,
+		id: zone.id,
+		kind: zone.kind,
+		label: zone.label,
+		marker: zone.marker,
+		rings: zone.rings,
+		room: zone.room,
+	}));
 	return {
 		height: map.height,
 		markers,
 		pixelsPerTile: entity.art?.map?.pixelsPerTile,
 		width: map.width,
+		zones,
 	};
 }
 

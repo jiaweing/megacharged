@@ -3,6 +3,7 @@ import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
+import type { MapZone } from "./zone";
 
 /** One-URL art shortcuts on lists and details (see art.ts for the sizes). */
 export interface ArtShortcuts {
@@ -51,11 +52,19 @@ export type LightMarker = Pick<
 	ref?: ResolvedRef;
 };
 
+/** A zone in the light form of GET /api/markers/:kind/:slug: its shape and name, no stats. */
+export type LightZone = Pick<
+	MapZone,
+	"center" | "circle" | "id" | "kind" | "label" | "marker" | "rings" | "room"
+>;
+
 export interface AreaMarkers {
 	height: number;
 	markers: LightMarker[];
 	pixelsPerTile?: number;
 	width: number;
+	/** Areas with a real shape (zone.ts); empty when the map has none. */
+	zones: LightZone[];
 }
 
 /** One area or rift where a monster, boss or event spawns (GET /api/spawns). */

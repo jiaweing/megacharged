@@ -5,13 +5,20 @@ import type {
 	MarkerLayer,
 	Stat,
 } from "@mocodb/game-data/entity";
+import type { Ring } from "@mocodb/game-data/geometry/ring";
 import { isNotLiveKey } from "@mocodb/game-data/release";
 import { displayName } from "@mocodb/game-data/text";
 import { characterGroup, ZONES, zoneCharacter } from "./characters";
 import { statsFrom } from "./entity-factory";
 import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
-import { buildMapZones, encountersOf, prefabLabel } from "./zones";
+import {
+	buildMapZones,
+	encountersOf,
+	fogLabel,
+	fogMarkerId,
+	prefabLabel,
+} from "./zones";
 
 /** zones.csv columns shown on a spawn marker. */
 export const ZONE_STAT_COLUMNS = [
@@ -59,6 +66,15 @@ export interface SpawnFound {
 	unplaced?: true;
 	zone: string;
 }
+
+/** Points of a ring that is just a box: its bounds already say all of it. */
+const BOX_RING_LENGTH = 8;
+
+/** A spawn patch's outline, left out when it is one plain box (`bounds` draws that). */
+const shapedOutline = (outline: Ring[] | undefined): Ring[] | undefined =>
+	outline && !(outline.length === 1 && outline[0]?.length === BOX_RING_LENGTH)
+		? outline
+		: undefined;
 
 const layerFor = (group: EntityRef, campaign: boolean): MarkerLayer => {
 	if (group.kind === "event") {
@@ -122,7 +138,10 @@ export function buildSceneMarkers(
 			id: `z${index}`,
 			label: displayName(nameOf(group, character)),
 			layer: layerFor(group, campaign),
-			outline: unplaced ? undefined : placement.outline,
+			outline:
+				placement.tiles > 1 && !unplaced
+					? shapedOutline(placement.outline)
+					: undefined,
 			ref: group,
 			stats: statsFrom(zones.row(placement.zone), "zones", ZONE_STAT_COLUMNS),
 			unplaced,
@@ -132,10 +151,8 @@ export function buildSceneMarkers(
 		});
 	});
 
-	const fogLabel = displayName(
-		data.text("TID_MSL_ENCOUNTER_BANNER_NAME") ?? ""
-	);
 	encountersOf(map).forEach((encounter, index) => {
+		const fogId = fogMarkerId(encounter, index);
 		const spawners = encounter.spawners ?? [];
 		const [nx, ny] = encounter.nexus ?? encounter.lobby?.[0] ?? [];
 		if (typeof nx === "number" && typeof ny === "number") {
@@ -154,8 +171,8 @@ export function buildSceneMarkers(
 				});
 			}
 			markers.push({
-				id: `e${encounter.code ?? index}`,
-				label: `${fogLabel} ${encounter.code ?? index + 1}`.trim(),
+				id: fogId,
+				label: fogLabel(data, encounter, index),
 				layer: "chaosFog",
 				stats,
 				x: nx + 0.5,
@@ -179,7 +196,7 @@ export function buildSceneMarkers(
 				return;
 			}
 			markers.push({
-				id: `e${encounter.code ?? index}b${spawnerIndex}`,
+				id: `${fogId}b${spawnerIndex}`,
 				label: displayName(nameOf(group, character)),
 				layer: campaign ? "campaignBoss" : "boss",
 				ref: group,

@@ -12,6 +12,7 @@ import type {
 	SpawnArea,
 } from "@mocodb/game-data/api";
 import type { StoredArt, UiArtItem } from "@mocodb/game-data/art";
+import type { AreaData } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
@@ -301,6 +302,32 @@ describe("map endpoints", () => {
 				y: 0.5,
 			},
 		]);
+		// Zones come in their light form; one about a hidden questline is gone.
+		expect(body.zones).toEqual([
+			{
+				center: { x: 1, y: 1 },
+				id: "fog1",
+				kind: "chaosFog",
+				label: "Chaos Fog 1",
+				marker: "e1",
+				rings: [[0, 0, 2, 0, 2, 2, 0, 2]],
+				room: 1,
+			},
+		]);
+	});
+
+	test("the area record serves its zones whole, with rule and stats", async () => {
+		const response = await get("/entities/area/open-meadow");
+		const text = await response.text();
+		expect(text).not.toMatch(new RegExp(HIDDEN_WORD, "i"));
+		const { entity } = JSON.parse(text) as { entity: EntityDetail };
+		const zones = (entity.data as AreaData).map?.zones ?? [];
+		expect(zones.map((zone) => zone.id)).toEqual(["fog1"]);
+		expect(zones[0]).toMatchObject({
+			rule: { message: "Follow the main quest first", unblockedBy: [2, 3, 0] },
+			stats: [{ label: "Energy cost", value: 5 }],
+			tiles: 4,
+		});
 	});
 
 	test("spawn areas count placed markers; unplaced ones only apart", async () => {

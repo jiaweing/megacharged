@@ -8,7 +8,7 @@ import type { ExtractedMap } from "./load";
 
 export interface ScriptObjective {
 	amount?: number;
-	/** Region of a resource objective: centre tile x, tile y and a size of about the region's width in tiles. Some scripts add an `areaPolygon` outline, which is not read. */
+	/** Region of a resource objective: centre tile x, tile y and a size of about the region's width in tiles. Some scripts add an `areaPolygon` outline; both make the quest area zone (zone-quest.ts). */
 	area?: number[];
 	code?: number;
 	resource?: string;

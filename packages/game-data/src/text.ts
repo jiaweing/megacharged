@@ -51,6 +51,19 @@ export const plainGameText = (text: string): string =>
 		"\n"
 	);
 
+/**
+ * A message the game writes in capitals ("FOLLOW THE MAIN QUEST FIRST") as a
+ * sentence: lower case with a capital first letter. Mixed case stays as it is.
+ */
+export const sentenceText = (text: string): string => {
+	const clean = cleanGameText(text);
+	if (clean !== clean.toUpperCase()) {
+		return clean;
+	}
+	const lower = clean.toLowerCase();
+	return lower.charAt(0).toUpperCase() + lower.slice(1);
+};
+
 /** Names in the data are often upper case; show them in title case. */
 export const displayName = (text: string): string => {
 	const clean = cleanGameText(text);

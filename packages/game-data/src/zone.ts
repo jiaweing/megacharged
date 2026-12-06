@@ -1,4 +1,4 @@
-import type { Stat } from "./entity";
+import type { EntityRef, Stat } from "./entity";
 import type { Point, Ring } from "./geometry/ring";
 
 /**
@@ -10,8 +10,13 @@ import type { Point, Ring } from "./geometry/ring";
  *   `encArea` and `areaDiagonals` in the map script's `encounters`.
  * - safeZone: one connected piece of the boxes in the map script's
  *   `safeZones`.
+ * - questArea: the region of a quest step's resource objective in a quest
+ *   script: its `areaPolygon` outline, else the circle of its `area`.
+ *
+ * Where the data has only a point, there is no zone (see the import's notes
+ * in tools/extract/README.md, "Map zones").
  */
-export const ZONE_KINDS = ["chaosFog", "safeZone"] as const;
+export const ZONE_KINDS = ["chaosFog", "safeZone", "questArea"] as const;
 export type ZoneKind = (typeof ZONE_KINDS)[number];
 
 export const isZoneKind = (value: string): value is ZoneKind =>
@@ -31,11 +36,18 @@ export interface ZoneRule {
 	/**
 	 * A quest step of a character on the map (`unblockedBy` types 3 and 4,
 	 * code = the character's entity code on the map, step = its quest step).
-	 * `name` is read from the character's prop name on the map.
+	 * `name` is the character's English name, when the game has one.
 	 */
 	quest?: { code: number; name?: string; step: number };
 	/** `unblockedBy` as written: [type, code, step]. */
 	unblockedBy: [number, number, number];
+}
+
+/** A circle in tiles, for a quest region the data gives as a centre and a size. */
+export interface ZoneCircle {
+	radius: number;
+	x: number;
+	y: number;
 }
 
 export interface MapZone {
@@ -44,15 +56,23 @@ export interface MapZone {
 	 * (geometry/polylabel.ts), where the label goes.
 	 */
 	center: Point;
+	/** Set instead of `rings` when the data gives the zone as a circle. */
+	circle?: ZoneCircle;
 	/** Stable within the area, used for deep links like a marker id. */
 	id: string;
 	kind: ZoneKind;
 	/** English name, for example "Chaos Fog 3" or "Safe zone". */
 	label: string;
+	/** Id of the map marker that stands for the same thing (a Chaos Fog pin). */
+	marker?: string;
 	/** TID of the name, when the game has one. */
 	nameKey?: string;
+	/** The record the zone belongs to, such as the questline of a quest area. */
+	ref?: EntityRef;
 	/** Outer rings and holes in tiles, filled with the even-odd rule. */
 	rings: Ring[];
+	/** Distance from `center` to the nearest edge, in tiles: room for the label. */
+	room: number;
 	rule?: ZoneRule;
 	/** Map script fields the shape was read from, for the record. */
 	source: string;
