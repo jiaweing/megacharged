@@ -2,12 +2,18 @@ import { Button } from "@mocodb/ui/components/button";
 import { Shards } from "@mocodb/ui/components/shards";
 import { Tag } from "@mocodb/ui/components/tag";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { BILLING_ENABLED } from "@/lib/billing";
 
 export default async function SuccessPage({
 	searchParams,
 }: {
 	searchParams: Promise<{ checkout_id: string }>;
 }) {
+	if (!BILLING_ENABLED) {
+		redirect("/dashboard");
+	}
 	const { checkout_id } = await searchParams;
 
 	return (
