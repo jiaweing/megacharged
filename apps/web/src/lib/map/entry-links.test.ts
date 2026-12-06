@@ -2,7 +2,15 @@
 import { describe, expect, test } from "bun:test";
 import type { EntityDetail } from "@mocodb/game-data/api";
 
-import { creatureOf, groupSpawns, mapTarget, toLinks } from "./entry-links";
+import {
+	creatureOf,
+	groupSpawns,
+	mapTarget,
+	mergePlaces,
+	placeTag,
+	type SpawnGroup,
+	toLinks,
+} from "./entry-links";
 
 /*
  * Entries as the API really sends them. On 5 Dec 2026 every event page
@@ -88,5 +96,73 @@ describe("an entry with missing lists", () => {
 
 	test("an event with no spawns has no map button and does not throw", () => {
 		expect(mapTarget(entry({ data: {} }), {})).toBeUndefined();
+	});
+});
+
+describe("a creature's place list", () => {
+	const group = (
+		key: string,
+		kind: "area" | "rift",
+		name: string,
+		total: number
+	): SpawnGroup => ({
+		link: { kind, name, slug: key.toLowerCase() },
+		ref: { key, kind },
+		sites: [],
+		total,
+	});
+	const deadEnd = [1, 2, 3, 4, 5].map((n) =>
+		group(`RIFT_DEAD_END_${n}`, "rift", "Dead End", 50 - n)
+	);
+	const groups = [
+		group("W01_OA02", "area", "Shrine Village", 60),
+		...deadEnd,
+		group("RIFT_ROOFTOP", "rift", "Rooftop Rumble - 1 Minute", 10),
+	];
+
+	test("rifts that share a name show once, by their busiest version", () => {
+		const places = mergePlaces(groups);
+		expect(places.map((p) => p.group.link.name)).toEqual([
+			"Shrine Village",
+			"Dead End",
+			"Rooftop Rumble - 1 Minute",
+		]);
+		expect(places[1]?.group).toBe(deadEnd[0]);
+		expect(places[1]?.versions).toHaveLength(5);
+	});
+
+	test("the picked version opens from its chip", () => {
+		const places = mergePlaces(groups, deadEnd[3]);
+		expect(places[1]?.group).toBe(deadEnd[3]);
+	});
+
+	test("areas that share a name stay apart", () => {
+		const twins = [
+			group("A1", "area", "Cave", 3),
+			group("A2", "area", "Cave", 2),
+		];
+		expect(mergePlaces(twins)).toHaveLength(2);
+	});
+});
+
+describe("a place's tag", () => {
+	test("rifts and campaign copies of an area are marked", () => {
+		expect(placeTag({ kind: "rift", name: "Dead End", slug: "dead-end" })).toBe(
+			"Rift"
+		);
+		expect(
+			placeTag({
+				kind: "area",
+				name: "Overgrown Ruins",
+				slug: "overgrown-ruins-campaign-1",
+			})
+		).toBe("Campaign");
+		expect(
+			placeTag({
+				kind: "area",
+				name: "Overgrown Ruins",
+				slug: "overgrown-ruins",
+			})
+		).toBeUndefined();
 	});
 });
