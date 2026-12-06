@@ -11,6 +11,7 @@ import { characterGroup, ZONES, zoneCharacter } from "./characters";
 import { statsFrom } from "./entity-factory";
 import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
+import { buildMapZones, encountersOf, prefabLabel } from "./zones";
 
 /** zones.csv columns shown on a spawn marker. */
 export const ZONE_STAT_COLUMNS = [
@@ -59,29 +60,6 @@ export interface SpawnFound {
 	zone: string;
 }
 
-interface Encounter {
-	code?: number;
-	energyCost?: number;
-	lobby?: number[][];
-	name?: string;
-	nexus?: number[];
-	objective?: string;
-	spawners?: { zone?: string; x?: number; y?: number }[];
-}
-
-const encountersOf = (map: ExtractedMap): Encounter[] =>
-	map.scripts.flatMap((script) => {
-		if (
-			typeof script !== "object" ||
-			script === null ||
-			Array.isArray(script)
-		) {
-			return [];
-		}
-		const list = (script as { encounters?: unknown }).encounters;
-		return Array.isArray(list) ? (list as Encounter[]) : [];
-	});
-
 const layerFor = (group: EntityRef, campaign: boolean): MarkerLayer => {
 	if (group.kind === "event") {
 		return "event";
@@ -91,11 +69,6 @@ const layerFor = (group: EntityRef, campaign: boolean): MarkerLayer => {
 	}
 	return "monster";
 };
-
-const PREFAB_PREFIX = /^pf_/;
-
-const prefabLabel = (name: string): string =>
-	displayName(name.replace(PREFAB_PREFIX, "").replaceAll("_", " "));
 
 export interface SceneMarkers {
 	map: AreaMap;
@@ -149,6 +122,7 @@ export function buildSceneMarkers(
 			id: `z${index}`,
 			label: displayName(nameOf(group, character)),
 			layer: layerFor(group, campaign),
+			outline: unplaced ? undefined : placement.outline,
 			ref: group,
 			stats: statsFrom(zones.row(placement.zone), "zones", ZONE_STAT_COLUMNS),
 			unplaced,
@@ -240,7 +214,14 @@ export function buildSceneMarkers(
 	});
 
 	return {
-		map: { height: map.height, legend, markers, tilePixels, width: map.width },
+		map: {
+			height: map.height,
+			legend,
+			markers,
+			tilePixels,
+			width: map.width,
+			zones: buildMapZones(data, map),
+		},
 		spawns,
 	};
 }

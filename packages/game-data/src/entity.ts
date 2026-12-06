@@ -1,6 +1,8 @@
+import type { Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
+import type { MapZone } from "./zone";
 
 /** One labelled number or value, always copied from a named column of the game data. */
 export interface Stat {
@@ -48,6 +50,12 @@ export interface MapMarker {
 	id: string;
 	label: string;
 	layer: MarkerLayer;
+	/**
+	 * Real outline of the painted spawn area in tiles (outer rings and holes,
+	 * even-odd), traced from the map's tile grid by the extract. Absent for
+	 * spots without an area and in data extracted before outlines existed.
+	 */
+	outline?: Ring[];
 	ref?: EntityRef;
 	stats: Stat[];
 	/**
@@ -71,6 +79,8 @@ export interface AreaMap {
 	/** Pixels per tile in the layout image. */
 	tilePixels: number;
 	width: number;
+	/** Areas with a real shape: Chaos Fog encounters and safe zones (zone.ts). */
+	zones?: MapZone[];
 }
 
 export interface AreaData {
