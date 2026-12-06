@@ -15,10 +15,10 @@ export const contentType = "image/png";
 
 /**
  * The mocodb mark, the same drawing as Mark in @mocodb/ui/components/wordmark:
- * a lowercase m that is a little monster. Our own drawing.
+ * three claw slashes, orange on a dark plum tile. Our own drawing.
  */
 const MARK_GLYPH =
-	"M9 45V27A11.5 11.5 0 0 1 32 27A11.5 11.5 0 0 1 55 27V45A4 4 0 0 1 51 49H47A4 4 0 0 1 43 45V40.5A2.5 2.5 0 0 0 38 40.5V45A4 4 0 0 1 34 49H30A4 4 0 0 1 26 45V40.5A2.5 2.5 0 0 0 21 40.5V45A4 4 0 0 1 17 49H13A4 4 0 0 1 9 45ZM20.19 26.36L25.82 28.41A3.6 5.4 0 1 1 20.19 26.36ZM43.81 26.36L38.18 28.41A3.6 5.4 0 1 0 43.81 26.36Z";
+	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
 
 // The card is drawn once at build time, so the build does not need to trace
 // these files into the server output.
@@ -78,8 +78,8 @@ export default async function OpenGraphImage() {
 			<div style={{ alignItems: "center", display: "flex", gap: 18 }}>
 				{/* biome-ignore lint/a11y/noSvgWithoutTitle: next/og prints a title as text on the card */}
 				<svg height="64" viewBox="0 0 64 64" width="64">
-					<rect fill="#883cb9" height="64" rx="18" width="64" />
-					<path d={MARK_GLYPH} fill="#ffffff" fillRule="evenodd" />
+					<rect fill="#1d052a" height="64" rx="18" width="64" />
+					<path d={MARK_GLYPH} fill="#ff7b1c" />
 				</svg>
 				<div
 					style={{
