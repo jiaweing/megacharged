@@ -10,20 +10,20 @@ const WEB_PROTOCOLS = new Set(["http:", "https:"]);
  * the deployment when there is one, the public address otherwise. Only the
  * origin counts, for the forwarding route and for server components alike, so
  * an address with a path cannot send the two to different places. An address
- * that is not an http or https one, such as api:3000 without its scheme, is an
- * error. The message leaves the address out: it may be the internal one.
+ * that cannot be read, or is not an http or https one, such as api:3000
+ * without its scheme, is an error. The message leaves the address out: it may
+ * be the internal one.
  */
 export const upstreamOrigin = (
 	internalAddress: string | undefined,
 	publicAddress: string
 ): string => {
-	const { origin, protocol } = new URL(
-		internalAddress?.trim() || publicAddress
-	);
-	if (!WEB_PROTOCOLS.has(protocol)) {
+	const address = internalAddress?.trim() || publicAddress;
+	const url = URL.canParse(address) ? new URL(address) : undefined;
+	if (!(url && WEB_PROTOCOLS.has(url.protocol))) {
 		throw new Error("The auth API address is not an http or https address");
 	}
-	return origin;
+	return url.origin;
 };
 
 /**

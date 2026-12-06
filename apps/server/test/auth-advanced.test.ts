@@ -5,7 +5,13 @@ import {
 	rateLimitOptions,
 } from "@mocodb/auth/advanced";
 import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
+
+import {
+	AUTH_ENV,
+	CLIENT_IP_HEADER,
+	memoryStore,
+	WEB_ORIGIN,
+} from "./auth-fixtures";
 
 /*
  * The cookie and visitor address settings of the auth server, proven on a real
@@ -14,8 +20,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
  */
 
 /* Example origins, not real deployments. */
-const WEB = "https://mocodb.example";
-const CLIENT_IP_HEADER = "x-test-client-ip";
+const WEB = WEB_ORIGIN;
 const OK = 200;
 const TOO_MANY_REQUESTS = 429;
 /* better-auth allows three sign-in calls per address in ten seconds. */
@@ -27,20 +32,14 @@ const createTestAuth = (clientIpHeader?: string) =>
 	betterAuth({
 		advanced: advancedOptions({ CLIENT_IP_HEADER: clientIpHeader }),
 		baseURL: WEB,
-		database: memoryAdapter({
-			account: [],
-			rateLimit: [],
-			session: [],
-			user: [],
-			verification: [],
-		}),
+		database: memoryStore().adapter,
 		emailAndPassword: { enabled: true },
 		rateLimit: {
 			...rateLimitOptions({ CLIENT_IP_HEADER: clientIpHeader }),
 			enabled: true,
 			storage: "database",
 		},
-		secret: "test-secret-test-secret-test-secret-0123",
+		secret: AUTH_ENV.BETTER_AUTH_SECRET,
 		trustedOrigins: [WEB],
 	});
 

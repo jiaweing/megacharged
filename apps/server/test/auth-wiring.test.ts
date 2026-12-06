@@ -6,7 +6,8 @@ import {
 	sessionOptions,
 } from "@mocodb/auth/advanced";
 import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
+
+import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
 
 /*
  * The settings createAuth starts better-auth with, run on a store in memory:
@@ -15,56 +16,18 @@ import { memoryAdapter } from "better-auth/adapters/memory";
  * a call to the billing service.
  */
 
-/* Example values, not real settings. */
-const ENV = {
-	BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
-	BETTER_AUTH_URL: "https://mocodb.example",
-	CLIENT_IP_HEADER: "x-test-client-ip",
-	CORS_ORIGIN: "https://mocodb.example",
-	POLAR_ACCESS_TOKEN: "test-polar-token",
-	POLAR_SUCCESS_URL: "https://mocodb.example/success",
-};
+const ENV = AUTH_ENV;
 const OTHER_ORIGIN = "https://other.example";
 const OK = 200;
-const SERVER_ERROR = 500;
 
 const auth = betterAuth(
-	authOptions(
-		ENV,
-		memoryAdapter({
-			account: [],
-			rateLimit: [],
-			session: [],
-			user: [],
-			verification: [],
-		}),
-		[OTHER_ORIGIN]
-	)
+	authOptions(ENV, memoryStore().adapter, [OTHER_ORIGIN])
 );
 
 /* The billing service is down for this file, and every call to it is counted. */
-const realFetch = globalThis.fetch;
-const billingCalls: string[] = [];
-
-beforeAll(() => {
-	globalThis.fetch = ((
-		input: Parameters<typeof fetch>[0],
-		init?: Parameters<typeof fetch>[1]
-	) => {
-		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.hostname.endsWith("polar.sh")) {
-			billingCalls.push(url.pathname);
-			return Promise.resolve(
-				Response.json({ detail: "down" }, { status: SERVER_ERROR })
-			);
-		}
-		return realFetch(input, init);
-	}) as typeof fetch;
-});
-
-afterAll(() => {
-	globalThis.fetch = realFetch;
-});
+const billing = billingServiceDown();
+beforeAll(billing.start);
+afterAll(billing.stop);
 
 describe("what auth is started with", () => {
 	test("the cookie and visitor address settings and the limiter", () => {
@@ -108,6 +71,6 @@ describe("what auth is started with", () => {
 				.getSetCookie()
 				.some((cookie) => cookie.includes("session_token="))
 		).toBe(true);
-		expect(billingCalls).toEqual([]);
+		expect(billing.calls).toEqual([]);
 	});
 });

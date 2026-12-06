@@ -1,61 +1,43 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { authOptions } from "@mocodb/auth";
 import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
+
+import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
 
 /*
  * The daily renewal of a session, on the settings the auth server starts with
  * and a store in memory. A read never renews, whoever makes it: a renewal done
  * for a server component's read would set a cookie the browser never gets.
- * Only the renewal call of the browser's auth client renews. That a renewal
- * call from a foreign origin is refused is checked on a server in production
- * mode: under test better-auth switches its origin check off.
+ * Only the renewal call of the browser's auth client renews, and only from a
+ * web origin the server knows.
  */
 
-/* Example values, not real settings. */
-const ENV = {
-	BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
-	BETTER_AUTH_URL: "https://mocodb.example",
-	CORS_ORIGIN: "https://mocodb.example",
-	POLAR_ACCESS_TOKEN: "test-polar-token",
-	POLAR_SUCCESS_URL: "https://mocodb.example/success",
-};
 const OK = 200;
+const FORBIDDEN = 403;
+const SERVER_ERROR = 500;
 const DAY_MS = 86_400_000;
 /* Two days into a week's session: past the one day after which it is renewed. */
 const DAYS_LEFT_WHEN_DUE = 5;
 
-/* The adapter swaps the lists of the store as it writes, so the store is kept, not a list. */
-const store = {
-	account: [],
-	rateLimit: [],
-	session: [] as { expiresAt: Date }[],
-	user: [],
-	verification: [],
-};
-const auth = betterAuth(authOptions(ENV, memoryAdapter(store)));
-
-/* The billing service is down for this file; no call leaves the test. */
-const realFetch = globalThis.fetch;
-
-beforeAll(() => {
-	globalThis.fetch = ((
-		input: Parameters<typeof fetch>[0],
-		init?: Parameters<typeof fetch>[1]
-	) => {
-		const url = new URL(input instanceof Request ? input.url : String(input));
-		return url.hostname.endsWith("polar.sh")
-			? Promise.resolve(Response.json({ detail: "down" }, { status: 500 }))
-			: realFetch(input, init);
-	}) as typeof fetch;
+/*
+ * Under test better-auth leaves its origin check off unless it is told
+ * otherwise, so it is told here: the check is on, as on a real server.
+ */
+const { adapter, store } = memoryStore();
+const options = authOptions(AUTH_ENV, adapter);
+const auth = betterAuth({
+	...options,
+	advanced: { ...options.advanced, disableOriginCheck: false },
 });
 
-afterAll(() => {
-	globalThis.fetch = realFetch;
-});
+const billing = billingServiceDown();
+beforeAll(billing.start);
+afterAll(billing.stop);
 
 const call = (path: string, init: RequestInit = {}): Promise<Response> =>
-	auth.handler(new Request(`${ENV.BETTER_AUTH_URL}/api/auth${path}`, init));
+	auth.handler(
+		new Request(`${AUTH_ENV.BETTER_AUTH_URL}/api/auth${path}`, init)
+	);
 
 const sessionCookieOf = (response: Response): string | undefined =>
 	response.headers
@@ -70,7 +52,10 @@ const signUp = async (email: string): Promise<string> => {
 			name: "Renewal Test",
 			password: "a-long-test-password",
 		}),
-		headers: { "content-type": "application/json", origin: ENV.CORS_ORIGIN },
+		headers: {
+			"content-type": "application/json",
+			origin: AUTH_ENV.CORS_ORIGIN,
+		},
 		method: "POST",
 	});
 	return sessionCookieOf(response)?.split(";")[0] ?? "";
@@ -113,21 +98,31 @@ describe("the daily renewal of a session", () => {
 	test("a billing route's own look at the session does not renew either", async () => {
 		const end = makeDue();
 		const response = await call("/customer/state", { headers: { cookie } });
+		// Past the session check, and stopped by the billing service being down.
+		expect(response.status).toBe(SERVER_ERROR);
+		expect(billing.calls.length).toBeGreaterThan(0);
+		expect(sessionCookieOf(response)).toBeUndefined();
+		expect(storedEnd()).toBe(end);
+	});
+
+	const renewalCall = (origin: string): Promise<Response> =>
+		call("/get-session", {
+			body: "{}",
+			headers: { "content-type": "application/json", cookie, origin },
+			method: "POST",
+		});
+
+	test("a renewal call from a foreign origin is refused and renews nothing", async () => {
+		const end = makeDue();
+		const response = await renewalCall("https://other.example");
+		expect(response.status).toBe(FORBIDDEN);
 		expect(sessionCookieOf(response)).toBeUndefined();
 		expect(storedEnd()).toBe(end);
 	});
 
 	test("the renewal call from the web origin renews and sets the cookie again", async () => {
 		const end = makeDue();
-		const response = await call("/get-session", {
-			body: "{}",
-			headers: {
-				"content-type": "application/json",
-				cookie,
-				origin: ENV.CORS_ORIGIN,
-			},
-			method: "POST",
-		});
+		const response = await renewalCall(AUTH_ENV.CORS_ORIGIN);
 		expect(response.status).toBe(OK);
 		const renewed = sessionCookieOf(response);
 		expect(renewed).toContain("Max-Age=604800");

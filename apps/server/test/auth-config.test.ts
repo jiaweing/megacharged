@@ -2,16 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { ENV, initVarlockEnv } from "varlock/env";
 
 import { authConfig } from "../src/auth-config";
+import { AUTH_ENV } from "./auth-fixtures";
 
-/* Example values, not real settings. */
-const VALUES = {
-	BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0123",
-	BETTER_AUTH_URL: "https://mocodb.example",
-	CLIENT_IP_HEADER: "x-test-client-ip",
-	DATABASE_URL: "mongodb://db.example/test",
-	POLAR_ACCESS_TOKEN: "test-polar-token",
-	POLAR_SUCCESS_URL: "https://mocodb.example/success",
-} as const;
+/* The settings the server reads from its environment: the web origins come to it apart. */
+const { CORS_ORIGIN: _fromTheOriginList, ...FROM_ENV } = AUTH_ENV;
+const VALUES = { ...FROM_ENV, DATABASE_URL: "mongodb://db.example/test" };
 
 /**
  * An environment like the real one: it answers a read of a name and lists no
@@ -47,6 +42,9 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+	// The loaded values go out of the environment object too, not only out of process.env.
+	process.env[LOADED] = JSON.stringify({ config: {}, settings: {} });
+	initVarlockEnv();
 	for (const [name, value] of before) {
 		if (value === undefined) {
 			delete process.env[name];
