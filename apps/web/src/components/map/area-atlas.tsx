@@ -29,8 +29,8 @@ function AreaCard({
 			className={cn(
 				"group flex w-full flex-col gap-2.5 rounded-2xl p-2.5 text-left outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 motion-reduce:transition-none",
 				current
-					? "bg-primary text-primary-foreground shadow-[0_5px_0_var(--primary-lip)]"
-					: "bg-muted text-foreground shadow-[0_5px_0_var(--surface-lip)] hover:shadow-[0_7px_0_var(--surface-lip)]"
+					? "bg-primary text-primary-foreground shadow-[0_3px_0_var(--primary-lip)]"
+					: "bg-muted text-foreground shadow-[0_3px_0_var(--surface-lip)] hover:shadow-[0_5px_0_var(--surface-lip)]"
 			)}
 			data-pick=""
 			onClick={() => onPick(area.slug)}
@@ -77,7 +77,7 @@ function StoryCard({
 	return (
 		<button
 			aria-current={current ? "true" : undefined}
-			className="group flex w-full flex-col gap-3 rounded-2xl bg-moco-plum p-3 text-left text-white shadow-[0_5px_0_var(--moco-night)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_7px_0_var(--moco-night)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 motion-reduce:transition-none sm:flex-row sm:items-center"
+			className="group flex w-full flex-col gap-3 rounded-2xl bg-moco-plum p-3 text-left text-white shadow-[0_3px_0_var(--moco-night)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--moco-night)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 motion-reduce:transition-none sm:flex-row sm:items-center"
 			data-pick=""
 			onClick={onOpen}
 			type="button"
@@ -102,7 +102,7 @@ function StoryCard({
 					one map, laid out the way the story links them.
 				</span>
 			</span>
-			<span className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-moco-yellow px-3.5 py-2 font-black font-heading text-moco-plum text-xs uppercase tracking-wide shadow-[0_3px_0_#c99a00] sm:self-center">
+			<span className="moco-slab inline-flex shrink-0 items-center gap-2 self-start px-4 py-2 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] sm:self-center">
 				<RouteIcon aria-hidden="true" className="size-4 stroke-3" />
 				Open
 			</span>

@@ -4,27 +4,94 @@ import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ArrowUpRightIcon,
 	ChevronDownIcon,
-	RotateCcwIcon,
+	EyeIcon,
+	EyeOffIcon,
 	XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-
 import { entityHref } from "@/lib/kind-style";
+import type { MapSettings } from "@/lib/map/found";
 import {
 	CATEGORIES,
 	type Category,
-	GROUPABLE,
 	type Stage,
 	type StageGroup,
 } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
-import { CategoryToggle, GroupRow, GroupSwitch } from "./filter-rows";
+import { CategoryToggle, GroupRow, SettingSwitch } from "./filter-rows";
 import type { Shown } from "./use-map-filters";
 
-/** From this many markers on, a category offers to show them ungrouped. */
-const GROUP_SWITCH_FROM = 12;
+const ALL_BUTTON =
+	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-black font-heading text-xs uppercase italic tracking-wide outline-none transition-[translate,opacity] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none";
+
+/**
+ * The settings that are not about one thing: one choice for every marker type
+ * on every map, kept in the browser.
+ */
+function EveryMap({
+	foundCount,
+	onClearFound,
+	onSetting,
+	settings,
+}: {
+	foundCount: number;
+	onClearFound?: () => void;
+	onSetting: (key: keyof MapSettings, on: boolean) => void;
+	settings: MapSettings;
+}) {
+	let foundHint = "Tick a pin off on its card";
+	if (foundCount > 0) {
+		foundHint = settings.hideFound
+			? `${foundCount} found, not shown`
+			: `${foundCount} found, shown with a tick`;
+	}
+	return (
+		<section
+			aria-label="Settings for every map"
+			className="rounded-xl bg-muted p-1"
+		>
+			<h3 className="flex items-baseline justify-between gap-2 px-3 pt-1.5 pb-1 font-black font-heading text-[0.65rem] text-muted-foreground uppercase tracking-wider">
+				All pins, every map
+				{foundCount > 0 && onClearFound ? (
+					<button
+						className="rounded-sm font-black font-heading text-[0.65rem] text-heading-accent uppercase tracking-wider outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+						onClick={onClearFound}
+						title="Forget every found mark, on every map"
+						type="button"
+					>
+						Clear found
+					</button>
+				) : null}
+			</h3>
+			<SettingSwitch
+				hint={
+					settings.grouped ? "Close pins share a count" : "Every pin on its own"
+				}
+				label="Group nearby"
+				on={settings.grouped}
+				onToggle={() => onSetting("grouped", !settings.grouped)}
+			/>
+			<SettingSwitch
+				hint={
+					settings.names
+						? "Under each pin, up close"
+						: "Only on the pin you pick"
+				}
+				label="Pin names"
+				on={settings.names}
+				onToggle={() => onSetting("names", !settings.names)}
+			/>
+			<SettingSwitch
+				hint={foundHint}
+				label="Hide found"
+				on={settings.hideFound}
+				onToggle={() => onSetting("hideFound", !settings.hideFound)}
+			/>
+		</section>
+	);
+}
 
 /**
  * What the game data names for this place without a spot on the map. No pins,
@@ -95,36 +162,38 @@ export function FilterPanel({
 	anyFilters = false,
 	compact = false,
 	focus,
+	foundCount = 0,
 	hidden,
-	loose = [],
 	offItems = [],
+	onClearFound,
 	onFocus,
-	onGroup,
-	onReset,
 	onSetAll,
+	onSetting,
 	onToggle,
 	onToggleItem,
+	settings,
 	stage,
 	stateOf,
 }: {
-	/** Anything is switched off, on this map or another: the reset shows. */
+	/** Anything is switched off, on this map or another: Show all has work to do. */
 	anyFilters?: boolean;
 	/** The phone sheet: every category starts folded. */
 	compact?: boolean;
 	focus?: string;
+	/** Found marks on every map together. */
+	foundCount?: number;
 	hidden: readonly Category[];
-	/** Categories shown one pin per marker, with no count bubbles. */
-	loose?: readonly Category[];
 	/** Things switched off one by one inside a category that is on. */
 	offItems?: readonly string[];
+	onClearFound?: () => void;
 	onFocus: (group: string | undefined) => void;
-	/** Turns the count bubbles of one category on or off. Without it, the switch is not shown. */
-	onGroup?: (cat: Category, grouped: boolean) => void;
-	/** Everything on again, on every map. */
-	onReset?: () => void;
+	/** Everything on, or everything off, on every map. */
 	onSetAll: (on: boolean) => void;
+	/** Changes one setting for every map. Without it, the settings are not shown. */
+	onSetting?: (key: keyof MapSettings, on: boolean) => void;
 	onToggle: (cat: Category) => void;
 	onToggleItem: (group: string) => void;
+	settings?: MapSettings;
 	stage: Stage;
 	stateOf: (cat: Category) => Shown;
 }) {
@@ -181,36 +250,48 @@ export function FilterPanel({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<div className="flex items-center justify-between gap-3 px-1">
-				<h2 className="shrink-0 whitespace-nowrap font-black font-heading text-heading text-sm uppercase tracking-wide">
-					On this map
-				</h2>
-				<div className="flex items-center gap-1">
-					{anyFilters && onReset ? (
-						<button
-							className="flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-heading-accent/12 px-2.5 py-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:bg-heading-accent/20 focus-visible:ring-3 focus-visible:ring-ring/60"
-							onClick={onReset}
-							title="Turn every filter back on, on every map"
-							type="button"
-						>
-							<RotateCcwIcon aria-hidden="true" className="size-3.5 stroke-3" />
-							Reset filters
-						</button>
-					) : null}
-					{rows.some(({ cat }) => !hidden.includes(cat)) ? (
-						<button
-							className="whitespace-nowrap rounded-lg px-2 py-1.5 font-black font-heading text-muted-foreground text-xs uppercase tracking-wide outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
-							onClick={() => onSetAll(false)}
-							type="button"
-						>
-							Hide all
-						</button>
-					) : null}
-				</div>
+			<h2 className="px-1 font-black font-heading text-heading text-sm uppercase italic tracking-wide">
+				On this map
+			</h2>
+			<div className="flex items-center gap-2">
+				<button
+					className={cn(
+						ALL_BUTTON,
+						"bg-moco-row text-white shadow-[0_3px_0_var(--moco-panel)] hover:brightness-110"
+					)}
+					disabled={!anyFilters}
+					onClick={() => onSetAll(true)}
+					title="Turn everything on, on every map"
+					type="button"
+				>
+					<EyeIcon aria-hidden="true" className="size-4 stroke-3" />
+					Show all
+				</button>
+				<button
+					className={cn(
+						ALL_BUTTON,
+						"bg-moco-tab-off text-white shadow-[0_3px_0_rgb(0_0_0/35%)] hover:brightness-125"
+					)}
+					disabled={rows.every(({ cat }) => hidden.includes(cat))}
+					onClick={() => onSetAll(false)}
+					title="Turn everything off, on every map"
+					type="button"
+				>
+					<EyeOffIcon aria-hidden="true" className="size-4 stroke-3" />
+					Hide all
+				</button>
 			</div>
+			{settings && onSetting ? (
+				<EveryMap
+					foundCount={foundCount}
+					onClearFound={onClearFound}
+					onSetting={onSetting}
+					settings={settings}
+				/>
+			) : null}
 			{anyFilters ? (
 				<p className="px-1 font-semibold text-muted-foreground text-xs leading-snug">
-					Your filters apply to every map and stay after a reload.
+					What you switch off stays off on every map, also after a reload.
 				</p>
 			) : null}
 
@@ -254,12 +335,23 @@ export function FilterPanel({
 					return (
 						<li
 							className={cn(
-								"rounded-2xl transition-colors motion-reduce:transition-none",
-								on ? "bg-muted" : "bg-muted/45"
+								"rounded-xl transition-colors motion-reduce:transition-none",
+								expanded && "bg-muted pb-px"
 							)}
 							key={cat}
 						>
-							<div className="flex items-center">
+							{/* The game's filter row: purple, cyan while it is open. */}
+							<div
+								className={cn(
+									"flex items-center rounded-lg transition-colors motion-reduce:transition-none",
+									expanded &&
+										"bg-moco-row-open text-moco-plate-ink shadow-[0_3px_0_#0090c4]",
+									!expanded &&
+										on &&
+										"bg-moco-row text-white shadow-[0_3px_0_var(--moco-panel)]",
+									!(expanded || on) && "bg-moco-tab-off text-white/60"
+								)}
+							>
 								<CategoryToggle
 									cat={cat}
 									count={count}
@@ -271,7 +363,7 @@ export function FilterPanel({
 								<button
 									aria-expanded={expanded}
 									aria-label={`${expanded ? "Hide" : "List"} ${look.plural.toLowerCase()}`}
-									className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+									className="mr-1 flex size-9 shrink-0 items-center justify-center rounded-md text-current outline-none hover:bg-black/15 focus-visible:ring-3 focus-visible:ring-ring/60"
 									onClick={() =>
 										setOpen(
 											expanded
@@ -289,24 +381,12 @@ export function FilterPanel({
 									/>
 								</button>
 							</div>
-							{onGroup &&
-							on &&
-							count >= GROUP_SWITCH_FROM &&
-							GROUPABLE.includes(cat) ? (
-								<GroupSwitch
-									color={look.color}
-									grouped={!loose.includes(cat)}
-									onToggle={() => onGroup(cat, loose.includes(cat))}
-									plural={look.plural}
-								/>
-							) : null}
 							{expanded ? (
-								<ul className="flex flex-col gap-0.5 px-1.5 pb-1.5">
+								<ul className="flex flex-col gap-0.5 px-1.5 pt-2 pb-1.5">
 									{groups.map((group) => (
 										<li key={group.id}>
 											<GroupRow
 												active={group.id === focus}
-												color={look.color}
 												group={group}
 												on={on && !offItems.includes(group.id)}
 												onPick={() =>

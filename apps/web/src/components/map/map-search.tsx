@@ -268,7 +268,7 @@ export function MapSearch({
 											<span
 												aria-hidden="true"
 												className={cn(
-													"flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full",
+													"flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[24%]",
 													KIND_STYLE[result.kind].tile
 												)}
 											>

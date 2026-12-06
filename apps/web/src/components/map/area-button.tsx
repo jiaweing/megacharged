@@ -77,7 +77,7 @@ export function AreaButton({
 		<button
 			aria-haspopup="dialog"
 			className={cn(
-				"group flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-secondary text-left text-secondary-foreground shadow-[0_5px_0_var(--secondary-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-[3px] active:shadow-[0_2px_0_var(--secondary-lip)] motion-reduce:transition-none",
+				"group flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-secondary text-left text-secondary-foreground shadow-[0_3px_0_var(--secondary-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-[3px] active:shadow-[0_2px_0_var(--secondary-lip)] motion-reduce:transition-none",
 				className
 			)}
 			onClick={onClick}

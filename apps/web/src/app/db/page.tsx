@@ -108,7 +108,7 @@ export default async function DatabasePage({
 						{SHELF_ORDER.map((kind: EntityKind) => (
 							<li key={kind}>
 								<Link
-									className="group flex h-full items-center gap-4 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_7px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none"
+									className="group flex h-full items-center gap-4 rounded-2xl bg-card p-5 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none"
 									href={kindHref(kind)}
 								>
 									<KindTile

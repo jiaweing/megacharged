@@ -3,21 +3,41 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 /*
- * The share card: our own mark and name, what the site holds, and the fan
- * site notice. No Supercell or mo.co art. Drawn once at build time.
+ * The share card, in the site's game look: our own mark and name, what the
+ * site holds, and the fan site notice. No Supercell or mo.co art. The label,
+ * headline and notice are set in mocoSans like the site's titles; the wordmark
+ * stays in Golos Text. Drawn once at build time.
  */
 
 export const alt = "mocodb, the unofficial mo.co field guide";
 export const size = { height: 630, width: 1200 };
 export const contentType = "image/png";
 
-const file = (path: string) => readFile(join(process.cwd(), path));
+/**
+ * The mocodb mark, the same drawing as Mark in @mocodb/ui/components/wordmark:
+ * three claw slashes, orange on a dark plum tile. Our own drawing.
+ */
+const MARK_GLYPH =
+	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
+
+// The card is drawn once at build time, so the build does not need to trace
+// these files into the server output.
+const file = (path: string) =>
+	readFile(
+		/* turbopackIgnore: true */ join(
+			/* turbopackIgnore: true */ process.cwd(),
+			path
+		)
+	);
+
+/** The game font files live in the ui package, used as given. */
+const MOCO_SANS = "../../packages/ui/src/fonts/moco-sans";
 
 export default async function OpenGraphImage() {
-	const [bungee, golos, figtree] = await Promise.all([
-		file("assets/og/bungee-400.woff"),
+	const [golos, mocoBlackItalic, mocoBold] = await Promise.all([
 		file("assets/og/golos-text-900.woff"),
-		file("assets/og/figtree-600.woff"),
+		file(`${MOCO_SANS}/mocoSans-BlackItalic.otf`),
+		file(`${MOCO_SANS}/mocoSans-Bold.otf`),
 	]);
 
 	return new ImageResponse(
@@ -29,7 +49,7 @@ export default async function OpenGraphImage() {
 				flexDirection: "column",
 				height: "100%",
 				justifyContent: "space-between",
-				padding: "64px 72px",
+				padding: "56px 72px",
 				position: "relative",
 				width: "100%",
 			}}
@@ -57,11 +77,9 @@ export default async function OpenGraphImage() {
 
 			<div style={{ alignItems: "center", display: "flex", gap: 18 }}>
 				{/* biome-ignore lint/a11y/noSvgWithoutTitle: next/og prints a title as text on the card */}
-				<svg height="64" viewBox="0 0 32 32" width="64">
-					<rect fill="#883cb9" height="32" rx="9" width="32" />
-					<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#00bcfe" />
-					<path d="M16 10 22 16 16 22 10 16Z" fill="#2d0443" />
-					<circle cx="16" cy="16" fill="#ffffff" r="2.4" />
+				<svg height="64" viewBox="0 0 64 64" width="64">
+					<rect fill="#1d052a" height="64" rx="18" width="64" />
+					<path d={MARK_GLYPH} fill="#ff7b1c" />
 				</svg>
 				<div
 					style={{
@@ -77,14 +95,26 @@ export default async function OpenGraphImage() {
 				</div>
 			</div>
 
-			<div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+			<div
+				style={{
+					alignItems: "flex-start",
+					display: "flex",
+					flexDirection: "column",
+					gap: 22,
+				}}
+			>
 				<div
 					style={{
-						color: "#00bcfe",
+						background: "#fc6900",
+						color: "#ffffff",
 						display: "flex",
-						fontFamily: "Bungee",
-						fontSize: 34,
+						fontFamily: "mocoSans",
+						fontSize: 30,
+						fontStyle: "italic",
+						fontWeight: 900,
 						lineHeight: 1,
+						padding: "12px 22px 10px",
+						transform: "skewX(-8deg)",
 					}}
 				>
 					THE UNOFFICIAL FIELD GUIDE
@@ -93,28 +123,28 @@ export default async function OpenGraphImage() {
 					style={{
 						display: "flex",
 						flexDirection: "column",
-						fontFamily: "Golos Text",
-						fontSize: 84,
+						fontFamily: "mocoSans",
+						fontSize: 88,
+						fontStyle: "italic",
 						fontWeight: 900,
-						letterSpacing: -2.5,
-						lineHeight: 1,
-						maxWidth: 760,
+						lineHeight: 0.94,
 					}}
 				>
-					<span>Every boss, monster</span>
+					<span>EVERY BOSS,</span>
+					<span>MONSTER</span>
 					<span>
-						and <span style={{ color: "#ffe100", marginLeft: 20 }}>map</span>
+						AND <span style={{ color: "#ffe100", marginLeft: 20 }}>MAP</span>
 					</span>
 				</div>
 			</div>
 
 			<div
 				style={{
-					color: "rgba(255, 255, 255, 0.82)",
+					color: "#dcc9f5",
 					display: "flex",
-					fontFamily: "Figtree",
-					fontSize: 26,
-					fontWeight: 600,
+					fontFamily: "mocoSans",
+					fontSize: 22,
+					fontWeight: 700,
 				}}
 			>
 				Maps, bosses, monsters and gear for mo.co. A fan site, not endorsed by
@@ -124,9 +154,14 @@ export default async function OpenGraphImage() {
 		{
 			...size,
 			fonts: [
-				{ data: bungee, name: "Bungee", style: "normal", weight: 400 },
 				{ data: golos, name: "Golos Text", style: "normal", weight: 900 },
-				{ data: figtree, name: "Figtree", style: "normal", weight: 600 },
+				{
+					data: mocoBlackItalic,
+					name: "mocoSans",
+					style: "italic",
+					weight: 900,
+				},
+				{ data: mocoBold, name: "mocoSans", style: "normal", weight: 700 },
 			],
 		}
 	);

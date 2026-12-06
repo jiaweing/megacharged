@@ -12,93 +12,86 @@ import type { Shown } from "./use-map-filters";
 const number = new Intl.NumberFormat("en");
 
 /**
- * The on and off light of a category row. `some`: only part of the category is
- * on; the knob rests in the middle on a half strength fill.
+ * The on and off switch of a row, drawn like the game's (settings_toggle in
+ * ui.sc): a straight track, teal when on, with a square purple knob that
+ * stands a little taller than the track. `some`: only part of the category is
+ * on; the knob rests in the middle on a half strength track. The category
+ * colour lives on the row's icon, not here.
  */
 function Light({
 	on,
-	color,
 	small = false,
 	some = false,
 }: {
 	on: boolean;
-	color: string;
 	small?: boolean;
 	some?: boolean;
 }) {
 	let knob: string | false = false;
 	if (some) {
-		knob = small ? "translate-x-1.5" : "translate-x-2";
+		knob = small ? "translate-x-[0.45rem]" : "translate-x-[0.6rem]";
 	} else if (on) {
-		knob = small ? "translate-x-3" : "translate-x-4";
+		knob = small ? "translate-x-[0.9rem]" : "translate-x-[1.2rem]";
 	}
-	let fill: string | undefined;
+	let track = "bg-black/45";
 	if (some) {
-		fill = `color-mix(in oklab, ${color} 60%, transparent)`;
+		track = "bg-moco-teal/55";
 	} else if (on) {
-		fill = color;
+		track = "bg-moco-teal shadow-[inset_0_0_0_2px_rgb(0_176_146/55%)]";
 	}
 	return (
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative shrink-0 rounded-full transition-colors motion-reduce:transition-none",
-				small ? "h-4 w-7" : "h-5 w-9",
-				fill ? "" : "bg-foreground/15"
+				"relative shrink-0 rounded-[0.3rem] transition-colors motion-reduce:transition-none",
+				small ? "h-3.5 w-7" : "h-4.5 w-9",
+				track
 			)}
-			style={fill ? { background: fill } : undefined}
 		>
 			<span
 				className={cn(
-					"absolute top-0.5 left-0.5 rounded-full bg-white shadow-[0_1px_0_rgb(29_5_42/35%)] transition-transform motion-reduce:transition-none",
-					"flex items-center justify-center",
-					small ? "size-3" : "size-4",
+					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_#6b1a9c] transition-transform motion-reduce:transition-none",
+					small ? "h-[1.15rem] w-[0.85rem]" : "h-[1.4rem] w-[1.05rem]",
+					!(on || some) && "saturate-50",
 					knob
 				)}
-			>
-				{some ? (
-					<span
-						className="h-0.5 w-2 rounded-full"
-						style={{ background: color }}
-					/>
-				) : null}
-			</span>
+			/>
 		</span>
 	);
 }
 
 /**
- * The switch under a busy category: on, markers close together merge into a
- * count bubble; off, every marker keeps its own pin at every zoom.
+ * One switch of the map settings: a name, what it does right now, and the
+ * game's toggle. A setting counts for every marker type on every map.
  */
-export function GroupSwitch({
-	color,
-	grouped,
+export function SettingSwitch({
+	hint,
+	label,
+	on,
 	onToggle,
-	plural,
 }: {
-	color: string;
-	grouped: boolean;
+	hint: string;
+	label: string;
+	on: boolean;
 	onToggle: () => void;
-	plural: string;
 }) {
 	return (
 		<button
-			aria-label={`Group nearby ${plural.toLowerCase()} into count bubbles`}
-			aria-pressed={grouped}
-			className="mx-1.5 mb-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2.5 rounded-xl bg-card/70 py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
+			aria-label={`${label}. ${hint}`}
+			aria-pressed={on}
+			className="flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
 			onClick={onToggle}
 			type="button"
 		>
 			<span className="min-w-0 flex-1">
-				<span className="block font-black font-heading text-[0.7rem] text-heading uppercase tracking-wide">
-					Group nearby
+				<span className="block font-black font-heading text-heading text-xs uppercase italic tracking-wide">
+					{label}
 				</span>
 				<span className="block truncate font-medium text-[0.7rem] text-muted-foreground leading-tight">
-					{grouped ? "Close pins share a count" : "Every pin on its own"}
+					{hint}
 				</span>
 			</span>
-			<Light color={color} on={grouped} small />
+			<Light on={on} small />
 		</button>
 	);
 }
@@ -134,32 +127,31 @@ export function CategoryToggle({
 					: `${look.plural}, ${count} markers`
 			}
 			aria-pressed={some ? "mixed" : on}
-			className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-2.5 pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+			className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pr-1.5 pl-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
 			onClick={onToggle}
 			type="button"
 		>
 			<CategoryBadge
 				cat={cat}
 				className={cn(
-					"size-9 shadow-[0_3px_0_rgb(29_5_42/30%)] transition-[filter,opacity]",
+					"size-9 shadow-[0_2px_0_rgb(29_5_42/35%)] transition-[filter,opacity]",
 					!on && "opacity-45 grayscale"
 				)}
 				glyph={glyph}
 			/>
 			<span
 				className={cn(
-					"min-w-0 flex-1 truncate font-black font-heading text-sm uppercase tracking-wide",
-					on ? "text-heading" : "text-muted-foreground"
+					"min-w-0 flex-1 truncate font-black font-heading text-sm uppercase italic tracking-wide"
 				)}
 			>
 				{look.plural}
 			</span>
-			<span className="font-black font-heading text-muted-foreground text-xs tabular-nums">
+			<span className="font-black font-heading text-xs tabular-nums opacity-85">
 				{some
 					? `${number.format(shown)}/${number.format(count)}`
 					: number.format(count)}
 			</span>
-			<Light color={look.color} on={on} some={some} />
+			<Light on={on} some={some} />
 		</button>
 	);
 }
@@ -170,14 +162,12 @@ export function CategoryToggle({
  */
 export function GroupRow({
 	active,
-	color,
 	group,
 	on,
 	onPick,
 	onToggle,
 }: {
 	active: boolean;
-	color: string;
 	group: StageGroup;
 	on: boolean;
 	onPick: () => void;
@@ -236,7 +226,7 @@ export function GroupRow({
 				onClick={onToggle}
 				type="button"
 			>
-				<Light color={color} on={on} small />
+				<Light on={on} small />
 			</button>
 		</div>
 	);

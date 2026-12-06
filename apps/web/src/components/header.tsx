@@ -22,6 +22,9 @@ const links = [
 	{ label: "Patches", to: "/patches" },
 ] as const;
 
+/* The nav is the game's tab row (shop_tab in ui.sc): slanted plates, pale
+   cyan for the page you are on, dark purple for the rest. */
+
 /** The longest link that matches wins, so /db/bosses lights Bosses, not Database. */
 function useActiveLink(): string | undefined {
 	const pathname = usePathname();
@@ -37,28 +40,25 @@ function NavLinks({ className }: { className?: string }) {
 	const current = useActiveLink();
 
 	return (
-		<nav aria-label="Main" className={cn("flex items-center gap-1", className)}>
+		<nav
+			aria-label="Main"
+			className={cn("flex items-center gap-1.5", className)}
+		>
 			{links.map(({ to, label }) => {
 				const active = current === to;
 				return (
 					<Link
 						aria-current={active ? "page" : undefined}
 						className={cn(
-							"relative whitespace-nowrap rounded-lg px-3 py-2 font-black font-heading text-sm uppercase tracking-wide outline-none transition-colors focus-visible:ring-3 focus-visible:ring-moco-cyan/60",
+							"moco-slab whitespace-nowrap px-4 py-2 font-black font-heading text-sm uppercase tracking-wide outline-none [--slab-skew:-12deg] focus-visible:ring-3 focus-visible:ring-moco-cyan/60",
 							active
-								? "text-moco-cyan"
-								: "text-white/75 hover:bg-white/10 hover:text-white"
+								? "text-moco-plate-ink [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
+								: "text-[#9fe6fb] [--slab-depth:0px] [--slab:var(--moco-tab-off)] hover:text-white hover:[--slab:#45307a]"
 						)}
 						href={to}
 						key={to}
 					>
 						{label}
-						{active ? (
-							<span
-								aria-hidden="true"
-								className="absolute inset-x-3 -bottom-0.5 h-1 -skew-x-[24deg] bg-moco-cyan"
-							/>
-						) : null}
 					</Link>
 				);
 			})}
@@ -77,7 +77,7 @@ function NavMenu({ className }: { className?: string }) {
 				<DropdownMenuTrigger
 					render={
 						<Button
-							className="text-white hover:bg-white/15 hover:text-white aria-expanded:bg-white/15 aria-expanded:text-white"
+							className="text-white hover:text-white aria-expanded:text-white hover:[--slab:rgb(255_255_255/15%)] aria-expanded:[--slab:rgb(255_255_255/15%)]"
 							size="icon"
 							variant="ghost"
 						/>

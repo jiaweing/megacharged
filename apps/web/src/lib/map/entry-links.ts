@@ -124,3 +124,57 @@ export function groupSpawns(
 	}
 	return [...groups.values()].sort((a, b) => b.total - a.total);
 }
+
+/** One chip in a creature's place list: rifts that share a name (the game
+ * ships a rift in several versions, such as "Dead End" eight times) merge
+ * into one, shown by its busiest version. */
+export interface PlaceChoice {
+	/** The version the chip opens: the picked one, else the busiest. */
+	group: SpawnGroup;
+	/** Every version behind the chip, busiest first. */
+	versions: SpawnGroup[];
+}
+
+const placeKey = (group: SpawnGroup) =>
+	group.link.kind === "rift"
+		? `rift:${group.link.name.trim().toLowerCase()}`
+		: refId(group.ref);
+
+export function mergePlaces(
+	groups: SpawnGroup[],
+	current?: SpawnGroup
+): PlaceChoice[] {
+	const places = new Map<string, PlaceChoice>();
+	for (const group of groups) {
+		const key = placeKey(group);
+		const place = places.get(key);
+		if (place) {
+			place.versions.push(group);
+		} else {
+			places.set(key, { group, versions: [group] });
+		}
+	}
+	for (const place of places.values()) {
+		if (current && place.versions.includes(current)) {
+			place.group = current;
+		}
+	}
+	return [...places.values()];
+}
+
+const CAMPAIGN_COPY = /-campaign-\d+$/;
+
+/** The small word in front of a place's name: rifts and dojos say so, and an area's
+ * copy inside the campaign says "Campaign", since it shares the name of the
+ * area itself ("Overgrown Ruins" twice otherwise). */
+export function placeTag(link: MarkerLink): string | undefined {
+	if (link.kind === "rift") {
+		return "Rift";
+	}
+	if (link.kind === "dojo") {
+		return "Dojo";
+	}
+	if (link.kind === "area" && CAMPAIGN_COPY.test(link.slug)) {
+		return "Campaign";
+	}
+}

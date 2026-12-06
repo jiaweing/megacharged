@@ -35,6 +35,22 @@ export async function entityArtFile(
 	return art?.[role]?.files[size];
 }
 
+/** Stored file name of the 3D model of a released record, or undefined. */
+export async function entityModelFile(
+	kind: EntityKind,
+	slug: string
+): Promise<string | undefined> {
+	const version = await latestVersion();
+	if (!version) {
+		return;
+	}
+	const doc = await GameEntityModel.findOne(
+		{ gameVersion: version, kind, released: true, slug },
+		{ "art.model.file": 1 }
+	).lean();
+	return (doc?.art as StoredArt | undefined)?.model?.file;
+}
+
 export async function listUiArt(): Promise<UiArtItem[]> {
 	const version = await latestVersion();
 	if (!version) {

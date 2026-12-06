@@ -1,28 +1,19 @@
 import { Shards } from "@mocodb/ui/components/shards";
 import { Tag } from "@mocodb/ui/components/tag";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
+import { getCustomerState, getServerSession } from "@/lib/auth/server";
+import { BILLING_ENABLED } from "@/lib/billing";
 
 import Dashboard from "./dashboard";
 
 export default async function DashboardPage() {
-	const session = await authClient.getSession({
-		fetchOptions: {
-			headers: await headers(),
-			throw: true,
-		},
-	});
+	const session = await getServerSession();
 
 	if (!session?.user) {
 		redirect("/login");
 	}
 
-	const { data: customerState } = await authClient.customer.state({
-		fetchOptions: {
-			headers: await headers(),
-		},
-	});
+	const customerState = BILLING_ENABLED ? await getCustomerState() : null;
 
 	return (
 		<>
@@ -40,7 +31,11 @@ export default async function DashboardPage() {
 				<div className="moco-slash" />
 			</section>
 			<section className="mx-auto w-full max-w-6xl px-5 pt-4 pb-20 md:px-8 md:pb-28">
-				<Dashboard customerState={customerState} session={session} />
+				<Dashboard
+					billingEnabled={BILLING_ENABLED}
+					customerState={customerState}
+					session={session}
+				/>
 			</section>
 		</>
 	);

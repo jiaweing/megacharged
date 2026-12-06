@@ -5,7 +5,6 @@ import type {
 	GearData,
 	QuestlineData,
 } from "@mocodb/game-data/entity";
-import { KIND_INFO } from "@mocodb/game-data/kinds";
 import { Chip, Tag } from "@mocodb/ui/components/tag";
 import Link from "next/link";
 import { KindTile, SectionHead, StatSheet } from "@/components/game/bits";
@@ -18,38 +17,50 @@ import {
 	dataOf,
 	groupSpawns,
 	mapParam,
+	mergePlaces,
+	type PlaceChoice,
+	placeTag,
 	refId,
-	type SpawnGroup,
 } from "@/lib/map/entry-links";
 import type { EntryLink as MarkerLink } from "@/lib/map/model";
+import { sameStats, variantTags } from "@/lib/variants";
 
 const FIRST_PLACES = 6;
 
 function PlaceChip({
 	entity,
-	group,
+	place,
 	active,
 }: {
 	entity: EntityDetail;
-	group: SpawnGroup;
+	place: PlaceChoice;
 	active: boolean;
 }) {
+	const { group, versions } = place;
 	return (
 		<Link
 			aria-current={active ? "true" : undefined}
 			className={
 				active
-					? "inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-black font-heading text-primary-foreground text-sm uppercase tracking-wide shadow-[0_4px_0_var(--primary-lip)]"
-					: "inline-flex h-10 items-center gap-2 rounded-xl bg-card px-4 font-black font-heading text-heading text-sm uppercase tracking-wide shadow-[0_4px_0_var(--surface-lip)] hover:bg-accent"
+					? "moco-slab inline-flex min-h-10 items-center gap-2 px-4.5 py-2 text-left font-black font-heading text-moco-plate-ink text-sm uppercase tracking-wide [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
+					: "moco-slab inline-flex min-h-10 items-center gap-2 px-4.5 py-2 text-left font-black font-heading text-sm text-white uppercase tracking-wide [--slab-lip:var(--moco-panel)] [--slab:var(--moco-row)] hover:brightness-110"
 			}
 			href={`${entityHref(entity.kind, entity.slug)}?area=${group.link.slug}`}
 			scroll={false}
 		>
-			{group.link.kind === "rift" || group.link.kind === "dojo" ? (
-				<span className="opacity-60">{KIND_INFO[group.link.kind].label}</span>
+			{placeTag(group.link) ? (
+				<span className="shrink-0 opacity-60">{placeTag(group.link)}</span>
 			) : null}
-			{group.link.name}
-			<span className="opacity-70">{group.total}</span>
+			<span className="min-w-0">{group.link.name}</span>
+			{versions.length > 1 ? (
+				<span
+					className="hidden shrink-0 whitespace-nowrap opacity-60 sm:inline"
+					title={`The game has ${versions.length} versions of this rift. This opens the busiest.`}
+				>
+					{versions.length} versions
+				</span>
+			) : null}
+			<span className="shrink-0 opacity-70">{group.total}</span>
 		</Link>
 	);
 }
@@ -66,8 +77,14 @@ export async function CreatureSections({
 	const data = creatureOf(entity);
 	const groups = groupSpawns(data.spawns, links);
 	const current = groups.find((g) => g.link.slug === pick) ?? groups[0];
+	// Rifts the game ships in several versions under one name show once.
+	const places = mergePlaces(groups, current);
+	const isCurrent = (place: PlaceChoice) => place.group === current;
 	const stage = current ? await getStage(mapParam(current.link)) : undefined;
-	const variants = data.variants.filter((v) => v.stats.length > 0);
+	// Variants with the very same numbers add nothing to the stat sheet below.
+	const withStats = data.variants.filter((v) => v.stats.length > 0);
+	const variants = sameStats(withStats) ? [] : withStats;
+	const tags = variantTags(variants);
 
 	return (
 		<>
@@ -79,50 +96,57 @@ export async function CreatureSections({
 					tone="orange"
 				>
 					<p className="max-w-2xl font-medium text-base/relaxed text-muted-foreground">
-						{groups.length > 0
-							? `Turns up in ${groups.length} ${groups.length === 1 ? "place" : "places"}. Pick one to see its spawn points on the map.`
+						{places.length > 0
+							? `Turns up in ${places.length} ${places.length === 1 ? "place" : "places"}. Pick one to see its spawn points on the map.`
 							: "No released map places this one. It may come from a rift or dojo script or an event."}
 					</p>
 				</SectionHead>
 				{groups.length > 0 ? (
 					<div className="flex flex-col gap-3">
-						<ul className="flex flex-wrap gap-2.5">
-							{groups
+						{/* One swipeable row on a phone, so long place names do not stack
+						    one per line; wrapping rows from sm up. */}
+						<ul className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+							{places
 								.filter(
-									(group, index) => index < FIRST_PLACES || group === current
+									(place, index) => index < FIRST_PLACES || isCurrent(place)
 								)
-								.map((group) => (
-									<li key={refId(group.ref)}>
+								.map((place) => (
+									<li
+										className="shrink-0"
+										key={refId(place.versions[0]?.ref ?? place.group.ref)}
+									>
 										<PlaceChip
-											active={group === current}
+											active={isCurrent(place)}
 											entity={entity}
-											group={group}
+											place={place}
 										/>
 									</li>
 								))}
 						</ul>
-						{groups.length > FIRST_PLACES ? (
+						{places.length > FIRST_PLACES ? (
 							<details className="group/more">
-								<summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-xl bg-muted px-4 font-black font-heading text-heading text-xs uppercase tracking-wide hover:bg-accent [&::-webkit-details-marker]:hidden">
+								<summary className="moco-slab inline-flex h-9 cursor-pointer list-none items-center px-4 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--moco-night)] [--slab:var(--moco-tab-off)] hover:[--slab:var(--moco-row)] [&::-webkit-details-marker]:hidden">
 									<span className="group-open/more:hidden">
-										{groups.length - FIRST_PLACES} more places
+										{places.length - FIRST_PLACES} more places
 									</span>
 									<span className="hidden group-open/more:inline">
 										Fewer places
 									</span>
 								</summary>
 								<ul className="mt-3 flex flex-wrap gap-2.5">
-									{groups
+									{places
 										.filter(
-											(group, index) =>
-												index >= FIRST_PLACES && group !== current
+											(place, index) =>
+												index >= FIRST_PLACES && !isCurrent(place)
 										)
-										.map((group) => (
-											<li key={refId(group.ref)}>
+										.map((place) => (
+											<li
+												key={refId(place.versions[0]?.ref ?? place.group.ref)}
+											>
 												<PlaceChip
 													active={false}
 													entity={entity}
-													group={group}
+													place={place}
 												/>
 											</li>
 										))}
@@ -165,14 +189,14 @@ export async function CreatureSections({
 					<ul className="grid gap-4 *:min-w-0 md:grid-cols-2">
 						{variants.map((variant) => (
 							<li
-								className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-[0_6px_0_var(--surface-lip)]"
+								className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-[0_4px_0_var(--surface-lip)]"
 								key={variant.character}
 							>
 								<div className="flex items-center justify-between gap-3">
-									<p className="break-all font-black font-heading text-heading text-lg uppercase">
-										{variant.character}
+									<p className="min-w-0 font-black font-heading text-heading text-lg uppercase">
+										{entity.name}
 									</p>
-									<Tag tone="navy">{variant.characterType}</Tag>
+									<Tag tone="navy">{tags.get(variant.character)}</Tag>
 								</div>
 								<StatSheet className="sm:grid-cols-1" stats={variant.stats} />
 							</li>
@@ -284,7 +308,7 @@ export function GearSections({ entity }: { entity: EntityDetail }) {
 						title="Level"
 						tone="violet"
 					/>
-					<div className="overflow-x-auto rounded-3xl bg-card p-2 shadow-[0_6px_0_var(--surface-lip)]">
+					<div className="overflow-x-auto rounded-3xl bg-card p-2 shadow-[0_4px_0_var(--surface-lip)]">
 						<table className="w-full min-w-[32rem] border-separate border-spacing-y-1 text-left">
 							<thead>
 								<tr>
@@ -355,7 +379,7 @@ export function QuestSections({
 			<ol className="flex max-w-3xl flex-col gap-4 *:min-w-0">
 				{(data.steps ?? []).map((step, index) => (
 					<li
-						className="flex gap-4 rounded-3xl bg-card p-5 shadow-[0_6px_0_var(--surface-lip)]"
+						className="flex gap-4 rounded-3xl bg-card p-5 shadow-[0_4px_0_var(--surface-lip)]"
 						// biome-ignore lint/suspicious/noArrayIndexKey: quest steps are an ordered list
 						key={index}
 					>

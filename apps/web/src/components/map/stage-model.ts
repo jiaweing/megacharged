@@ -91,6 +91,8 @@ export interface MapStageProps {
 	className?: string;
 	/** Group id to pick out; every other pin steps back. */
 	focus?: string;
+	/** Ids of markers the reader marked found: drawn stepped back, with a tick. */
+	found?: ReadonlySet<string>;
 	ground: Ground;
 	groups: StageGroup[];
 	/** Area height in tiles. */
@@ -103,6 +105,8 @@ export interface MapStageProps {
 	/** Categories that never merge into count bubbles. */
 	loose?: readonly Category[];
 	markers: StageMarker[];
+	/** Every pin shows its name once the map is zoomed in. */
+	names?: boolean;
 	onSelect?: (id: string | undefined) => void;
 	onViewChange?: (view: ViewState) => void;
 	/** Card of the picked marker, drawn standing on its pin. */

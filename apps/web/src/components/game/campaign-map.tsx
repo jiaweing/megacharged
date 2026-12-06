@@ -54,7 +54,7 @@ export function CampaignMap({
 	return (
 		<div className="flex flex-col gap-4">
 			<div
-				className={`rounded-3xl ${onBand ? "bg-white/8" : "bg-moco-plum"} shadow-[0_6px_0_var(--surface-lip)]`}
+				className={`rounded-3xl ${onBand ? "bg-white/8" : "bg-moco-plum"} shadow-[0_4px_0_var(--surface-lip)]`}
 			>
 				<PanZoomFrame
 					className="h-[24rem] rounded-3xl md:h-[34rem]"

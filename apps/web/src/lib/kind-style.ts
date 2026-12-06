@@ -111,7 +111,15 @@ export interface ShownStat {
 }
 
 /** A stat as shown on a page: milliseconds become seconds, percents get a sign. */
+/** "Stage2 health" reads "Stage 2 health": the game's column names run words and numbers together. */
+const spaceNumbers = (label: string) => label.replace(/([a-z])(\d)/gi, "$1 $2");
+
 export function showStat(stat: Stat): ShownStat {
+	const shown = showStatRaw(stat);
+	return { ...shown, label: spaceNumbers(shown.label) };
+}
+
+function showStatRaw(stat: Stat): ShownStat {
 	const { label, source, value } = stat;
 	if (typeof value === "boolean") {
 		return { label, source, value: value ? "Yes" : "No" };

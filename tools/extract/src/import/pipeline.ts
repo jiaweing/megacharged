@@ -4,6 +4,7 @@ import type { ArtManifest } from "../art/extract-art";
 import {
 	linkEntityArt,
 	loadArtManifest,
+	loadModelManifest,
 	neededFiles,
 	type UiArtDraft,
 	uiArt,
@@ -61,7 +62,14 @@ export function prepareImport(
 	}
 	const ui = art ? uiArt(data, art) : [];
 	if (art) {
-		linkEntityArt(data, art, build.entities);
+		/* The 3D models are an art step of their own; a data folder without it has none. */
+		const models = loadModelManifest(data.dir);
+		if (models && models.gameVersion !== gameVersion) {
+			throw new Error(
+				`art/models.json is for ${models.gameVersion}, not ${gameVersion}`
+			);
+		}
+		linkEntityArt(data, art, build.entities, models);
 	}
 	return {
 		art,

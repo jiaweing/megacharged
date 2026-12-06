@@ -2,13 +2,12 @@ import { Button } from "@mocodb/ui/components/button";
 import { Input } from "@mocodb/ui/components/input";
 import { Label } from "@mocodb/ui/components/label";
 import { useForm } from "@tanstack/react-form";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import z from "zod";
 
+import { useAuthSubmit } from "@/lib/auth/use-auth-submit";
 import { authClient } from "@/lib/auth-client";
 
-import { AuthPanel, AuthTitle } from "./auth-panel";
+import { AuthError, AuthPanel, AuthTitle } from "./auth-panel";
 import Loader from "./loader";
 
 export default function SignUpForm({
@@ -16,8 +15,8 @@ export default function SignUpForm({
 }: {
 	onSwitchToSignIn: () => void;
 }) {
-	const router = useRouter();
 	const { isPending } = authClient.useSession();
+	const { refusal, submit } = useAuthSubmit("Sign up successful");
 
 	const form = useForm({
 		defaultValues: {
@@ -25,24 +24,13 @@ export default function SignUpForm({
 			name: "",
 			password: "",
 		},
-		onSubmit: async ({ value }) => {
-			await authClient.signUp.email(
-				{
-					email: value.email,
-					name: value.name,
-					password: value.password,
-				},
-				{
-					onError: (error) => {
-						toast.error(error.error.message || error.error.statusText);
-					},
-					onSuccess: () => {
-						router.push("/dashboard");
-						toast.success("Sign up successful");
-					},
-				}
-			);
-		},
+		onSubmit: ({ value }) =>
+			submit((options) =>
+				authClient.signUp.email(
+					{ email: value.email, name: value.name, password: value.password },
+					options
+				)
+			),
 		validators: {
 			onSubmit: z.object({
 				email: z.email("Invalid email address"),
@@ -144,6 +132,8 @@ export default function SignUpForm({
 						)}
 					</form.Field>
 				</div>
+
+				<AuthError message={refusal} />
 
 				<form.Subscribe
 					selector={(state) => ({

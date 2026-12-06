@@ -48,6 +48,7 @@ export function MapStage({
 	children,
 	className,
 	focus,
+	found,
 	ground,
 	groups,
 	height,
@@ -57,6 +58,7 @@ export function MapStage({
 	label,
 	loose,
 	markers,
+	names = false,
 	onSelect,
 	onViewChange,
 	popup,
@@ -488,6 +490,7 @@ export function MapStage({
 			className={cn("moco-map", className)}
 			data-focus={focus === undefined ? undefined : ""}
 			data-lod="mid"
+			data-names={names ? "" : undefined}
 			data-off={hidden && hidden.length > 0 ? hidden.join(" ") : undefined}
 			onClick={onClick}
 			onClickCapture={onClickCapture}
@@ -503,6 +506,7 @@ export function MapStage({
 		>
 			<StageWorld
 				focus={focus}
+				found={found}
 				ground={ground}
 				groups={groups}
 				hidden={hidden}

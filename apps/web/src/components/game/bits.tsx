@@ -62,9 +62,21 @@ export function PageBand({
 	);
 }
 
+/** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
+const PLATE_INK = {
+	amber: "text-moco-gold",
+	blue: "text-moco-lavender",
+	mint: "text-moco-cyan",
+	navy: "text-moco-cyan",
+	orange: "text-moco-orange",
+	violet: "text-moco-pink",
+} as const;
+
 /**
  * The tilted tile of an entry: the game's own icon or picture of it when the
  * API has one, else the game's legend sign of its kind, else our own sign.
+ * In lists, `plate` puts the signs on the same dark plate as the pictures, so
+ * a row of entries with and without art reads as one set.
  */
 export function KindTile({
 	kind,
@@ -73,9 +85,12 @@ export function KindTile({
 	coverUrl,
 	glyph,
 	iconUrl,
+	plate = false,
 }: {
 	kind: EntityKind;
 	size?: "sm" | "md" | "lg";
+	/** Draw a sign without art on the dark picture plate. */
+	plate?: boolean;
 	className?: string;
 	/** Absolute URL of the scenic picture of a place. */
 	coverUrl?: string;
@@ -84,7 +99,7 @@ export function KindTile({
 	/** Absolute URL of the entry's game icon. */
 	iconUrl?: string;
 }) {
-	const { icon: Icon, tile } = KIND_STYLE[kind];
+	const { icon: Icon, tile, tone } = KIND_STYLE[kind];
 	let mark = <Icon className="stroke-[2.5]" />;
 	if (iconUrl || coverUrl) {
 		mark = (
@@ -111,10 +126,15 @@ export function KindTile({
 			aria-hidden="true"
 			className={cn(
 				"flex shrink-0 -rotate-6 items-center justify-center overflow-hidden",
-				size === "sm" && "size-9 rounded-xl [&_svg]:size-4.5",
-				size === "md" && "size-14 rounded-2xl [&_svg]:size-7",
-				size === "lg" && "size-20 rounded-3xl [&_svg]:size-10",
-				tile,
+				size === "sm" && "size-9 rounded-md [&_svg]:size-4.5",
+				size === "md" && "size-14 rounded-lg [&_svg]:size-7",
+				size === "lg" && "size-20 rounded-xl [&_svg]:size-10",
+				// Game art sits on the game's dark picture plate; our own signs keep
+				// the colour of their kind.
+				iconUrl || coverUrl || plate
+					? "bg-moco-night shadow-[inset_0_-3px_0_rgb(0_0_0/35%)]"
+					: tile,
+				plate && !(iconUrl || coverUrl) && PLATE_INK[tone],
 				className
 			)}
 		>
@@ -152,7 +172,7 @@ export function EntityCard({
 	const shown = lead ? showStat(lead) : undefined;
 	return (
 		<Link
-			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_5px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_7px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
+			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
 			href={entityHref(item.kind, item.slug)}
 		>
 			<KindTile
@@ -161,6 +181,7 @@ export function EntityCard({
 				glyph={glyphs?.[item.kind]}
 				iconUrl={iconUrlOf(item)}
 				kind={item.kind}
+				plate
 			/>
 			<div className="min-w-0 flex-1">
 				{showKind ? (
@@ -205,7 +226,7 @@ export function SearchBox({
 		<form
 			action="/db"
 			className={cn(
-				"flex w-full items-center gap-2 rounded-2xl bg-white p-2 text-moco-plum shadow-[0_5px_0_rgb(0_0_0/30%)]",
+				"flex w-full items-center gap-2 rounded-lg bg-moco-night p-2 text-white shadow-[0_3px_0_rgb(0_0_0/35%)] focus-within:ring-2 focus-within:ring-moco-cyan/70",
 				className
 			)}
 		>
@@ -214,23 +235,23 @@ export function SearchBox({
 			</label>
 			<SearchIcon
 				aria-hidden="true"
-				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-purple"
+				className="ml-2 size-5 shrink-0 stroke-[2.75] text-moco-cyan"
 			/>
 			<input
 				autoFocus={autoFocus}
 				className={cn(
-					"min-w-0 flex-1 bg-transparent font-semibold text-moco-plum outline-none placeholder:text-moco-plum/45",
+					"min-w-0 flex-1 bg-transparent font-semibold text-white outline-none placeholder:text-white/50",
 					size === "lg" ? "h-11 text-lg" : "h-9 text-base"
 				)}
 				defaultValue={defaultValue}
 				id="db-search"
 				name="q"
-				placeholder="Search bosses, monsters, gear, areas"
+				placeholder="Search mocodb"
 				type="search"
 			/>
 			<button
 				className={cn(
-					"shrink-0 rounded-xl bg-linear-to-b from-(--cta-top) to-cta px-4 font-black font-heading text-white uppercase tracking-wide shadow-[0_4px_0_var(--cta-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[3px] active:shadow-[0_1px_0_var(--cta-lip)]",
+					"moco-slab shrink-0 px-5 font-black font-heading text-white uppercase tracking-wide outline-none transition-[translate] duration-100 [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[2px] active:[--slab-depth:1px]",
 					size === "lg" ? "h-11 text-base" : "h-9 text-sm"
 				)}
 				type="submit"
@@ -289,8 +310,8 @@ export function HeroStats({ stats }: { stats: Stat[] }) {
 						className={cn(
 							"flex flex-col-reverse gap-1.5 rounded-2xl px-4 py-3",
 							index === 0
-								? "bg-moco-orange text-white shadow-[0_5px_0_var(--cta-lip)]"
-								: "bg-white/10 text-white"
+								? "bg-moco-orange text-white shadow-[0_3px_0_var(--cta-lip)]"
+								: "bg-moco-tab-off text-white"
 						)}
 						key={`${stat.source}-${stat.label}`}
 					>

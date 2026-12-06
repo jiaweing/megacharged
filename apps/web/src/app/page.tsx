@@ -25,10 +25,14 @@ export default async function Home({ searchParams }: { searchParams: Search }) {
 	if (!atlas) {
 		return <Offline what="the map" />;
 	}
-	// An unknown or retired area in a shared link opens the first map instead.
+	// An unknown or retired area in a shared link opens the first map instead:
+	// the story map of the first campaign, or one area when that cannot be built.
 	const stage =
 		asked ??
-		(atlas.defaultArea ? await getStage(atlas.defaultArea) : undefined);
+		(atlas.defaultArea ? await getStage(atlas.defaultArea) : undefined) ??
+		(atlas.fallbackArea && atlas.fallbackArea !== atlas.defaultArea
+			? await getStage(atlas.fallbackArea)
+			: undefined);
 	if (!stage) {
 		return <Offline what="the map" />;
 	}

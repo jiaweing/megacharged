@@ -47,10 +47,18 @@ export interface MapArt {
 	width: number;
 }
 
+/** The 3D model of a monster or boss: a glb the model viewer loads. */
+export interface ModelArt {
+	animated: boolean;
+	bytes: number;
+	url: string;
+}
+
 export interface EntityArt {
 	cover?: ArtImage;
 	icon?: ArtImage;
 	map?: MapArt;
+	model?: ModelArt;
 }
 
 /** The art block of an entity detail; empty until the API has art for it. */

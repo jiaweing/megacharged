@@ -4,6 +4,7 @@ import { buttonVariants } from "@mocodb/ui/components/button";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ArrowRightIcon,
+	CheckIcon,
 	EyeIcon,
 	LinkIcon,
 	TimerIcon,
@@ -16,18 +17,75 @@ import type { Fact, StageGroup, StageMarker } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
 
+/** What the reader does with one spot: tick it off, or copy a link to it. */
+function SpotActions({
+	found,
+	onCopy,
+	onFound,
+}: {
+	found: boolean;
+	onCopy?: () => void;
+	onFound?: () => void;
+}) {
+	if (!(onFound || onCopy)) {
+		return null;
+	}
+	return (
+		<div className="flex w-full items-center gap-2">
+			{onFound ? (
+				<button
+					aria-pressed={found}
+					className={cn(
+						buttonVariants({
+							size: "sm",
+							variant: found ? "default" : "outline",
+						}),
+						"flex-1"
+					)}
+					onClick={onFound}
+					title={
+						found
+							? "Marked found. Press to undo"
+							: "Tick this spot off. Kept in this browser"
+					}
+					type="button"
+				>
+					<CheckIcon data-icon="inline-start" />
+					{found ? "Found" : "Mark found"}
+				</button>
+			) : null}
+			{onCopy ? (
+				<button
+					className={cn(
+						buttonVariants({ size: "sm", variant: "outline" }),
+						"flex-1"
+					)}
+					onClick={onCopy}
+					title="Copy a link that opens the map on this spot"
+					type="button"
+				>
+					<LinkIcon data-icon="inline-start" />
+					Share spot
+				</button>
+			) : null}
+		</div>
+	);
+}
+
 /** What a marker is, when it spawns and where to read more. */
 export function MarkerCard({
 	className,
 	entryLink = true,
 	facts,
 	focused,
+	found = false,
 	group,
 	kindLabel,
 	marker,
 	onClose,
 	onCopy,
 	onFocus,
+	onFound,
 }: {
 	className?: string;
 	/** False on the entry's own page, where the link would lead nowhere new. */
@@ -35,13 +93,18 @@ export function MarkerCard({
 	facts: Fact[];
 	/** True when the map already shows only this marker's group. */
 	focused: boolean;
+	/** The reader marked this marker found. */
+	found?: boolean;
 	group?: StageGroup;
 	/** Category name from the game's map legend. */
 	kindLabel: string;
 	marker: StageMarker;
 	onClose: () => void;
+	/** Copies a link that opens the map on this marker. */
 	onCopy?: () => void;
 	onFocus?: () => void;
+	/** Marks the marker found, or not found again. Without it, the button is not shown. */
+	onFound?: () => void;
 }) {
 	const lead = facts.find((fact) => fact.lead);
 	const rest = facts.filter((fact) => !fact.lead);
@@ -51,11 +114,11 @@ export function MarkerCard({
 	return (
 		<div
 			className={cn(
-				"flex w-[19.5rem] max-w-full flex-col gap-3 rounded-3xl bg-card p-4 text-card-foreground shadow-[0_6px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
+				"relative flex w-[19.5rem] max-w-full flex-col gap-3 overflow-hidden rounded-3xl bg-card p-4 text-card-foreground shadow-[0_4px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
 				className
 			)}
 		>
-			<div className="flex items-start gap-3">
+			<div className="flex items-start gap-3 pr-8">
 				<CategoryBadge
 					cat={marker.cat}
 					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
@@ -78,20 +141,9 @@ export function MarkerCard({
 						{group?.name ?? marker.label}
 					</p>
 				</div>
-				{onCopy ? (
-					<button
-						aria-label="Copy a link to this marker"
-						className="-mt-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
-						onClick={onCopy}
-						title="Copy a link to this marker"
-						type="button"
-					>
-						<LinkIcon className="size-4 stroke-3" />
-					</button>
-				) : null}
 				<button
 					aria-label="Close"
-					className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+					className="moco-close"
 					onClick={onClose}
 					type="button"
 				>
@@ -159,6 +211,7 @@ export function MarkerCard({
 						{focused ? "Show all" : "Only these"}
 					</button>
 				) : null}
+				<SpotActions found={found} onCopy={onCopy} onFound={onFound} />
 			</div>
 		</div>
 	);

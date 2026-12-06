@@ -34,8 +34,10 @@ try {
 	);
 	if (art && artDir) {
 		const withArt = prepared.build.entities.filter((e) => e.released && e.art);
+		const withModel = withArt.filter((e) => e.art?.model);
 		lines.push(
 			`${withArt.length} released records with art, ${prepared.ui.length} UI pictures`,
+			`${withModel.length} released records with a 3D model`,
 			`art files: ${art.copied} copied, ${art.present} already in ${resolve(artDir)}, ${art.removed} no longer used removed`
 		);
 	} else {

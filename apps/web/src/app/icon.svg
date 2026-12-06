@@ -1,7 +1,8 @@
-<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
 	<title>mocodb</title>
-	<rect fill="#7f00d9" height="32" rx="9" width="32" />
-	<path d="M16 4.5 27.5 16 16 27.5 4.5 16Z" fill="#98f7e3" />
-	<path d="M16 10 22 16 16 22 10 16Z" fill="#0b005a" />
-	<circle cx="16" cy="16" fill="#ffffff" r="2.4" />
+	<rect fill="#2a1338" height="64" rx="18" width="64" />
+	<path
+		d="M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z"
+		fill="#ff7b1c"
+	/>
 </svg>

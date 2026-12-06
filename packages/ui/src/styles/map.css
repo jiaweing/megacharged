@@ -486,3 +486,74 @@
 		animation: none;
 	}
 }
+
+/* Found: the reader ticked this marker off. Its picture steps back and a tick
+   sits on its corner. The picked one stays easy to read. */
+.moco-pin[data-found] > :not(.moco-pin-tick) {
+	opacity: 0.45;
+	filter: grayscale(1);
+}
+.moco-pin[data-found][aria-pressed="true"] > :not(.moco-pin-tick) {
+	opacity: 0.85;
+	filter: grayscale(0.6);
+}
+.moco-pin-tick {
+	position: absolute;
+	right: -6%;
+	bottom: -4%;
+	width: 44%;
+	min-width: 14px;
+	height: 44%;
+	min-height: 14px;
+	pointer-events: none;
+	background:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.2' fill='none' stroke='%231d052a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+		center / 78% no-repeat,
+		var(--moco-teal);
+	border-radius: 999px;
+	box-shadow: 0 0 0 1.5px #ffffff;
+}
+
+/* Pin names on: every pin shows its name underneath once the map is zoomed
+   in. Far out only bosses keep theirs, or the map would be all words. The
+   name is part of the pin, so it keeps its size with it and adds no work at
+   a zoom step. It also takes the place of the hover tip. */
+.moco-map[data-names]:not([data-lod~="far"])
+.moco-pin:not([aria-pressed="true"])::after,
+.moco-map[data-names]
+	.moco-pin:is([data-cat="boss"], [data-cat="campaignBoss"]):not(
+		[aria-pressed="true"]
+	)::after {
+	position: absolute;
+	top: calc(100% - 2px);
+	bottom: auto;
+	left: 50%;
+	max-width: 136px;
+	padding: 0 2px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: var(--font-moco-heading);
+	font-size: 10.5px;
+	font-weight: 900;
+	line-height: 1.15;
+	color: #ffffff;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	text-shadow:
+		0 1.5px 0 var(--moco-night),
+		1.5px 0 0 var(--moco-night),
+		-1.5px 0 0 var(--moco-night),
+		0 -1.5px 0 var(--moco-night),
+		1px 1px 0 var(--moco-night),
+		-1px 1px 0 var(--moco-night),
+		1px -1px 0 var(--moco-night),
+		-1px -1px 0 var(--moco-night),
+		0 2.5px 0 var(--moco-night);
+	pointer-events: none;
+	content: attr(data-label);
+	background: none;
+	border-radius: 0;
+	translate: -50% 0;
+	animation: none;
+}
