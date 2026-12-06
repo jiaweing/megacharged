@@ -41,7 +41,8 @@ export interface GameVersionRecord {
 	releasedCounts: KindCounts;
 }
 
-export type ChangeType = "added" | "changed" | "removed";
+export const CHANGE_TYPES = ["added", "changed", "removed"] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
 
 /**
  * One released record whose public view differs between a version and the

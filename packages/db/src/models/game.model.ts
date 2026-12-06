@@ -1,12 +1,14 @@
 import { UI_ART_GROUPS } from "@mocodb/game-data/art";
 import type { EntityRef, Stat } from "@mocodb/game-data/entity";
+import type { FieldChange } from "@mocodb/game-data/field-diff";
 import { ENTITY_KINDS } from "@mocodb/game-data/kinds";
-import type {
-	GameChangeRecord,
-	GameEntityRecord,
-	GameVersionRecord,
-	MapImageRecord,
-	UiArtRecord,
+import {
+	CHANGE_TYPES,
+	type GameChangeRecord,
+	type GameEntityRecord,
+	type GameVersionRecord,
+	type MapImageRecord,
+	type UiArtRecord,
 } from "@mocodb/game-data/records";
 import mongoose, { type Model } from "mongoose";
 
@@ -83,6 +85,16 @@ const gameVersionSchema = new Schema<GameVersionRecord>(
 	{ collection: "game_versions" }
 );
 
+/** One field of a changed record: its path, and the value before and after. */
+const fieldChangeSchema = new Schema<FieldChange>(
+	{
+		after: { type: Schema.Types.Mixed },
+		before: { type: Schema.Types.Mixed },
+		path: { required: true, type: String },
+	},
+	{ _id: false, minimize: false }
+);
+
 /**
  * One released record that was added, changed or removed in a version against
  * the version before it by number. The importer recomputes these; the version
@@ -90,7 +102,7 @@ const gameVersionSchema = new Schema<GameVersionRecord>(
  */
 const gameChangeSchema = new Schema<GameChangeRecord>(
 	{
-		fields: { default: [], type: [Schema.Types.Mixed] },
+		fields: { default: [], type: [fieldChangeSchema] },
 		gameVersion: { required: true, type: String },
 		key: { required: true, type: String },
 		kind: { enum: [...ENTITY_KINDS], required: true, type: String },
@@ -98,11 +110,7 @@ const gameChangeSchema = new Schema<GameChangeRecord>(
 		name: { required: true, type: String },
 		previousVersion: { required: true, type: String },
 		slug: { required: true, type: String },
-		type: {
-			enum: ["added", "changed", "removed"],
-			required: true,
-			type: String,
-		},
+		type: { enum: [...CHANGE_TYPES], required: true, type: String },
 		variant: { type: String },
 	},
 	{ collection: "game_changes", minimize: false }
