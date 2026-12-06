@@ -17,8 +17,10 @@ import {
 	dataOf,
 	groupSpawns,
 	mapParam,
+	mergePlaces,
+	type PlaceChoice,
+	placeTag,
 	refId,
-	type SpawnGroup,
 } from "@/lib/map/entry-links";
 import type { EntryLink as MarkerLink } from "@/lib/map/model";
 
@@ -26,29 +28,38 @@ const FIRST_PLACES = 6;
 
 function PlaceChip({
 	entity,
-	group,
+	place,
 	active,
 }: {
 	entity: EntityDetail;
-	group: SpawnGroup;
+	place: PlaceChoice;
 	active: boolean;
 }) {
+	const { group, versions } = place;
 	return (
 		<Link
 			aria-current={active ? "true" : undefined}
 			className={
 				active
-					? "moco-slab inline-flex h-10 items-center gap-2 px-4.5 font-black font-heading text-moco-plate-ink text-sm uppercase tracking-wide [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
-					: "moco-slab inline-flex h-10 items-center gap-2 px-4.5 font-black font-heading text-sm text-white uppercase tracking-wide [--slab-lip:var(--moco-panel)] [--slab:var(--moco-row)] hover:brightness-110"
+					? "moco-slab inline-flex min-h-10 items-center gap-2 px-4.5 py-2 text-left font-black font-heading text-moco-plate-ink text-sm uppercase tracking-wide [--slab-lip:var(--moco-plate-lip)] [--slab:var(--moco-plate)]"
+					: "moco-slab inline-flex min-h-10 items-center gap-2 px-4.5 py-2 text-left font-black font-heading text-sm text-white uppercase tracking-wide [--slab-lip:var(--moco-panel)] [--slab:var(--moco-row)] hover:brightness-110"
 			}
 			href={`${entityHref(entity.kind, entity.slug)}?area=${group.link.slug}`}
 			scroll={false}
 		>
-			{group.link.kind === "rift" ? (
-				<span className="opacity-60">Rift</span>
+			{placeTag(group.link) ? (
+				<span className="shrink-0 opacity-60">{placeTag(group.link)}</span>
 			) : null}
-			{group.link.name}
-			<span className="opacity-70">{group.total}</span>
+			<span className="min-w-0">{group.link.name}</span>
+			{versions.length > 1 ? (
+				<span
+					className="hidden shrink-0 whitespace-nowrap opacity-60 sm:inline"
+					title={`The game has ${versions.length} versions of this rift. This opens the busiest.`}
+				>
+					{versions.length} versions
+				</span>
+			) : null}
+			<span className="shrink-0 opacity-70">{group.total}</span>
 		</Link>
 	);
 }
@@ -65,6 +76,9 @@ export async function CreatureSections({
 	const data = creatureOf(entity);
 	const groups = groupSpawns(data.spawns, links);
 	const current = groups.find((g) => g.link.slug === pick) ?? groups[0];
+	// Rifts the game ships in several versions under one name show once.
+	const places = mergePlaces(groups, current);
+	const isCurrent = (place: PlaceChoice) => place.group === current;
 	const stage = current ? await getStage(mapParam(current.link)) : undefined;
 	const variants = data.variants.filter((v) => v.stats.length > 0);
 
@@ -78,50 +92,52 @@ export async function CreatureSections({
 					tone="orange"
 				>
 					<p className="max-w-2xl font-medium text-base/relaxed text-muted-foreground">
-						{groups.length > 0
-							? `Turns up in ${groups.length} ${groups.length === 1 ? "place" : "places"}. Pick one to see its spawn points on the map.`
+						{places.length > 0
+							? `Turns up in ${places.length} ${places.length === 1 ? "place" : "places"}. Pick one to see its spawn points on the map.`
 							: "No released map places this one. It may come from a rift script or an event."}
 					</p>
 				</SectionHead>
 				{groups.length > 0 ? (
 					<div className="flex flex-col gap-3">
 						<ul className="flex flex-wrap gap-2.5">
-							{groups
+							{places
 								.filter(
-									(group, index) => index < FIRST_PLACES || group === current
+									(place, index) => index < FIRST_PLACES || isCurrent(place)
 								)
-								.map((group) => (
-									<li key={refId(group.ref)}>
+								.map((place) => (
+									<li key={refId(place.versions[0]?.ref ?? place.group.ref)}>
 										<PlaceChip
-											active={group === current}
+											active={isCurrent(place)}
 											entity={entity}
-											group={group}
+											place={place}
 										/>
 									</li>
 								))}
 						</ul>
-						{groups.length > FIRST_PLACES ? (
+						{places.length > FIRST_PLACES ? (
 							<details className="group/more">
 								<summary className="moco-slab inline-flex h-9 cursor-pointer list-none items-center px-4 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--moco-night)] [--slab:var(--moco-tab-off)] hover:[--slab:var(--moco-row)] [&::-webkit-details-marker]:hidden">
 									<span className="group-open/more:hidden">
-										{groups.length - FIRST_PLACES} more places
+										{places.length - FIRST_PLACES} more places
 									</span>
 									<span className="hidden group-open/more:inline">
 										Fewer places
 									</span>
 								</summary>
 								<ul className="mt-3 flex flex-wrap gap-2.5">
-									{groups
+									{places
 										.filter(
-											(group, index) =>
-												index >= FIRST_PLACES && group !== current
+											(place, index) =>
+												index >= FIRST_PLACES && !isCurrent(place)
 										)
-										.map((group) => (
-											<li key={refId(group.ref)}>
+										.map((place) => (
+											<li
+												key={refId(place.versions[0]?.ref ?? place.group.ref)}
+											>
 												<PlaceChip
 													active={false}
 													entity={entity}
-													group={group}
+													place={place}
 												/>
 											</li>
 										))}
