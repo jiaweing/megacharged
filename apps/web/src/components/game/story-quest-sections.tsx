@@ -12,7 +12,7 @@ import {
 	stepJobs,
 } from "@/lib/game/story-quest";
 import { entityHref } from "@/lib/kind-style";
-import { refId } from "@/lib/map/entry-links";
+import { dataOf, refId } from "@/lib/map/entry-links";
 import type { EntryLink as MarkerLink } from "@/lib/map/model";
 
 const xpFormat = new Intl.NumberFormat("en");
@@ -61,11 +61,14 @@ export function StoryQuestSections({
 	entity: EntityDetail;
 	links: Record<string, MarkerLink>;
 }) {
-	const data = entity.data as StoryQuestData;
-	const before = data.mainQuestReq
-		? links[refId(data.mainQuestReq)]
-		: undefined;
-	const campaigns = data.campaigns
+	// The API may leave a list out (see creatureOf); read both with defaults.
+	const {
+		campaigns: campaignRefs = [],
+		mainQuestReq,
+		steps = [],
+	} = dataOf<StoryQuestData>(entity);
+	const before = mainQuestReq ? links[refId(mainQuestReq)] : undefined;
+	const campaigns = campaignRefs
 		.map((ref) => links[refId(ref)])
 		.filter((link): link is MarkerLink => !!link);
 	return (
@@ -108,7 +111,7 @@ export function StoryQuestSections({
 				</p>
 			</SectionHead>
 			<ol className="flex max-w-3xl flex-col gap-4 *:min-w-0">
-				{data.steps.map((step, index) => {
+				{steps.map((step, index) => {
 					const jobs = stepJobs(step);
 					const speaker = step.chatCharacter?.name;
 					const places = jobs.places.filter((place) => links[refId(place.ref)]);
