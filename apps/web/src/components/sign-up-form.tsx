@@ -3,12 +3,14 @@ import { Input } from "@mocodb/ui/components/input";
 import { Label } from "@mocodb/ui/components/label";
 import { useForm } from "@tanstack/react-form";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
 
+import { authErrorMessage } from "@/lib/auth/error-message";
 import { authClient } from "@/lib/auth-client";
 
-import { AuthPanel, AuthTitle } from "./auth-panel";
+import { AuthError, AuthPanel, AuthTitle } from "./auth-panel";
 import Loader from "./loader";
 
 export default function SignUpForm({
@@ -18,6 +20,7 @@ export default function SignUpForm({
 }) {
 	const router = useRouter();
 	const { isPending } = authClient.useSession();
+	const [refusal, setRefusal] = useState<string | null>(null);
 
 	const form = useForm({
 		defaultValues: {
@@ -26,6 +29,7 @@ export default function SignUpForm({
 			password: "",
 		},
 		onSubmit: async ({ value }) => {
+			setRefusal(null);
 			await authClient.signUp.email(
 				{
 					email: value.email,
@@ -34,7 +38,7 @@ export default function SignUpForm({
 				},
 				{
 					onError: (error) => {
-						toast.error(error.error.message || error.error.statusText);
+						setRefusal(authErrorMessage(error.error));
 					},
 					onSuccess: () => {
 						router.push("/dashboard");
@@ -144,6 +148,8 @@ export default function SignUpForm({
 						)}
 					</form.Field>
 				</div>
+
+				<AuthError message={refusal} />
 
 				<form.Subscribe
 					selector={(state) => ({

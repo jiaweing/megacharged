@@ -15,6 +15,24 @@ export function AuthPanel({ children }: { children: React.ReactNode }) {
 	);
 }
 
+/**
+ * Why a sign in or sign up was refused. It stays on the form until the next
+ * try, and screen readers announce it.
+ */
+export function AuthError({ message }: { message: string | null }) {
+	if (!message) {
+		return null;
+	}
+	return (
+		<p
+			className="rounded-xl bg-destructive/10 px-4 py-3 font-semibold text-destructive text-sm"
+			role="alert"
+		>
+			{message}
+		</p>
+	);
+}
+
 export function AuthTitle({ children }: { children: React.ReactNode }) {
 	return (
 		<div className="mb-7 flex flex-col items-center gap-3 text-center">
