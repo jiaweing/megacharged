@@ -2,7 +2,8 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 
 /*
  * Shared by the auth tests. Example values, not real settings, and a billing
- * service that is down, so no call leaves a test.
+ * service that is down. While it is down no call leaves a test: one to any
+ * other host fails the test that made it.
  */
 
 export const WEB_ORIGIN = "https://mocodb.example";
@@ -18,7 +19,8 @@ export const AUTH_ENV = {
 	POLAR_SUCCESS_URL: `${WEB_ORIGIN}/success`,
 } as const;
 
-const SERVER_ERROR = 500;
+/** What the billing service answers while it is down. */
+export const SERVER_ERROR = 500;
 
 /**
  * An empty store in memory, and the adapter on it. The adapter swaps the lists
@@ -38,7 +40,8 @@ export const memoryStore = () => {
 
 /**
  * Takes the billing service down while a test file runs: every call to it is
- * answered with a server error and counted, and no call reaches the network.
+ * answered with a server error and counted. A call to any other host is
+ * refused, so nothing reaches the network.
  */
 export const billingServiceDown = () => {
 	const realFetch = globalThis.fetch;
@@ -46,10 +49,7 @@ export const billingServiceDown = () => {
 	return {
 		calls,
 		start: () => {
-			globalThis.fetch = ((
-				input: Parameters<typeof fetch>[0],
-				init?: Parameters<typeof fetch>[1]
-			) => {
+			globalThis.fetch = ((input: Parameters<typeof fetch>[0]) => {
 				const url = new URL(
 					input instanceof Request ? input.url : String(input)
 				);
@@ -59,7 +59,9 @@ export const billingServiceDown = () => {
 						Response.json({ detail: "down" }, { status: SERVER_ERROR })
 					);
 				}
-				return realFetch(input, init);
+				return Promise.reject(
+					new Error(`A test called ${url.host}, which is not stood in for`)
+				);
 			}) as typeof fetch;
 		},
 		stop: () => {

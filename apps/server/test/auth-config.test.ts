@@ -42,15 +42,21 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-	// The loaded values go out of the environment object too, not only out of process.env.
-	process.env[LOADED] = JSON.stringify({ config: {}, settings: {} });
-	initVarlockEnv();
 	for (const [name, value] of before) {
 		if (value === undefined) {
 			delete process.env[name];
 		} else {
 			process.env[name] = value;
 		}
+	}
+	// The environment object follows process.env: what was loaded before this
+	// file is loaded again, and when nothing was, the example values go out.
+	const loadedBefore = before.get(LOADED);
+	process.env[LOADED] =
+		loadedBefore ?? JSON.stringify({ config: {}, settings: {} });
+	initVarlockEnv();
+	if (loadedBefore === undefined) {
+		delete process.env[LOADED];
 	}
 });
 

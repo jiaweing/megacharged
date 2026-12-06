@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { authOptions } from "@mocodb/auth";
 import { betterAuth } from "better-auth";
 
-import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
+import {
+	AUTH_ENV,
+	billingServiceDown,
+	memoryStore,
+	SERVER_ERROR,
+} from "./auth-fixtures";
 
 /*
  * The daily renewal of a session, on the settings the auth server starts with
@@ -14,7 +19,6 @@ import { AUTH_ENV, billingServiceDown, memoryStore } from "./auth-fixtures";
 
 const OK = 200;
 const FORBIDDEN = 403;
-const SERVER_ERROR = 500;
 const DAY_MS = 86_400_000;
 /* Two days into a week's session: past the one day after which it is renewed. */
 const DAYS_LEFT_WHEN_DUE = 5;

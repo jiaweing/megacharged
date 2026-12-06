@@ -24,17 +24,24 @@ describe("where server code reaches the auth API", () => {
 		expect(upstreamOrigin(undefined, `${PUBLIC_API}/base/`)).toBe(PUBLIC_API);
 	});
 
-	test("no usable address at all is an error that does not repeat the address", () => {
-		for (const bad of ["", "api.internal", "api:3000", "file:///etc/hosts"]) {
-			let message = "no error";
-			try {
-				upstreamOrigin(bad, bad);
-			} catch (error) {
-				message = error instanceof Error ? error.message : String(error);
-			}
-			expect(message).toBe(
-				"The auth API address is not an http or https address"
-			);
+	const refusal = (internal: string | undefined, publicAddress: string) => {
+		try {
+			return `no error: ${upstreamOrigin(internal, publicAddress)}`;
+		} catch (error) {
+			return error instanceof Error ? error.message : String(error);
 		}
+	};
+	const REFUSED = "The auth API address is not an http or https address";
+
+	test("an internal address that cannot be used is an error, never a quiet use of the public one", () => {
+		for (const bad of ["api.internal", "api:3000", "file:///etc/hosts"]) {
+			expect(refusal(bad, PUBLIC_API)).toBe(REFUSED);
+		}
+	});
+
+	test("no usable address at all is an error that does not repeat the address", () => {
+		expect(refusal(undefined, "")).toBe(REFUSED);
+		expect(refusal("", "")).toBe(REFUSED);
+		expect(refusal(undefined, "api.example")).toBe(REFUSED);
 	});
 });
