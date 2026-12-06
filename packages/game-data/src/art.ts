@@ -26,10 +26,20 @@ export interface StoredMapArt extends StoredArtImage {
 	pixelsPerTile: number;
 }
 
+/** 3D model of a monster or boss: one glb (meshopt compressed, WebP textures). */
+export interface StoredModel {
+	/** Has an idle animation. */
+	animated: boolean;
+	bytes: number;
+	/** Content hash plus ".glb". */
+	file: string;
+}
+
 export interface StoredArt {
 	cover?: StoredArtImage;
 	icon?: StoredArtImage;
 	map?: StoredMapArt;
+	model?: StoredModel;
 }
 
 export const UI_ART_GROUPS = ["glyph", "currency", "world"] as const;
@@ -50,10 +60,18 @@ export interface MapArt {
 	width: number;
 }
 
+/** API form of a 3D model. */
+export interface ModelArt {
+	animated: boolean;
+	bytes: number;
+	url: string;
+}
+
 export interface EntityArt {
 	cover?: ArtImage;
 	icon?: ArtImage;
 	map?: MapArt;
+	model?: ModelArt;
 }
 
 export interface UiArtItem {
@@ -69,9 +87,24 @@ export const ICON_URL_SIZE = "256";
 export const COVER_URL_SIZE = "640";
 const WEBP = ".webp";
 
+export const GLB = ".glb";
+
 /** The content hash part of a stored file name, used as the cache key `v`. */
-export const fileVersion = (file: string): string =>
-	file.endsWith(WEBP) ? file.slice(0, -WEBP.length) : file;
+export const fileVersion = (file: string): string => {
+	for (const extension of [WEBP, GLB]) {
+		if (file.endsWith(extension)) {
+			return file.slice(0, -extension.length);
+		}
+	}
+	return file;
+};
+
+export const modelArtUrl = (
+	kind: EntityKind,
+	slug: string,
+	file: string
+): string =>
+	`/api/art/model/${kind}/${encodeURIComponent(slug)}${GLB}?v=${fileVersion(file)}`;
 
 export const entityArtUrl = (
 	role: ArtRole,
@@ -106,7 +139,7 @@ export function entityArt(
 	slug: string,
 	art: StoredArt | undefined
 ): EntityArt | undefined {
-	if (!(art?.icon || art?.cover || art?.map)) {
+	if (!(art?.icon || art?.cover || art?.map || art?.model)) {
 		return;
 	}
 	const image = (role: ArtRole, stored: StoredArtImage): ArtImage => ({
@@ -116,7 +149,7 @@ export function entityArt(
 		),
 		width: stored.width,
 	});
-	const { map } = art;
+	const { map, model } = art;
 	return {
 		cover: art.cover ? image("cover", art.cover) : undefined,
 		icon: art.icon ? image("icon", art.icon) : undefined,
@@ -127,6 +160,13 @@ export function entityArt(
 					pixelsPerTile: map.pixelsPerTile,
 					url: mapArtUrl(kind, slug, map.files.full),
 					width: map.width,
+				}
+			: undefined,
+		model: model?.file
+			? {
+					animated: model.animated,
+					bytes: model.bytes,
+					url: modelArtUrl(kind, slug, model.file),
 				}
 			: undefined,
 	};

@@ -37,6 +37,38 @@ bun tools/extract/import.ts --data <folder written by run.ts> --version <game ve
 - sharp (libvips, libwebp) resizes and writes WebP; it is a dependency of this
   package.
 
+### 3D models
+
+```sh
+bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> --astcenc <path to astcenc> --decoder <converter checkout> --python <python with its packages>
+```
+
+- `models.ts` converts the 3D model of every boss and monster prefab
+  (`CharacterType` Boss, Normal and Strong) into one small GLB per prefab in
+  `<data>/art/files`, named by content hash, and lists them in
+  `art/models.json` by prefab, with the characters that use each one, the
+  sizes, and every character whose model could not be found or converted.
+  `--only <names>` limits the run to some characters, for tests.
+- The rig is found by the game's file naming (`src/models/resolve.ts`), the
+  idle clip next to it is copied onto the rig, and the prefab's texture graph
+  supplies its tinted colours. Textures are written as WebP at 512 px and the
+  meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site
+  needs the meshopt decoder and nothing else.
+- The game's GLB files use Supercell's own layout (a FlatBuffer chunk, packed
+  vertices and animations). They are read by Supercell-Flat-Converter
+  (github.com/Daniil-SV/Supercell-Flat-Converter, commit a0ac5f4), run as a
+  separate Python program through `src/models/decode_sc_gltf.py`. It is not
+  part of this repo and has no license file, so it is a local tool like
+  astcenc: clone it, check out that commit, and give it a Python with
+  `binary-reader`, `flatbuffers` and `numpy<2`.
+- `import.ts` reads `art/models.json` when it is there, adds the model to the
+  art of each released boss and monster, and copies its GLB into `ART_DIR`.
+  The server serves it at `/api/art/model/<kind>/<slug>.glb`.
+
+For 14.4.0 the step writes 249 models, 43.8 MB in all (about 176 kB each,
+814 kB at most). 20 characters have no rig in the APK under any name the
+naming rule finds; `models.json` lists them under `unresolved`.
+
 The art is not in git. For 14.4.0 the art step writes 39 MB (2071 files), and
 the import copies the 17 MB (639 files) of released records into `ART_DIR`, a
 folder on the server's data volume that is filled on each game update.

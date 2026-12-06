@@ -11,6 +11,7 @@ import { GameEntityModel, UiArtModel } from "@mocodb/db/models/game.model";
 
 import { ART_FILE_NAME } from "../art/encode";
 import { ART_DIR, ART_FILES_DIR } from "../art/extract-art";
+import { MODEL_FILE_NAME } from "../models/manifest";
 import { addArtFiles, type UiArtDraft } from "./art-links";
 
 /**
@@ -78,7 +79,8 @@ export function copyArtFiles(
 export function pruneArtFiles(target: string, keep: Set<string>): number {
 	let removed = 0;
 	for (const file of readdirSync(target)) {
-		if (ART_FILE_NAME.test(file) && !keep.has(file)) {
+		const ours = ART_FILE_NAME.test(file) || MODEL_FILE_NAME.test(file);
+		if (ours && !keep.has(file)) {
 			rmSync(join(target, file));
 			removed += 1;
 		}

@@ -22,7 +22,8 @@ import {
 	QuestSections,
 	WorldSections,
 } from "@/components/game/entry-sections";
-import { bandCoverOf, iconUrlOf } from "@/lib/asset";
+import { ModelViewer } from "@/components/game/model-viewer";
+import { artOf, assetUrl, bandCoverOf, iconUrlOf } from "@/lib/asset";
 import { getEntity } from "@/lib/game-api";
 import { KIND_STYLE, kindHref } from "@/lib/kind-style";
 import {
@@ -88,6 +89,7 @@ export default async function EntityPage({
 	const onMap = mapTarget(entity, links);
 	// The API may leave the stats out; an entry without them still gets a page.
 	const stats = entity.stats ?? [];
+	const model = CREATURES.includes(kind) ? artOf(entity).model : undefined;
 
 	return (
 		<>
@@ -144,11 +146,27 @@ export default async function EntityPage({
 							) : null}
 						</div>
 					</div>
-					<p className="font-semibold text-sm text-white/60 md:text-right">
-						Game version {entity.gameVersion}
-						<br />
-						In the data since {entity.firstSeenVersion}
-					</p>
+					<div className="flex flex-col gap-4 md:items-end">
+						{model ? (
+							<ModelViewer
+								className="aspect-square w-full max-w-sm touch-pan-y md:w-80"
+								name={entity.name}
+								url={assetUrl(model.url)}
+							>
+								<KindTile
+									glyph={glyphs[kind]}
+									iconUrl={iconUrlOf(entity)}
+									kind={kind}
+									size="lg"
+								/>
+							</ModelViewer>
+						) : null}
+						<p className="font-semibold text-sm text-white/60 md:text-right">
+							Game version {entity.gameVersion}
+							<br />
+							In the data since {entity.firstSeenVersion}
+						</p>
+					</div>
 				</div>
 				<div className="mt-8">
 					<HeroStats stats={stats} />

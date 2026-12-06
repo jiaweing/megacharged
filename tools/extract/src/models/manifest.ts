@@ -1,0 +1,37 @@
+/**
+ * art/models.json, written by the models step (extract-models.ts) and read by
+ * the import. Kept apart so the import loads no conversion code.
+ */
+
+export const MODEL_MANIFEST = "models.json";
+
+/** Name of every model file: content hash plus ".glb". */
+export const MODEL_FILE_NAME = /^[0-9a-f]{20}\.glb$/;
+
+export interface ModelEntry {
+	animated: boolean;
+	bytes: number;
+	/** File name in the art files folder: content hash plus ".glb". */
+	file: string;
+	/** Asset paths it was made from. */
+	from: string[];
+	/** Rig textures replaced by the finished ones of the texture graph. */
+	graphTextures: number;
+	/** Size of the bounding box in the file's units. */
+	size: [number, number, number];
+	textures: number;
+	triangles: number;
+}
+
+export interface ModelManifest {
+	/** Character (characters.csv row name) to model name. */
+	characters: Record<string, string>;
+	createdAt: string;
+	failures: { error: string; item: string }[];
+	gameVersion: string;
+	/** By prefab name (characters.csv GraphicsAsset without "sc3d/pf_"). */
+	models: Record<string, ModelEntry>;
+	tools: Record<string, string>;
+	/** Characters whose prefab has no rig file that the naming finds. */
+	unresolved: string[];
+}

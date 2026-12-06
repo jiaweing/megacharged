@@ -7,6 +7,7 @@ import { optionalArg, requireArgs } from "./src/args";
 import {
 	linkEntityArt,
 	loadArtManifest,
+	loadModelManifest,
 	neededFiles,
 	uiArt,
 } from "./src/import/art-links";
@@ -45,7 +46,13 @@ if (art) {
 	if (!artDir) {
 		throw new Error(`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`);
 	}
-	linkEntityArt(data, art, build.entities);
+	const models = loadModelManifest(data.dir);
+	if (models && models.gameVersion !== args.version) {
+		throw new Error(
+			`art/models.json is for ${models.gameVersion}, not ${args.version}`
+		);
+	}
+	linkEntityArt(data, art, build.entities, models);
 }
 
 await mongoose.connect(process.env.DATABASE_URL ?? LOCAL_DATABASE_URL);
@@ -69,8 +76,10 @@ try {
 		]);
 		const removed = pruneArtFiles(resolve(artDir), keep);
 		const withArt = build.entities.filter((e) => e.released && e.art);
+		const withModel = withArt.filter((e) => e.art?.model);
 		lines.push(
 			`${withArt.length} released records with art, ${ui.length} UI pictures`,
+			`${withModel.length} released records with a 3D model`,
 			`art files: ${files.copied} copied, ${files.present} already in ${resolve(artDir)}, ${removed} no longer used removed`
 		);
 	} else {

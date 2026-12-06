@@ -5,6 +5,7 @@ import type {
 	StoredArt,
 	StoredArtImage,
 	StoredMapArt,
+	StoredModel,
 	UiArtGroup,
 } from "@mocodb/game-data/art";
 import type {
@@ -24,6 +25,7 @@ import {
 	spriteRef,
 	uiName,
 } from "../art/wanted";
+import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
 import { CHARACTERS } from "./characters";
 import { GEAR } from "./creatures";
 import type { DraftEntity } from "./entity-factory";
@@ -174,14 +176,50 @@ const clean = (art: StoredArt | undefined): StoredArt | undefined => {
 	return Object.keys(kept).length > 0 ? kept : undefined;
 };
 
+export function loadModelManifest(dataDir: string): ModelManifest | undefined {
+	const path = join(dataDir, ART_DIR, MODEL_MANIFEST);
+	return existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as ModelManifest)
+		: undefined;
+}
+
+/**
+ * The 3D model of a monster, boss or event: the model of its first character
+ * (characters.csv row, in the record's variant order) that has one.
+ */
+export function modelOf(
+	models: ModelManifest | undefined,
+	entity: DraftEntity
+): StoredModel | undefined {
+	if (!(models && CREATURE_KINDS.has(entity.kind))) {
+		return;
+	}
+	for (const character of creatureCharacters(entity)) {
+		const model = models.models[models.characters[character] ?? ""];
+		if (model) {
+			return {
+				animated: model.animated,
+				bytes: model.bytes,
+				file: model.file,
+			};
+		}
+	}
+}
+
+const CREATURE_KINDS = new Set(["monster", "boss", "event"]);
+
 /** Sets `art` on every entity that has some. */
 export function linkEntityArt(
 	data: ExtractedData,
 	manifest: ArtManifest,
-	entities: DraftEntity[]
+	entities: DraftEntity[],
+	models?: ModelManifest
 ): void {
 	for (const entity of entities) {
-		const art = clean(artOf(data, manifest, entity));
+		const art = clean({
+			...artOf(data, manifest, entity),
+			model: modelOf(models, entity),
+		});
 		if (art) {
 			entity.art = art;
 		}
@@ -256,6 +294,9 @@ export function addArtFiles(
 	addArtFiles(files, art.icon);
 	addArtFiles(files, art.cover);
 	addArtFiles(files, art.map);
+	if (art.model) {
+		files.add(art.model.file);
+	}
 }
 
 /** Every art file a set of released records and UI items needs. */

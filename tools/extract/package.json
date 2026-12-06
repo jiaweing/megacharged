@@ -7,8 +7,12 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@mocodb/db": "workspace:*",
     "@mocodb/game-data": "workspace:*",
+    "meshoptimizer": "^1.3.0",
     "mongoose": "^9.12.1",
     "sharp": "0.35.5"
   },

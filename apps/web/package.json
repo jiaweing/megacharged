@@ -27,6 +27,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "catalog:",
+    "three": "^0.187.0",
     "varlock": "catalog:",
     "zod": "catalog:"
   },
@@ -37,6 +38,7 @@
     "@types/node": "catalog:",
     "@types/react": "^19.3.0",
     "@types/react-dom": "catalog:",
+    "@types/three": "^0.187.0",
     "tailwindcss": "catalog:",
     "typescript": "^6.0.3"
   }

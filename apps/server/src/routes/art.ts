@@ -4,16 +4,19 @@ import { join } from "node:path";
 import {
 	type EntityArtRole,
 	entityArtFile,
+	entityModelFile,
 	listUiArt,
 	uiArtFile,
 } from "@mocodb/db/art-queries";
-import { fileVersion } from "@mocodb/game-data/art";
+import { fileVersion, GLB } from "@mocodb/game-data/art";
 import { isEntityKind } from "@mocodb/game-data/kinds";
 import { type Context, Hono } from "hono";
 
 const WEBP = ".webp";
 /** Art files are named by content hash (tools/extract/src/art/encode.ts). */
 const ART_FILE = /^[0-9a-f]{20}\.webp$/;
+/** 3D models are named the same way (tools/extract/src/models). */
+const MODEL_FILE = /^[0-9a-f]{20}\.glb$/;
 const CACHE_LIST = "public, max-age=300";
 const CACHE_PINNED = "public, max-age=31536000, immutable";
 const CACHE_LOOSE = "public, max-age=86400";
@@ -71,6 +74,30 @@ export function createArtRoutes(artDir: string | undefined): Hono {
 			return notFound(c);
 		}
 		return send(c, await entityArtFile("map", kind, slug, "full"));
+	});
+
+	routes.get("/art/model/:kind/:file", async (c) => {
+		const kind = c.req.param("kind");
+		const name = c.req.param("file");
+		const slug = name.endsWith(GLB) ? name.slice(0, -GLB.length) : undefined;
+		if (!(isEntityKind(kind) && slug)) {
+			return notFound(c);
+		}
+		const file = await entityModelFile(kind, slug);
+		if (!(artDir && file && MODEL_FILE.test(file))) {
+			return notFound(c);
+		}
+		let bytes: Uint8Array<ArrayBuffer>;
+		try {
+			bytes = Uint8Array.from(await readFile(join(artDir, file)));
+		} catch {
+			return notFound(c);
+		}
+		const pinned = c.req.query("v") === fileVersion(file);
+		return c.body(bytes, 200, {
+			"Cache-Control": pinned ? CACHE_PINNED : CACHE_LOOSE,
+			"Content-Type": "model/gltf-binary",
+		});
 	});
 
 	routes.get("/art/:role/:kind/:slug/:file", async (c) => {
