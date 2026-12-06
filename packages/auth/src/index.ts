@@ -33,7 +33,10 @@ export function authOptions(
 		plugins: [
 			polar({
 				client: createPolarClient(env),
-				createCustomerOnSignUp: true,
+				// Off: a new account must not depend on the billing service being
+				// reachable. Polar creates the customer at the first checkout, from
+				// the user id the checkout carries as external customer id.
+				createCustomerOnSignUp: false,
 				use: [
 					checkout({
 						authenticatedUsersOnly: true,
