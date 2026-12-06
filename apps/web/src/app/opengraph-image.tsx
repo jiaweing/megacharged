@@ -20,7 +20,15 @@ export const contentType = "image/png";
 const MARK_GLYPH =
 	"M9 45V27A11.5 11.5 0 0 1 32 27A11.5 11.5 0 0 1 55 27V45A4 4 0 0 1 51 49H47A4 4 0 0 1 43 45V40.5A2.5 2.5 0 0 0 38 40.5V45A4 4 0 0 1 34 49H30A4 4 0 0 1 26 45V40.5A2.5 2.5 0 0 0 21 40.5V45A4 4 0 0 1 17 49H13A4 4 0 0 1 9 45ZM20.19 26.36L25.82 28.41A3.6 5.4 0 1 1 20.19 26.36ZM43.81 26.36L38.18 28.41A3.6 5.4 0 1 0 43.81 26.36Z";
 
-const file = (path: string) => readFile(join(process.cwd(), path));
+// The card is drawn once at build time, so the build does not need to trace
+// these files into the server output.
+const file = (path: string) =>
+	readFile(
+		/* turbopackIgnore: true */ join(
+			/* turbopackIgnore: true */ process.cwd(),
+			path
+		)
+	);
 
 /** The game font files live in the ui package, used as given. */
 const MOCO_SANS = "../../packages/ui/src/fonts/moco-sans";
