@@ -1,13 +1,17 @@
 import {
-	diffVersion,
 	getEntity,
 	latestVersion,
 	listEntities,
-	listVersions,
 	mapImage,
 	searchEntities,
 	sitemapEntries,
 } from "@mocodb/db/game-queries";
+import {
+	diffVersion,
+	entityHistory,
+	getEntityOrRemoved,
+	listVersions,
+} from "@mocodb/db/history-queries";
 import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
 import { isEntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
@@ -45,16 +49,30 @@ export function createGameRoutes(): Hono {
 		if (!isEntityKind(kind)) {
 			return c.json({ error: "unknown kind" }, 404);
 		}
-		const entity = await getEntity(
-			kind,
-			c.req.param("slug"),
-			c.req.query("version")
-		);
+		const slug = c.req.param("slug");
+		const version = c.req.query("version");
+		// Without a version, a record that left the game shows as it was last.
+		const entity = version
+			? await getEntity(kind, slug, version)
+			: await getEntityOrRemoved(kind, slug);
 		if (!entity) {
 			return c.json({ error: "not found" }, 404);
 		}
 		c.header("Cache-Control", CACHE_SHORT);
 		return c.json({ entity });
+	});
+
+	routes.get("/entities/:kind/:slug/history", async (c) => {
+		const kind = c.req.param("kind");
+		if (!isEntityKind(kind)) {
+			return c.json({ error: "unknown kind" }, 404);
+		}
+		const history = await entityHistory(kind, c.req.param("slug"));
+		if (!history) {
+			return c.json({ error: "not found" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json({ history });
 	});
 
 	routes.get("/search", async (c) => {

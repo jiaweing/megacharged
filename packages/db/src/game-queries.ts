@@ -1,11 +1,8 @@
 import type {
-	DiffChange,
 	EntityDetail,
 	EntitySummary,
 	SearchResult,
 	SitemapEntry,
-	VersionDiff,
-	VersionInfo,
 } from "@mocodb/game-data/api";
 import {
 	type ArtFileSets,
@@ -19,7 +16,8 @@ import {
 	refId,
 	stripUnreleased,
 } from "@mocodb/game-data/public-view";
-import { compareVersions } from "@mocodb/game-data/versions";
+import type { GameEntityRecord } from "@mocodb/game-data/records";
+import { oldestFirst } from "@mocodb/game-data/versions";
 
 import {
 	GameEntityModel,
@@ -37,20 +35,13 @@ const SEARCH_LIMIT = 50;
 const WHITESPACE = /\s+/;
 const RELEASED = { released: true } as const;
 
-export async function listVersions(): Promise<VersionInfo[]> {
-	const versions = await GameVersionModel.find().lean();
-	return versions
-		.map((version) => ({
-			contentVersion: version.contentVersion,
-			counts: (version.releasedCounts ?? {}) as VersionInfo["counts"],
-			gameVersion: version.gameVersion,
-			importedAt: new Date(version.importedAt).toISOString(),
-		}))
-		.sort((a, b) => compareVersions(b.gameVersion, a.gameVersion));
+/** Every imported game version, oldest first by version number. */
+export async function versionNumbers(): Promise<string[]> {
+	return oldestFirst(await GameVersionModel.distinct("gameVersion"));
 }
 
 export async function latestVersion(): Promise<string | undefined> {
-	return (await listVersions())[0]?.gameVersion;
+	return (await versionNumbers()).at(-1);
 }
 
 export type ReleasedIndex = Map<
@@ -147,25 +138,48 @@ export async function listEntities(
 export const mapImagePath = (kind: EntityKind, slug: string): string =>
 	`/api/maps/${kind}/${slug}.png`;
 
-export async function getEntity(
+/** A stored record as the detail routes read it. */
+export type DetailDoc = Pick<
+	GameEntityRecord,
+	| "art"
+	| "data"
+	| "description"
+	| "descriptionKey"
+	| "firstSeenVersion"
+	| "gameVersion"
+	| "key"
+	| "kind"
+	| "lastSeenVersion"
+	| "name"
+	| "nameKey"
+	| "refs"
+	| "releaseRule"
+	| "slug"
+	| "stats"
+	| "variant"
+>;
+
+/** The released record of one kind with this slug in one version, if any. */
+export const findReleased = (
 	kind: EntityKind,
 	slug: string,
-	gameVersion?: string
-): Promise<EntityDetail | undefined> {
-	const version = await resolveVersion(gameVersion);
-	if (!version) {
-		return;
-	}
-	const doc = await GameEntityModel.findOne({
-		gameVersion: version,
+	gameVersion: string
+): Promise<DetailDoc | null> =>
+	GameEntityModel.findOne({
+		gameVersion,
 		kind,
 		slug,
 		...RELEASED,
-	}).lean();
-	if (!doc) {
-		return;
-	}
-	const index = await releasedIndex(version);
+	}).lean<DetailDoc>();
+
+/**
+ * The API's view of one stored record: references to records missing from
+ * `index` (the released records of its version) are gone.
+ */
+export function entityDetail(
+	doc: DetailDoc,
+	index: ReleasedIndex
+): EntityDetail {
 	const refs: ResolvedRef[] = [];
 	for (const raw of doc.refs as EntityRef[]) {
 		const hit = index.get(refId(raw.kind, raw.key));
@@ -214,6 +228,19 @@ export async function getEntity(
 	};
 }
 
+export async function getEntity(
+	kind: EntityKind,
+	slug: string,
+	gameVersion?: string
+): Promise<EntityDetail | undefined> {
+	const version = await resolveVersion(gameVersion);
+	if (!version) {
+		return;
+	}
+	const doc = await findReleased(kind, slug, version);
+	return doc ? entityDetail(doc, await releasedIndex(version)) : undefined;
+}
+
 const escapeRegex = (text: string): string =>
 	text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -254,67 +281,6 @@ export async function searchEntities(
 			...summary,
 			kindLabel: KIND_INFO[summary.kind].label,
 		}));
-}
-
-interface HashRow {
-	contentHash: string;
-	key: string;
-	kind: string;
-	name: string;
-	slug: string;
-	variant?: string | null;
-}
-
-const releasedHashes = async (
-	gameVersion: string
-): Promise<Map<string, HashRow>> => {
-	const docs = await GameEntityModel.find(
-		{ gameVersion, ...RELEASED },
-		{ contentHash: 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
-	).lean();
-	return new Map(docs.map((doc) => [refId(doc.kind, doc.key), doc]));
-};
-
-const toChange = (row: HashRow): DiffChange => ({
-	key: row.key,
-	kind: row.kind as EntityKind,
-	name: row.name,
-	slug: row.slug,
-	variant: row.variant ?? undefined,
-});
-
-/** Added, changed and removed released records between a version and the one before it. */
-export async function diffVersion(
-	gameVersion: string
-): Promise<VersionDiff | undefined> {
-	const versions = (await listVersions()).map((v) => v.gameVersion);
-	const position = versions.indexOf(gameVersion);
-	if (position < 0) {
-		return;
-	}
-	const previousVersion = versions[position + 1];
-	const current = await releasedHashes(gameVersion);
-	if (!previousVersion) {
-		return { added: [], changed: [], gameVersion, removed: [] };
-	}
-	const previous = await releasedHashes(previousVersion);
-	const added: DiffChange[] = [];
-	const changed: DiffChange[] = [];
-	const removed: DiffChange[] = [];
-	for (const [id, row] of current) {
-		const before = previous.get(id);
-		if (!before) {
-			added.push(toChange(row));
-		} else if (before.contentHash !== row.contentHash) {
-			changed.push(toChange(row));
-		}
-	}
-	for (const [id, row] of previous) {
-		if (!current.has(id)) {
-			removed.push(toChange(row));
-		}
-	}
-	return { added, changed, gameVersion, previousVersion, removed };
 }
 
 export async function sitemapEntries(): Promise<SitemapEntry[]> {

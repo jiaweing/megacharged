@@ -16,7 +16,7 @@ import type { CreatureData, EntityRef } from "@mocodb/game-data/entity";
 import { Hono } from "hono";
 
 import { createGameRoutes } from "../src/routes/game";
-import { shown, versionRow } from "./game-fixtures";
+import { seedChanges, shown, versionRow } from "./game-fixtures";
 
 /*
  * Records with the same name carry a `variant`; every response that names a
@@ -65,6 +65,10 @@ beforeAll(async () => {
 	await GameVersionModel.insertMany([
 		versionRow(OLD, OLD_RECORDS),
 		versionRow(NEW, NEW_RECORDS),
+	]);
+	await seedChanges([
+		[OLD, OLD_RECORDS],
+		[NEW, NEW_RECORDS],
 	]);
 });
 
