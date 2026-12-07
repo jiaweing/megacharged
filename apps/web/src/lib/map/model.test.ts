@@ -1,7 +1,8 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 
-import { GROUPABLE, readCategories, readLink, writeLink } from "./model";
+import { clusterRuleOf } from "./marker-types";
+import { readCategories, readLink, writeLink } from "./model";
 
 describe("the grouping choice in a map link", () => {
 	test("a link without it leaves the choice to the reader", () => {
@@ -36,9 +37,9 @@ describe("the grouping choice in a map link", () => {
 	});
 
 	test("bosses always keep their own pin", () => {
-		expect(GROUPABLE).not.toContain("boss");
-		expect(GROUPABLE).not.toContain("campaignBoss");
-		expect(GROUPABLE).toContain("monster");
+		expect(clusterRuleOf("boss").mode).toBe("lead");
+		expect(clusterRuleOf("campaignBoss").mode).toBe("lead");
+		expect(clusterRuleOf("monster").mode).toBe("spawn");
 	});
 });
 

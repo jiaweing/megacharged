@@ -1,11 +1,8 @@
 import type { StageMarker } from "@/lib/map/model";
 
-import {
-	type Insets,
-	REVEAL_TILE_PX,
-	type Transform,
-	UNIT,
-} from "./stage-model";
+import { UNIT } from "@/lib/map/zoom-level";
+
+import { type Insets, REVEAL_TILE_PX, type Transform } from "./stage-model";
 
 /** Pure view maths of the map canvas (map-stage.tsx): which box to frame, where to fly. */
 

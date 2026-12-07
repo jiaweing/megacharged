@@ -33,55 +33,237 @@ import { CATEGORIES, type Category, type Glyph } from "./model";
  */
 export interface MarkerTypeDef {
 	cat: Category;
+	/** How its pins merge when they sit close (CLUSTER_RULES below). */
+	cluster: ClusterRule;
 	/** The game has no sign for this type; `signs` is the nearest one it has. */
 	needsDrawn?: true;
 	/** The thing's own game icon (the item it drops) comes before the sign. */
 	ownIcon?: true;
+	/**
+	 * How important the type is on the map, lowest first: its name is placed
+	 * before the names of higher ranks, and its pin leads a stack it is in.
+	 * The order (why: see the note above MARKER_TYPES) is:
+	 * bosses, quests, ways around, timed things, monsters, zone names,
+	 * people and sights, chests and other props.
+	 */
+	rank: number;
 	/** Names of the game's map signs, best first. */
 	signs: readonly string[];
 }
 
+/**
+ * How the pins of a type merge with their neighbours while "Group nearby" is
+ * on (the one global Group switch of the map panel; off, every pin stands on
+ * its own and only real piles keep their cap):
+ * - "spawn": the many spawns of a map. Close ones merge into a count bubble
+ *   until a tile is `splitTilePx` screen pixels wide (20: about the size of a
+ *   pin, so from there each spawn has room).
+ * - "point": things a map has a few dozen of (Chaos Fog entries, events,
+ *   chests, people and props). In count bubbles only while the map is far
+ *   out, a whole area on a phone; they split at 8 px per tile.
+ * - "lead": what readers look for (bosses, quests, ways around). Never in a
+ *   count bubble. Where its pin would cover other pins at the current zoom,
+ *   the most important one stays and carries a "+N" stack of the rest (the
+ *   boss icon wall of a busy map becomes one boss with "+N"); zooming in
+ *   splits the stack.
+ * - "shape": zones, drawn as areas, never merged.
+ * Whatever the rule, pins that still cover each other at the closest zoom
+ * are a pile: one pin with a "+N" that opens the list of what is there.
+ */
+export type ClusterMode = "lead" | "point" | "shape" | "spawn";
+
+export interface ClusterRule {
+	mode: ClusterMode;
+	/** Zoom (screen pixels per tile) from which count bubbles split. */
+	splitTilePx: number;
+}
+
+export const CLUSTER_RULES = {
+	lead: { mode: "lead", splitTilePx: 0 },
+	point: { mode: "point", splitTilePx: 8 },
+	shape: { mode: "shape", splitTilePx: 0 },
+	spawn: { mode: "spawn", splitTilePx: 20 },
+} as const satisfies Record<ClusterMode, ClusterRule>;
+
+/**
+ * Why this order (`rank` of each type):
+ * 10 bosses and campaign bosses: what readers come to the map for; the game
+ *    marks them with its boss sign and they are the fewest big things.
+ * 20 quest posts and quest people: the campaign's next step (the game's
+ *    quest sign, "!").
+ * 30 to 36 ways around: fast travel points, mo.co stations, gates and rift
+ *    doors, which the game's own map legend lists (FAST TRAVEL POINT,
+ *    TELEPORT, mo.co Stations); broken and shut ones after the working ones.
+ * 40 events and Chaos Fog entries: timed things to go to.
+ * 50 monsters: many spawns, each name repeats across the map.
+ * 60 zone names: an area's name can move anywhere inside it, so it gives
+ *    way to the pins' names.
+ * 70 traders, viewpoints, people and interaction points.
+ * 80 chests and other props: many and small.
+ * Story map area plates (components/map/story-plates.tsx) are not marker
+ * types; their names go before all of these (lib/map/label-items.ts).
+ */
 export const MARKER_TYPES = {
-	boss: { cat: "boss", ownIcon: true, signs: ["boss"] },
-	campaignBoss: { cat: "campaignBoss", ownIcon: true, signs: ["boss"] },
-	chaosFog: { cat: "chaosFog", signs: ["encounter-all"] },
-	chest: { cat: "chest", signs: ["chest"] },
-	event: { cat: "event", ownIcon: true, signs: ["event-moco"] },
-	fastTravel: { cat: "travel", signs: ["teleport-camapign", "teleport"] },
-	fastTravelLocked: { cat: "travel", signs: ["teleport-locked"] },
-	fogArea: { cat: "fogArea", signs: ["encounter-all"] },
+	boss: {
+		cat: "boss",
+		cluster: CLUSTER_RULES.lead,
+		ownIcon: true,
+		rank: 10,
+		signs: ["boss"],
+	},
+	campaignBoss: {
+		cat: "campaignBoss",
+		cluster: CLUSTER_RULES.lead,
+		ownIcon: true,
+		rank: 10,
+		signs: ["boss"],
+	},
+	chaosFog: {
+		cat: "chaosFog",
+		cluster: CLUSTER_RULES.point,
+		rank: 42,
+		signs: ["encounter-all"],
+	},
+	chest: {
+		cat: "chest",
+		cluster: CLUSTER_RULES.point,
+		rank: 80,
+		signs: ["chest"],
+	},
+	event: {
+		cat: "event",
+		cluster: CLUSTER_RULES.point,
+		ownIcon: true,
+		rank: 40,
+		signs: ["event-moco"],
+	},
+	fastTravel: {
+		cat: "travel",
+		cluster: CLUSTER_RULES.lead,
+		rank: 30,
+		signs: ["teleport-camapign", "teleport"],
+	},
+	fastTravelLocked: {
+		cat: "travel",
+		cluster: CLUSTER_RULES.lead,
+		rank: 36,
+		signs: ["teleport-locked"],
+	},
+	fogArea: {
+		cat: "fogArea",
+		cluster: CLUSTER_RULES.shape,
+		rank: 60,
+		signs: ["encounter-all"],
+	},
 	// Prefabs the game names generic interaction points (restore, search): no map sign.
-	interactionPoint: { cat: "landmark", needsDrawn: true, signs: ["npc"] },
+	interactionPoint: {
+		cat: "landmark",
+		cluster: CLUSTER_RULES.point,
+		needsDrawn: true,
+		rank: 72,
+		signs: ["npc"],
+	},
 	// Any other prop of the map scripts: no map sign.
-	landmark: { cat: "landmark", needsDrawn: true, signs: ["npc"] },
-	mainQuestPost: { cat: "quest", signs: ["encounter-quest"] },
-	mocoStation: { cat: "travel", signs: ["bonfire-campaign", "bonfire"] },
+	landmark: {
+		cat: "landmark",
+		cluster: CLUSTER_RULES.point,
+		needsDrawn: true,
+		rank: 85,
+		signs: ["npc"],
+	},
+	mainQuestPost: {
+		cat: "quest",
+		cluster: CLUSTER_RULES.lead,
+		rank: 20,
+		signs: ["encounter-quest"],
+	},
+	mocoStation: {
+		cat: "travel",
+		cluster: CLUSTER_RULES.lead,
+		rank: 30,
+		signs: ["bonfire-campaign", "bonfire"],
+	},
 	// The game marks monsters with a red dot (csv_client/map_dots ENEMY); the
 	// "more monsters" event sign is its nearest picture of one.
 	monster: {
 		cat: "monster",
+		cluster: CLUSTER_RULES.spawn,
 		needsDrawn: true,
 		ownIcon: true,
+		rank: 50,
 		signs: ["event-more-monsters"],
 	},
-	npc: { cat: "landmark", signs: ["npc"] },
-	questArea: { cat: "questArea", signs: ["encounter-quest"] },
-	questGiver: { cat: "quest", signs: ["encounter-quest"] },
-	riftEntrance: { cat: "rift", signs: ["passage"] },
+	npc: {
+		cat: "landmark",
+		cluster: CLUSTER_RULES.point,
+		rank: 72,
+		signs: ["npc"],
+	},
+	questArea: {
+		cat: "questArea",
+		cluster: CLUSTER_RULES.shape,
+		rank: 60,
+		signs: ["encounter-quest"],
+	},
+	questGiver: {
+		cat: "quest",
+		cluster: CLUSTER_RULES.lead,
+		rank: 20,
+		signs: ["encounter-quest"],
+	},
+	riftEntrance: {
+		cat: "rift",
+		cluster: CLUSTER_RULES.lead,
+		rank: 32,
+		signs: ["passage"],
+	},
 	// The safe area around a mo.co station takes the game's plain station flag,
 	// a one-colour sign, so it shows in the zone's own ink on its swatch.
-	safeArea: { cat: "safeArea", signs: ["bonfire"] },
-	teleportGate: { cat: "travel", signs: ["teleport"] },
-	teleportGateLocked: { cat: "travel", signs: ["teleport-locked"] },
-	trader: { cat: "landmark", signs: ["traders"] },
+	safeArea: {
+		cat: "safeArea",
+		cluster: CLUSTER_RULES.shape,
+		rank: 64,
+		signs: ["bonfire"],
+	},
+	teleportGate: {
+		cat: "travel",
+		cluster: CLUSTER_RULES.lead,
+		rank: 32,
+		signs: ["teleport"],
+	},
+	teleportGateLocked: {
+		cat: "travel",
+		cluster: CLUSTER_RULES.lead,
+		rank: 36,
+		signs: ["teleport-locked"],
+	},
+	trader: {
+		cat: "landmark",
+		cluster: CLUSTER_RULES.point,
+		rank: 70,
+		signs: ["traders"],
+	},
 	// "LOOK AHEAD" (TID_VIEWPOINT_EXPLORE): no map sign in the game.
-	viewpoint: { cat: "landmark", needsDrawn: true, signs: ["npc"] },
+	viewpoint: {
+		cat: "landmark",
+		cluster: CLUSTER_RULES.point,
+		needsDrawn: true,
+		rank: 74,
+		signs: ["npc"],
+	},
 } as const satisfies Record<string, MarkerTypeDef>;
 
 export type MarkerType = keyof typeof MARKER_TYPES;
 
 /** Every type, by key. */
 export const MARKER_TYPE_LIST = Object.keys(MARKER_TYPES) as MarkerType[];
+
+/** Rank of a type (lowest is the most important). */
+export const rankOf = (type: MarkerType): number => MARKER_TYPES[type].rank;
+
+/** How the pins of a type merge with their neighbours. */
+export const clusterRuleOf = (type: MarkerType): ClusterRule =>
+	MARKER_TYPES[type].cluster;
 
 /** The types of one category. */
 export const typesOf = (cat: Category): MarkerType[] =>

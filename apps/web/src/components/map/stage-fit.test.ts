@@ -2,9 +2,10 @@
 import { describe, expect, test } from "bun:test";
 
 import type { StageMarker } from "@/lib/map/model";
-
+import { UNIT } from "@/lib/map/zoom-level";
 import { frameTransform, markersBox, revealTransform } from "./stage-fit";
-import { NO_INSETS, REVEAL_TILE_PX, UNIT } from "./stage-model";
+
+import { NO_INSETS, REVEAL_TILE_PX } from "./stage-model";
 
 const marker = (id: string, x: number, y: number): StageMarker => ({
 	cat: "monster",

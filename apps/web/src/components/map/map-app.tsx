@@ -24,13 +24,14 @@ import { entityHref } from "@/lib/kind-style";
 import {
 	type Atlas,
 	CATEGORIES,
-	GROUPABLE,
 	type LinkState,
 	type Stage,
 	type StageGroup,
+	type StageMarker,
 	type ViewState,
 	writeLink,
 } from "@/lib/map/model";
+import { markersOfGroup } from "@/lib/map/record-markers";
 
 import { AreaAtlas } from "./area-atlas";
 import { AreaButton } from "./area-button";
@@ -103,8 +104,7 @@ export function MapApp({
 	const selectedGroup = selected
 		? stage.groups.find((group) => group.id === selected.g)
 		: undefined;
-	const idsOf = (group: string): string[] =>
-		stage.markers.filter((marker) => marker.g === group).map((m) => m.id);
+	const idsOf = (group: string): string[] => markersOfGroup(stage, group);
 
 	// Open on what the link points at.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per opened area
@@ -237,6 +237,12 @@ export function MapApp({
 		</MapSearch>
 	);
 
+	/** What a marker is, as its card names it. */
+	const kindOf = (marker: StageMarker): string =>
+		marker.p === undefined
+			? stage.legend[marker.cat]
+			: `${stage.legend[marker.cat]} in ${stage.places?.[marker.p]?.name ?? stage.name}`;
+
 	const card = (className?: string) =>
 		selected ? (
 			<MarkerCard
@@ -296,16 +302,19 @@ export function MapApp({
 					focus={focus}
 					found={found}
 					ground={stage.ground}
+					grouped={settings.grouped}
 					groups={stage.groups}
 					height={stage.height}
 					hidden={hidden}
 					initialView={link.view}
+					kindOf={kindOf}
 					label={stage.name}
-					loose={settings.grouped ? undefined : GROUPABLE}
 					markers={pins}
 					names={settings.names}
+					onOpenPlace={(area) => go({ area })}
 					onSelect={select}
 					onViewChange={setView}
+					places={stage.places}
 					popup={card()}
 					popupClassName="max-lg:hidden"
 					ref={stageRef}
@@ -314,11 +323,7 @@ export function MapApp({
 					zones={stage.zones}
 				>
 					{stage.places ? (
-						<StoryGround
-							onOpen={(area) => go({ area })}
-							places={stage.places}
-							routes={stage.routes ?? []}
-						/>
+						<StoryGround places={stage.places} routes={stage.routes ?? []} />
 					) : null}
 				</MapStage>
 

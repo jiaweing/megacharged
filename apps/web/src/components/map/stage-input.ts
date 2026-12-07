@@ -18,7 +18,9 @@ import {
 
 /** What a tap can land on: a click there picks it, so it is not a tap on the map. */
 const THINGS =
-	".moco-pin, .moco-cluster, .moco-map-pop, .moco-zone-shape, .moco-zone-label";
+	".moco-pin, .moco-cluster, .moco-map-pop, .moco-pile-list, .moco-story-plate, .moco-zone-shape, .moco-zone-label";
+/** What takes the pointer itself: a drag that starts there does not move the map. */
+const OWN_POINTER = ".moco-map-pop, .moco-pile-list";
 
 /** What the pointer and keyboard handlers of the map need from its stage. */
 export interface StageInputDeps {
@@ -55,7 +57,7 @@ export function stageInput({
 		if (event.pointerType === "mouse" && event.button !== 0) {
 			return;
 		}
-		if ((event.target as Element).closest(".moco-map-pop")) {
+		if ((event.target as Element).closest(OWN_POINTER)) {
 			return;
 		}
 		stopFlight();

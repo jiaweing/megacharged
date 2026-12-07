@@ -1,60 +1,31 @@
-import { CATEGORIES, type Category } from "./model";
-
 /**
- * Merges markers that would sit on top of each other at the current zoom into
- * one count bubble. Pure and deterministic: the same markers and radius always
- * give the same bubbles, so panning never reshuffles them.
+ * Merging of things that sit close on the map, by seed: the most important
+ * thing (lowest rank) takes in what is within reach of it, then the next one
+ * left over, and so on. Pure and deterministic: the same input always gives
+ * the same groups, so a pan never reshuffles them. Used for the count bubbles
+ * of the spawns, the stacks of pins that would cover each other, and the
+ * piles no zoom can split (./marks.ts).
  */
 
-export interface ClusterPoint {
-	cat: Category;
-	id: string;
+export interface Mergeable {
+	/** How many markers it holds; bigger leads a tie of rank. */
+	count: number;
+	/** Never merges: the picked marker and the picked out group keep their own pin. */
+	keep?: boolean;
+	rank: number;
 	/** Position in tiles. */
 	x: number;
 	y: number;
 }
 
-export interface Cluster {
-	/** Markers in each category, for the colour ring of the bubble. */
-	cats: Partial<Record<Category, number>>;
-	/** Stable id, taken from the marker the bubble grew from. */
-	id: string;
-	ids: string[];
-	/** The marker the bubble grew from: the most important one inside. */
-	lead: string;
-	leadCat: Category;
-	/** Centre of the members, in tiles. */
-	x: number;
-	y: number;
-}
-
-export interface Clustering {
-	clusters: Cluster[];
-	/** Every marker that is inside a bubble, so the map can skip its pin. */
-	inside: Set<string>;
-}
-
-const RANK = new Map<Category, number>(
-	CATEGORIES.map((cat, index) => [cat, index])
-);
-
-const cellKey = (cx: number, cy: number): string => `${cx},${cy}`;
-
-/**
- * Groups points closer than `radius` tiles to a seed. Seeds are taken in the
- * order of the side panel's categories, then in input order, so the important
- * things lead their bubble. A radius of 0 or less turns clustering off.
- */
-type Cells = Map<string, number[]>;
-
-/** Buckets point indexes by grid cell, one cell per radius. */
-function bucket(points: readonly ClusterPoint[], radius: number): Cells {
-	const cells: Cells = new Map();
-	points.forEach((point, index) => {
-		const key = cellKey(
-			Math.floor(point.x / radius),
-			Math.floor(point.y / radius)
-		);
+/** Items by grid cell of `size` tiles, as indexes into the list. */
+function bucketByCell(
+	items: readonly Mergeable[],
+	size: number
+): Map<string, number[]> {
+	const cells = new Map<string, number[]>();
+	items.forEach((item, index) => {
+		const key = `${Math.floor(item.x / size)},${Math.floor(item.y / size)}`;
 		const list = cells.get(key);
 		if (list) {
 			list.push(index);
@@ -65,28 +36,41 @@ function bucket(points: readonly ClusterPoint[], radius: number): Cells {
 	return cells;
 }
 
-/** Untaken points within `radius` of the seed, looked up in the 3 by 3 cells around it. */
-function near(
-	seed: ClusterPoint,
-	points: readonly ClusterPoint[],
-	cells: Cells,
+/** Indexes in seed order: lowest rank, then biggest count, then input order. */
+function seedOrder(items: readonly Mergeable[]): number[] {
+	return items
+		.map((_, index) => index)
+		.sort((a, b) => {
+			const ia = items[a] as Mergeable;
+			const ib = items[b] as Mergeable;
+			return ia.rank - ib.rank || ib.count - ia.count || a - b;
+		});
+}
+
+/** Indexes of the free items within reach of the seed, in input order. */
+function withinReach<T extends Mergeable>(
+	seed: T,
+	items: readonly T[],
+	cells: ReadonlyMap<string, number[]>,
+	size: number,
 	taken: Uint8Array,
-	radius: number
+	reach: (seed: T, other: T) => number
 ): number[] {
-	const cx = Math.floor(seed.x / radius);
-	const cy = Math.floor(seed.y / radius);
-	const r2 = radius * radius;
+	const cx = Math.floor(seed.x / size);
+	const cy = Math.floor(seed.y / size);
 	const found: number[] = [];
-	for (const dx of [-1, 0, 1]) {
-		for (const dy of [-1, 0, 1]) {
-			for (const index of cells.get(cellKey(cx + dx, cy + dy)) ?? []) {
-				const point = points[index];
-				if (point && !taken[index]) {
-					const ox = point.x - seed.x;
-					const oy = point.y - seed.y;
-					if (ox * ox + oy * oy <= r2) {
-						found.push(index);
-					}
+	for (let dx = -1; dx <= 1; dx += 1) {
+		for (let dy = -1; dy <= 1; dy += 1) {
+			for (const index of cells.get(`${cx + dx},${cy + dy}`) ?? []) {
+				const other = items[index] as T;
+				if (taken[index] || other.keep) {
+					continue;
+				}
+				const limit = reach(seed, other);
+				const ox = other.x - seed.x;
+				const oy = other.y - seed.y;
+				if (ox * ox + oy * oy <= limit * limit) {
+					found.push(index);
 				}
 			}
 		}
@@ -94,156 +78,64 @@ function near(
 	return found.sort((a, b) => a - b);
 }
 
-/** One bubble out of its members. */
-function bubble(seed: ClusterPoint, members: ClusterPoint[]): Cluster {
-	const cats: Partial<Record<Category, number>> = {};
-	let sx = 0;
-	let sy = 0;
-	for (const point of members) {
-		cats[point.cat] = (cats[point.cat] ?? 0) + 1;
-		sx += point.x;
-		sy += point.y;
-	}
-	return {
-		cats,
-		id: `cluster:${seed.id}`,
-		ids: members.map((point) => point.id),
-		lead: seed.id,
-		leadCat: seed.cat,
-		x: sx / members.length,
-		y: sy / members.length,
-	};
-}
-
 /**
- * Groups points closer than `radius` tiles to a seed. Seeds are taken in the
- * order of the side panel's categories, then in input order, so the important
- * things lead their bubble. A radius of 0 or less turns clustering off.
+ * Groups items by seed. `reach(a, b)` is how close (tiles) two items must be
+ * to merge; `maxReach` the most it can be, which sizes the search grid. Each
+ * group comes back seed first; an item that merges with nothing is a group of
+ * one.
  */
-export function clusterMarkers(
-	points: readonly ClusterPoint[],
-	radius: number
-): Clustering {
-	const clusters: Cluster[] = [];
-	const inside = new Set<string>();
-	if (!(radius > 0) || points.length < 2) {
-		return { clusters, inside };
+export function mergeBySeed<T extends Mergeable>(
+	items: readonly T[],
+	reach: (seed: T, other: T) => number,
+	maxReach: number
+): T[][] {
+	if (!(maxReach > 0)) {
+		return items.map((item) => [item]);
 	}
-	const cells = bucket(points, radius);
-	const rank = (index: number): number =>
-		RANK.get((points[index] as ClusterPoint).cat) ?? 0;
-	const order = points
-		.map((_, index) => index)
-		.sort((a, b) => rank(a) - rank(b) || a - b);
-	const taken = new Uint8Array(points.length);
-
-	for (const seedIndex of order) {
-		const seed = points[seedIndex];
-		if (!seed || taken[seedIndex]) {
+	const cells = bucketByCell(items, maxReach);
+	const taken = new Uint8Array(items.length);
+	const groups: T[][] = [];
+	for (const seedIndex of seedOrder(items)) {
+		if (taken[seedIndex]) {
 			continue;
 		}
-		const found = near(seed, points, cells, taken, radius);
-		if (found.length < 2) {
-			continue;
-		}
-		const members = found.map((index) => {
-			taken[index] = 1;
-			const point = points[index] as ClusterPoint;
-			inside.add(point.id);
-			return point;
-		});
-		clusters.push(bubble(seed, members));
-	}
-
-	return { clusters, inside };
-}
-
-/**
- * Folds what sits right on top of a lead marker (a boss) into a badge on it:
- * bubbles and single pins whose centre is within `reach` tiles. Each fold is
- * a cluster led by the boss, at the boss. The boss itself stays a pin.
- */
-export function foldIntoLeads(
-	clustering: Clustering,
-	singles: readonly ClusterPoint[],
-	leads: readonly ClusterPoint[],
-	reach: number
-): Clustering {
-	if (!(reach > 0) || leads.length === 0) {
-		return clustering;
-	}
-	const r2 = reach * reach;
-	const close = (lead: ClusterPoint, x: number, y: number) =>
-		(x - lead.x) ** 2 + (y - lead.y) ** 2 <= r2;
-	const inside = new Set(clustering.inside);
-	let rest = clustering.clusters;
-	let loose = singles.filter((point) => !inside.has(point.id));
-	const folded: Cluster[] = [];
-	for (const lead of leads) {
-		const bubbles = rest.filter((c) => close(lead, c.x, c.y));
-		const pins = loose.filter((p) => close(lead, p.x, p.y));
-		if (bubbles.length === 0 && pins.length === 0) {
-			continue;
-		}
-		rest = rest.filter((c) => !bubbles.includes(c));
-		loose = loose.filter((p) => !pins.includes(p));
-		const members: ClusterPoint[] = [lead, ...pins];
-		const cats: Partial<Record<Category, number>> = { [lead.cat]: 1 };
-		const ids = [lead.id];
-		for (const point of pins) {
-			inside.add(point.id);
-			ids.push(point.id);
-			cats[point.cat] = (cats[point.cat] ?? 0) + 1;
-		}
-		for (const c of bubbles) {
-			ids.push(...c.ids);
-			for (const [cat, count] of Object.entries(c.cats) as [
-				Category,
-				number,
-			][]) {
-				cats[cat] = (cats[cat] ?? 0) + count;
+		const seed = items[seedIndex] as T;
+		taken[seedIndex] = 1;
+		const group = [seed];
+		if (!seed.keep) {
+			for (const index of withinReach(
+				seed,
+				items,
+				cells,
+				maxReach,
+				taken,
+				reach
+			)) {
+				taken[index] = 1;
+				group.push(items[index] as T);
 			}
 		}
-		folded.push({
-			cats,
-			id: `cluster:${lead.id}`,
-			ids,
-			lead: lead.id,
-			leadCat: lead.cat,
-			x: members[0]?.x ?? lead.x,
-			y: members[0]?.y ?? lead.y,
-		});
+		groups.push(group);
 	}
-	return { clusters: [...rest, ...folded], inside };
+	return groups;
 }
 
 /**
- * Screen pixels a bubble reaches over: markers closer than this merge. Wide
- * when the whole area is in view, about one pin across when zoomed in, so
- * only pins that would really overlap still merge.
+ * Screen pixels a count bubble reaches over: spawns closer than this merge.
+ * Wide when the whole area is in view, about one pin across when zoomed in,
+ * so only pins that would really crowd each other still merge.
  */
 export const CLUSTER_FAR_PX = 58;
 export const CLUSTER_NEAR_PX = 32;
 /** Pixels per tile where the reach starts to narrow, and where it is narrowest. */
 const REACH_FROM_TILE_PX = 4;
 const REACH_TO_TILE_PX = 12;
-/** At this many screen pixels per tile and closer, every marker shows. */
-export const CLUSTER_OFF_TILE_PX = 20;
-/** Zoom steps per doubling; the bubbles are worked out again only per step. */
-export const CLUSTER_STEPS_PER_OCTAVE = 3;
 
-/** The zoom step for a zoom, in screen pixels per tile. */
-export const clusterStep = (tilePx: number): number =>
-	tilePx >= CLUSTER_OFF_TILE_PX || !(tilePx > 0)
-		? Number.POSITIVE_INFINITY
-		: Math.floor(Math.log2(tilePx) * CLUSTER_STEPS_PER_OCTAVE);
-
-/** The merge radius in tiles for a zoom step, or 0 when clustering is off. */
-export const clusterRadius = (step: number): number => {
-	if (!Number.isFinite(step)) {
+/** The count bubble reach in tiles at a zoom of `tilePx` screen pixels per tile. */
+export const bubbleReach = (tilePx: number): number => {
+	if (!(tilePx > 0)) {
 		return 0;
 	}
-	const tilePx = 2 ** (step / CLUSTER_STEPS_PER_OCTAVE);
 	const t = Math.min(
 		1,
 		Math.max(
@@ -251,6 +143,5 @@ export const clusterRadius = (step: number): number => {
 			(tilePx - REACH_FROM_TILE_PX) / (REACH_TO_TILE_PX - REACH_FROM_TILE_PX)
 		)
 	);
-	const reach = CLUSTER_FAR_PX + (CLUSTER_NEAR_PX - CLUSTER_FAR_PX) * t;
-	return reach / tilePx;
+	return (CLUSTER_FAR_PX + (CLUSTER_NEAR_PX - CLUSTER_FAR_PX) * t) / tilePx;
 };

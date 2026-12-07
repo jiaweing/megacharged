@@ -131,6 +131,44 @@ describe("landmark props of the 14.4.0 map scripts", () => {
 		expect(landmark("test chest")).toBeUndefined();
 	});
 
+	test("props whose name runs words together read as the game words them", () => {
+		expect(landmark("generic interactionpoint sacredsite")?.label).toBe(
+			"Sacred site"
+		);
+		expect(landmark("generic interactionpoint sacredsite 2")?.label).toBe(
+			"Sacred site"
+		);
+		expect(landmark("generic interactionpoint findjax")?.label).toBe(
+			"Find Jax"
+		);
+		expect(landmark("spirit soldier pitchfork")?.label).toBe(
+			"Spirit soldier pitchfork"
+		);
+	});
+
+	test("every type has a rank and a cluster rule; bosses lead, zones never merge", () => {
+		for (const type of MARKER_TYPE_LIST) {
+			const entry = MARKER_TYPES[type];
+			expect(Number.isFinite(entry.rank)).toBe(true);
+			expect(entry.cluster.mode).toBeDefined();
+		}
+		const rank = (type: MarkerType) => MARKER_TYPES[type].rank;
+		// Bosses, quests and ways around come before chests and landmarks.
+		expect(rank("boss")).toBeLessThan(rank("questGiver"));
+		expect(rank("campaignBoss")).toBe(rank("boss"));
+		expect(rank("mainQuestPost")).toBeLessThan(rank("fastTravel"));
+		expect(rank("fastTravel")).toBeLessThan(rank("monster"));
+		expect(rank("mocoStation")).toBeLessThan(rank("chest"));
+		expect(rank("fogArea")).toBeLessThan(rank("chest"));
+		expect(rank("monster")).toBeLessThan(rank("fogArea"));
+		expect(rank("landmark")).toBeGreaterThan(rank("trader"));
+		expect(MARKER_TYPES.boss.cluster.mode).toBe("lead");
+		expect(MARKER_TYPES.fogArea.cluster.mode).toBe("shape");
+		expect(MARKER_TYPES.monster.cluster.splitTilePx).toBeGreaterThan(
+			MARKER_TYPES.chest.cluster.splitTilePx
+		);
+	});
+
 	test("every prop of the fixture sorts into a type of the table", () => {
 		const props = fixture.markers.filter((marker) => marker.layer === "poi");
 		expect(props.length).toBe(27);

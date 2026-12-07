@@ -1,35 +1,19 @@
 import type { Ring } from "@mocodb/game-data/geometry/ring";
 import { simplifyShape } from "@mocodb/game-data/geometry/simplify";
 
+import { ZONE_NAME } from "./label-measure";
 import type { StageZone } from "./model";
+import { levelTilePx } from "./zoom-level";
 
 /**
  * Pure helpers of the zone layer (components/map/zone-layer.tsx): which
- * outline detail fits a zoom, the SVG path of a shape, and whether a zone's
- * name fits inside it. The browser runs them only when the zoom level
- * changes, a few times per doubling, never per frame.
+ * outline detail fits a zoom level (./zoom-level.ts), the SVG path of a
+ * shape, and whether a zone's name fits inside it. The browser runs them only
+ * when the zoom level changes, a few times per doubling, never per frame.
  */
 
-/** Zoom levels per doubling of the zoom. */
-export const ZONE_LEVELS_PER_OCTAVE = 4;
 /** How far a simplified outline may stray from the real one, in screen pixels. */
 export const ZONE_TOLERANCE_PX = 0.6;
-/** Levels are clamped to this range; a tile is 1/16 px to 128 px on screen. */
-const MIN_LEVEL = -16;
-const MAX_LEVEL = 28;
-
-/** The zone level of a zoom, in screen pixels per tile. Steps at 1, 1.19, 1.41, 1.68, 2 and so on. */
-export function zoneLevel(tilePx: number): number {
-	if (!(tilePx > 0 && Number.isFinite(tilePx))) {
-		return MIN_LEVEL;
-	}
-	const level = Math.floor(Math.log2(tilePx) * ZONE_LEVELS_PER_OCTAVE);
-	return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, level));
-}
-
-/** The smallest zoom of a level, in screen pixels per tile. */
-export const levelTilePx = (level: number): number =>
-	2 ** (level / ZONE_LEVELS_PER_OCTAVE);
 
 /**
  * How far an outline may be simplified at a level, in tiles. Taken at the
@@ -64,28 +48,18 @@ export function ringsPath(rings: Ring[]): string {
 export const zonePath = (zone: StageZone, level: number): string =>
 	ringsPath(simplifyShape(zone.rings, zoneTolerance(level)));
 
-/** Size of a zone label on screen, from the map's zone stylesheet. */
-export const LABEL_FONT_PX = 11;
-/** Average width of a capital of the label font, as a share of its size. */
-const LABEL_CHAR_EM = 0.66;
-const LABEL_PAD_PX = 10;
-
-/** Width of a zone label on screen, in pixels, estimated from its length. */
-export const labelWidthPx = (label: string): number =>
-	label.length * LABEL_FONT_PX * LABEL_CHAR_EM + LABEL_PAD_PX;
-
 /**
- * Does a zone's name fit inside it at this zoom? The label sits on the zone's
+ * Does a zone's name fit inside it at this zoom? The name sits on the zone's
  * label point, and the room around that point is a circle of `room` tiles.
- * The label is shown when it fits that circle across, so it never spills
- * over the zone's edge onto the next one.
+ * The name is shown when it fits that circle across, so it never spills over
+ * the zone's edge onto the next one. `width` is the name's box in screen
+ * pixels (./label-measure.ts).
  */
 export function labelFits(
 	zone: Pick<StageZone, "room">,
-	label: string,
+	width: number,
 	tilePx: number
 ): boolean {
 	const across = zone.room * 2 * tilePx;
-	const height = LABEL_FONT_PX + 6;
-	return across >= labelWidthPx(label) && across >= height * 2;
+	return across >= width && across >= ZONE_NAME.height * 2;
 }

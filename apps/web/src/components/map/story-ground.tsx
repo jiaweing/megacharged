@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { StagePlace } from "@/lib/map/model";
 
-import { UNIT } from "./stage-model";
+import { UNIT } from "@/lib/map/zoom-level";
 
 /** One area's ground at its place on the story map, drawn like an area's own map. */
 function PlaceGround({ place }: { place: StagePlace }) {
@@ -46,15 +46,14 @@ function PlaceGround({ place }: { place: StagePlace }) {
 
 /**
  * The ground of a story map: every area of the campaign where the campaign
- * layout puts it, the story's paths between them, and a name plate on each
- * area that opens the area's own map. Sits under the pins.
+ * layout puts it and the story's paths between them. Sits under the pins.
+ * The name plate of each area is placed with the other names of the map
+ * (./story-plates.tsx).
  */
 export function StoryGround({
-	onOpen,
 	places,
 	routes,
 }: {
-	onOpen: (param: string) => void;
 	places: StagePlace[];
 	routes: [number, number][];
 }) {
@@ -88,23 +87,6 @@ export function StoryGround({
 					);
 				})}
 			</svg>
-			{places.map((place) => (
-				<button
-					aria-label={`Open the map of ${place.code}. ${place.name}`}
-					className="moco-story-plate"
-					key={`plate-${place.param}`}
-					onClick={() => onOpen(place.param)}
-					style={{
-						left: (place.x + place.w / 2) * UNIT,
-						top: place.y * UNIT,
-					}}
-					title={`Open ${place.name} on its own`}
-					type="button"
-				>
-					<span className="moco-story-code">{place.code}</span>
-					<span className="moco-story-name">{place.name}</span>
-				</button>
-			))}
 		</>
 	);
 }

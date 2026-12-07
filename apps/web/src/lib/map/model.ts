@@ -50,15 +50,6 @@ const ZONE_CATEGORIES: ReadonlySet<Category> = new Set(
 export const isZoneCategory = (cat: Category): cat is ZoneCategory =>
 	ZONE_CATEGORIES.has(cat);
 
-/**
- * Categories whose nearby markers merge into count bubbles, and so can be told
- * not to. Bosses are not in it: they always keep their own pin. Zones are
- * shapes, never pins, so they never merge.
- */
-export const GROUPABLE: readonly Category[] = CATEGORIES.filter(
-	(cat) => cat !== "boss" && cat !== "campaignBoss" && !isZoneCategory(cat)
-);
-
 /** A list of categories as text, for the address and the browser's storage. */
 export const readCategories = (text: string | null | undefined): Category[] =>
 	(text ?? "").split(",").filter(isCategory);

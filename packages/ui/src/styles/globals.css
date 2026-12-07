@@ -5,6 +5,7 @@
 @import "./map.css";
 @import "./map-zones.css";
 @import "./map-markers.css";
+@import "./map-labels.css";
 @import "./records.css";
 @import "./scrollbars.css";
 @source "../../../apps/**/*.{ts,tsx}";

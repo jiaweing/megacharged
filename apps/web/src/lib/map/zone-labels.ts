@@ -3,109 +3,42 @@ import {
 	type Ring,
 	ringsBox,
 } from "@mocodb/game-data/geometry/ring";
-
-import { LABEL_FONT_PX, labelFits, labelWidthPx } from "./zone-render";
+import { ZONE_NAME } from "./label-measure";
+import type { LabelItem, LabelSpot } from "./label-place";
+import { labelFits } from "./zone-render";
 
 /**
- * Where the zone names go (components/map/zone-layer.tsx). A name sits on its
- * zone's label point; when a pin or a name already placed covers that spot,
- * it takes the nearest clear spot inside the zone, and when the zone has none
- * it is left out at that zoom. Picked zones go first, then the biggest zones,
- * so the names that matter most are the ones that stay. Pure: the layer runs
- * it only when the zoom level, the pins or the pick change.
+ * Where a zone's name may go (components/map/zone-layer.tsx draws it): on its
+ * label point, else on the nearest spot inside the zone where the whole name
+ * fits. The shared placement (./label-place.ts) takes the first of these that
+ * no pin and no other name covers. Pure.
  */
 
-/** Half the screen size of a pin or a count bubble, plus a small gap. */
-export const PIN_CLEAR_PX = 22;
-/** Height of a zone name on screen, padding included. */
-export const LABEL_HEIGHT_PX = Math.ceil(LABEL_FONT_PX * 1.1) + 4;
-/** Space kept between two names, in screen pixels. */
-const LABEL_GAP_PX = 4;
 /** Most spots tried per zone, nearest to its label point first. */
 const MAX_SPOTS = 600;
-/** Side of a bucket of the pin index, in screen pixels. */
-const CELL_PX = 64;
+/** Space between two tried spots, in screen pixels, at least. */
+const MIN_STEP_PX = 12;
 
-export interface LabelCandidate {
+export interface ZoneLabelInput {
 	/** Circle zones: centre and radius in tiles. */
 	circle?: { r: number; x: number; y: number };
 	id: string;
-	label: string;
-	/** Picked or picked out: always named, on the clearest of its spots. */
+	/** Picked or picked out: always named. */
 	must?: boolean;
+	rank: number;
 	/** Outline in tiles, to find other spots inside the zone. */
 	rings?: Ring[];
-	/** Room around the label point, in tiles (StageZone.room). */
+	/** Room around the label point, in tiles. */
 	room: number;
+	/** Width of the name's box, screen pixels. */
+	width: number;
 	/** Label point in tiles. */
 	x: number;
 	y: number;
 }
 
-/** Something drawn over the zones that a name must not hide under, in tiles. */
-export interface LabelObstacle {
-	x: number;
-	y: number;
-}
-
-/** A name's place in tiles. */
-export interface LabelSpot {
-	x: number;
-	y: number;
-}
-
-interface Box {
-	hh: number;
-	hw: number;
-	x: number;
-	y: number;
-}
-
-/** Pins bucketed by screen cell, so a name only looks at the pins near it. */
-class PinIndex {
-	private readonly cells = new Map<string, LabelObstacle[]>();
-
-	constructor(pins: readonly LabelObstacle[], tilePx: number) {
-		for (const pin of pins) {
-			const at = { x: pin.x * tilePx, y: pin.y * tilePx };
-			const key = `${Math.floor(at.x / CELL_PX)}:${Math.floor(at.y / CELL_PX)}`;
-			const cell = this.cells.get(key);
-			if (cell) {
-				cell.push(at);
-			} else {
-				this.cells.set(key, [at]);
-			}
-		}
-	}
-
-	/** Does a name's box (screen pixels) reach into the circle of a pin? */
-	hits(box: Box): boolean {
-		const reach = PIN_CLEAR_PX;
-		const x0 = Math.floor((box.x - box.hw - reach) / CELL_PX);
-		const x1 = Math.floor((box.x + box.hw + reach) / CELL_PX);
-		const y0 = Math.floor((box.y - box.hh - reach) / CELL_PX);
-		const y1 = Math.floor((box.y + box.hh + reach) / CELL_PX);
-		for (let cx = x0; cx <= x1; cx += 1) {
-			for (let cy = y0; cy <= y1; cy += 1) {
-				for (const pin of this.cells.get(`${cx}:${cy}`) ?? []) {
-					const dx = Math.max(Math.abs(box.x - pin.x) - box.hw, 0);
-					const dy = Math.max(Math.abs(box.y - pin.y) - box.hh, 0);
-					if (dx * dx + dy * dy < reach * reach) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
-}
-
-const hitsBox = (a: Box, b: Box): boolean =>
-	Math.abs(a.x - b.x) < a.hw + b.hw + LABEL_GAP_PX &&
-	Math.abs(a.y - b.y) < a.hh + b.hh + LABEL_GAP_PX;
-
 /** Distance from a point (tiles) to the zone's edge in tiles: above 0 inside. */
-function edgeDistance(zone: LabelCandidate, x: number, y: number): number {
+function edgeDistance(zone: ZoneLabelInput, x: number, y: number): number {
 	if (zone.circle) {
 		return zone.circle.r - Math.hypot(x - zone.circle.x, y - zone.circle.y);
 	}
@@ -114,8 +47,41 @@ function edgeDistance(zone: LabelCandidate, x: number, y: number): number {
 		: Number.NEGATIVE_INFINITY;
 }
 
-/** Spots other than the label point, in screen pixels, nearest first. */
-function otherSpots(zone: LabelCandidate, tilePx: number, hw: number) {
+/** Is a name centred on this spot (tiles) inside its zone at `tilePx`? */
+function fitsInside(
+	zone: ZoneLabelInput,
+	x: number,
+	y: number,
+	tilePx: number
+): boolean {
+	const ends = (zone.width * 0.4) / tilePx;
+	return (
+		edgeDistance(zone, x, y) * tilePx >= ZONE_NAME.height / 2 + 1 &&
+		edgeDistance(zone, x - ends, y) > 0 &&
+		edgeDistance(zone, x + ends, y) > 0
+	);
+}
+
+const spotAt = (
+	zone: ZoneLabelInput,
+	x: number,
+	y: number,
+	side: string
+): LabelSpot => ({
+	dx: 0,
+	dy: 0,
+	hh: ZONE_NAME.height / 2,
+	hw: zone.width / 2,
+	side,
+	x,
+	y,
+});
+
+/** Spots inside the zone other than the label point, nearest first. */
+function* otherSpots(
+	zone: ZoneLabelInput,
+	tilePx: number
+): Iterable<LabelSpot> {
 	const box = zone.circle
 		? {
 				maxX: zone.circle.x + zone.circle.r,
@@ -125,98 +91,62 @@ function otherSpots(zone: LabelCandidate, tilePx: number, hw: number) {
 			}
 		: ringsBox(zone.rings ?? []);
 	if (!box) {
-		return [];
+		return;
 	}
-	const x = zone.x * tilePx;
-	const y = zone.y * tilePx;
-	let stepX = Math.max(hw, 12);
-	let stepY = LABEL_HEIGHT_PX + LABEL_GAP_PX;
-	const w = (box.maxX - box.minX) * tilePx;
-	const h = (box.maxY - box.minY) * tilePx;
-	const grow = Math.sqrt(((w / stepX) * (h / stepY)) / MAX_SPOTS);
+	let stepX = Math.max(zone.width / 2, MIN_STEP_PX) / tilePx;
+	let stepY = (ZONE_NAME.height + 4) / tilePx;
+	const grow = Math.sqrt(
+		(((box.maxX - box.minX) / stepX) * ((box.maxY - box.minY) / stepY)) /
+			MAX_SPOTS
+	);
 	if (grow > 1) {
 		stepX *= grow;
 		stepY *= grow;
 	}
 	const spots: { d: number; x: number; y: number }[] = [];
-	const i0 = Math.ceil((box.minX * tilePx - x) / stepX);
-	const i1 = Math.floor((box.maxX * tilePx - x) / stepX);
-	const j0 = Math.ceil((box.minY * tilePx - y) / stepY);
-	const j1 = Math.floor((box.maxY * tilePx - y) / stepY);
+	const i0 = Math.ceil((box.minX - zone.x) / stepX);
+	const i1 = Math.floor((box.maxX - zone.x) / stepX);
+	const j0 = Math.ceil((box.minY - zone.y) / stepY);
+	const j1 = Math.floor((box.maxY - zone.y) / stepY);
 	for (let i = i0; i <= i1; i += 1) {
 		for (let j = j0; j <= j1; j += 1) {
 			if (i !== 0 || j !== 0) {
 				const sx = i * stepX;
 				const sy = j * stepY;
-				spots.push({ d: sx * sx + sy * sy, x: x + sx, y: y + sy });
+				spots.push({ d: sx * sx + sy * sy, x: zone.x + sx, y: zone.y + sy });
 			}
 		}
 	}
-	return spots.sort((a, b) => a.d - b.d);
-}
-
-/** Is a name centred on this spot (screen pixels) inside its zone? */
-function fitsInside(zone: LabelCandidate, box: Box, tilePx: number): boolean {
-	const x = box.x / tilePx;
-	const y = box.y / tilePx;
-	const ends = (box.hw * 0.8) / tilePx;
-	return (
-		edgeDistance(zone, x, y) * tilePx >= box.hh + 1 &&
-		edgeDistance(zone, x - ends, y) > 0 &&
-		edgeDistance(zone, x + ends, y) > 0
-	);
+	spots.sort((a, b) => a.d - b.d);
+	for (const spot of spots) {
+		if (fitsInside(zone, spot.x, spot.y, tilePx)) {
+			yield spotAt(zone, spot.x, spot.y, "inside");
+		}
+	}
 }
 
 /**
- * Places the zone names at a zoom of `tilePx` screen pixels per tile. Returns
- * the place of each name shown, by id; a name left out has none.
+ * The name of a zone as a placement item for a level whose smallest zoom is
+ * `tilePx`, or nothing when the name does not fit the zone at that zoom (a
+ * picked zone is named anyway). A spot inside the zone at the smallest zoom
+ * of a level is inside at every zoom of it, as the name only gets smaller in
+ * tiles.
  */
-export function placeLabels(
-	candidates: readonly LabelCandidate[],
-	obstacles: readonly LabelObstacle[],
+export function zoneLabelItem(
+	zone: ZoneLabelInput,
 	tilePx: number
-): Map<string, LabelSpot> {
-	const placed = new Map<string, LabelSpot>();
-	if (!(tilePx > 0)) {
-		return placed;
+): LabelItem | undefined {
+	if (!(zone.must || labelFits(zone, zone.width, tilePx))) {
+		return;
 	}
-	const order = candidates
-		.filter((c) => c.must || labelFits(c, c.label, tilePx))
-		.sort(
-			(a, b) =>
-				Number(Boolean(b.must)) - Number(Boolean(a.must)) || b.room - a.room
-		);
-	const pins = new PinIndex(obstacles, tilePx);
-	const boxes: Box[] = [];
-	const hh = LABEL_HEIGHT_PX / 2;
-	const clear = (box: Box) =>
-		!(boxes.some((other) => hitsBox(box, other)) || pins.hits(box));
-	for (const zone of order) {
-		const hw = labelWidthPx(zone.label) / 2;
-		let spot: Box | undefined = {
-			hh,
-			hw,
-			x: zone.x * tilePx,
-			y: zone.y * tilePx,
-		};
-		if (!clear(spot)) {
-			const home = spot;
-			spot = undefined;
-			for (const other of otherSpots(zone, tilePx, hw)) {
-				const box = { hh, hw, x: other.x, y: other.y };
-				if (clear(box) && fitsInside(zone, box, tilePx)) {
-					spot = box;
-					break;
-				}
-			}
-			if (!spot && zone.must) {
-				spot = home;
-			}
-		}
-		if (spot) {
-			boxes.push(spot);
-			placed.set(zone.id, { x: spot.x / tilePx, y: spot.y / tilePx });
-		}
-	}
-	return placed;
+	return {
+		id: `zone:${zone.id}`,
+		must: zone.must,
+		rank: zone.rank,
+		*spots() {
+			yield spotAt(zone, zone.x, zone.y, "point");
+			yield* otherSpots(zone, tilePx);
+		},
+		weight: zone.room,
+	};
 }

@@ -92,7 +92,8 @@
 		filter: brightness(0) invert(0.46) drop-shadow(0 7px 0 var(--map-art-shade));
 	}
 
-	/* Story map: the paths between areas, and a name plate on top of each area. */
+	/* Story map: the paths between areas. The name plate on each area is in
+	   map-labels.css, placed with the map's other names. */
 	.moco-story-routes {
 		position: absolute;
 		inset: 0;
@@ -113,68 +114,6 @@
 	.moco-map[data-lod="near"] .moco-story-routes line {
 		opacity: 0;
 	}
-	.moco-story-plate {
-		position: absolute;
-		/* Over the pins: a plate is small and says where the pins are. */
-		z-index: 1;
-		display: flex;
-		gap: 6px;
-		align-items: center;
-		padding: 4px;
-		font-family: var(--font-moco-heading);
-		font-weight: 900;
-		line-height: 1;
-		color: #ffffff;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		white-space: nowrap;
-		cursor: pointer;
-		outline: none;
-		background: rgb(29 5 42 / 86%);
-		border: 0;
-		border-radius: 999px;
-		box-shadow: 0 3px 0 rgb(29 5 42 / 45%);
-		transform-origin: 50% 100%;
-		scale: var(--inv);
-		translate: -50% calc(-100% - 6px);
-		transition: background-color 120ms ease-out;
-	}
-	.moco-story-plate:hover,
-	.moco-story-plate:focus-visible {
-		background: var(--moco-purple);
-	}
-	.moco-story-plate:focus-visible {
-		box-shadow:
-			0 3px 0 rgb(29 5 42 / 45%),
-			0 0 0 3px var(--ring);
-	}
-	.moco-story-code {
-		display: grid;
-		place-items: center;
-		min-width: 24px;
-		height: 24px;
-		padding: 0 6px;
-		font-size: 12px;
-		color: var(--moco-plum);
-		background: var(--moco-yellow);
-		border-radius: 999px;
-	}
-	.moco-story-name {
-		padding-right: 6px;
-		font-size: 12px;
-	}
-	/* On a phone zoomed out, the names would cover the pins: the number stays,
-	   the name comes back when zooming in, and on focus. */
-	@media (max-width: 63.99rem) {
-		.moco-map[data-lod~="far"] .moco-story-name {
-			display: none;
-		}
-	}
-	.moco-map .moco-story-plate:hover .moco-story-name,
-	.moco-map .moco-story-plate:focus-visible .moco-story-name {
-		display: inline;
-	}
-
 	/* The painted spawn patch of the picked pin, in the colour of its pin. */
 	.moco-spawn-patch {
 		position: absolute;
@@ -460,7 +399,9 @@
 	.moco-cluster[data-badge]:hover {
 		translate: calc(-50% + var(--off)) calc(-50% - var(--off) - 3px);
 	}
-	.moco-pin[aria-pressed="true"]::after {
+	/* A pin whose name is on the map needs no tip. */
+	.moco-pin[aria-pressed="true"]::after,
+	.moco-pin[data-named]:hover::after {
 		display: none;
 	}
 }
@@ -512,48 +453,4 @@
 		var(--moco-teal);
 	border-radius: 999px;
 	box-shadow: 0 0 0 1.5px #ffffff;
-}
-
-/* Pin names on: every pin shows its name underneath once the map is zoomed
-   in. Far out only bosses keep theirs, or the map would be all words. The
-   name is part of the pin, so it keeps its size with it and adds no work at
-   a zoom step. It also takes the place of the hover tip. */
-.moco-map[data-names]:not([data-lod~="far"])
-.moco-pin:not([aria-pressed="true"])::after,
-.moco-map[data-names]
-	.moco-pin:is([data-cat="boss"], [data-cat="campaignBoss"]):not(
-		[aria-pressed="true"]
-	)::after {
-	position: absolute;
-	top: calc(100% - 2px);
-	bottom: auto;
-	left: 50%;
-	max-width: 136px;
-	padding: 0 2px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	font-family: var(--font-moco-heading);
-	font-size: 10.5px;
-	font-weight: 900;
-	line-height: 1.15;
-	color: #ffffff;
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
-	white-space: nowrap;
-	text-shadow:
-		0 1.5px 0 var(--moco-night),
-		1.5px 0 0 var(--moco-night),
-		-1.5px 0 0 var(--moco-night),
-		0 -1.5px 0 var(--moco-night),
-		1px 1px 0 var(--moco-night),
-		-1px 1px 0 var(--moco-night),
-		1px -1px 0 var(--moco-night),
-		-1px -1px 0 var(--moco-night),
-		0 2.5px 0 var(--moco-night);
-	pointer-events: none;
-	content: attr(data-label);
-	background: none;
-	border-radius: 0;
-	translate: -50% 0;
-	animation: none;
 }

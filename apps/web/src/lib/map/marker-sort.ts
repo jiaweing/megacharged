@@ -35,6 +35,18 @@ const titled = (text: string): string =>
 	text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
+ * Readable names of the generic props whose prefab name runs words together,
+ * in the game's own words (localization/en.json, 14.4.0):
+ * - sacredsite: the sites of TID_c01_m02_questline_3 "THE SACRED SITES"
+ *   ("Restore the first sacred site", TID_c01_m02_quest_1_5_Spirit_1011_3_journal);
+ * - findjax: TID_c01_m04_encounters_collect_JaxResources "Find Jax".
+ */
+const PROP_NAMES: Record<string, string> = {
+	findjax: "Find Jax",
+	sacredsite: "Sacred site",
+};
+
+/**
  * Landmarks come as prop names ("quest jax", "fast travel point"). This sorts
  * them into the marker types (./marker-types.ts) and gives each a readable
  * name. Test props are left off the map.
@@ -86,10 +98,8 @@ export function landmark(
 	} else if (generic === "interactionpoint") {
 		type = "interactionPoint";
 	}
-	return {
-		label: titled(label.replace(GENERIC, "").replace(DIGITS, "")),
-		type,
-	};
+	const name = label.replace(GENERIC, "").replace(DIGITS, "");
+	return { label: PROP_NAMES[name] ?? titled(name), type };
 }
 
 const TIMER = /spawn frequency sec$/i;

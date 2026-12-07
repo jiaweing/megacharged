@@ -13,17 +13,12 @@ import {
 	setEverything,
 	toggleThing,
 } from "./filters";
-import { CATEGORIES, GROUPABLE, isZoneCategory, ZONE_CATEGORY } from "./model";
+import { estimateWidth, ZONE_NAME } from "./label-measure";
+import { clusterRuleOf, typesOf } from "./marker-types";
+import { CATEGORIES, isZoneCategory, ZONE_CATEGORY } from "./model";
 import { zoneEntries, zoneNames } from "./stage-zones";
-import {
-	labelFits,
-	labelWidthPx,
-	levelTilePx,
-	ringsPath,
-	zoneLevel,
-	zonePath,
-	zoneTolerance,
-} from "./zone-render";
+import { labelFits, ringsPath, zonePath, zoneTolerance } from "./zone-render";
+import { levelTilePx, zoomLevel } from "./zoom-level";
 
 /* Zones shaped like data.map.zones of the import (packages/game-data/src/zone.ts). */
 
@@ -104,8 +99,12 @@ describe("zones in the type table", () => {
 	});
 
 	test("zones never merge into count bubbles", () => {
-		expect(GROUPABLE.some(isZoneCategory)).toBe(false);
-		expect(GROUPABLE).toContain("chaosFog");
+		for (const cat of CATEGORIES.filter(isZoneCategory)) {
+			for (const type of typesOf(cat)) {
+				expect(clusterRuleOf(type).mode).toBe("shape");
+			}
+		}
+		expect(clusterRuleOf("chaosFog").mode).toBe("point");
 	});
 
 	test("show all, hide all and one kind at a time, saved like the other types", () => {
@@ -227,13 +226,13 @@ describe("zone entries for the stage", () => {
 
 describe("zone drawing helpers", () => {
 	test("four zoom levels per doubling, clamped at the ends", () => {
-		expect(zoneLevel(1)).toBe(0);
-		expect(zoneLevel(1.5)).toBe(2);
-		expect(zoneLevel(2)).toBe(4);
-		expect(zoneLevel(8)).toBe(12);
-		expect(zoneLevel(0.25)).toBe(-8);
-		expect(zoneLevel(0)).toBe(-16);
-		expect(zoneLevel(1e9)).toBe(28);
+		expect(zoomLevel(1)).toBe(0);
+		expect(zoomLevel(1.5)).toBe(2);
+		expect(zoomLevel(2)).toBe(4);
+		expect(zoomLevel(8)).toBe(12);
+		expect(zoomLevel(0.25)).toBe(-8);
+		expect(zoomLevel(0)).toBe(-16);
+		expect(zoomLevel(1e9)).toBe(28);
 		expect(levelTilePx(12)).toBe(8);
 		// Never more than 0.6 px off on screen at the smallest zoom of the level.
 		expect(zoneTolerance(12) * levelTilePx(12)).toBeCloseTo(0.6);
@@ -252,19 +251,21 @@ describe("zone drawing helpers", () => {
 	test("outlines lose detail the zoom cannot show, and small pieces vanish far out", () => {
 		const wobbly = [0, 0, 5, 0.05, 10, 0, 10, 10, 5, 9.95, 0, 10];
 		const zone = { kind: "chaosFog" as const, rings: [wobbly], room: 5 };
-		expect(zonePath(zone, zoneLevel(64))).toBe(
+		expect(zonePath(zone, zoomLevel(64))).toBe(
 			"M0 0L5 0.05L10 0L10 10L5 9.95L0 10Z"
 		);
-		expect(zonePath(zone, zoneLevel(2))).toBe("M0 0L10 0L10 10L0 10Z");
-		expect(zonePath(zone, zoneLevel(0.05))).toBe("");
+		expect(zonePath(zone, zoomLevel(2))).toBe("M0 0L10 0L10 10L0 10Z");
+		expect(zonePath(zone, zoomLevel(0.05))).toBe("");
 	});
 
 	test("a name shows only when it fits inside its zone", () => {
 		const label = "Chaos Fog 12";
-		const width = labelWidthPx(label);
+		const width = estimateWidth(label, ZONE_NAME);
 		const room = 5;
-		expect(labelFits({ room }, label, width / (room * 2))).toBe(true);
-		expect(labelFits({ room }, label, (width / (room * 2)) * 0.9)).toBe(false);
-		expect(labelFits({ room: 0.2 }, "A", 4)).toBe(false);
+		expect(labelFits({ room }, width, width / (room * 2))).toBe(true);
+		expect(labelFits({ room }, width, (width / (room * 2)) * 0.9)).toBe(false);
+		expect(labelFits({ room: 0.2 }, estimateWidth("A", ZONE_NAME), 4)).toBe(
+			false
+		);
 	});
 });

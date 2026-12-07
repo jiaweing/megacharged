@@ -68,7 +68,9 @@ function EveryMap({
 			</h3>
 			<SettingSwitch
 				hint={
-					settings.grouped ? "Close pins share a count" : "Every pin on its own"
+					settings.grouped
+						? "Close pins share a count"
+						: "Only pins on one spot share"
 				}
 				label="Group nearby"
 				on={settings.grouped}
@@ -77,7 +79,7 @@ function EveryMap({
 			<SettingSwitch
 				hint={
 					settings.names
-						? "Under each pin, up close"
+						? "By each pin with room for it"
 						: "Only on the pin you pick"
 				}
 				label="Pin names"

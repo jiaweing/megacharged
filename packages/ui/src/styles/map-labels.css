@@ -1,0 +1,239 @@
+/*
+ * Names, stacks and piles on the map (apps/web lib/map/label-items.ts,
+ * marks.ts, components/map/stage-labels.tsx, stage-marks.tsx, pile-list.tsx,
+ * story-plates.tsx). The map places every name in one pass per zoom level, so
+ * no name covers another name or a pin; this sheet only draws them where
+ * they were placed. Colours and fonts are the existing ones.
+ *
+ * Hooks for the design:
+ * - .moco-pin-labels: the layer of pin names. .moco-pin-label: one name;
+ *   data-for (the pin's marker id), data-cat, data-side (below, above, right,
+ *   left: where the placement put it around its pin).
+ * - .moco-zone-label (map-zones.css) and .moco-story-plate take
+ *   their place from the same pass. Plates carry data-form (full, or code:
+ *   the number alone) and data-side (above, below, middle of the area's top
+ *   edge or middle).
+ * - Set by the map on each placed name, not design values: --label-w (the
+ *   width the name was placed with), --label-dx and --label-dy (offset of its
+ *   centre from its anchor, screen pixels).
+ * - Pins (.moco-pin): data-mark (pin, stack, pile), data-more (how many more
+ *   markers its "+N" stands for), data-named (its name is on the map).
+ * - Counts (.moco-cluster): data-kind (bubble: a count standing for close
+ *   spawns; stack: the "+N" of a pin that covers others at this zoom, zooms
+ *   in; pile: the "+N" of markers on one spot, opens the list), data-badge on
+ *   stacks and piles, data-open on a pile whose list is open. The pile's
+ *   badge also has the class .moco-pile-more.
+ * - .moco-pile-list: the list of a pile (a dialog standing on the spot);
+ *   .moco-pile-items (ul), .moco-pile-item (a button per marker; data-cat,
+ *   data-marker-type, aria-current on the picked one), .moco-pile-badge
+ *   (its picture), .moco-pile-text, .moco-pile-name, .moco-pile-kind.
+ * - .moco-map carries data-names (pin names on) and data-grouped (Group
+ *   nearby on).
+ * - Variables: --pile-list-width (15rem), --pile-item-height (44px).
+ *
+ * Sizes the placement depends on: the pin name's 10.5px font and 13px height
+ * (PIN_NAME in apps/web lib/map/label-measure.ts), the zone name's (ZONE_NAME)
+ * and the plate's (PLATE_NAME and plateWidths in label-items.ts), the pin
+ * sizes of map.css (PIN_PX in lib/map/mark-size.ts). Change both together.
+ */
+
+:root {
+	--pile-list-width: 15rem;
+	--pile-item-height: 44px;
+}
+
+@layer components {
+	.moco-pin-labels,
+	.moco-story-plates {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.moco-story-plates > * {
+		pointer-events: auto;
+	}
+
+	/* A placed name: its anchor is left and top; its centre sits
+	   --label-dx, --label-dy screen pixels from there. */
+	.moco-pin-label,
+	.moco-story-plate {
+		position: absolute;
+		width: var(--label-w);
+		transform: translate(var(--label-dx), var(--label-dy)) translate(-50%, -50%);
+		transform-origin: 0 0;
+		scale: var(--inv);
+	}
+
+	.moco-pin-label {
+		height: 13px;
+		padding: 0 2px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-family: var(--font-moco-heading);
+		font-size: 10.5px;
+		font-weight: 900;
+		line-height: 13px;
+		color: #ffffff;
+		text-align: center;
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		text-shadow:
+			0 1.5px 0 var(--moco-night),
+			1.5px 0 0 var(--moco-night),
+			-1.5px 0 0 var(--moco-night),
+			0 -1.5px 0 var(--moco-night),
+			1px 1px 0 var(--moco-night),
+			-1px 1px 0 var(--moco-night),
+			1px -1px 0 var(--moco-night),
+			-1px -1px 0 var(--moco-night),
+			0 2.5px 0 var(--moco-night);
+		pointer-events: none;
+	}
+	/* Stepped back with its pin when one thing is picked out. */
+	.moco-map[data-focus] .moco-pin-label {
+		opacity: 0.35;
+	}
+
+	/* An area's plate on the story map: over the pins, small, says where
+	   the pins are. */
+	.moco-story-plate {
+		/* Over the pins: a plate is small and says where the pins are. */
+		z-index: 1;
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		justify-content: center;
+		padding: 4px;
+		font-family: var(--font-moco-heading);
+		font-weight: 900;
+		line-height: 1;
+		color: #ffffff;
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		cursor: pointer;
+		outline: none;
+		background: rgb(29 5 42 / 86%);
+		border: 0;
+		border-radius: 999px;
+		box-shadow: 0 3px 0 rgb(29 5 42 / 45%);
+		transition: background-color 120ms ease-out;
+	}
+	.moco-story-plate:hover,
+	.moco-story-plate:focus-visible {
+		background: var(--moco-purple);
+	}
+	.moco-story-plate:focus-visible {
+		box-shadow:
+			0 3px 0 rgb(29 5 42 / 45%),
+			0 0 0 3px var(--ring);
+	}
+	.moco-story-code {
+		display: grid;
+		place-items: center;
+		min-width: 24px;
+		height: 24px;
+		padding: 0 6px;
+		font-size: 12px;
+		color: var(--moco-plum);
+		background: var(--moco-yellow);
+		border-radius: 999px;
+	}
+	.moco-story-name {
+		padding-right: 6px;
+		font-size: 12px;
+	}
+	/* Where the whole plate has no room, the number stays (data-form="code",
+	   from the placement); the name shows on focus. */
+	.moco-story-plate[data-form="code"] .moco-story-name {
+		display: none;
+	}
+	.moco-map .moco-story-plate:focus-visible {
+		width: max-content;
+	}
+	.moco-map .moco-story-plate:focus-visible .moco-story-name {
+		display: inline;
+	}
+
+	/* A zone's name is drawn at the width it was placed with. */
+	.moco-zone-label {
+		width: var(--label-w);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: center;
+	}
+
+	/* The list of a pile, standing on its spot like a card. */
+	.moco-pile-list {
+		position: absolute;
+		z-index: 19;
+		width: var(--pile-list-width);
+		max-height: calc(var(--pile-item-height) * 6.5);
+		padding: 6px;
+		overflow-y: auto;
+		color: var(--card-foreground);
+		cursor: default;
+		background: var(--card);
+		border-radius: 16px;
+		box-shadow:
+			0 3px 0 var(--surface-lip, rgb(29 5 42 / 45%)),
+			0 8px 24px rgb(29 5 42 / 25%);
+		transform: translate(-50%, calc(-100% - 34px));
+		transform-origin: 0 0;
+		scale: var(--inv);
+	}
+	.moco-pile-items {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+	.moco-pile-item {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		width: 100%;
+		min-height: var(--pile-item-height);
+		padding: 4px 8px;
+		text-align: left;
+		cursor: pointer;
+		outline: none;
+		background: none;
+		border: 0;
+		border-radius: 10px;
+	}
+	.moco-pile-item:hover,
+	.moco-pile-item:focus-visible,
+	.moco-pile-item[aria-current="true"] {
+		background: var(--muted);
+	}
+	.moco-pile-item:focus-visible {
+		box-shadow: 0 0 0 2px var(--ring);
+	}
+	.moco-pile-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.moco-pile-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-family: var(--font-moco-heading);
+		font-size: 13px;
+		font-weight: 900;
+		line-height: 1.15;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+	.moco-pile-kind {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 12px;
+		line-height: 1.3;
+		white-space: nowrap;
+		opacity: 0.75;
+	}
+}
