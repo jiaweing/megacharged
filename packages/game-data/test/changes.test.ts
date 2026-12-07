@@ -182,7 +182,7 @@ test("a scene that moved to another scene kind is one change under its new kind"
 			gameVersion: NEW,
 			records: [
 				record("dojo", "W00_SOLO_TRAINING"),
-				record("rift", "W01_CAVE", { data: { areas: [], depth: 2 } }),
+				record("rift", "W01_CAVE"),
 			],
 		},
 		{
