@@ -35,6 +35,11 @@
 		position: absolute;
 		inset: 0;
 		z-index: -1;
+		/*
+		 * The empty box still asks for a font; a local family keeps phones from
+		 * downloading a mocoSans weight no text here uses (about 50 kB).
+		 */
+		font-family: serif;
 		content: "";
 		background: var(--record-still-blur) center / cover no-repeat;
 		opacity: var(--record-blur-opacity);
