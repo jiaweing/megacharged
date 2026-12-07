@@ -51,13 +51,17 @@ export function visibleBox(
 }
 
 /**
- * The box the map draws pins, counts and names in: what is on screen and one
- * screen more on every side, so a pan of up to a screen shows nothing new
- * before the map rests and draws again.
+ * The box the map draws pins, counts and names in: what is on screen and
+ * half a screen more on every side, so a pan of up to half a screen shows
+ * nothing new before the map rests and draws again. Each pin drawn is
+ * restyled at every zoom level (about 0.2 ms each on a mid phone), so the
+ * margin is a trade of pan reach against the cost of a zoom step.
  */
+export const DRAW_MARGIN = 0.5;
+
 export function drawBox(visible: TileBox): TileBox {
-	const w = visible.maxX - visible.minX;
-	const h = visible.maxY - visible.minY;
+	const w = (visible.maxX - visible.minX) * DRAW_MARGIN;
+	const h = (visible.maxY - visible.minY) * DRAW_MARGIN;
 	return {
 		maxX: visible.maxX + w,
 		maxY: visible.maxY + h,

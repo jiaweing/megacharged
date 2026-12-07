@@ -80,20 +80,20 @@ describe("map view maths", () => {
 		).toBe(view);
 	});
 
-	test("the drawn box is the screen and one screen more each side", () => {
+	test("the drawn box is the screen and half a screen more each side", () => {
 		// 2 world px per tile px: 16 screen px per tile; the screen is 400 by 200 px.
 		const visible = visibleBox({ s: 2, tx: -160, ty: -80 }, { h: 200, w: 400 });
 		expect(visible).toEqual({ maxX: 35, maxY: 17.5, minX: 10, minY: 5 });
 		const drawn = drawBox(visible);
-		expect(drawn).toEqual({ maxX: 60, maxY: 30, minX: -15, minY: -7.5 });
+		expect(drawn).toEqual({ maxX: 47.5, maxY: 23.75, minX: -2.5, minY: -1.25 });
 		expect(holds(drawn, visible)).toBe(true);
-		// A pan of less than a screen stays inside; more does not.
-		const panned = visibleBox({ s: 2, tx: -500, ty: -80 }, { h: 200, w: 400 });
+		// A pan of less than half a screen stays inside; more does not.
+		const panned = visibleBox({ s: 2, tx: -340, ty: -80 }, { h: 200, w: 400 });
 		expect(holds(drawn, panned)).toBe(true);
-		const far = visibleBox({ s: 2, tx: -900, ty: -80 }, { h: 200, w: 400 });
+		const far = visibleBox({ s: 2, tx: -400, ty: -80 }, { h: 200, w: 400 });
 		expect(holds(drawn, far)).toBe(false);
-		expect(inBox(drawn, -15, 30)).toBe(true);
-		expect(inBox(drawn, -15.1, 0)).toBe(false);
+		expect(inBox(drawn, -2.5, 23.75)).toBe(true);
+		expect(inBox(drawn, -2.6, 0)).toBe(false);
 		expect(inBox(undefined, 1e9, -1e9)).toBe(true);
 	});
 });
