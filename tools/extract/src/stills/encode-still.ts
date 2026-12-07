@@ -22,6 +22,23 @@ const MIN_ALPHA = 24;
 /** Bits kept per channel when colours are grouped. */
 const BUCKET_BITS = 4;
 const FALLBACK_COLOR = "#000000";
+/**
+ * A drawing with less of the square covered than this shows nothing a
+ * reader could recognise (14.4.0: the invasion portal, a rig without a
+ * visible mesh, covers 0%; the thinnest real model covers about 4%).
+ */
+export const MIN_VISIBLE_SHARE = 0.005;
+
+/** Share of the image's pixels that are not background. */
+export function visibleShare(image: RgbaImage): number {
+	let visible = 0;
+	for (let index = 3; index < image.data.length; index += 4) {
+		if ((image.data[index] ?? 0) > MIN_ALPHA) {
+			visible += 1;
+		}
+	}
+	return visible / (image.width * image.height);
+}
 
 const hex = (value: number): string =>
 	Math.round(value).toString(16).padStart(2, "0");
@@ -74,7 +91,11 @@ async function rgba(png: Uint8Array, side: number): Promise<RgbaImage> {
 	return { data: new Uint8Array(data), height: info.height, width: info.width };
 }
 
-/** Writes the still's files into `filesDir` and returns its stored form. */
+/**
+ * Writes the still's files into `filesDir` and returns its stored form.
+ * A drawing with nothing visible is refused before any file is written, so
+ * the record keeps its 2D art instead of showing an empty plate.
+ */
 export async function encodeStill(
 	filesDir: string,
 	png: Uint8Array
@@ -93,6 +114,9 @@ export async function encodeStill(
 		sharp(png).resize(BLUR_SIDE, BLUR_SIDE).webp(BLUR_WEBP).toBuffer(),
 		rgba(png, COLOR_SIDE),
 	]);
+	if (visibleShare(sample) < MIN_VISIBLE_SHARE) {
+		throw new Error("nothing visible in the drawing (no visible mesh)");
+	}
 	return {
 		blur: `data:image/webp;base64,${blurBytes.toString("base64")}`,
 		color: dominantColor(sample),

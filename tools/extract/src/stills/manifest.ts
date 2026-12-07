@@ -11,14 +11,19 @@ import { ART_DIR } from "../art/art-files";
  */
 
 export const STILL_MANIFEST = "stills.json";
+/** Names the headless Chromium of the still step, like ASTCENC names astcenc. */
+export const STILLS_BROWSER_ENV = "MOCODB_STILLS_BROWSER";
+/** Folder in the update job's work folder that keeps stills between runs. */
+export const STILLS_CACHE_DIR = "stills-cache";
 
 /**
  * Version of the still rule: camera, lights and pose (apps/web components/
  * game/model-stage.ts), sizes and encoding. Bump it when one of them changes
  * and every still is drawn again; otherwise a model whose file (content hash)
- * is unchanged keeps its still.
+ * is unchanged keeps its still. Rule 3: a drawing with nothing visible is no
+ * still (encode-still.ts MIN_VISIBLE_SHARE).
  */
-export const STILL_RULE = "2";
+export const STILL_RULE = "3";
 
 export interface StillManifest {
 	createdAt: string;

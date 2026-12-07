@@ -2,15 +2,12 @@ import { renderStills, type StillRun } from "./render-stills";
 import { openStillRenderer } from "./still-page";
 
 /**
- * The still step as the update job and stills.ts run it: after the models
- * step, on the same data folder. `MOCODB_STILLS_BROWSER` names the headless
- * Chromium (like ASTCENC names astcenc), and the cache folder keeps stills
- * between game versions so only changed models are drawn.
+ * The still step as stills.ts runs it: after the models step, on the same
+ * data folder (the update job runs it through src/update/model-steps.ts).
+ * `MOCODB_STILLS_BROWSER` names the headless Chromium (like ASTCENC names
+ * astcenc), and the cache folder keeps stills between game versions so only
+ * changed models are drawn.
  */
-
-export const STILLS_BROWSER_ENV = "MOCODB_STILLS_BROWSER";
-/** Folder in the update job's work dir that keeps stills between runs. */
-export const STILLS_CACHE_DIR = "stills-cache";
 
 export interface StillStepOptions {
 	/** Absolute path of a headless Chromium (chrome-headless-shell or chrome). */

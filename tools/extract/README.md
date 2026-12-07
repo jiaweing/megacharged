@@ -95,6 +95,14 @@ bun tools/extract/stills.ts --data <folder after models.ts> --browser <headless 
   and copies its files with the other art. The server serves them at
   `/api/art/still/<kind>/<slug>/<1x|2x>.webp`; lists carry `still` and
   `modelUrl`.
+- For the update job, `src/update/model-steps.ts` runs the steps "models"
+  (the same `extractModels` as `models.ts`) and then "stills" (the same
+  `renderStills` as `stills.ts`) on the run's data folder, after the art
+  step, with the stills cache in `<work dir>/stills-cache`: a new game
+  version draws only the models whose file changed. Its tools come from
+  `MOCODB_MODELS_DECODER`, `MOCODB_MODELS_PYTHON` and
+  `MOCODB_STILLS_BROWSER` (all three, or none for a job without models and
+  stills; with only some the job stops at the start).
 
 For 14.4.0 the step draws 232 stills (one per distinct model file).
 
@@ -176,6 +184,9 @@ except writing to the database, the art folder, the inbox and the state, and
 | `DATABASE_URL` | local port 27019 | check, import, forced-import, run; fetch and extract keep their state in the database only when it is set, else in `state.json` in the work folder. Only host and database name are ever printed. |
 | `ART_DIR` | none | import, run (the folder the server serves art from) |
 | `ASTCENC` | none | extract, run (absolute path of the astcenc binary) |
+| `MOCODB_MODELS_DECODER` | none | the models step (Supercell-Flat-Converter checkout at `DECODER_COMMIT`); set with the next two or not at all |
+| `MOCODB_MODELS_PYTHON` | none | the models step (Python with the converter's requirements) |
+| `MOCODB_STILLS_BROWSER` | none | the still step (headless Chromium, such as `chrome-headless-shell`) |
 | `MOCODB_UPDATE_INBOX` | none | fetch, extract, run |
 | `MOCODB_UPDATE_WORK_DIR` | `<os temp>/mocodb-update` | all (lock, per-run folder, hand-over output) |
 | `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record whose key is not in the live version hidden unless the allowlist releases it |

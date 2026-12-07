@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 
 import { optionalArg, requireArgs } from "./src/args";
-import { runStillStep, STILLS_BROWSER_ENV } from "./src/stills/still-step";
+import { STILLS_BROWSER_ENV } from "./src/stills/manifest";
+import { runStillStep } from "./src/stills/still-step";
 
 const USAGE = `bun tools/extract/stills.ts --data <folder written by run.ts, after models.ts> [--browser <headless chromium>, else $${STILLS_BROWSER_ENV}] [--cache <folder kept between runs>]`;
 

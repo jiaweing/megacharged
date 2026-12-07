@@ -7,6 +7,7 @@ import {
 	type UpdateCommand,
 } from "@mocodb/game-data/update";
 
+import { STILLS_BROWSER_ENV } from "../stills/manifest";
 import { GB } from "./disk";
 import { UpdateFailure } from "./outcome";
 
@@ -31,6 +32,10 @@ export interface UpdateConfig {
 	/** Largest tarball `import --stdin` and `forced-import` accept. */
 	maxTarballBytes: number;
 	minFreeBytes: number;
+	/** Supercell-Flat-Converter checkout for the models step (model-steps.ts). */
+	modelsDecoder?: string;
+	/** Python with the converter's requirements. */
+	modelsPython?: string;
 	newRecords: NewRecordsMode;
 	/** Folder for the hand-over files of `extract`. */
 	out?: string;
@@ -38,6 +43,8 @@ export interface UpdateConfig {
 	/** Public GET /api/status, the live version for `fetch` without a database. */
 	statusUrl?: string;
 	stdin: boolean;
+	/** Headless Chromium for the still step (model-steps.ts). */
+	stillsBrowser?: string;
 	workDir: string;
 }
 
@@ -111,6 +118,36 @@ const newRecordsMode = (raw: string | undefined): NewRecordsMode => {
 		? "hold"
 		: fail(`MOCODB_UPDATE_NEW_RECORDS must be gate or hold, not ${raw}`);
 };
+
+/**
+ * The tools of the models and still steps (model-steps.ts), all three or
+ * none: without them the job draws no models and stills, as before.
+ */
+const MODEL_TOOL_ENV = {
+	modelsDecoder: "MOCODB_MODELS_DECODER",
+	modelsPython: "MOCODB_MODELS_PYTHON",
+	stillsBrowser: STILLS_BROWSER_ENV,
+} as const;
+type ModelToolSetting = keyof typeof MODEL_TOOL_ENV;
+
+function modelToolPaths(env: Env): Pick<UpdateConfig, ModelToolSetting> {
+	const entries = Object.entries(MODEL_TOOL_ENV) as [
+		ModelToolSetting,
+		string,
+	][];
+	const set = entries.filter(([, name]) => env[name]);
+	if (set.length > 0 && set.length < entries.length) {
+		const missing = entries
+			.filter(([, name]) => !env[name])
+			.map(([, name]) => name);
+		fail(
+			`the models and still steps need ${Object.values(MODEL_TOOL_ENV).join(", ")}; missing ${missing.join(", ")}`
+		);
+	}
+	return Object.fromEntries(
+		set.map(([key, name]) => [key, resolve(env[name] as string)])
+	);
+}
 
 const isCommand = (value: string | undefined): value is UpdateCommand =>
 	COMMANDS.includes(value as UpdateCommand);
@@ -188,6 +225,7 @@ export function parseConfig(argv: string[], env: Env): UpdateConfig {
 			number(env, "MOCODB_UPDATE_MAX_TARBALL_MB", DEFAULT_MAX_TARBALL_MB) * MB,
 		minFreeBytes:
 			number(env, "MOCODB_UPDATE_MIN_FREE_GB", DEFAULT_MIN_FREE_GB) * GB,
+		...modelToolPaths(env),
 		newRecords: newRecordsMode(env.MOCODB_UPDATE_NEW_RECORDS),
 		out: path(values.get("out")),
 		sha256,
