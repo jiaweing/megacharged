@@ -2,6 +2,7 @@ import type { Document, Material, Texture } from "@gltf-transform/core";
 import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
+import { gameEmission, setEmissiveStrength } from "./emission";
 import { PREFAB_SLOTS, type PrefabSlot } from "./prefab";
 import { textureAsset } from "./resolve";
 
@@ -10,6 +11,7 @@ import { textureAsset } from "./resolve";
  * values and textures.
  */
 
+const VALUE_SOURCE = 0;
 const TEXTURE_SOURCE = 1;
 const FULL = 255;
 const ROUGHNESS_DEFAULT = 0.6;
@@ -86,7 +88,7 @@ export type SlotTextures = Partial<Record<PrefabSlot, TextureRef>>;
 
 export class TextureMaker {
 	private readonly made = new Map<string, Texture>();
-	private readonly doc: Document;
+	readonly doc: Document;
 	private readonly read: (asset: string) => RgbaImage;
 	private readonly images = new Map<string, RgbaImage>();
 
@@ -166,9 +168,10 @@ async function applyColor(
 				)
 		);
 		material.setBaseColorTexture(texture);
-	} else {
-		const [r = 1, g = 1, b = 1] = vectors.color ?? [];
-		material.setBaseColorFactor([r, g, b, 1]);
+	} else if ((floats.colorSource ?? TEXTURE_SOURCE) === VALUE_SOURCE) {
+		// The shader uses u_diffuse as stored (no square), so it is linear.
+		const [r = 1, g = 1, b = 1] = vectors.diffuse ?? [];
+		material.setBaseColorFactor([clamp01(r), clamp01(g), clamp01(b), 1]);
 	}
 	const alpha = floats.opacity;
 	if (opacity) {
@@ -204,22 +207,20 @@ async function applySurface(
 
 async function applyEmission(
 	material: Material,
-	{ floats, fromTexture, refs, textures, vectors }: MaterialParts
+	{ floats, refs, textures, vectors }: MaterialParts
 ): Promise<void> {
 	const emission = refs.emissionTex2D;
-	if (emission && fromTexture("emission")) {
-		const strength = clamp01(floats.emissionScale ?? 1);
+	const glow = gameEmission(floats, vectors, Boolean(emission));
+	if (glow.texture && emission) {
 		material.setEmissiveTexture(
 			await textures.texture(
 				emission.key,
 				async () => new Uint8Array(await png(textures.image(emission)))
 			)
 		);
-		material.setEmissiveFactor([strength, strength, strength]);
-		return;
 	}
-	const [r = 0, g = 0, b = 0] = vectors.emission ?? [];
-	material.setEmissiveFactor([clamp01(r), clamp01(g), clamp01(b)]);
+	material.setEmissiveFactor(glow.factor);
+	setEmissiveStrength(textures.doc, material, glow.strength);
 }
 
 /**
