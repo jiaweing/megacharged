@@ -1,0 +1,307 @@
+/*
+ * mocodb component classes (moco-heading, moco-tag, moco-bubble, moco-band,
+ * moco-slab and the rest), imported by globals.css after tokens.css, whose
+ * colours and fonts they use. Shapes follow the game's menu art (ui.sc,
+ * 14.4.0); everything drawn here is our own.
+ */
+
+@layer components {
+	/* Heavy uppercase heading, like the game's panel titles. */
+	.moco-heading {
+		font-family: var(--font-moco-heading);
+		font-style: italic;
+		font-weight: 900;
+		line-height: 0.98;
+		color: var(--heading);
+		text-transform: uppercase;
+		letter-spacing: -0.015em;
+	}
+
+	/* Blocky display line for the biggest words and the tags. */
+	.moco-display {
+		font-family: var(--font-moco-display);
+		font-style: italic;
+		font-weight: 400;
+		line-height: 0.92;
+		text-transform: uppercase;
+		letter-spacing: 0;
+	}
+
+	/* Tag: the game's slanted label, like the pink "new" tag on its tiles. */
+	.moco-tag {
+		--tag-bg: var(--moco-purple);
+		--tag-fg: #ffffff;
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		padding: 0.36em 1em 0.3em 1em;
+		font-family: var(--font-moco-display);
+		font-size: 0.8125rem;
+		font-style: italic;
+		line-height: 1;
+		color: var(--tag-fg);
+		text-transform: uppercase;
+		white-space: nowrap;
+		background: var(--tag-bg);
+		clip-path: polygon(0.45em 0, 100% 0, calc(100% - 0.45em) 100%, 0 100%);
+	}
+	.moco-tag[data-tone="orange"] {
+		--tag-bg: var(--moco-orange);
+	}
+	.moco-tag[data-tone="mint"] {
+		--tag-bg: var(--moco-cyan);
+		--tag-fg: var(--moco-plum);
+	}
+	.moco-tag[data-tone="navy"] {
+		--tag-bg: var(--moco-plum);
+		--tag-fg: var(--moco-cyan);
+	}
+	.moco-tag[data-tone="amber"] {
+		--tag-bg: var(--moco-gold);
+		--tag-fg: var(--moco-plum);
+	}
+	.moco-tag[data-tone="blue"] {
+		--tag-bg: var(--moco-indigo);
+	}
+
+	/* Small numbered chip with a pointer, like the question numbers in the game's forms. */
+	.moco-chip {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.1em;
+		padding: 0.28em 0.5em 0.24em;
+		font-family: var(--font-moco-heading);
+		font-size: 0.8125rem;
+		font-weight: 900;
+		line-height: 1;
+		color: #ffffff;
+		background: var(--moco-purple);
+		border-radius: 0.4em;
+	}
+	.moco-chip::after {
+		position: absolute;
+		top: 50%;
+		left: calc(100% - 1px);
+		width: 0.38em;
+		height: 0.6em;
+		content: "";
+		background: inherit;
+		clip-path: polygon(0 0, 100% 50%, 0 100%);
+		translate: 0 -50%;
+	}
+
+	/* Speech bubble panel with a sharp tail. */
+	.moco-bubble {
+		--bubble-bg: var(--moco-indigo);
+		--bubble-fg: #ffffff;
+		position: relative;
+		padding: 1.1rem 1.35rem;
+		color: var(--bubble-fg);
+		background: var(--bubble-bg);
+	}
+	.moco-bubble::after {
+		position: absolute;
+		top: calc(100% - 1px);
+		left: 2.25rem;
+		width: 2.6rem;
+		height: 1.7rem;
+		content: "";
+		background: var(--bubble-bg);
+		clip-path: polygon(0 0, 100% 0, 78% 100%);
+	}
+	.moco-bubble[data-tail="right"]::after {
+		right: 2.25rem;
+		left: auto;
+		clip-path: polygon(0 0, 100% 0, 22% 100%);
+	}
+	.moco-bubble[data-tone="orange"] {
+		--bubble-bg: linear-gradient(100deg, var(--moco-orange), #ff6a1f);
+	}
+	.moco-bubble[data-tone="orange"]::after {
+		background: var(--moco-orange);
+	}
+	.moco-bubble[data-tone="amber"] {
+		--bubble-bg: var(--moco-gold);
+		--bubble-fg: var(--moco-plum);
+	}
+	.moco-bubble[data-tone="violet"] {
+		--bubble-bg: var(--moco-purple);
+	}
+	.moco-bubble[data-tone="mint"] {
+		--bubble-bg: var(--moco-cyan);
+		--bubble-fg: var(--moco-plum);
+	}
+
+	/* Band: a full width block of brand colour. */
+	.moco-band {
+		position: relative;
+		color: var(--band-foreground);
+		background: var(--band);
+		isolation: isolate;
+	}
+
+	/* Over a picture in a band: navy that is solid where the text starts and
+     thins out towards the far side, so the title stays readable. On a narrow
+     screen the text runs the full width, so the shade stays heavier. */
+	.moco-band-shade {
+		position: absolute;
+		inset: 0;
+		z-index: -10;
+		background: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--band) 86%, transparent),
+			color-mix(in oklab, var(--band) 52%, transparent)
+		);
+	}
+	@media (min-width: 48rem) {
+		.moco-band-shade {
+			/* The picture fills the far 64% of the band; the navy runs solid up to
+         its edge and then lets go of it. */
+			background: linear-gradient(
+				90deg,
+				var(--band) 0%,
+				var(--band) 36%,
+				color-mix(in oklab, var(--band) 62%, transparent) 58%,
+				color-mix(in oklab, var(--band) 14%, transparent) 100%
+			);
+		}
+	}
+
+	/* The stepped slash that cuts between two bands. Put it at the bottom of a
+     band and give it the colour of what comes next. */
+	.moco-slash {
+		position: absolute;
+		inset: auto 0 -1px 0;
+		height: clamp(3rem, 9vw, 8.5rem);
+		pointer-events: none;
+		background: var(--slash, var(--background));
+		clip-path: polygon(0 74%, 37% 34%, 37% 78%, 100% 0, 100% 100%, 0 100%);
+	}
+	.moco-slash[data-flip] {
+		scale: -1 1;
+	}
+
+	/* Slab: the game's slanted block. A flat fill, a thin darker lip under it
+     and a lighter facet in the top right corner. The plate is drawn behind
+     the content, so the label itself is not sheared. */
+	.moco-slab {
+		--slab: var(--moco-row);
+		--slab-lip: var(--moco-panel);
+		--slab-shine: transparent;
+		--slab-skew: -9deg;
+		--slab-radius: 0.25rem;
+		--slab-depth: 3px;
+		position: relative;
+		font-style: italic;
+		isolation: isolate;
+	}
+	.moco-slab::before {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		content: "";
+		background:
+			linear-gradient(
+				to bottom left,
+				var(--slab-shine) 0 24%,
+				transparent 24.5%
+			),
+			var(--slab);
+		border-radius: var(--slab-radius);
+		box-shadow: 0 var(--slab-depth) 0 var(--slab-lip);
+		transform: skewX(var(--slab-skew));
+		transition:
+			background-color 100ms,
+			box-shadow 100ms;
+	}
+	.moco-slab[data-tone="action"] {
+		--slab: var(--moco-action);
+		--slab-lip: var(--moco-action-lip);
+		--slab-shine: var(--moco-action-shine);
+		color: #ffffff;
+	}
+	.moco-slab[data-tone="plate"] {
+		--slab: var(--moco-plate);
+		--slab-lip: var(--moco-plate-lip);
+		color: var(--moco-plate-ink);
+	}
+	.moco-slab[data-tone="off"] {
+		--slab: var(--moco-tab-off);
+		--slab-lip: transparent;
+		color: #64dafb;
+	}
+
+	/* Every heavy uppercase label is slanted, like the game's Black Italic
+     labels. Running text and numbers stay upright. */
+	.font-heading.uppercase {
+		font-style: italic;
+	}
+
+	/* Back link: the game's pale cyan strip with a slanted end, the one that
+     holds back and close at the top of its menus. */
+	.moco-back {
+		display: inline-flex;
+		gap: 0.4em;
+		align-items: center;
+		padding: 0.42em 1.25em 0.36em 0.75em;
+		font-family: var(--font-moco-heading);
+		font-size: 0.875rem;
+		font-style: italic;
+		line-height: 1;
+		color: var(--moco-plate-ink);
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		outline: none;
+		background: var(--moco-plate);
+		box-shadow: inset 0 -0.15em 0 var(--moco-plate-lip);
+		clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 100%, 0 100%);
+	}
+	.moco-back::before {
+		font-size: 1.3em;
+		line-height: 0.7;
+		content: "\2039";
+	}
+	.moco-back:hover,
+	.moco-back:focus-visible {
+		background: #ffffff;
+	}
+
+	/* Close tab: the red-orange tab cut into the top right corner of the
+     game's popups. The parent needs position and overflow hidden. */
+	.moco-close {
+		position: absolute;
+		top: 0;
+		right: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.75rem;
+		height: 2rem;
+		padding-left: 0.45rem;
+		color: #ffffff;
+		background: var(--moco-action);
+		clip-path: polygon(24% 0, 100% 0, 100% 100%, 0 100%);
+	}
+	.moco-close:hover,
+	.moco-close:focus-visible {
+		outline: none;
+		background: var(--moco-action-shine);
+	}
+
+	/* Panel: the game's popup body, deep purple with a soft glow. */
+	.moco-panel {
+		color: #ffffff;
+		background: var(--moco-panel-deep);
+		border-radius: var(--radius-2xl);
+		box-shadow:
+			0 1rem 2.2rem rgb(0 0 0 / 35%),
+			0 0.3rem 0 #0b0c0e;
+	}
+
+	/* Chunky lip under buttons and panels. */
+	.moco-lip {
+		box-shadow: 0 0.25rem 0 var(--lip, var(--surface-lip));
+	}
+}

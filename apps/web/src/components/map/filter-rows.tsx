@@ -2,6 +2,7 @@
 
 import { cn } from "@mocodb/ui/lib/utils";
 
+import { number } from "@/components/screen/panel-styles";
 import type { MarkerType } from "@/lib/map/marker-types";
 import type { Category, StageGroup } from "@/lib/map/model";
 
@@ -9,8 +10,6 @@ import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
 import type { Shown } from "./use-map-filters";
 
 /** The rows and switches of the map filter panel (filter-panel.tsx). */
-
-const number = new Intl.NumberFormat("en");
 
 /**
  * The on and off switch of a row, drawn like the game's (settings_toggle in

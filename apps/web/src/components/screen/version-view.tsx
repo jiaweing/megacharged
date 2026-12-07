@@ -6,38 +6,42 @@ import type {
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 import { cn } from "@mocodb/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { KindTile } from "@/components/game/bits";
+import { FieldChanges } from "@/components/game/field-changes";
 import {
 	CHANGE_LABEL,
-	CHANGE_TYPES,
-	type ChangeType,
 	diffSize,
 	groupByKind,
 	importedOn,
 	kindCounts,
 	neighbours,
+	releaseDay,
 	versionTotal,
 } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import { type DiffStatus, useDiff } from "@/lib/screen/use-diff";
 
-const number = new Intl.NumberFormat("en");
+import {
+	BACK,
+	HEAD,
+	LATEST_TAG,
+	NOTE,
+	number,
+	PLAIN_NOTE,
+	ROW,
+} from "./panel-styles";
 
-const HEAD =
-	"font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider";
-const BACK =
-	"flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
-const ROW =
-	"flex w-full items-center gap-2.5 rounded-xl bg-muted p-2 text-left text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
-const NOTE = "font-label font-medium text-muted-foreground text-xs/snug";
+/** One game version in the versions panel: what it changed and what is live in it. */
 
 const CHANGE_NOTE: Record<ChangeType, string> = {
 	added: "New in this version, or released in it for the first time.",
 	changed: "Names, text, stats or map data differ from the version before.",
-	removed: "Live in the version before, gone or no longer released now.",
+	removed:
+		"Live in the version before, gone or no longer released now. Each opens as it was last.",
 };
 
 /** The colour each kind of change counts in. */
@@ -47,123 +51,81 @@ const CHANGE_INK: Record<ChangeType, string> = {
 	removed: "text-moco-action",
 };
 
-/** One line on what a version changed, for its row in the list. */
-function changeLine(diff?: VersionDiff): string {
-	if (!diff) {
-		return "";
-	}
-	if (!diff.previousVersion) {
-		return "First version in mocodb, the one later versions are compared with.";
-	}
-	if (diffSize(diff) === 0) {
-		return `No released content changed since ${diff.previousVersion}.`;
-	}
-	return CHANGE_TYPES.filter((type) => diff[type].length > 0)
-		.map(
-			(type) =>
-				`${number.format(diff[type].length)} ${CHANGE_LABEL[type].toLowerCase()}`
-		)
-		.join(", ");
-}
+const CHIP =
+	"inline-flex gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 font-label font-semibold text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
+const STEP_BUTTON =
+	"flex h-8 items-center gap-1 rounded-lg bg-muted font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
 
-function VersionRow({
-	info,
-	latest,
+/** An added or removed record (struck through) as a chip that opens it. */
+function RecordChip({
+	item,
 	onOpen,
+	removed,
 }: {
-	info: VersionInfo;
-	latest: boolean;
+	item: DiffChange;
 	onOpen: () => void;
+	removed: boolean;
 }) {
-	const { diff } = useDiff(info.gameVersion);
-	const line = changeLine(diff);
 	return (
 		<button
-			className={cn(ROW, "items-start gap-3 p-3")}
+			className={cn(
+				CHIP,
+				removed
+					? "text-muted-foreground line-through decoration-2"
+					: "text-foreground"
+			)}
 			onClick={onOpen}
 			type="button"
 		>
-			<span className="min-w-0 flex-1">
-				<span className="flex items-center gap-2">
-					<span className="font-black font-heading text-2xl text-heading uppercase leading-none tracking-tight">
-						{info.gameVersion}
-					</span>
-					{latest ? <span className={LATEST_TAG}>Latest</span> : null}
-				</span>
-				<span className="mt-1.5 block font-label font-medium text-muted-foreground text-xs/snug">
-					Read {importedOn(info)}, {number.format(versionTotal(info))} released
-					entries.
-				</span>
-				{line ? (
-					<span className="mt-1 block font-label font-semibold text-foreground text-xs/snug">
-						{line}
-					</span>
-				) : null}
-			</span>
-			<ChevronRightIcon
-				aria-hidden="true"
-				className="mt-1 size-4 shrink-0 stroke-3 text-muted-foreground"
-			/>
+			{item.name}
+			{item.variant ? (
+				<span className="text-muted-foreground">{item.variant}</span>
+			) : null}
 		</button>
 	);
 }
 
-/** Every game version mocodb has read, newest first. */
-export function VersionList({
-	latest,
-	onBack,
-	onOpenVersion,
-	versions,
+/** A changed record with its field changes. */
+function ChangedItem({
+	item,
+	linked,
+	onOpen,
 }: {
-	latest?: string;
-	onBack: () => void;
-	onOpenVersion: (version: string) => void;
-	versions: VersionInfo[];
+	item: DiffChange;
+	linked: VersionDiff["linked"];
+	onOpen: () => void;
 }) {
 	return (
-		<div className="flex flex-col gap-3">
-			<div className="flex items-center gap-2">
-				<button
-					aria-label="Back to every kind"
-					className={BACK}
-					onClick={onBack}
-					type="button"
-				>
-					<ChevronLeftIcon className="size-4.5 stroke-3" />
-				</button>
-				<h2 className="min-w-0 flex-1 truncate text-2xl">Game versions</h2>
-				<span className="font-bold font-label text-count text-sm tabular-nums">
-					{number.format(versions.length)}
-				</span>
-			</div>
-			<p className={NOTE}>
-				Each game version mocodb has read, compared with the one before it. Only
-				content that is live in the game counts.
-			</p>
-			<ol className="flex flex-col gap-2">
-				{versions.map((info) => (
-					<li key={info.gameVersion}>
-						<VersionRow
-							info={info}
-							latest={info.gameVersion === latest}
-							onOpen={() => onOpenVersion(info.gameVersion)}
-						/>
-					</li>
-				))}
-			</ol>
-		</div>
+		<li className="flex flex-col gap-2 rounded-xl bg-muted/45 p-2">
+			<button
+				className={cn(CHIP, "self-start text-foreground")}
+				onClick={onOpen}
+				type="button"
+			>
+				{item.name}
+				{item.variant ? (
+					<span className="text-muted-foreground">{item.variant}</span>
+				) : null}
+			</button>
+			<FieldChanges
+				fields={item.fields ?? []}
+				linked={linked}
+				moreFields={item.moreFields}
+			/>
+		</li>
 	);
 }
 
 function Changes({
-	items,
+	diff,
 	onOpenRecord,
 	type,
 }: {
-	items: DiffChange[];
+	diff: VersionDiff;
 	onOpenRecord: (change: DiffChange) => void;
 	type: ChangeType;
 }) {
+	const items = diff[type];
 	return (
 		<section className="flex flex-col gap-2">
 			<h3 className={cn(HEAD, "px-1")}>
@@ -179,44 +141,35 @@ function Changes({
 							{number.format(group.items.length)}
 						</span>
 					</h4>
-					<ul className="flex flex-wrap gap-1.5">
-						{group.items.map((item) => (
-							<li key={`${item.kind}:${item.key}`}>
-								{type === "removed" ? (
-									// Gone from the latest data, so there is no record to open.
-									<span className="inline-flex gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 font-label font-semibold text-muted-foreground text-xs line-through decoration-2">
-										{item.name}
-										{item.variant ? <span>{item.variant}</span> : null}
-									</span>
-								) : (
-									<button
-										className="inline-flex gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 font-label font-semibold text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-										onClick={() => onOpenRecord(item)}
-										type="button"
-									>
-										{item.name}
-										{item.variant ? (
-											<span className="text-muted-foreground">
-												{item.variant}
-											</span>
-										) : null}
-									</button>
-								)}
-							</li>
-						))}
-					</ul>
+					{type === "changed" ? (
+						<ul className="flex flex-col gap-2">
+							{group.items.map((item) => (
+								<ChangedItem
+									item={item}
+									key={`${item.kind}:${item.key}`}
+									linked={diff.linked}
+									onOpen={() => onOpenRecord(item)}
+								/>
+							))}
+						</ul>
+					) : (
+						<ul className="flex flex-wrap gap-1.5">
+							{group.items.map((item) => (
+								<li key={`${item.kind}:${item.key}`}>
+									<RecordChip
+										item={item}
+										onOpen={() => onOpenRecord(item)}
+										removed={type === "removed"}
+									/>
+								</li>
+							))}
+						</ul>
+					)}
 				</div>
 			))}
 		</section>
 	);
 }
-
-const LATEST_TAG =
-	"rounded-md bg-moco-teal px-1.5 py-0.5 font-bold font-label text-[#04260f] text-[0.7rem] uppercase leading-none tracking-wide";
-const STEP_BUTTON =
-	"flex h-8 items-center gap-1 rounded-lg bg-muted font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
-const PLAIN_NOTE =
-	"rounded-xl bg-muted p-3 font-label font-medium text-foreground text-sm/snug";
 
 /** The numbers of a version and the way to the ones next to it. */
 function VersionFacts({
@@ -240,10 +193,12 @@ function VersionFacts({
 				</div>
 				<div className="flex flex-col gap-1 rounded-xl bg-muted p-3">
 					<dd className="font-black font-heading text-2xl text-heading tabular-nums leading-none">
-						{importedOn(info)}
+						{info.releasedAt ? releaseDay(info.releasedAt) : importedOn(info)}
 					</dd>
 					<dt className="font-label font-semibold text-muted-foreground text-xs">
-						Read by mocodb, content {info.contentVersion}
+						{info.releasedAt
+							? `Released in the store, read by mocodb ${importedOn(info)}`
+							: `Read by mocodb, content ${info.contentVersion}`}
 					</dt>
 				</div>
 			</dl>
@@ -300,7 +255,7 @@ function VersionChanges({
 		<>
 			{CHANGE_TYPES.filter((type) => diff[type].length > 0).map((type) => (
 				<Changes
-					items={diff[type]}
+					diff={diff}
 					key={type}
 					onOpenRecord={onOpenRecord}
 					type={type}
@@ -346,13 +301,10 @@ function LiveKinds({
 	glyphs,
 	info,
 	onOpenKind,
-	open,
 }: {
 	glyphs: KindGlyphs;
 	info: VersionInfo;
 	onOpenKind: (kind: EntityKind) => void;
-	/** The lists show the latest data, so only the latest version opens them. */
-	open: boolean;
 }) {
 	return (
 		<section className="flex flex-col gap-2">
@@ -361,8 +313,7 @@ function LiveKinds({
 				{kindCounts(info).map(({ count, kind }) => (
 					<li key={kind}>
 						<button
-							className={cn(ROW, "disabled:hover:bg-muted")}
-							disabled={!open}
+							className={ROW}
 							onClick={() => onOpenKind(kind)}
 							type="button"
 						>
@@ -389,7 +340,7 @@ function LiveKinds({
 	);
 }
 
-/** One game version: what it changed and what is live in it. */
+/** One game version: what it changed and, for the latest, what is live in it. */
 export function VersionView({
 	glyphs,
 	latest,
@@ -440,13 +391,9 @@ export function VersionView({
 			) : null}
 			<DiffNotice status={status} version={version} />
 			{diff ? <VersionChanges diff={diff} onOpenRecord={onOpenRecord} /> : null}
-			{info ? (
-				<LiveKinds
-					glyphs={glyphs}
-					info={info}
-					onOpenKind={onOpenKind}
-					open={isLatest}
-				/>
+			{/* The lists show the latest data, so only the latest version opens them. */}
+			{info && isLatest ? (
+				<LiveKinds glyphs={glyphs} info={info} onOpenKind={onOpenKind} />
 			) : null}
 		</div>
 	);

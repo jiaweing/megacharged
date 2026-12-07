@@ -1,3 +1,4 @@
+import { HEAD } from "@/components/screen/panel-styles";
 import type { StagePlace } from "@/lib/map/model";
 import { FINAL_TAG, plateNumber } from "@/lib/map/plate-spots";
 
@@ -14,9 +15,6 @@ const ROLE_TAG: Partial<Record<NonNullable<StagePlace["role"]>, string>> = {
 	between: "In-between",
 	final: FINAL_TAG,
 };
-
-const HEAD =
-	"font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider";
 
 export function StoryRoute({
 	onOpen,

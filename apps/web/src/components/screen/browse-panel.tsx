@@ -20,7 +20,8 @@ import type { KindGlyphs } from "@/lib/map/glyphs";
 import { useRecords } from "@/lib/records/use-records";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
-const number = new Intl.NumberFormat("en");
+import { HEAD, number } from "./panel-styles";
+
 const PAGE = 48;
 
 type Sort = "name" | "stat";
@@ -31,9 +32,6 @@ const leadNumber = (item: EntitySummary): number => {
 	const value = item.stats?.find((stat) => stat.source === source)?.value;
 	return typeof value === "number" ? value : Number.NEGATIVE_INFINITY;
 };
-
-const HEAD =
-	"font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider";
 
 /** Every kind of record in its four groups, each with its count. */
 export function BrowseIndex({
