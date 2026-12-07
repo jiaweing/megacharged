@@ -72,6 +72,7 @@ export function useStageCamera({
 	);
 	// The zoom level the pins, counts and names are laid out for, and the box they are drawn in.
 	const [laid, setLaid] = useState<Laid>(NOT_LAID);
+	const laidRef = useRef<Laid>(NOT_LAID);
 
 	useLayoutEffect(
 		() => () => {
@@ -102,20 +103,31 @@ export function useStageCamera({
 		if (box.dataset.lod !== lod) {
 			box.dataset.lod = lod;
 		}
-		const { h, w } = size.current;
-		const visible =
-			w > 0 && h > 0 ? visibleBox(transform.current, size.current) : undefined;
-		setLaid((before) =>
+		const visible = visibleNow();
+		const before = laidRef.current;
+		const same =
 			before.level === next &&
 			(before.view === undefined
 				? visible === undefined
-				: visible !== undefined && holds(before.view, visible))
-				? before
-				: { level: next, view: visible && drawBox(visible) }
-		);
+				: visible !== undefined && holds(before.view, visible));
+		if (!same) {
+			laidRef.current = { level: next, view: visible && drawBox(visible) };
+			setLaid(laidRef.current);
+		}
 	};
 
-	/** Moves the layer; lays it out now when it has drifted far, else once the map rests. */
+	/** The part of the area on screen, once the canvas has a size. */
+	const visibleNow = (): TileBox | undefined => {
+		const { h, w } = size.current;
+		return w > 0 && h > 0
+			? visibleBox(transform.current, size.current)
+			: undefined;
+	};
+
+	/**
+	 * Moves the layer; lays it out now when it has drifted far or the screen
+	 * has left the drawn box (a long drag), else once the map rests.
+	 */
 	const apply = () => {
 		const layer = layerRef.current;
 		if (!layer) {
@@ -124,7 +136,14 @@ export function useStageCamera({
 		const { s, tx, ty } = transform.current;
 		layer.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
 		const drift = laidOutAt.current > 0 ? s / laidOutAt.current : 0;
-		if (drift === 0 || drift > PIN_SIZE_DRIFT || drift < 1 / PIN_SIZE_DRIFT) {
+		const drawn = laidRef.current.view;
+		const visible = drawn && visibleNow();
+		if (
+			drift === 0 ||
+			drift > PIN_SIZE_DRIFT ||
+			drift < 1 / PIN_SIZE_DRIFT ||
+			(drawn && visible && !holds(drawn, visible))
+		) {
 			layOut();
 			return;
 		}

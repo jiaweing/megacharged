@@ -21,11 +21,13 @@ export const WHEEL_SETTLE_MS = 180;
  * wheel or flight only changes one transform. The layer is laid out again for
  * the new zoom (pin size `--inv`, detail `data-lod`, the zoom level of the
  * marks and names) once the map has rested PIN_SIZE_REST_MS, at the end of a
- * flight, or as soon as the picture has grown or shrunk by PIN_SIZE_DRIFT
- * since the last layout. Each layout restyles every pin (about 35 ms for a
- * story map on a desktop CPU, four times that on a mid phone), which used to
- * run every 90 ms of a pinch. A uniformly scaled layout that had no overlaps
- * has none while it scales, so nothing covers anything in between.
+ * flight, as soon as the picture has grown or shrunk by PIN_SIZE_DRIFT
+ * since the last layout, or when a long drag takes the screen past the box
+ * the pins are drawn in (./stage-fit.ts drawBox). Each layout restyles every
+ * drawn pin (about 35 ms for a story map on a desktop CPU, four times that on
+ * a mid phone), which used to run every 90 ms of a pinch. A uniformly scaled
+ * layout that had no overlaps has none while it scales, so nothing covers
+ * anything in between.
  */
 export const PIN_SIZE_REST_MS = 120;
 export const PIN_SIZE_DRIFT = 1.5;
