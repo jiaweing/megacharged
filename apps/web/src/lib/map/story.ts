@@ -1,5 +1,6 @@
+import { factSheets } from "./fact-sheets";
 import { groupIdFor } from "./marker-sort";
-import type { Fact, Stage, StageGroup, StageMarker, StageZone } from "./model";
+import type { Stage, StageGroup, StageMarker, StageZone } from "./model";
 import { placeZone } from "./stage-zones";
 
 /** Address value prefix of a story map. */
@@ -52,17 +53,7 @@ export function mergeStory(
 		}
 		return id;
 	};
-	const sheets: Fact[][] = [];
-	const sheetIndex = new Map<string, number>();
-	const sheetOf = (facts: Fact[]): number => {
-		const id = JSON.stringify(facts);
-		let index = sheetIndex.get(id);
-		if (index === undefined) {
-			index = sheets.push(facts) - 1;
-			sheetIndex.set(id, index);
-		}
-		return index;
-	};
+	const { sheetOf, sheets } = factSheets();
 
 	parts.forEach(({ code, place, stage }, p) => {
 		const ox = place.x - minX;

@@ -1,5 +1,6 @@
 import type { AreaData, ResolvedRef } from "@mocodb/game-data/entity";
 
+import { factSheets } from "./fact-sheets";
 import {
 	groupIdFor,
 	type Sorted,
@@ -52,17 +53,7 @@ export function buildStage(
 		}
 		return id;
 	};
-	const sheets: Fact[][] = [];
-	const sheetIndex = new Map<string, number>();
-	const sheetOf = (facts: Fact[]): number => {
-		const id = JSON.stringify(facts);
-		let index = sheetIndex.get(id);
-		if (index === undefined) {
-			index = sheets.push(facts) - 1;
-			sheetIndex.set(id, index);
-		}
-		return index;
-	};
+	const { sheetOf, sheets } = factSheets();
 	for (const marker of map.markers) {
 		const sorted = sortMarker(marker, links);
 		if (!sorted) {
