@@ -148,6 +148,13 @@ const SAMPLES_X = 9;
 const SAMPLES_Y = 3;
 /** Share of a plate over its own edge spot that may lie on another area's ground. */
 const MAX_ON_OTHERS = 0.5;
+/**
+ * Share of such a plate that may lie past the box round all the areas below
+ * PAST_FREE_TILE_PX: under a pixel a tile the whole map fits only a phone,
+ * which shows little past it. From there on a share past it only costs.
+ */
+const MAX_PAST = 0.2;
+const PAST_FREE_TILE_PX = 1;
 /** Costs this close count as equal, so the spot nearer the name spot wins. */
 const COST_STEP = 0.05;
 
@@ -237,19 +244,25 @@ interface EdgeSpot {
  * name running on to the right), the plate level with it, above or below it
  * (`shifts`), least of the plate over the area's
  * edge first (a share over another area's ground or past the map's box
- * counts twice, over MAX_ON_OTHERS on other areas rules it out), then
+ * counts twice, over MAX_ON_OTHERS on other areas, or over MAX_PAST past
+ * the box on a phone's zoom, rules it out), then
  * nearest the name spot (side "edge").
  */
 function edgeSpots(
 	area: { bounds: Bounds; field: AreaField; others: readonly AreaField[] },
 	spots: readonly { x: number; y: number }[],
-	size: { hh: number; hw: number; shifts: readonly [number, number][] }
+	size: {
+		hh: number;
+		hw: number;
+		maxPast: number;
+		shifts: readonly [number, number][];
+	}
 ): EdgeSpot[] {
 	const costed: (EdgeSpot & { cost: number; i: number })[] = [];
 	spots.forEach(({ x, y }, i) => {
 		for (const [dx, dy] of size.shifts) {
 			const share = overlapOf(area, x + dx, y + dy, size.hw, size.hh);
-			if (share.others <= MAX_ON_OTHERS) {
+			if (share.others <= MAX_ON_OTHERS && share.past <= size.maxPast) {
 				const cost = Math.round(
 					(share.off + share.others + share.past) / COST_STEP
 				);
@@ -306,7 +319,12 @@ export function* plateSpots(
 			shifts.push([dx / tilePx, dy / tilePx]);
 		}
 	}
-	const size = { hh: hh / tilePx, hw: hw / tilePx, shifts };
+	const size = {
+		hh: hh / tilePx,
+		hw: hw / tilePx,
+		maxPast: tilePx < PAST_FREE_TILE_PX ? MAX_PAST : 1,
+		shifts,
+	};
 	const area = { bounds: boundsOf(others, field), field, others: otherFields };
 	// Anchors off the outermost tiles (EDGE_ROOM_PX): on a far zoom an anchor
 	// on an edge tile reads as off the area.

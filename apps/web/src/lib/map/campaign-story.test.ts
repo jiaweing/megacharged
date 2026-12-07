@@ -260,8 +260,8 @@ describe("Dragonling World story map, 14.4.0", () => {
 		// 1.3 px a tile: the fit of the whole map at 1440 by 900, and one zoom step in on a 390 phone.
 		// 7 and 9 are hardly bigger than their own boss there, between other areas' pins: numbers only.
 		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 6, 8, 10, 11]);
-		// 0.77 px a tile: the fit on a 390 phone; 10 too is a number there.
-		expect(named(0.77)).toEqual([1, 2, 3, 4, 5, 6, 8, 11]);
+		// 0.77 px a tile: the fit on a 390 phone, where a plate keeps on the map's box: 4 named.
+		expect(named(0.77)).toEqual([2, 3, 6, 11]);
 		for (const level of [
 			zoomLevel(2.83),
 			8,
