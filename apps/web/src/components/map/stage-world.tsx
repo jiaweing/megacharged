@@ -18,7 +18,7 @@ import {
 } from "@/lib/map/model";
 import type { LabelObstacle } from "@/lib/map/zone-labels";
 
-import { CATEGORY_STYLE, GlyphMark } from "./category-style";
+import { CATEGORY_STYLE, GlyphMark, markerHooks } from "./category-style";
 import { UNIT } from "./stage-model";
 import { ZoneLayer } from "./zone-layer";
 
@@ -190,6 +190,7 @@ export function StageWorld({
 				aria-pressed={active}
 				className="moco-pin"
 				data-cat={marker.cat}
+				{...(group ? markerHooks(group) : {})}
 				data-found={done ? "" : undefined}
 				data-hit={focus !== undefined && marker.g === focus ? "" : undefined}
 				data-label={marker.label}

@@ -1,0 +1,34 @@
+/*
+ * Marker pictures: the game's map sign of each marker type, as pins, legend
+ * rows, category rows, search rows and cards draw it (apps/web
+ * components/map/category-style.tsx GlyphMark). Which sign each type shows is
+ * decided in apps/web lib/map/marker-types.ts only.
+ *
+ * Hooks for the design (nothing here changes the look):
+ * - On every pin, badge and legend row: data-marker-type (the type's key in
+ *   the type table, such as fastTravel, mocoStation, viewpoint), data-icon
+ *   (own: the thing's own game icon; sign: the game's sign of its type;
+ *   needs-drawn: the game has no sign for the type and the nearest game sign
+ *   shows; offline: the art API sent no signs) and data-sign (the game sign's
+ *   name, such as teleport-camapign).
+ * - .moco-marker-sign: the sign element. It shows --marker-sign-drawn when
+ *   set, else --marker-sign-game (set inline from the art API). To give a type
+ *   a drawn icon, set --marker-sign-drawn on its hook, for example
+ *   [data-marker-type="viewpoint"] { --marker-sign-drawn: url(...); }.
+ * - .moco-marker-sign[data-tint]: one-colour signs, cut out of the current
+ *   text colour (the category ink) with a mask. A drawn icon in colour on a
+ *   tinted type also needs `mask: none` and the background below.
+ */
+
+@layer components {
+	.moco-marker-sign {
+		--marker-sign: var(--marker-sign-drawn, var(--marker-sign-game));
+		display: block;
+		background: var(--marker-sign) center / contain no-repeat;
+	}
+	.moco-marker-sign[data-tint] {
+		background: currentColor;
+		-webkit-mask: var(--marker-sign) center / contain no-repeat;
+		mask: var(--marker-sign) center / contain no-repeat;
+	}
+}

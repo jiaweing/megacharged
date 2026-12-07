@@ -97,7 +97,8 @@ export function zoneEntries(
 				y: zone.center.y,
 			},
 			shape: shapeOf(zone),
-			sorted: { cat, group, label: zone.label, ref },
+			// Each zone category is its own row of the type table.
+			sorted: { cat, group, label: zone.label, ref, type: cat },
 		};
 	});
 }

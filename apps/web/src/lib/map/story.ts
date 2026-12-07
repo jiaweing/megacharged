@@ -1,3 +1,4 @@
+import { groupIdFor } from "./marker-sort";
 import type { Fact, Stage, StageGroup, StageMarker, StageZone } from "./model";
 import { placeZone } from "./stage-zones";
 
@@ -40,13 +41,16 @@ export function mergeStory(
 	const zones: StageZone[] = [];
 	const groups = new Map<string, StageGroup>();
 	const unplaced = new Map<string, StageGroup>();
-	const add = (into: Map<string, StageGroup>, group: StageGroup) => {
-		const known = into.get(group.id);
+	/** Adds an area's group to the story's; returns the id it has on the story map. */
+	const add = (into: Map<string, StageGroup>, group: StageGroup): string => {
+		const id = groupIdFor(group.id, group.type, (other) => into.get(other));
+		const known = into.get(id);
 		if (known) {
 			known.count += group.count;
 		} else {
-			into.set(group.id, { ...group });
+			into.set(id, { ...group, id });
 		}
+		return id;
 	};
 	const sheets: Fact[][] = [];
 	const sheetIndex = new Map<string, number>();
@@ -65,6 +69,9 @@ export function mergeStory(
 		const oy = place.y - minY;
 		const sx = place.width / stage.width;
 		const sy = place.height / stage.height;
+		const storyId = new Map(
+			stage.groups.map((group) => [group.id, add(groups, group)])
+		);
 		for (const marker of stage.markers) {
 			const b = marker.bounds;
 			const shape = marker.z === undefined ? undefined : stage.zones[marker.z];
@@ -74,15 +81,13 @@ export function mergeStory(
 					? [ox + b[0] * sx, oy + b[1] * sy, ox + b[2] * sx, oy + b[3] * sy]
 					: undefined,
 				f: sheetOf(stage.facts[marker.f] ?? []),
+				g: storyId.get(marker.g) ?? marker.g,
 				id: `${code}-${marker.id}`,
 				p,
 				x: ox + marker.x * sx,
 				y: oy + marker.y * sy,
 				z: shape ? zones.push(placeZone(shape, ox, oy, sx, sy)) - 1 : undefined,
 			});
-		}
-		for (const group of stage.groups) {
-			add(groups, group);
 		}
 		for (const group of stage.unplaced) {
 			add(unplaced, group);

@@ -7,12 +7,18 @@ import type {
 
 import { showStat } from "@/lib/kind-style";
 
-import type { Category, Fact } from "./model";
+import {
+	MARKER_TYPES,
+	type MarkerType,
+	type MarkerTypeDef,
+	signOf,
+} from "./marker-types";
+import type { Category, Fact, Glyph, StageGroup } from "./model";
 
 /**
- * How a marker of the game API lands on the map: its category, its group and
- * the lines of its card. Shared by the area maps (./atlas.ts) and the zones
- * (./stage-zones.ts).
+ * How a marker of the game API lands on the map: its type, category and group
+ * and the lines of its card. Shared by the area maps (./atlas.ts) and the
+ * zones (./stage-zones.ts).
  */
 
 /** "kind:key", the id of a record in `linked`. */
@@ -30,62 +36,59 @@ const titled = (text: string): string =>
 
 /**
  * Landmarks come as prop names ("quest jax", "fast travel point"). This sorts
- * them into the panel's categories and gives each a readable name. Test props
- * are left off the map.
+ * them into the marker types (./marker-types.ts) and gives each a readable
+ * name. Test props are left off the map.
  */
-function landmark(
+export function landmark(
 	raw: string
-): { cat: Category; glyph?: string; label: string } | undefined {
+): { label: string; type: MarkerType } | undefined {
 	const label = raw.trim().toLowerCase();
 	if (TEST_PROP.test(label)) {
 		return;
 	}
 	if (label.includes("chest")) {
-		return { cat: "chest", label: "Chest" };
+		return { label: "Chest", type: "chest" };
 	}
 	if (RIFT_DOOR.test(label)) {
-		return { cat: "rift", label: "Rift entrance" };
+		return { label: "Rift entrance", type: "riftEntrance" };
 	}
 	if (label.includes("main quest post")) {
-		return { cat: "quest", label: "Main quest post" };
+		return { label: "Main quest post", type: "mainQuestPost" };
 	}
 	const quest = QUEST_NPC.exec(label);
 	if (quest?.[1]) {
-		return { cat: "quest", label: `Quest: ${titled(quest[1])}` };
+		return { label: `Quest: ${titled(quest[1])}`, type: "questGiver" };
 	}
 	if (label.startsWith("fast travel point")) {
-		return {
-			cat: "travel",
-			label: label.endsWith("broken")
-				? "Fast travel point (broken)"
-				: "Fast travel point",
-		};
+		return label.endsWith("broken")
+			? { label: "Fast travel point (broken)", type: "fastTravelLocked" }
+			: { label: "Fast travel point", type: "fastTravel" };
 	}
 	if (label.startsWith("teleport gate")) {
-		return {
-			cat: "travel",
-			label: label.endsWith("coming soon")
-				? "Teleport gate (coming soon)"
-				: "Teleport gate",
-		};
+		return label.endsWith("coming soon")
+			? { label: "Teleport gate (coming soon)", type: "teleportGateLocked" }
+			: { label: "Teleport gate", type: "teleportGate" };
 	}
 	if (label === "moco station") {
-		return { cat: "travel", label: "mo.co station" };
+		return { label: "mo.co station", type: "mocoStation" };
 	}
 	if (label === "viewpoint") {
-		return { cat: "travel", label: "Viewpoint" };
+		return { label: "Viewpoint", type: "viewpoint" };
 	}
 	const trader = TRADER.exec(label);
 	if (trader?.[1]) {
-		return {
-			cat: "landmark",
-			glyph: "traders",
-			label: `Trader: ${titled(trader[1])}`,
-		};
+		return { label: `Trader: ${titled(trader[1])}`, type: "trader" };
+	}
+	const generic = GENERIC.exec(label)?.[1];
+	let type: MarkerType = "landmark";
+	if (generic === "npc") {
+		type = "npc";
+	} else if (generic === "interactionpoint") {
+		type = "interactionPoint";
 	}
 	return {
-		cat: "landmark",
 		label: titled(label.replace(GENERIC, "").replace(DIGITS, "")),
+		type,
 	};
 }
 
@@ -136,11 +139,10 @@ export const LANDMARK_NAMES = {
 
 export interface Sorted {
 	cat: Category;
-	/** Name of a legend sign that fits better than the one of the category. */
-	glyph?: string;
 	group: string;
 	label: string;
 	ref?: ResolvedRef;
+	type: MarkerType;
 }
 
 export function sortMarker(
@@ -149,20 +151,62 @@ export function sortMarker(
 ): Sorted | undefined {
 	if (marker.layer === "poi") {
 		const mark = landmark(marker.label);
-		return mark
-			? {
-					cat: mark.cat,
-					glyph: mark.glyph,
-					group: `${mark.cat}:${mark.label}`,
-					label: mark.label,
-				}
-			: undefined;
+		if (!mark) {
+			return;
+		}
+		const { cat } = MARKER_TYPES[mark.type];
+		return {
+			cat,
+			group: `${cat}:${mark.label}`,
+			label: mark.label,
+			type: mark.type,
+		};
 	}
 	const ref = marker.ref ? links[refId(marker.ref)] : undefined;
 	return {
-		cat: marker.layer,
+		cat: MARKER_TYPES[marker.layer].cat,
 		group: marker.ref ? refId(marker.ref) : `${marker.layer}:${marker.label}`,
 		label: marker.label,
 		ref,
+		type: marker.layer,
 	};
 }
+
+/**
+ * The id of the group a thing of `type` joins: the thing's own id, unless that
+ * id already holds a thing of another type (a record that is a boss on one map
+ * and a campaign boss on another, both on one story map). One group never
+ * spans two legend rows.
+ */
+export const groupIdFor = (
+	id: string,
+	type: MarkerType,
+	known: (id: string) => StageGroup | undefined
+): string => {
+	const taken = known(id);
+	return taken && taken.type !== type ? `${id}#${type}` : id;
+};
+
+/**
+ * The group a first marker opens: what it is, the picture it goes by and its
+ * row of the type table. `iconUrl` is the thing's own game icon, when it has
+ * one and its type shows own icons.
+ */
+export const toGroup = (
+	sorted: Sorted,
+	byName: ReadonlyMap<string, Glyph>,
+	iconUrl: string | undefined
+): StageGroup => ({
+	cat: sorted.cat,
+	count: 1,
+	entry: sorted.ref
+		? { kind: sorted.ref.kind, slug: sorted.ref.slug }
+		: undefined,
+	glyph: signOf(sorted.type, byName),
+	iconUrl: (MARKER_TYPES[sorted.type] as MarkerTypeDef).ownIcon
+		? iconUrl
+		: undefined,
+	id: sorted.group,
+	name: sorted.ref?.name ?? sorted.label,
+	type: sorted.type,
+});

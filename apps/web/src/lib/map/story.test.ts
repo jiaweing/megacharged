@@ -8,6 +8,7 @@ const group = (id: string, count: number): StageGroup => ({
 	count,
 	id,
 	name: id,
+	type: "monster",
 });
 
 const area = (param: string, width: number, height: number): Stage => ({
@@ -148,6 +149,44 @@ describe("mergeStory", () => {
 			y: 23,
 		});
 		expect(fog).toMatchObject({ x: 140, y: 19 });
+	});
+
+	test("a record of two types in two areas becomes two groups, one per legend row", () => {
+		const boss = (cat: "boss" | "campaignBoss"): Stage => {
+			const base = area(cat, 50, 50);
+			return {
+				...base,
+				groups: [{ cat, count: 1, id: "boss:ONE", name: "One", type: cat }],
+				markers: [
+					{ cat, f: 0, g: "boss:ONE", id: "x", label: "One", x: 1, y: 1 },
+				],
+				zones: [],
+			};
+		};
+		const merged = mergeStory(
+			{ name: "c", slug: "c" },
+			[
+				{
+					code: 1,
+					place: { height: 50, width: 50, x: 0, y: 0 },
+					stage: boss("boss"),
+				},
+				{
+					code: 2,
+					place: { height: 50, width: 50, x: 60, y: 0 },
+					stage: boss("campaignBoss"),
+				},
+			],
+			[]
+		);
+		expect(merged?.groups.map((g) => [g.id, g.cat, g.count])).toEqual([
+			["boss:ONE", "boss", 1],
+			["boss:ONE#campaignBoss", "campaignBoss", 1],
+		]);
+		const groupOf = new Map(merged?.groups.map((g) => [g.id, g]));
+		for (const marker of merged?.markers ?? []) {
+			expect(groupOf.get(marker.g)?.cat).toBe(marker.cat);
+		}
 	});
 
 	test("an empty campaign has no map", () => {

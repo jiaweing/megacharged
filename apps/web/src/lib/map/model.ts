@@ -2,6 +2,8 @@ import type { Ring } from "@mocodb/game-data/geometry/ring";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ZoneKind } from "@mocodb/game-data/zone";
 
+import type { MarkerType } from "./marker-types";
+
 /**
  * What the map app shows, in the shape the browser needs. Built on the server
  * from the game API (see ./atlas.ts) so the page ships no more than it draws.
@@ -125,6 +127,8 @@ export interface StagePlace {
 
 /** One sign of the game's own map legend. */
 export interface Glyph {
+	/** The sign's name in the art API without "glyph-", such as "teleport-camapign". */
+	name: string;
 	/** One-colour signs are drawn in the ink colour of their category. */
 	tint: boolean;
 	url: string;
@@ -136,12 +140,14 @@ export interface StageGroup {
 	count: number;
 	/** The database entry behind the group, when it has one. */
 	entry?: { kind: EntityKind; slug: string };
-	/** The game's legend sign for the group, shown when it has no icon of its own. */
+	/** The game's map sign of the group's type (./marker-types.ts), shown when it has no icon of its own. */
 	glyph?: Glyph;
 	/** The game's own icon of the thing that spawns here. */
 	iconUrl?: string;
 	id: string;
 	name: string;
+	/** Its row of the marker type table, where its sign and category come from. */
+	type: MarkerType;
 }
 
 /** The picture under the markers. */
@@ -160,7 +166,7 @@ export interface Stage {
 	entry: { kind: EntityKind; slug: string };
 	/** Fact sheets, each used by one or more markers. */
 	facts: Fact[][];
-	/** The game's own map legend sign of a category, when the API has it. */
+	/** The sign of each category row: the sign of its lead type (./marker-types.ts), when the API has it. */
 	glyphs: Partial<Record<Category, Glyph>>;
 	ground: Ground;
 	groups: StageGroup[];

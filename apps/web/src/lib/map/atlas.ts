@@ -9,26 +9,17 @@ import type {
 import { artOf, artUrl, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { apiAsset, getEntities, getEntity, getVersions } from "@/lib/game-api";
 
-import { type Glyphs, getGlyphs } from "./glyphs";
-import {
-	LANDMARK_NAMES,
-	refId,
-	type Sorted,
-	sortMarker,
-	toFacts,
-} from "./marker-sort";
+import { getGlyphs } from "./glyphs";
+import { LANDMARK_NAMES, refId } from "./marker-sort";
 import type {
 	Atlas,
 	AtlasArea,
 	AtlasCampaign,
 	AtlasWorld,
-	Fact,
 	Stage,
-	StageGroup,
-	StageMarker,
-	StageZone,
 } from "./model";
-import { zoneEntries, zoneNames } from "./stage-zones";
+import { buildStage } from "./stage-build";
+import { zoneNames } from "./stage-zones";
 import { CAMPAIGN_PARAM, mergeStory, type StoryPart } from "./story";
 
 /**
@@ -212,21 +203,6 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 	return value;
 }
 
-/** The group a first marker opens: what it is, and the picture it goes by. */
-const toGroup = (sorted: Sorted, glyphs: Glyphs): StageGroup => ({
-	cat: sorted.cat,
-	count: 1,
-	entry: sorted.ref
-		? { kind: sorted.ref.kind, slug: sorted.ref.slug }
-		: undefined,
-	glyph:
-		(sorted.glyph ? glyphs.byName.get(sorted.glyph) : undefined) ??
-		glyphs.byCategory[sorted.cat],
-	iconUrl: iconUrlOf(sorted.ref, 96),
-	id: sorted.group,
-	name: sorted.ref?.name ?? sorted.label,
-});
-
 /** The address value of a map: the slug of an area, or "rift:" or "dojo:" and the slug of that record. */
 const paramOf = (entity: EntityDetail): string =>
 	entity.kind === "area" ? entity.slug : `${entity.kind}:${entity.slug}`;
@@ -261,77 +237,22 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		links[refId(ref)] = ref;
 	}
 
-	const markers: StageMarker[] = [];
-	const groups = new Map<string, StageGroup>();
-	const unplaced = new Map<string, StageGroup>();
-	const tally = (into: Map<string, StageGroup>, sorted: Sorted) => {
-		const group = into.get(sorted.group);
-		if (group) {
-			group.count += 1;
-		} else {
-			into.set(sorted.group, toGroup(sorted, glyphs));
-		}
-	};
-	const sheets: Fact[][] = [];
-	const sheetIndex = new Map<string, number>();
-	const sheetOf = (facts: Fact[]): number => {
-		const id = JSON.stringify(facts);
-		let index = sheetIndex.get(id);
-		if (index === undefined) {
-			index = sheets.push(facts) - 1;
-			sheetIndex.set(id, index);
-		}
-		return index;
-	};
-	for (const marker of map.markers) {
-		const sorted = sortMarker(marker, links);
-		if (!sorted) {
-			continue;
-		}
-		// The data names it for this place and gives it no spot: no pin.
-		if ((marker as { unplaced?: boolean }).unplaced) {
-			tally(unplaced, sorted);
-			continue;
-		}
-		const b = marker.bounds;
-		markers.push({
-			bounds: b ? [b.minX, b.minY, b.maxX, b.maxY] : undefined,
-			cat: sorted.cat,
-			f: sheetOf(toFacts(marker.stats)),
-			g: sorted.group,
-			id: marker.id,
-			label: sorted.label,
-			x: marker.x,
-			y: marker.y,
-		});
-		tally(groups, sorted);
-	}
-	// Zones go after the pins: the same marker list, so filters, search and the card treat them alike.
-	const zones: StageZone[] = [];
-	for (const entry of zoneEntries(map.zones ?? [], links)) {
-		markers.push({
-			...entry.marker,
-			f: sheetOf(entry.facts),
-			z: zones.push(entry.shape) - 1,
-		});
-		tally(groups, entry.sorted);
-	}
-	const byCountThenName = (a: StageGroup, b: StageGroup): number =>
-		b.count - a.count || a.name.localeCompare(b.name);
-
+	const built = buildStage(map, links, glyphs.byName, (ref) =>
+		iconUrlOf(ref, 96)
+	);
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
 	const art = artOf(entity);
 	return {
 		campaign: campaign?.name,
 		coverUrl: artUrl(art.cover, "640"),
 		entry: { kind: entity.kind, slug: entity.slug },
-		facts: sheets,
+		facts: built.facts,
 		glyphs: glyphs.byCategory,
 		ground: {
 			artUrl: art.map ? assetUrl(art.map.url) : undefined,
 			maskUrl: entity.mapImageUrl ? apiAsset(entity.mapImageUrl) : undefined,
 		},
-		groups: [...groups.values()].sort(byCountThenName),
+		groups: built.groups,
 		height: map.height,
 		legend: {
 			boss: map.legend.boss,
@@ -342,17 +263,14 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 			...LANDMARK_NAMES,
 			...zoneNames(map.legend.chaosFog),
 		},
-		markers,
+		markers: built.markers,
 		name: entity.name,
 		param: paramOf(entity),
-		// What also has pins is already in the lists above.
-		unplaced: [...unplaced.values()]
-			.filter((group) => !groups.has(group.id))
-			.sort(byCountThenName),
+		unplaced: built.unplaced,
 		variant: entity.variant ?? variantOf(entity.key),
 		width: map.width,
 		world: data.worldType,
-		zones,
+		zones: built.zones,
 	};
 }
 

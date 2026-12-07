@@ -125,6 +125,7 @@ export function MarkerCard({
 					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
 					glyph={group?.glyph}
 					iconUrl={group?.iconUrl}
+					type={group?.type}
 				/>
 				<div className="min-w-0 flex-1 pt-0.5">
 					<p
