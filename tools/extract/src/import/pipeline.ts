@@ -36,8 +36,12 @@ import { type StoreHooks, type StoreSummary, storeVersion } from "./store";
  */
 
 export interface PrepareOptions extends BuildOptions {
-	/** Import with no 3D models when the data has no art/models.json. */
-	withoutModels?: boolean;
+	/**
+	 * Refuse art without art/models.json (import.ts, unless --without-models).
+	 * The update job leaves it off: without its model tools it imports with
+	 * no models, as it always has.
+	 */
+	requireModels?: boolean;
 }
 
 export interface PreparedImport {
@@ -92,7 +96,7 @@ export function prepareImport(
 		const models = requireModelManifest(
 			loadModelManifest(data.dir),
 			gameVersion,
-			options.withoutModels ?? false
+			!options.requireModels
 		);
 		linkEntityArt(data, art, build.entities, models);
 		/* The stills of those models are the step after it (render-stills.ts). */

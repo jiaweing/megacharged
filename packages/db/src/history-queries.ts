@@ -9,7 +9,11 @@ import type {
 } from "@mocodb/game-data/api";
 import type { ResolvedRef } from "@mocodb/game-data/entity";
 import type { FieldChange } from "@mocodb/game-data/field-diff";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import {
+	type EntityKind,
+	isSceneKind,
+	SCENE_KINDS,
+} from "@mocodb/game-data/kinds";
 import { collectRefs, refId } from "@mocodb/game-data/public-view";
 import type { ChangeType, GameChangeRecord } from "@mocodb/game-data/records";
 import { releaseDayOf } from "@mocodb/game-data/release-dates";
@@ -204,14 +208,16 @@ interface Located {
 /**
  * Finds a record by the slug of its page: in the latest version first, then
  * in the newest older version that has a released record with that slug.
+ * Only live versions count, so a staged import is never found.
  */
 async function locate(
 	kind: EntityKind,
 	slug: string,
 	numbers: readonly string[]
 ): Promise<Located | undefined> {
+	const live = { $in: [...numbers] };
 	const bySlug = await GameEntityModel.find(
-		{ kind, slug, ...RELEASED },
+		{ gameVersion: live, kind, slug, ...RELEASED },
 		{ gameVersion: 1, key: 1 }
 	).lean();
 	const newest = bySlug
@@ -224,11 +230,32 @@ async function locate(
 	const key =
 		bySlug.find((doc) => doc.gameVersion === latest)?.key ?? newest.key;
 	const rows = await GameEntityModel.find(
-		{ key, kind, ...RELEASED },
+		{ gameVersion: live, key, kind, ...RELEASED },
 		{ gameVersion: 1 }
 	).lean();
 	const releasedIn = rows.map((row) => row.gameVersion).sort(compareVersions);
 	return { key, releasedIn };
+}
+
+/**
+ * Whether a scene left its kind for another scene kind (a rift that became a
+ * dojo): its old address then finds nothing, as it did not leave the game.
+ */
+async function movedKind(
+	kind: EntityKind,
+	located: Located,
+	latest: string
+): Promise<boolean> {
+	if (!isSceneKind(kind) || located.releasedIn.at(-1) === latest) {
+		return false;
+	}
+	const moved = await GameEntityModel.exists({
+		gameVersion: latest,
+		key: located.key,
+		kind: { $in: SCENE_KINDS.filter((other) => other !== kind) },
+		...RELEASED,
+	});
+	return moved !== null;
 }
 
 /** The first version after `last` (the record's last released version), if any. */
@@ -345,7 +372,7 @@ export async function getEntityOrRemoved(
 	}
 	const located = await locate(kind, slug, numbers);
 	const lastVersion = located?.releasedIn.at(-1);
-	if (!(located && lastVersion)) {
+	if (!(located && lastVersion) || (await movedKind(kind, located, latest))) {
 		return;
 	}
 	const doc = await GameEntityModel.findOne({

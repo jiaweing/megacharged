@@ -1,4 +1,4 @@
-import { hasPatchHistory, SITE_ORIGIN } from "@mocodb/game-data/site";
+import { SITE_ORIGIN } from "@mocodb/game-data/site";
 import { FanNotice } from "@mocodb/ui/components/fan-notice";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
@@ -10,7 +10,6 @@ import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
 import { SiteFoot } from "@/components/screen/site-foot";
 import { apiBase } from "@/lib/asset";
-import { getVersions } from "@/lib/game-api";
 
 export const metadata: Metadata = {
 	description:
@@ -28,13 +27,11 @@ export const viewport: Viewport = {
 	themeColor: "#0d0e10",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const versions = await getVersions();
-
 	return (
 		// data-api hands the API address to the browser; see apiBase.
 		<html data-api={apiBase()} lang="en" suppressHydrationWarning>
@@ -54,7 +51,7 @@ export default async function RootLayout({
 
 				<Providers>
 					<div className="flex min-h-svh flex-col">
-						<Header patches={hasPatchHistory(versions?.versions)} />
+						<Header />
 						<main className="flex min-h-0 flex-1 flex-col">{children}</main>
 						<SiteFoot>
 							<FanNotice />

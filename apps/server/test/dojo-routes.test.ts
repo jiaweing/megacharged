@@ -16,7 +16,7 @@ import type { EntityRef, RiftData } from "@mocodb/game-data/entity";
 import { Hono } from "hono";
 
 import { createGameRoutes } from "../src/routes/game";
-import { HIDDEN_WORD, shown, versionRow } from "./game-fixtures";
+import { HIDDEN_WORD, seedChanges, shown, versionRow } from "./game-fixtures";
 
 /*
  * Rifts and dojos are listed apart; a dojo's battle details pass the release
@@ -87,6 +87,10 @@ beforeAll(async () => {
 	await GameVersionModel.insertMany([
 		versionRow(OLD, OLD_RECORDS),
 		versionRow(NEW, NEW_RECORDS),
+	]);
+	await seedChanges([
+		[OLD, OLD_RECORDS],
+		[NEW, NEW_RECORDS],
 	]);
 });
 

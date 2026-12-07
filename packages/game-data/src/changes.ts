@@ -1,5 +1,6 @@
 import type { GameEntity } from "./entity";
 import { diffPublicViews } from "./field-diff";
+import { lineageId } from "./kinds";
 import {
 	type PublicSource,
 	publicView,
@@ -33,7 +34,13 @@ const releasedOnly = (
 	new Map(
 		records
 			.filter((record) => record.released)
-			.map((record) => [refId(record.kind, record.key), record])
+			.map((record) => [lineageId(record), record])
+	);
+
+/** The released ids (kind and key) that public views check references against. */
+const releasedIds = (records: Map<string, ChangeSource>): ReleasedIds =>
+	new Set(
+		[...records.values()].map((record) => refId(record.kind, record.key))
 	);
 
 const TYPE_ORDER: Record<ChangeType, number> = {
@@ -52,6 +59,9 @@ const byKindAndKey = (a: GameChangeRecord, b: GameChangeRecord): number =>
  * The change records of `current` against `previous`, the version just below
  * it. Only released records count, compared as the API shows them in their
  * own version, so a change never names a record that was hidden at the time.
+ * Records are matched by lineage, so a scene that moved to another scene kind
+ * (a rift that became a dojo) is one change under its new kind, not a
+ * removal and an addition.
  */
 export function computeChanges(
 	current: VersionRecords,
@@ -59,8 +69,8 @@ export function computeChanges(
 ): GameChangeRecord[] {
 	const now = releasedOnly(current.records);
 	const before = releasedOnly(previous.records);
-	const nowIds: ReleasedIds = now;
-	const beforeIds: ReleasedIds = before;
+	const nowIds = releasedIds(now);
+	const beforeIds = releasedIds(before);
 	const base = (record: ChangeSource, type: ChangeType) => ({
 		gameVersion: current.gameVersion,
 		key: record.key,
@@ -82,7 +92,7 @@ export function computeChanges(
 			publicView(old, beforeIds),
 			publicView(record, nowIds)
 		);
-		if (fields.length > 0) {
+		if (fields.length > 0 || old.kind !== record.kind) {
 			out.push({
 				...base(record, "changed"),
 				fields: fields.slice(0, MAX_FIELDS_PER_CHANGE),

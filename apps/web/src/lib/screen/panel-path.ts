@@ -3,6 +3,7 @@ import {
 	KIND_INFO,
 	kindFromPath,
 } from "@mocodb/game-data/kinds";
+import type { Route } from "next";
 
 /**
  * What the one map screen shows beside the map, read from the path alone:
@@ -68,7 +69,7 @@ export function panelPath(route: PanelRoute): string {
 export function withQuery(
 	path: string,
 	query: Record<string, string | string[] | undefined>
-): string {
+): Route {
 	const asked = new URLSearchParams();
 	for (const [key, value] of Object.entries(query)) {
 		for (const item of [value].flat()) {
@@ -77,7 +78,7 @@ export function withQuery(
 			}
 		}
 	}
-	return asked.size > 0 ? `${path}?${asked}` : path;
+	return (asked.size > 0 ? `${path}?${asked}` : path) as Route;
 }
 
 /** True on the addresses the map screen answers; it draws its own top bar there. */

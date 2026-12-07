@@ -30,7 +30,7 @@ if (data.manifest.gameVersion !== args.version) {
 }
 
 const prepared = prepareImport(data, {
-	withoutModels: argv.includes(WITHOUT_MODELS),
+	requireModels: !argv.includes(WITHOUT_MODELS),
 });
 if (prepared.art && !artDir) {
 	throw new Error(`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`);

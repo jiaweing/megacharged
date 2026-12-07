@@ -175,3 +175,29 @@ test("more than 200 field changes are cut and counted", () => {
 	expect(change?.fields).toHaveLength(MAX_FIELDS_PER_CHANGE);
 	expect(change?.moreFields).toBe(5);
 });
+
+test("a scene that moved to another scene kind is one change under its new kind", () => {
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				record("dojo", "W00_SOLO_TRAINING"),
+				record("rift", "W01_CAVE", { data: { areas: [], depth: 2 } }),
+			],
+		},
+		{
+			gameVersion: OLD,
+			records: [
+				record("rift", "W00_SOLO_TRAINING"),
+				record("weapon", "W01_CAVE"),
+			],
+		}
+	);
+	expect(
+		changes.map((change) => [change.type, change.kind, change.key])
+	).toEqual([
+		["added", "rift", "W01_CAVE"],
+		["changed", "dojo", "W00_SOLO_TRAINING"],
+		["removed", "weapon", "W01_CAVE"],
+	]);
+});
