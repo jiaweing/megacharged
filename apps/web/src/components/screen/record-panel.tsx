@@ -71,34 +71,42 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
 	);
 }
 
+/**
+ * A creature's "Health" is the base value of the game's table: half the
+ * bosses share 97,200 and each fight adds its own share. It says "Base
+ * health" and sits in the table, so the tiles lead with what tells
+ * creatures apart.
+ */
+const BASE_HEALTH = "Health";
+function creatureStats(stats: Stat[]): Stat[] {
+	const health = stats.filter((stat) => stat.label === BASE_HEALTH);
+	const rest = stats.filter((stat) => stat.label !== BASE_HEALTH);
+	return [
+		...rest.slice(0, LEAD_STATS),
+		...health.map((stat) => ({ ...stat, label: "Base health" })),
+		...rest.slice(LEAD_STATS),
+	];
+}
+
 /** The first numbers as tiles, the rest as a two column table. */
-function Numbers({ stats }: { stats: Stat[] }) {
+function Numbers({ creature, stats }: { creature: boolean; stats: Stat[] }) {
 	if (stats.length === 0) {
 		return null;
 	}
-	const lead = stats.slice(0, LEAD_STATS);
-	const rest = stats.slice(LEAD_STATS);
+	const ordered = creature ? creatureStats(stats) : stats;
+	const lead = ordered.slice(0, LEAD_STATS);
+	const rest = ordered.slice(LEAD_STATS);
 	return (
 		<>
 			<dl className="grid grid-cols-2 gap-2">
-				{lead.map((stat, index) => {
+				{lead.map((stat) => {
 					const shown = showStat(stat);
 					return (
 						<div
-							className={cn(
-								"flex flex-col-reverse gap-1 rounded-xl px-3 py-2.5",
-								index === 0
-									? "bg-moco-action text-white"
-									: "bg-muted text-foreground"
-							)}
+							className="flex flex-col-reverse gap-1 rounded-xl bg-muted px-3 py-2.5 text-foreground"
 							key={`${stat.source}-${stat.label}`}
 						>
-							<dt
-								className={cn(
-									"font-label font-semibold text-xs",
-									index === 0 ? "text-white/85" : "text-muted-foreground"
-								)}
-							>
+							<dt className="font-label font-semibold text-muted-foreground text-xs">
 								{shown.label}
 							</dt>
 							<dd className="font-black font-heading text-2xl tabular-nums leading-none">
@@ -876,7 +884,10 @@ export function RecordPanel({
 							{entity.description}
 						</p>
 					) : null}
-					<Numbers stats={entity.stats} />
+					<Numbers
+						creature={CREATURES.includes(entity.kind)}
+						stats={entity.stats}
+					/>
 					<KindSections actions={actions} entity={entity} stage={stage} />
 					<p className="font-label font-medium text-muted-foreground text-xs">
 						Game version {entity.gameVersion}.

@@ -60,7 +60,7 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	boss: style(
 		"orange",
 		SkullIcon,
-		"The big ones, their health and where they turn up."
+		"The big ones, their stats and where they turn up."
 	),
 	campaign: style(
 		"blue",
@@ -161,13 +161,17 @@ function showStatRaw(stat: Stat): ShownStat {
 	return { label, source, value: number.format(value) };
 }
 
-/** The stat to lead with on a card: health for creatures, damage for gear, else the first. */
+/**
+ * The stat to lead a card with: damage for gear, else the first number.
+ * Creatures (their stats carry "Health") get none: that health is the game
+ * table's base value, half the bosses share the same one, and their other
+ * numbers differ from creature to creature, so no one stat lines a list up.
+ */
 export function leadStat(stats: Stat[] | undefined): Stat | undefined {
-	if (!stats) {
+	if (!stats || stats.some((s) => s.label === "Health")) {
 		return;
 	}
 	return (
-		stats.find((s) => s.label === "Health") ??
 		stats.find((s) => s.label === "Damage") ??
 		stats.find((s) => typeof s.value === "number") ??
 		stats[0]

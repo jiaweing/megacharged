@@ -262,7 +262,21 @@ export function marksAtLevel(
 		return units.map(toMark);
 	}
 	const tilePx = levelTilePx(level);
-	return stacks(bubbles(units, tilePx), level, tilePx).map(toMark);
+	const group = (part: readonly Unit[]) =>
+		stacks(bubbles(part, tilePx), level, tilePx);
+	// The picked out group (a focused record's spawns) groups with itself,
+	// so a boss with a hundred spawns reads as a few counts, never as a wall
+	// of icons. It still never merges with other types, and the picked pin
+	// keeps its own.
+	const groupOwn = units.filter((unit) => unit.keep && !unit.picked);
+	if (groupOwn.length < 2) {
+		return group(units).map(toMark);
+	}
+	const others = units.filter((unit) => !(unit.keep && !unit.picked));
+	const own = group(groupOwn.map((unit) => ({ ...unit, keep: false }))).map(
+		(unit) => ({ ...unit, keep: true })
+	);
+	return [...group(others), ...own].map(toMark);
 }
 
 /** The marks to draw for `points` at a zoom level. */
