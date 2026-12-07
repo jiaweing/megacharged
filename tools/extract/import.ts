@@ -18,6 +18,7 @@ import {
 	type ArtPrunePlan,
 	assertPruneSafe,
 	copyArtFiles,
+	describePrune,
 	otherVersionFiles,
 	planArtPrune,
 	removeArtFiles,
@@ -80,9 +81,7 @@ try {
 			...(await otherVersionFiles(args.version)),
 		]);
 		prune = planArtPrune(resolve(artDir), keep);
-		process.stdout.write(
-			`art files to remove: ${prune.remove.length} of ${prune.ours}\n`
-		);
+		process.stdout.write(`${describePrune(prune)}\n`);
 		assertPruneSafe(prune, argv.includes(ALLOW_LARGE_PRUNE));
 	}
 	const summary = await storeVersion(

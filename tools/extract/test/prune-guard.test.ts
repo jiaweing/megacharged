@@ -4,73 +4,122 @@ import { join } from "node:path";
 
 import {
 	assertPruneSafe,
+	describePrune,
 	planArtPrune,
 	pruneArtFiles,
 	removeArtFiles,
 } from "../src/import/art-store";
 import { tempDir } from "./helpers";
 
-/* Made-up file names shaped like the art step's output. */
-function artName(index: number): string {
-	return `${index.toString(16).padStart(20, "0")}.webp`;
+/* Made-up file names shaped like the art and models steps' output. */
+function hashName(index: number, ext: "glb" | "webp"): string {
+	return `${index.toString(16).padStart(20, "0")}.${ext}`;
 }
 
-function servedFolder(count: number): { files: string[]; target: string } {
+interface Served {
+	models: string[];
+	pictures: string[];
+	target: string;
+}
+
+/** A served folder with this many pictures and models, plus a file not ours. */
+function servedFolder(pictureCount: number, modelCount = 0): Served {
 	const target = tempDir();
-	const files = Array.from({ length: count }, (_, i) => artName(i));
-	for (const file of files) {
+	const pictures = Array.from({ length: pictureCount }, (_, i) =>
+		hashName(i, "webp")
+	);
+	const models = Array.from({ length: modelCount }, (_, i) =>
+		hashName(i, "glb")
+	);
+	for (const file of [...pictures, ...models]) {
 		writeFileSync(join(target, file), file);
 	}
 	writeFileSync(join(target, "notes.txt"), "not ours");
-	return { files, target };
+	return { models, pictures, target };
 }
 
+const count = (target: string) => readdirSync(target).length;
+
 describe("art prune guard", () => {
-	test("the plan counts only files named like ours", () => {
-		const { files, target } = servedFolder(30);
-		const plan = planArtPrune(target, new Set(files.slice(3)));
-		expect(plan.ours).toBe(30);
-		expect(plan.remove.sort()).toEqual(files.slice(0, 3).sort());
+	test("the plan counts pictures and models apart, and only files named like ours", () => {
+		const { models, pictures, target } = servedFolder(30, 10);
+		const plan = planArtPrune(
+			target,
+			new Set([...pictures.slice(3), ...models.slice(1)])
+		);
+		expect(plan.pictures.ours).toBe(30);
+		expect(plan.pictures.remove.sort()).toEqual(pictures.slice(0, 3).sort());
+		expect(plan.models).toEqual({ ours: 10, remove: [models[0] as string] });
+		expect(describePrune(plan)).toBe(
+			"pictures to remove: 3 of 30, models to remove: 1 of 10"
+		);
 	});
 
 	test("a missing served folder plans nothing", () => {
 		expect(planArtPrune(join(tempDir(), "absent"), new Set())).toEqual({
-			ours: 0,
-			remove: [],
+			models: { ours: 0, remove: [] },
+			pictures: { ours: 0, remove: [] },
 		});
 	});
 
-	test("a few files, or up to a tenth, are removed without the flag", () => {
-		const { files, target } = servedFolder(100);
-		expect(pruneArtFiles(target, new Set(files.slice(10)))).toBe(10);
-		expect(readdirSync(target)).toHaveLength(91);
-		const small = servedFolder(8);
-		expect(pruneArtFiles(small.target, new Set(small.files.slice(5)))).toBe(5);
+	test("a few files, or up to a tenth of each kind, are removed without the flag", () => {
+		const big = servedFolder(2000);
+		expect(pruneArtFiles(big.target, new Set(big.pictures.slice(100)))).toBe(
+			100
+		);
+		expect(count(big.target)).toBe(1901);
+		const small = servedFolder(8, 8);
+		const keep = new Set([
+			...small.pictures.slice(5),
+			...small.models.slice(5),
+		]);
+		expect(pruneArtFiles(small.target, keep)).toBe(10);
 	});
 
-	test("a removal over the limit is refused and deletes nothing", () => {
-		const { files, target } = servedFolder(100);
-		expect(() => pruneArtFiles(target, new Set(files.slice(11)))).toThrow(
-			"the import would remove 11 of 100 art files (limit 10)"
+	test("an empty models list is refused even when models are a small share of all files", () => {
+		const { pictures, target } = servedFolder(2000, 150);
+		expect(() => pruneArtFiles(target, new Set(pictures))).toThrow(
+			"the import would remove 150 of 150 models (limit 15)"
+		);
+		expect(count(target)).toBe(2151);
+	});
+
+	test("a half-failed models list is refused", () => {
+		const { models, pictures, target } = servedFolder(2000, 150);
+		const keep = new Set([...pictures, ...models.slice(20)]);
+		expect(() => pruneArtFiles(target, keep)).toThrow(
+			"the import would remove 20 of 150 models (limit 15)"
+		);
+		expect(count(target)).toBe(2151);
+	});
+
+	test("too many pictures are refused and nothing is deleted", () => {
+		const { models, pictures, target } = servedFolder(100, 10);
+		const keep = new Set([...pictures.slice(11), ...models]);
+		expect(() => pruneArtFiles(target, keep)).toThrow(
+			"the import would remove 11 of 100 pictures (limit 10)"
 		);
 		/* An empty manifest keeps nothing: every file would go. */
 		expect(() => pruneArtFiles(target, new Set())).toThrow(
 			"--allow-large-prune"
 		);
-		expect(readdirSync(target)).toHaveLength(101);
+		expect(count(target)).toBe(111);
 	});
 
-	test("--allow-large-prune lets a large removal go ahead", () => {
-		const { target } = servedFolder(40);
-		expect(pruneArtFiles(target, new Set(), true)).toBe(40);
+	test("--allow-large-prune lets a large removal of either kind go ahead", () => {
+		const { target } = servedFolder(40, 12);
+		expect(pruneArtFiles(target, new Set(), true)).toBe(52);
 		expect(readdirSync(target)).toEqual(["notes.txt"]);
 	});
 
 	test("the checked plan is what gets removed", () => {
-		const { files, target } = servedFolder(20);
-		const plan = planArtPrune(target, new Set(files.slice(2)));
+		const { models, pictures, target } = servedFolder(20, 20);
+		const plan = planArtPrune(
+			target,
+			new Set([...pictures.slice(2), ...models.slice(1)])
+		);
 		assertPruneSafe(plan, false);
-		expect(removeArtFiles(target, plan)).toBe(2);
-		expect(readdirSync(target)).toHaveLength(19);
+		expect(removeArtFiles(target, plan)).toBe(3);
+		expect(count(target)).toBe(38);
 	});
 });
