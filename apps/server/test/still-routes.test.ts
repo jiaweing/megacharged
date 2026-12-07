@@ -7,6 +7,7 @@ import { GameEntityModel } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { EntityDetail, EntitySummary } from "@mocodb/game-data/api";
 import type { StoredArt } from "@mocodb/game-data/art";
+import type { EntityKind } from "@mocodb/game-data/kinds";
 import { Hono } from "hono";
 
 import { createArtRoutes } from "../src/routes/art";
@@ -55,7 +56,7 @@ const get = (path: string): Promise<Response> =>
 	Promise.resolve(app.request(`/api${path}`));
 const setArt = (
 	gameVersion: string,
-	kind: string,
+	kind: EntityKind,
 	key: string,
 	art: StoredArt
 ) => GameEntityModel.updateOne({ gameVersion, key, kind }, { $set: { art } });
