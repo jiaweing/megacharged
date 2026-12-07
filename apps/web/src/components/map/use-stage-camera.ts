@@ -18,8 +18,8 @@ import {
 	FLY_MS,
 	type Insets,
 	MIN_FIT,
-	PIN_SIZE_BUSY_FROM,
-	PIN_SIZE_EVERY_MS,
+	PIN_SIZE_DRIFT,
+	PIN_SIZE_REST_MS,
 	reducedMotion,
 	type Transform,
 } from "./stage-model";
@@ -34,8 +34,9 @@ export interface CameraLive {
  * The camera of the map canvas: the one transform of the moving layer, the
  * fits and flights, and the zoom level (lib/map/zoom-level.ts) that the
  * layout of pins and names follows. Moving the camera writes the layer's
- * transform directly, with no React render; only crossing a zoom level
- * renders, so a pan or a pinch inside a level relays nothing out.
+ * transform directly, with no React render and no restyle; the layer is laid
+ * out for the new zoom when the map rests or has drifted far (PIN_SIZE_REST_MS
+ * in ./stage-model.ts).
  */
 export function useStageCamera({
 	height,
@@ -53,9 +54,9 @@ export function useStageCamera({
 	const size = useRef({ h: 0, w: 0 });
 	const fitScale = useRef(1);
 	const frame = useRef(0);
-	// When the pins last took their size from the zoom, and the catch-up for a busy map.
-	const pinSizeAt = useRef(0);
-	const pinSizeLater = useRef<ReturnType<typeof setTimeout> | undefined>(
+	// The scale the layer was last laid out for (0 before the first), and the layout once the map rests.
+	const laidOutAt = useRef(0);
+	const layoutLater = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined
 	);
 	// The zoom level the pins, counts and names are laid out for.
@@ -63,7 +64,7 @@ export function useStageCamera({
 
 	useLayoutEffect(
 		() => () => {
-			clearTimeout(pinSizeLater.current);
+			clearTimeout(layoutLater.current);
 			cancelAnimationFrame(frame.current);
 		},
 		[]
@@ -72,24 +73,18 @@ export function useStageCamera({
 	const worldW = width * UNIT;
 	const worldH = height * UNIT;
 
-	const apply = () => {
+	/** Lays the layer out for the current zoom (see PIN_SIZE_REST_MS). */
+	const layOut = () => {
+		clearTimeout(layoutLater.current);
 		const layer = layerRef.current;
 		const box = boxRef.current;
 		if (!(layer && box)) {
 			return;
 		}
-		const { s, tx, ty } = transform.current;
-		layer.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-		const sizePins = () => {
-			pinSizeAt.current = performance.now();
-			layer.style.setProperty("--inv", String(1 / transform.current.s));
-		};
-		clearTimeout(pinSizeLater.current);
-		const busy = live.current.markers.length >= PIN_SIZE_BUSY_FROM;
-		if (busy && performance.now() - pinSizeAt.current < PIN_SIZE_EVERY_MS) {
-			pinSizeLater.current = setTimeout(sizePins, PIN_SIZE_EVERY_MS);
-		} else {
-			sizePins();
+		const { s } = transform.current;
+		if (s !== laidOutAt.current) {
+			laidOutAt.current = s;
+			layer.style.setProperty("--inv", String(1 / s));
 		}
 		const next = zoomLevel(UNIT * s);
 		const lod = lodOf(next);
@@ -97,6 +92,23 @@ export function useStageCamera({
 			box.dataset.lod = lod;
 		}
 		setLevel(next);
+	};
+
+	/** Moves the layer; lays it out now when it has drifted far, else once the map rests. */
+	const apply = () => {
+		const layer = layerRef.current;
+		if (!layer) {
+			return;
+		}
+		const { s, tx, ty } = transform.current;
+		layer.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+		const drift = laidOutAt.current > 0 ? s / laidOutAt.current : 0;
+		if (drift === 0 || drift > PIN_SIZE_DRIFT || drift < 1 / PIN_SIZE_DRIFT) {
+			layOut();
+			return;
+		}
+		clearTimeout(layoutLater.current);
+		layoutLater.current = setTimeout(layOut, PIN_SIZE_REST_MS);
 	};
 
 	const clampScale = (s: number): number =>
@@ -170,6 +182,7 @@ export function useStageCamera({
 				frame.current = requestAnimationFrame(step);
 			} else {
 				frame.current = 0;
+				layOut();
 				report();
 			}
 		};

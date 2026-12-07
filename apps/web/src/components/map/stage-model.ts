@@ -16,13 +16,19 @@ export const DRAG_START_PX = 5;
 export const FLY_MS = 340;
 export const WHEEL_SETTLE_MS = 180;
 /**
- * From this many markers on, the pins take their size from the zoom only every
- * PIN_SIZE_EVERY_MS while the map moves, and once more when it stops. Each
- * time costs a restyle of every pin; in between they scale with the map by a
- * few percent, which the eye does not catch.
+ * While the map moves, the layer of pins, counts and names scales with it as
+ * one picture: no restyle, no layout and no React render, so a pan, pinch,
+ * wheel or flight only changes one transform. The layer is laid out again for
+ * the new zoom (pin size `--inv`, detail `data-lod`, the zoom level of the
+ * marks and names) once the map has rested PIN_SIZE_REST_MS, at the end of a
+ * flight, or as soon as the picture has grown or shrunk by PIN_SIZE_DRIFT
+ * since the last layout. Each layout restyles every pin (about 35 ms for a
+ * story map on a desktop CPU, four times that on a mid phone), which used to
+ * run every 90 ms of a pinch. A uniformly scaled layout that had no overlaps
+ * has none while it scales, so nothing covers anything in between.
  */
-export const PIN_SIZE_BUSY_FROM = 250;
-export const PIN_SIZE_EVERY_MS = 90;
+export const PIN_SIZE_REST_MS = 120;
+export const PIN_SIZE_DRIFT = 1.5;
 export const KEY_PAN_PX = 80;
 export const KEY_ZOOM = 1.4;
 /** A fit on a few markers never zooms closer than this many pixels per tile. */
