@@ -9,9 +9,13 @@ import type { DraftEntity } from "./entity-factory";
  * 3D model they show, as `art.still` next to `art.model`, and names their
  * files for the copy into ART_DIR and the prune that follows a publish.
  *
- * The record art helpers in art-links.ts and art-store.ts (addArtFiles,
- * otherVersionFiles) do not know stills yet; until they do, the pipeline
- * adds the files named here to the copy and keep sets.
+ * Still files are collected here, apart from the other record art: the
+ * record art helpers in art-links.ts and art-store.ts (addArtFiles,
+ * otherVersionFiles) are security-owned and collect icons, covers, map
+ * pictures and models only. The import pipeline (pipeline.ts) adds the
+ * files of releasedStillFiles to the files it copies into ART_DIR and
+ * keeps, and the files of otherVersionStillFiles to the files the prune
+ * keeps.
  */
 
 /** Sets `art.still` on every record whose model has a still. */
