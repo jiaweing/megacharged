@@ -1,6 +1,8 @@
+import { hasPatchHistory } from "@mocodb/game-data/site";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { Offline, PageBand } from "@/components/game/bits";
 import { DiffCounts, PatchesCrumb } from "@/components/game/patch-bits";
@@ -15,6 +17,10 @@ export const metadata: Metadata = {
 
 export default async function PatchesPage() {
 	const versions = await getVersions();
+	// One version has nothing to be compared with, so there is no page yet.
+	if (versions && !hasPatchHistory(versions.versions)) {
+		notFound();
+	}
 
 	return (
 		<>

@@ -8,6 +8,7 @@ import type {
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { connection } from "next/server";
+import { cache } from "react";
 
 import { ENV } from "@/env";
 
@@ -47,8 +48,10 @@ export interface Versions {
 	versions: VersionInfo[];
 }
 
-export const getVersions = (): Promise<Versions | undefined> =>
-	get<Versions>("/versions");
+/** One request per page render: the layout and the page both ask. */
+export const getVersions = cache(
+	(): Promise<Versions | undefined> => get<Versions>("/versions")
+);
 
 /** Kind and slug of every released record of the latest version. */
 export async function getSitemapEntries(): Promise<SitemapEntry[] | undefined> {

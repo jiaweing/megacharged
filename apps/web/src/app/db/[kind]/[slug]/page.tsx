@@ -1,5 +1,6 @@
 import type { CampaignData } from "@mocodb/game-data/entity";
 import { KIND_INFO, kindFromPath } from "@mocodb/game-data/kinds";
+import { hasPatchHistory } from "@mocodb/game-data/site";
 import { buttonVariants } from "@mocodb/ui/components/button";
 import { Tag } from "@mocodb/ui/components/tag";
 import { MapIcon } from "lucide-react";
@@ -29,7 +30,7 @@ import {
 } from "@/components/game/history-section";
 import { ModelViewer } from "@/components/game/model-viewer";
 import { artOf, assetUrl, bandCoverOf, iconUrlOf } from "@/lib/asset";
-import { getEntity, getHistory } from "@/lib/game-api";
+import { getEntity, getHistory, getVersions } from "@/lib/game-api";
 import { entityHref, KIND_STYLE, kindHref } from "@/lib/kind-style";
 import {
 	CREATURES,
@@ -82,10 +83,11 @@ export default async function EntityPage({
 	if (!kind) {
 		notFound();
 	}
-	const [entity, glyphs, history] = await Promise.all([
+	const [entity, glyphs, history, versions] = await Promise.all([
 		getEntity(kind, slug),
 		getKindGlyphs(),
 		getHistory(kind, slug),
+		getVersions(),
 	]);
 	if (entity === null) {
 		notFound();
@@ -224,7 +226,10 @@ export default async function EntityPage({
 					</section>
 				) : null}
 
-				<HistorySection history={history} />
+				{/* With one version every record would show the same single line. */}
+				{hasPatchHistory(versions?.versions) ? (
+					<HistorySection history={history} />
+				) : null}
 			</div>
 		</>
 	);

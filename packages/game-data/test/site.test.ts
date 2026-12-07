@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import type { VersionInfo } from "../src/api";
 import {
 	entityHref,
+	hasPatchHistory,
 	kindHref,
 	patchHref,
 	sitemapPages,
@@ -92,6 +93,21 @@ test("leaves the date out before the first import", () => {
 	expect(sitemapPages({ entries: [], versions: [] })).toEqual([
 		{ path: "/" },
 		{ path: "/db" },
-		{ path: "/patches" },
 	]);
+});
+
+test("patch history starts with the second imported version", () => {
+	expect(hasPatchHistory(undefined)).toBe(false);
+	expect(hasPatchHistory([])).toBe(false);
+	expect(hasPatchHistory(VERSIONS.slice(0, 1))).toBe(false);
+	expect(hasPatchHistory(VERSIONS)).toBe(true);
+});
+
+test("names no patch page while there is one version, nothing to compare", () => {
+	const paths = sitemapPages({
+		entries: [{ kind: "boss", slug: "big-one" }],
+		latest: "2.0.0",
+		versions: VERSIONS.slice(0, 1),
+	}).map((page) => page.path);
+	expect(paths).toEqual(["/", "/db", "/db/bosses", "/db/bosses/big-one"]);
 });

@@ -1,4 +1,5 @@
 import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
+import { hasPatchHistory } from "@mocodb/game-data/site";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -63,7 +64,8 @@ function VersionLink({ label, version }: { label: string; version?: string }) {
 export default async function PatchPage({ params }: { params: Params }) {
 	const { version } = await params;
 	const [diff, versions] = await Promise.all([getDiff(version), getVersions()]);
-	if (diff === null) {
+	// An unknown version, or the only version: nothing to be compared with.
+	if (diff === null || (versions && !hasPatchHistory(versions.versions))) {
 		notFound();
 	}
 	const info = versions?.versions.find((v) => v.gameVersion === version);

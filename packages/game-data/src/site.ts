@@ -25,6 +25,16 @@ export const worldMapHref = (slug: string) => `/map/${slug}` as const;
 export const patchHref = (version: string) =>
 	`/patches/${encodeURIComponent(version)}` as const;
 
+/**
+ * Patch notes compare a game version with the one before it, so there is
+ * something to show only once two versions are imported. Until then the patch
+ * pages, every link to them and the History section of a record are left out.
+ * They appear by themselves when the second version is imported.
+ */
+export const hasPatchHistory = (
+	versions: readonly unknown[] | undefined
+): boolean => (versions?.length ?? 0) >= 2;
+
 /** Pages that are not for search engines: sign in, account and checkout. */
 export const PRIVATE_PATHS = [
 	"/api/",
@@ -52,7 +62,8 @@ export interface SitemapInput {
 /**
  * Every public page: home, the database and each kind list that has a
  * released record, every released record, the map of each released world,
- * and the patch list with each version. Records come only from `entries`, the
+ * and, once there are two versions to compare, the patch list with each
+ * version. Records come only from `entries`, the
  * API's released list, so an unreleased record can never be named. A page
  * showing the latest data has the latest import time; a patch page has the
  * import time of its version.
@@ -84,9 +95,13 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 		...records
 			.filter((entry) => entry.kind === "world")
 			.map((entry) => page(worldMapHref(entry.slug))),
-		page("/patches"),
-		...input.versions.map((info) =>
-			page(patchHref(info.gameVersion), info.importedAt)
-		),
+		...(hasPatchHistory(input.versions)
+			? [
+					page("/patches"),
+					...input.versions.map((info) =>
+						page(patchHref(info.gameVersion), info.importedAt)
+					),
+				]
+			: []),
 	];
 }
