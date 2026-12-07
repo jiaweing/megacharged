@@ -1,8 +1,24 @@
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
 	<title>mocodb</title>
-	<rect fill="#2a1338" height="64" rx="18" width="64" />
+	<style>
+	.tile {
+		fill: #000000;
+	}
+	.claws {
+		fill: #ffffff;
+	}
+	@media (prefers-color-scheme: dark) {
+		.tile {
+			fill: #ffffff;
+		}
+		.claws {
+			fill: #000000;
+		}
+	}
+	</style>
+	<rect class="tile" height="64" rx="18" width="64" />
 	<path
+		class="claws"
 		d="M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z"
-		fill="#ff7b1c"
 	/>
 </svg>
