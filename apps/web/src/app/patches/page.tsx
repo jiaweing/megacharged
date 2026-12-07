@@ -1,26 +1,24 @@
-import { hasPatchHistory } from "@mocodb/game-data/site";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { Offline, PageBand } from "@/components/game/bits";
 import { DiffCounts, PatchesCrumb } from "@/components/game/patch-bits";
+import { requirePatchHistory } from "@/lib/game/patch-gate";
 import { importedOn, releaseDay, versionTotal } from "@/lib/game/patches";
-import { getVersions } from "@/lib/game-api";
 
-export const metadata: Metadata = {
-	description:
-		"Every mo.co game version in mocodb and what changed in its released content.",
-	title: "Patches",
-};
+export async function generateMetadata(): Promise<Metadata> {
+	await requirePatchHistory();
+	return {
+		description:
+			"Every mo.co game version in mocodb and what changed in its released content.",
+		title: "Patches",
+	};
+}
 
 export default async function PatchesPage() {
-	const versions = await getVersions();
 	// One version has nothing to be compared with, so there is no page yet.
-	if (versions && !hasPatchHistory(versions.versions)) {
-		notFound();
-	}
+	const versions = await requirePatchHistory();
 
 	return (
 		<>

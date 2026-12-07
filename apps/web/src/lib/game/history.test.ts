@@ -169,3 +169,18 @@ test("moreChanges counts the left-out field changes", () => {
 	expect(moreChanges(1)).toBe("and 1 more change");
 	expect(moreChanges(1200)).toBe("and 1,200 more changes");
 });
+
+describe("first seen note", () => {
+	test("says nothing while it would repeat the version shown", () => {
+		expect(
+			firstSeenNote({ firstSeenVersion: "14.4.0", gameVersion: "14.4.0" })
+		).toBeNull();
+		expect(firstSeenNote({ gameVersion: "14.4.0" })).toBeNull();
+	});
+
+	test("names the first version once the record is older than the one shown", () => {
+		expect(
+			firstSeenNote({ firstSeenVersion: "14.4.0", gameVersion: "14.5.0" })
+		).toBe("In the data since 14.4.0");
+	});
+});

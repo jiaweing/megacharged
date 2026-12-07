@@ -1,5 +1,4 @@
 import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
-import { hasPatchHistory } from "@mocodb/game-data/site";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,6 +12,7 @@ import {
 	PatchesCrumb,
 } from "@/components/game/patch-bits";
 import { getDiff } from "@/lib/game/patch-api";
+import { requirePatchHistory } from "@/lib/game/patch-gate";
 import {
 	CHANGE_LABEL,
 	CHANGE_TONE,
@@ -24,7 +24,6 @@ import {
 	releaseDay,
 	versionTotal,
 } from "@/lib/game/patches";
-import { getVersions } from "@/lib/game-api";
 
 type Params = Promise<{ version: string }>;
 
@@ -41,6 +40,7 @@ export async function generateMetadata({
 	params: Params;
 }): Promise<Metadata> {
 	const { version } = await params;
+	await requirePatchHistory();
 	return {
 		description: `What changed in mo.co ${version}: added, changed and removed released content.`,
 		title: `Patch ${version}`,
@@ -63,9 +63,13 @@ function VersionLink({ label, version }: { label: string; version?: string }) {
 
 export default async function PatchPage({ params }: { params: Params }) {
 	const { version } = await params;
-	const [diff, versions] = await Promise.all([getDiff(version), getVersions()]);
-	// An unknown version, or the only version: nothing to be compared with.
-	if (diff === null || (versions && !hasPatchHistory(versions.versions))) {
+	// The only version has nothing to be compared with.
+	const [diff, versions] = await Promise.all([
+		getDiff(version),
+		requirePatchHistory(),
+	]);
+	// An unknown version.
+	if (diff === null) {
 		notFound();
 	}
 	const info = versions?.versions.find((v) => v.gameVersion === version);

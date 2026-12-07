@@ -63,7 +63,10 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   part of this repo and has no license file, so it is a local tool like
   astcenc: clone it, check out that commit, and give it a Python with
   `binary-reader`, `flatbuffers` and `numpy<2`.
-- `import.ts` reads `art/models.json` when it is there, adds the model to the
+- `import.ts` refuses to run when `art/manifest.json` is there but `art/models.json` is not,
+  because linking without it would drop every model and the art prune would
+  delete the GLB files; pass `--without-models` to import with no 3D models.
+  With `art/models.json` it adds the model to the
   art of each released boss and monster, and copies its GLB into `ART_DIR`.
   The server serves it at `/api/art/model/<kind>/<slug>.glb`.
 

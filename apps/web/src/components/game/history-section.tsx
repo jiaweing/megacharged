@@ -10,6 +10,7 @@ import type * as React from "react";
 
 import { SectionHead } from "@/components/game/bits";
 import { FieldChanges } from "@/components/game/field-changes";
+import { firstSeenNote } from "@/lib/game/history";
 import { CHANGE_LABEL, CHANGE_TONE, releaseDay } from "@/lib/game/patches";
 
 /** "Added in", "Changed in", "Removed in" before the version. */
@@ -167,12 +168,17 @@ export function RemovedNotice({ entity }: { entity: EntityDetail }) {
 
 /** The version a page shows, and since when the record is in the data. */
 export function VersionNote({ entity }: { entity: EntityDetail }) {
+	const since = firstSeenNote(entity);
 	return (
 		<p className="font-semibold text-sm text-white/60 md:text-right">
 			{entity.removedInVersion ? "Last in" : "Game version"}{" "}
 			{entity.gameVersion}
-			<br />
-			In the data since {entity.firstSeenVersion}
+			{since ? (
+				<>
+					<br />
+					{since}
+				</>
+			) : null}
 		</p>
 	);
 }

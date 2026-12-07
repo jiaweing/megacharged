@@ -10,6 +10,7 @@ import {
 	loadArtManifest,
 	loadModelManifest,
 	neededFiles,
+	requireModelManifest,
 	uiArt,
 } from "./src/import/art-links";
 import {
@@ -22,8 +23,8 @@ import { buildImport } from "./src/import/build";
 import { ExtractedData } from "./src/import/load";
 import { storeVersion } from "./src/import/store";
 
-const USAGE =
-	"bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>]";
+const WITHOUT_MODELS = "--without-models";
+const USAGE = `bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>] [${WITHOUT_MODELS}]`;
 
 const argv = process.argv.slice(2);
 const args = requireArgs(argv, ["data", "version"], USAGE);
@@ -54,12 +55,11 @@ if (art) {
 	if (!artDir) {
 		throw new Error(`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`);
 	}
-	const models = loadModelManifest(data.dir);
-	if (models && models.gameVersion !== args.version) {
-		throw new Error(
-			`art/models.json is for ${models.gameVersion}, not ${args.version}`
-		);
-	}
+	const models = requireModelManifest(
+		loadModelManifest(data.dir),
+		args.version,
+		argv.includes(WITHOUT_MODELS)
+	);
 	linkEntityArt(data, art, build.entities, models);
 }
 

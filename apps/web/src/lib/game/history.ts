@@ -295,3 +295,18 @@ export function showChange(
 /** "and 3 more changes", for the field changes left out by the API. */
 export const moreChanges = (count: number): string =>
 	`and ${number.format(count)} more ${count === 1 ? "change" : "changes"}`;
+
+/**
+ * The "In the data since <version>" line under the version a record page
+ * shows, or null when it would only repeat that version: with one game
+ * version in mocodb, and for a record that is new in the version shown.
+ */
+export function firstSeenNote(entity: {
+	firstSeenVersion?: string | null;
+	gameVersion: string;
+}): string | null {
+	const first = entity.firstSeenVersion;
+	return first && first !== entity.gameVersion
+		? `In the data since ${first}`
+		: null;
+}

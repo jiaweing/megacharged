@@ -184,6 +184,29 @@ export function loadModelManifest(dataDir: string): ModelManifest | undefined {
 }
 
 /**
+ * The model manifest an import may use. A missing one would unlink every
+ * model and let the art prune delete the 3D files, so it is refused unless
+ * the caller says plainly to import without models.
+ */
+export function requireModelManifest(
+	models: ModelManifest | undefined,
+	version: string,
+	withoutModels: boolean
+): ModelManifest | undefined {
+	if (!(models || withoutModels)) {
+		throw new Error(
+			"art/models.json is missing: run the models step first, or pass --without-models to import with no 3D models"
+		);
+	}
+	if (models && models.gameVersion !== version) {
+		throw new Error(
+			`art/models.json is for ${models.gameVersion}, not ${version}`
+		);
+	}
+	return models;
+}
+
+/**
  * The 3D model of a monster, boss or event: the model of its first character
  * (characters.csv row, in the record's variant order) that has one.
  */
