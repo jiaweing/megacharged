@@ -229,11 +229,20 @@ function stacks(units: readonly Unit[], level: number, tilePx: number): Unit[] {
 
 const toMark = ({ count, keep, sx, sy, ...mark }: Unit): Mark => mark;
 
-/** The marks to draw for `points` at a zoom level. */
-export function layoutMarks(
+/**
+ * Points with their piles made: what the marks of every zoom level start
+ * from. Piles do not depend on the zoom, so the map makes them once per set
+ * of markers and pick, not once per level.
+ */
+export interface Piled {
+	readonly units: readonly Unit[];
+}
+
+/** Step 1, for every level at once: piles of the pins no zoom can split. */
+export function pileUp(
 	points: readonly MarkPoint[],
-	{ grouped, keep, level, selectedId }: MarkOptions
-): Mark[] {
+	{ keep, selectedId }: Pick<MarkOptions, "keep" | "selectedId">
+): Piled {
 	const units = points.map((point) =>
 		unitOf(
 			point,
@@ -241,10 +250,25 @@ export function layoutMarks(
 			point.id === selectedId
 		)
 	);
-	const placed = piles(units);
+	return { units: piles(units) };
+}
+
+/** Steps 2 and 3 for one level: count bubbles and stacks, when grouped. */
+export function marksAtLevel(
+	{ units }: Piled,
+	{ grouped, level }: Pick<MarkOptions, "grouped" | "level">
+): Mark[] {
 	if (!grouped) {
-		return placed.map(toMark);
+		return units.map(toMark);
 	}
 	const tilePx = levelTilePx(level);
-	return stacks(bubbles(placed, tilePx), level, tilePx).map(toMark);
+	return stacks(bubbles(units, tilePx), level, tilePx).map(toMark);
+}
+
+/** The marks to draw for `points` at a zoom level. */
+export function layoutMarks(
+	points: readonly MarkPoint[],
+	options: MarkOptions
+): Mark[] {
+	return marksAtLevel(pileUp(points, options), options);
 }

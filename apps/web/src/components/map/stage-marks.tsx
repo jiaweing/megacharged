@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, memo } from "react";
 
 import { bubbleBasePx } from "@/lib/map/mark-size";
 import type { Mark } from "@/lib/map/marks";
@@ -70,15 +70,7 @@ export function MarkerPicture({
 	return <Fallback />;
 }
 
-export function PinMark({
-	done,
-	group,
-	hit,
-	mark,
-	marker,
-	named,
-	onSelect,
-}: {
+interface PinMarkProps {
 	done: boolean;
 	group?: StageGroup;
 	/** In the picked out group. */
@@ -88,7 +80,17 @@ export function PinMark({
 	/** Its name is on the map. */
 	named: boolean;
 	onSelect?: (id: string | undefined) => void;
-}) {
+}
+
+function PinMarkView({
+	done,
+	group,
+	hit,
+	mark,
+	marker,
+	named,
+	onSelect,
+}: PinMarkProps) {
 	const active = mark.picked;
 	const hooks = group ? markerHooks(group) : {};
 	const more = mark.ids.length - 1;
@@ -124,6 +126,24 @@ export function PinMark({
 		</button>
 	);
 }
+
+/** What a pin draws from its mark: a level change that leaves these alone does not render it again. */
+const samePin = (a: PinMarkProps, b: PinMarkProps): boolean =>
+	a.done === b.done &&
+	a.group === b.group &&
+	a.hit === b.hit &&
+	a.marker === b.marker &&
+	a.named === b.named &&
+	a.onSelect === b.onSelect &&
+	a.mark.id === b.mark.id &&
+	a.mark.kind === b.mark.kind &&
+	a.mark.picked === b.mark.picked &&
+	a.mark.ids.length === b.mark.ids.length &&
+	a.mark.x === b.mark.x &&
+	a.mark.y === b.mark.y;
+
+/** One pin; drawn again only when what it shows changes (most level changes move no pin). */
+export const PinMark = memo(PinMarkView, samePin);
 
 /**
  * A count: a bubble standing for its markers, or the "+N" badge on the

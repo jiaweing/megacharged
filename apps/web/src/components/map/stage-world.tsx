@@ -142,7 +142,8 @@ export function StageWorld({
 					done={found?.has(marker.id) ?? false}
 					group={byGroup.get(marker.g)}
 					hit={focus !== undefined && marker.g === focus}
-					key={mark.id}
+					// Keyed by its marker, so a pin that turns from a stack into a pin stays the same element.
+					key={mark.lead}
 					mark={mark}
 					marker={marker}
 					named={labels.pins.has(marker.id)}

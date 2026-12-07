@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { type PlacedLabels, placeMapLabels } from "@/lib/map/label-items";
+import { type PlacedLabels, placeMapLabelsSteps } from "@/lib/map/label-items";
 import { ZONE_NAME } from "@/lib/map/label-measure";
 import { markPointsOf } from "@/lib/map/mark-points";
 import { categoryType, type MarkerType, rankOf } from "@/lib/map/marker-types";
-import { layoutMarks, type Mark } from "@/lib/map/marks";
+import { type Mark, marksAtLevel, pileUp } from "@/lib/map/marks";
 import type {
 	Category,
 	StageGroup,
@@ -13,11 +13,13 @@ import type {
 	StagePlace,
 	StageZone,
 } from "@/lib/map/model";
+import type { Steps } from "@/lib/map/slice";
 import type { ZoneLabelInput } from "@/lib/map/zone-labels";
 import { zonePath } from "@/lib/map/zone-render";
 import { MAX_ZOOM_LEVEL } from "@/lib/map/zoom-level";
 
 import { useLabelMeasure } from "./use-label-measure";
+import { useSliced } from "./use-sliced";
 
 /** A zone with its outline at the current zoom level (none for a circle). */
 export interface ShapedZone {
@@ -56,16 +58,54 @@ const NO_LABELS: PlacedLabels = {
 	zones: new Map(),
 };
 
-/** Names of the User Timing measures of each run, for the browser's performance tools. */
+/** A finished placement and the marks it was made for. */
+interface LabelRun {
+	marks: readonly Mark[];
+	placed: PlacedLabels;
+}
+
+const NO_RUN: LabelRun = { marks: [], placed: NO_LABELS };
+
+/**
+ * The names to draw with `marks`. While the placement for new marks is still
+ * running, the last one stays, less the names of pins no longer drawn (a pin
+ * that went into a stack, a filtered one), so no name floats without its pin.
+ */
+function labelsFor(run: LabelRun, marks: readonly Mark[]): PlacedLabels {
+	if (run.marks === marks) {
+		return run.placed;
+	}
+	const leads = new Set<string>();
+	for (const mark of marks) {
+		if (mark.kind !== "bubble") {
+			leads.add(mark.lead);
+		}
+	}
+	const pins: PlacedLabels["pins"] = new Map();
+	for (const [id, spot] of run.placed.pins) {
+		if (leads.has(id)) {
+			pins.set(id, spot);
+		}
+	}
+	return { ...run.placed, pins };
+}
+
+/**
+ * Names of the User Timing measures of each run, for the browser's
+ * performance tools. LABELS_MEASURE runs in slices: its duration is the CPU
+ * time of all of them, its detail the longest slice (./use-sliced.ts).
+ */
 export const MARKS_MEASURE = "moco-map-marks";
+export const PILES_MEASURE = "moco-map-piles";
 export const LABELS_MEASURE = "moco-map-labels";
 
 /**
  * Everything the map works out per zoom level: zone outlines, the marks
  * (pins, bubbles, stacks, piles) and where every name goes. Recomputed when
  * the level, the markers, the filters, the pick or the settings change, never
- * while panning or pinching inside a level. Each run is recorded as a User
- * Timing measure (MARKS_MEASURE, LABELS_MEASURE).
+ * while panning or pinching inside a level; the piles only when the markers,
+ * filters or pick change. Each run is recorded as a User Timing measure
+ * (PILES_MEASURE, MARKS_MEASURE, LABELS_MEASURE).
  */
 export function useMapLayout({
 	focus,
@@ -116,7 +156,8 @@ export function useMapLayout({
 		return list.sort((a, b) => b.shape.room - a.shape.room);
 	}, [areas, level, zones]);
 
-	const marks = useMemo(() => {
+	// Piles hold for every zoom: made when the markers, filters or pick change.
+	const piled = useMemo(() => {
 		const start = performance.now();
 		const { keep, points } = markPointsOf(spots, {
 			focus,
@@ -124,24 +165,27 @@ export function useMapLayout({
 			selectedId,
 			typeOf: lookups.typeOf,
 		});
+		const made = pileUp(points, { keep, selectedId });
+		performance.measure(PILES_MEASURE, { start });
+		return made;
+	}, [focus, hidden, lookups, selectedId, spots]);
+
+	const marks = useMemo(() => {
+		const start = performance.now();
 		// Before the map knows its size (the server's page), only the piles.
 		const laid = Number.isFinite(level)
-			? layoutMarks(points, { grouped, keep, level, selectedId })
-			: layoutMarks(points, {
-					grouped: false,
-					keep,
-					level: MAX_ZOOM_LEVEL,
-					selectedId,
-				});
+			? marksAtLevel(piled, { grouped, level })
+			: marksAtLevel(piled, { grouped: false, level: MAX_ZOOM_LEVEL });
 		performance.measure(MARKS_MEASURE, { start });
 		return laid;
-	}, [focus, grouped, hidden, level, lookups, selectedId, spots]);
+	}, [grouped, level, piled]);
 
-	const labels = useMemo(() => {
+	// The names: placed a slice at a time (./use-sliced.ts), as on a story map
+	// close up the pass is longer than a phone's frame.
+	const labelJob = useMemo(() => {
 		if (!Number.isFinite(level)) {
-			return NO_LABELS;
+			return;
 		}
-		const start = performance.now();
 		const zoneInputs: ZoneLabelInput[] = shapes.map(({ marker, shape }) => ({
 			circle: shape.circle,
 			id: marker.id,
@@ -159,18 +203,19 @@ export function useMapLayout({
 				? []
 				: spots.filter((marker) => marker.g === focus).map((m) => m.id)
 		);
-		const placed = placeMapLabels({
-			focus: focused,
-			labelOf: (id) => lookups.byId.get(id)?.label ?? "",
-			level,
-			marks,
-			measure,
-			names,
-			places,
-			zones: zoneInputs,
-		});
-		performance.measure(LABELS_MEASURE, { start });
-		return placed;
+		return function* labelSteps(): Steps<LabelRun> {
+			const placed = yield* placeMapLabelsSteps({
+				focus: focused,
+				labelOf: (id) => lookups.byId.get(id)?.label ?? "",
+				level,
+				marks,
+				measure,
+				names,
+				places,
+				zones: zoneInputs,
+			});
+			return { marks, placed };
+		};
 	}, [
 		focus,
 		level,
@@ -183,6 +228,8 @@ export function useMapLayout({
 		shapes,
 		spots,
 	]);
+	const run = useSliced(labelJob, NO_RUN, LABELS_MEASURE);
+	const labels = useMemo(() => labelsFor(run, marks), [marks, run]);
 
 	return {
 		byGroup: lookups.byGroup,

@@ -3,11 +3,12 @@ import {
 	type LabelItem,
 	type LabelObstacle,
 	type LabelSpot,
-	placeLabels,
+	placeLabelsSteps,
 } from "./label-place";
 import { badgeOf, bubblePx, pinPx } from "./mark-size";
 import type { Mark } from "./marks";
 import type { StagePlace } from "./model";
+import { runToEnd, type Steps } from "./slice";
 import { type ZoneLabelInput, zoneLabelItem } from "./zone-labels";
 import { levelRange } from "./zoom-level";
 
@@ -228,11 +229,15 @@ function sortPlaced(
 	return placed;
 }
 
-/** Places every name of the map for one zoom level. */
-export function placeMapLabels(input: LabelInput): PlacedLabels {
+/**
+ * Places every name of the map for one zoom level, pausing between small
+ * steps (./slice.ts) so the map can spread it over frames.
+ */
+export function* placeMapLabelsSteps(input: LabelInput): Steps<PlacedLabels> {
 	const { level, marks, measure } = input;
 	const texts = new Map<string, PinText>();
 	const items = pinItems(input, texts);
+	yield;
 	const range = levelRange(level);
 	for (const zone of input.zones) {
 		const item = zoneLabelItem(zone, range.lo);
@@ -247,6 +252,14 @@ export function placeMapLabels(input: LabelInput): PlacedLabels {
 			spots: () => plateSpots(place, measure),
 		});
 	}
-	const spots = placeLabels(items, markObstacles(marks, level), range);
+	const spots = yield* placeLabelsSteps(
+		items,
+		markObstacles(marks, level),
+		range
+	);
 	return sortPlaced(spots, texts);
 }
+
+/** Places every name of the map for one zoom level in one go. */
+export const placeMapLabels = (input: LabelInput): PlacedLabels =>
+	runToEnd(placeMapLabelsSteps(input));

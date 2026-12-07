@@ -18,14 +18,24 @@ export interface Mergeable {
 	y: number;
 }
 
+/**
+ * Grid cells are numbered, not named: a string key per lookup was most of the
+ * time of a pass on the story map. Cell coordinates are offset so negative
+ * ones stay apart; no map is near this many cells across.
+ */
+const CELL_OFFSET = 16_384;
+const CELL_STRIDE = 32_768;
+export const cellKey = (cx: number, cy: number): number =>
+	(cx + CELL_OFFSET) * CELL_STRIDE + (cy + CELL_OFFSET);
+
 /** Items by grid cell of `size` tiles, as indexes into the list. */
 function bucketByCell(
 	items: readonly Mergeable[],
 	size: number
-): Map<string, number[]> {
-	const cells = new Map<string, number[]>();
+): Map<number, number[]> {
+	const cells = new Map<number, number[]>();
 	items.forEach((item, index) => {
-		const key = `${Math.floor(item.x / size)},${Math.floor(item.y / size)}`;
+		const key = cellKey(Math.floor(item.x / size), Math.floor(item.y / size));
 		const list = cells.get(key);
 		if (list) {
 			list.push(index);
@@ -51,7 +61,7 @@ function seedOrder(items: readonly Mergeable[]): number[] {
 function withinReach<T extends Mergeable>(
 	seed: T,
 	items: readonly T[],
-	cells: ReadonlyMap<string, number[]>,
+	cells: ReadonlyMap<number, number[]>,
 	size: number,
 	taken: Uint8Array,
 	reach: (seed: T, other: T) => number
@@ -61,7 +71,7 @@ function withinReach<T extends Mergeable>(
 	const found: number[] = [];
 	for (let dx = -1; dx <= 1; dx += 1) {
 		for (let dy = -1; dy <= 1; dy += 1) {
-			for (const index of cells.get(`${cx + dx},${cy + dy}`) ?? []) {
+			for (const index of cells.get(cellKey(cx + dx, cy + dy)) ?? []) {
 				const other = items[index] as T;
 				if (taken[index] || other.keep) {
 					continue;

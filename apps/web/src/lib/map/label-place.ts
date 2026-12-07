@@ -1,3 +1,6 @@
+import { cellKey } from "./cluster";
+import { runToEnd } from "./slice";
+
 /**
  * One placement pass for every name on the map: area plates of a story map,
  * pin names and zone names share one space, and none of them may cover
@@ -104,9 +107,9 @@ function extent(box: Box, range: ZoomRange) {
 	};
 }
 
-/** Boxes bucketed by grid cell in tiles, so a box only meets the boxes near it. */
+/** Boxes bucketed by grid cell in tiles, so a box only meets the boxes near it (cells numbered as in ./cluster.ts). */
 class BoxGrid<T extends Box> {
-	private readonly cells = new Map<string, T[]>();
+	private readonly cells = new Map<number, T[]>();
 	private readonly cell: number;
 	private readonly range: ZoomRange;
 
@@ -115,9 +118,9 @@ class BoxGrid<T extends Box> {
 		this.cell = CELL_PX / range.lo;
 	}
 
-	private keys(box: Box): string[] {
+	private keys(box: Box): number[] {
 		const { maxX, maxY, minX, minY } = extent(box, this.range);
-		const keys: string[] = [];
+		const keys: number[] = [];
 		for (
 			let cx = Math.floor(minX / this.cell);
 			cx <= Math.floor(maxX / this.cell);
@@ -128,7 +131,7 @@ class BoxGrid<T extends Box> {
 				cy <= Math.floor(maxY / this.cell);
 				cy += 1
 			) {
-				keys.push(`${cx},${cy}`);
+				keys.push(cellKey(cx, cy));
 			}
 		}
 		return keys;
@@ -163,15 +166,19 @@ const byImportance = (a: LabelItem, b: LabelItem): number =>
 	(b.weight ?? 0) - (a.weight ?? 0) ||
 	(a.id < b.id ? -1 : Number(a.id > b.id));
 
+/** Names placed between two pauses of a sliced run (./slice.ts). */
+const NAMES_PER_STEP = 24;
+
 /**
- * Places the names for one zoom level. Returns the spot of each name shown,
- * by id; a name left out has none.
+ * Places the names for one zoom level, pausing (`yield`) every few names so
+ * the map can spread a big pass over several frames (./slice.ts). Returns
+ * the spot of each name shown, by id; a name left out has none.
  */
-export function placeLabels(
+export function* placeLabelsSteps(
 	items: readonly LabelItem[],
 	obstacles: readonly LabelObstacle[],
 	range: ZoomRange
-): Map<string, LabelSpot> {
+): Generator<void, Map<string, LabelSpot>> {
 	const placed = new Map<string, LabelSpot>();
 	if (!(range.lo > 0 && range.hi >= range.lo)) {
 		return placed;
@@ -180,7 +187,9 @@ export function placeLabels(
 	for (const obstacle of obstacles) {
 		marks.add(obstacle);
 	}
+	yield;
 	const names = new BoxGrid<LabelSpot>(range);
+	let done = 0;
 	for (const item of [...items].sort(byImportance)) {
 		const clear = (spot: LabelSpot) =>
 			!(
@@ -211,6 +220,18 @@ export function placeLabels(
 			names.add(chosen);
 			placed.set(item.id, chosen);
 		}
+		done += 1;
+		if (done % NAMES_PER_STEP === 0) {
+			yield;
+		}
 	}
 	return placed;
 }
+
+/** Places the names for one zoom level in one go. */
+export const placeLabels = (
+	items: readonly LabelItem[],
+	obstacles: readonly LabelObstacle[],
+	range: ZoomRange
+): Map<string, LabelSpot> =>
+	runToEnd(placeLabelsSteps(items, obstacles, range));
