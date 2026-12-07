@@ -20,7 +20,8 @@ const MODEL_FILE = /^[0-9a-f]{20}\.glb$/;
 const CACHE_LIST = "public, max-age=300";
 const CACHE_PINNED = "public, max-age=31536000, immutable";
 const CACHE_LOOSE = "public, max-age=86400";
-const PICTURE_ROLES = new Set<EntityArtRole>(["cover", "icon"]);
+/** Roles served by size; a still has the sizes "1x" and "2x". */
+const PICTURE_ROLES = new Set<EntityArtRole>(["cover", "icon", "still"]);
 
 const notFound = (c: Context) => c.json({ error: "not found" }, 404);
 

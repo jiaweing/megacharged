@@ -1,0 +1,126 @@
+"use client";
+
+import { type RefObject, useEffect, useMemo, useRef } from "react";
+
+import type { Insets, StageHandle } from "@/components/map/map-stage";
+import { type ViewState, writeLink } from "@/lib/map/model";
+import type { PanelRoute } from "@/lib/screen/panel-path";
+import { titleOf } from "@/lib/screen/panel-state";
+
+import type { SheetStop } from "./sheet";
+
+/** Height of the top bar and of a sheet at its lowest stop, in pixels. */
+const BAR_PX = 48;
+const SHEET_PEEK_PX = 108;
+
+/**
+ * Keeps the address in step with the screen, without a page load. The path
+ * is the panel's; only the query string, the map's own state, is written.
+ */
+export function useAddressSync({
+	area,
+	focus,
+	home,
+	marker,
+	pathname,
+	record,
+	view,
+}: {
+	/** The open map's name in the address. */
+	area: string;
+	focus?: string;
+	/** The open map is the one "/" shows. */
+	home: boolean;
+	marker?: string;
+	/** The router's path: runs the sync again once the router has a new one. */
+	pathname: string;
+	/** A record is open: its address always names the map. */
+	record: boolean;
+	view?: ViewState;
+}) {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `pathname` runs this again once the router has the new path
+	useEffect(() => {
+		const untouched = !(focus || marker || view) && home && !record;
+		const query = untouched
+			? ""
+			: writeLink({
+					area,
+					focus,
+					marker,
+					// Filters and settings are the reader's own, kept in the browser for every map.
+					off: [],
+					view,
+				});
+		// The path in the address bar, not the router's: right after a panel
+		// change the router still holds the old one, and writing that back
+		// would undo it.
+		const path = window.location.pathname;
+		const url = query ? `${path}?${query}` : path;
+		if (url !== `${path}${window.location.search}`) {
+			window.history.replaceState(null, "", url);
+		}
+	}, [area, focus, home, marker, pathname, record, view]);
+}
+
+/** A panel opened without a page load still names the browser tab. */
+export function useScreenTitle(route: PanelRoute, recordName?: string) {
+	useEffect(() => {
+		const title = titleOf(route, recordName);
+		if (title) {
+			document.title = title;
+		}
+	}, [recordName, route]);
+}
+
+/**
+ * Phone: the part of the map a sheet covers, as insets for the map, so a fit
+ * lands above the sheet. A sheet that comes up or changes size brings what
+ * is picked back into the part of the map still in view; with nothing
+ * picked, a record's sheet shows its whole map above it.
+ */
+export function useSheetFit({
+	focusIds,
+	keepFirstView,
+	recordId,
+	selectedId,
+	sheetStop,
+	stageRef,
+}: {
+	/** The markers of the picked group, when one is picked. */
+	focusIds: () => string[] | undefined;
+	/** The link carried its own view: it holds when the screen first opens. */
+	keepFirstView: boolean;
+	recordId?: string;
+	selectedId?: string;
+	/** The height the sheet rests at; undefined with no sheet up. */
+	sheetStop?: SheetStop;
+	stageRef: RefObject<StageHandle | null>;
+}): Insets {
+	const insets = useMemo((): Insets => {
+		let bottom = 0;
+		if (sheetStop === "peek") {
+			bottom = SHEET_PEEK_PX;
+		} else if (sheetStop) {
+			bottom = Math.round((window.innerHeight - BAR_PX) / 2);
+		}
+		return { bottom, left: 0, right: 0, top: 0 };
+	}, [sheetStop]);
+
+	const keepView = useRef(keepFirstView);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: follows the sheet, not the pick
+	useEffect(() => {
+		const ids = focusIds();
+		const wholeMap = Boolean(recordId) && !selectedId;
+		if (!(sheetStop && (ids || wholeMap))) {
+			return;
+		}
+		if (keepView.current) {
+			keepView.current = false;
+			return;
+		}
+		const frame = requestAnimationFrame(() => stageRef.current?.fit(ids));
+		return () => cancelAnimationFrame(frame);
+	}, [recordId, sheetStop]);
+
+	return insets;
+}

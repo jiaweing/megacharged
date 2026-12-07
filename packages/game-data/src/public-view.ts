@@ -61,8 +61,7 @@ export function stripUnreleased(
 	if (typeof value === "object" && value !== null) {
 		const out: Record<string, unknown> = {};
 		for (const [key, inner] of Object.entries(value)) {
-			const ref = asRef(inner);
-			if (ref && !releasedRef(ref)) {
+			if (aboutUnreleased(inner)) {
 				continue;
 			}
 			out[key] = stripUnreleased(inner, released);

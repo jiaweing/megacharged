@@ -1,161 +1,43 @@
+import type { AreaData, EntityRef, MapMarker } from "@mocodb/game-data/entity";
+import { isSceneKind } from "@mocodb/game-data/kinds";
 import type {
-	EntityRef,
-	QuestlineData,
-	QuestStep,
-} from "@mocodb/game-data/entity";
-import { displayName } from "@mocodb/game-data/text";
-import { GEAR } from "./creatures";
-import { type DraftEntity, draftEntity, refKey } from "./entity-factory";
-import { type ExtractedData, type ExtractedMap, str } from "./load";
+	QuestlineDetails,
+	QuestlineStep,
+} from "@mocodb/game-data/questline";
+import type { QuestPlace } from "@mocodb/game-data/story-quest";
+
+import {
+	type DraftEntity,
+	defined,
+	draftEntity,
+	refKey,
+} from "./entity-factory";
+import { GEAR_RECORD_KINDS } from "./gear";
+import { type ExtractedData, str } from "./load";
+import { questlineSteps } from "./quest-script";
+import { type MapQuestContext, questStep } from "./quest-steps";
+import { QuestText } from "./quest-text";
+import { sceneKind } from "./scene-kind";
 import { BATTLE_SCENES, sceneMapName } from "./scene-release";
 
-const QUESTLINES = "csv_logic/questlines";
-const RESOURCES = "csv_logic/resources";
-const QUEST_PREFAB_PREFIX = /^pf_(quest_)?/;
+export const QUESTLINES = "csv_logic/questlines";
 
-interface Objective {
-	amount?: number;
-	code?: number;
-	resource?: string;
-	type?: string;
-}
-interface Reward {
-	amount?: number;
-	mount?: string;
-	resource?: string;
-	skill?: number;
-	type?: string;
-	weapon?: string;
-}
-interface ScriptStep {
-	activeMsg?: string;
-	journalMsg?: string;
-	msg?: string;
-	objectives?: Objective[];
-	questline?: string;
-	reward?: Reward;
-	type?: string;
-}
-
-const scriptSteps = (map: ExtractedMap): ScriptStep[] =>
-	map.scripts.flatMap((script) =>
-		Array.isArray(script) ? (script as ScriptStep[]) : []
-	);
-
-class QuestText {
-	private readonly data: ExtractedData;
-	private readonly map: ExtractedMap;
-
-	constructor(data: ExtractedData, map: ExtractedMap) {
-		this.data = data;
-		this.map = map;
-	}
-
-	private resourceName(resource: string | undefined): string {
-		return displayName(
-			this.data.text(this.data.table(RESOURCES).row(resource)?.TID) ??
-				resource ??
-				""
-		);
-	}
-
-	private gearName(name: string | undefined): string {
-		return displayName(
-			this.data.text(this.data.table(GEAR).row(name)?.TID) ?? name ?? ""
-		);
-	}
-
-	objective(objective: Objective): string {
-		if (objective.type === "resource") {
-			return `${objective.amount ?? 1} x ${this.resourceName(objective.resource)}`;
-		}
-		if (objective.type === "meet") {
-			const prefab = this.map.prefabs.find(
-				(candidate) => candidate.code === objective.code
-			);
-			return `Meet ${displayName((prefab?.name ?? String(objective.code)).replace(QUEST_PREFAB_PREFIX, "").replaceAll("_", " "))}`;
-		}
-		if (objective.type === "encounter") {
-			return `Clear ${displayName(this.data.text("TID_MSL_ENCOUNTER_BANNER_NAME") ?? "encounter")} ${objective.code ?? ""}`.trim();
-		}
-		return displayName(objective.type ?? "");
-	}
-
-	reward(reward: Reward | undefined): string | undefined {
-		if (!reward) {
-			return;
-		}
-		if (reward.type === "xp" && reward.amount) {
-			return `${reward.amount} XP`;
-		}
-		if (reward.type === "skillUnlock") {
-			return `${this.gearName(reward.weapon)} skill ${reward.skill ?? ""}`.trim();
-		}
-		if (reward.type === "mount") {
-			return this.gearName(reward.mount);
-		}
-		if (reward.type === "resource" && reward.amount) {
-			return `${reward.amount} x ${this.resourceName(reward.resource)}`;
-		}
-	}
-
-	step(step: ScriptStep): QuestStep | undefined {
-		const text =
-			this.data.text(step.journalMsg) ??
-			this.data.text(step.activeMsg) ??
-			this.data.text(step.msg);
-		if (!text) {
-			return;
-		}
-		return {
-			objectives: (step.objectives ?? []).map((objective) =>
-				this.objective(objective)
-			),
-			reward: this.reward(step.reward),
-			text,
-		};
-	}
-}
+/** The scene records built before the questlines, by "kind:key". */
+type SceneRecords = Map<string, { data: AreaData; released: boolean }>;
 
 interface QuestlineSteps {
 	maps: string[];
-	steps: QuestStep[];
+	steps: QuestlineStep[];
 }
 
-/** Reads every map once and groups the quest steps by questline name. */
-function stepsByQuestline(data: ExtractedData): Map<string, QuestlineSteps> {
-	const found = new Map<string, QuestlineSteps>();
-	for (const mapName of data.manifest.maps) {
-		const map = data.map(mapName);
-		if (!map) {
-			continue;
-		}
-		const text = new QuestText(data, map);
-		for (const step of scriptSteps(map)) {
-			if (step.type !== "quest" || !step.questline) {
-				continue;
-			}
-			const entry = found.get(step.questline) ?? { maps: [], steps: [] };
-			const built = text.step(step);
-			if (built) {
-				entry.steps.push(built);
-			}
-			if (!entry.maps.includes(mapName)) {
-				entry.maps.push(mapName);
-			}
-			found.set(step.questline, entry);
-		}
-	}
-	return found;
-}
-
+/** Area, rift and dojo refs of every map scene, in battle_scenes.csv order. */
 function areasByMap(data: ExtractedData): Map<string, EntityRef[]> {
 	const byMap = new Map<string, EntityRef[]>();
 	for (const entry of data.table(BATTLE_SCENES).entries) {
-		const scene = sceneMapName(entry.rows[0] ?? {});
-		const kind =
-			str(entry.rows[0]?.SceneType) === "OpenWorld" ? "area" : "rift";
-		if (scene) {
+		const row = entry.rows[0] ?? {};
+		const scene = sceneMapName(row);
+		const kind = sceneKind(entry.name, row);
+		if (scene && kind) {
 			byMap.set(scene, [
 				...(byMap.get(scene) ?? []),
 				{ key: entry.name, kind },
@@ -165,13 +47,114 @@ function areasByMap(data: ExtractedData): Map<string, EntityRef[]> {
 	return byMap;
 }
 
-/** Questlines with their steps, read from the quest scripts inside the map files. */
+/** Where a map's steps are: its first released scene record, else its first one. */
+function mapPlace(
+	scenes: SceneRecords,
+	mapName: string,
+	refs: EntityRef[]
+): { markers: Map<string, MapMarker>; place?: QuestPlace } {
+	const built = refs.filter((ref) => scenes.has(refKey(ref)));
+	const area =
+		built.find((ref) => scenes.get(refKey(ref))?.released) ?? built[0];
+	const record = area ? scenes.get(refKey(area)) : undefined;
+	if (!(area && record)) {
+		return { markers: new Map() };
+	}
+	return {
+		markers: new Map(
+			(record.data.map?.markers ?? []).map((marker) => [marker.id, marker])
+		),
+		place: defined({ area, campaign: record.data.campaign, scene: mapName }),
+	};
+}
+
+/** `key`, made unique within its questline by a -2, -3 suffix in step order. */
+function uniqueKey(entry: QuestlineSteps, key: string): string {
+	const used = new Set(entry.steps.map((step) => step.key));
+	let unique = key;
+	for (let n = 2; used.has(unique); n += 1) {
+		unique = `${key}-${n}`;
+	}
+	return unique;
+}
+
+/** The scene and gear records the steps link to. */
+function builtLinks(built: DraftEntity[]): {
+	gear: Map<string, EntityRef>;
+	scenes: SceneRecords;
+} {
+	const scenes: SceneRecords = new Map();
+	const gear = new Map<string, EntityRef>();
+	for (const entity of built) {
+		if (isSceneKind(entity.kind)) {
+			scenes.set(refKey(entity), {
+				data: entity.data as AreaData,
+				released: entity.released,
+			});
+		} else if (GEAR_RECORD_KINDS.has(entity.kind)) {
+			gear.set(entity.key, { key: entity.key, kind: entity.kind });
+		}
+	}
+	return { gear, scenes };
+}
+
+/** Reads every map once and groups the quest steps by questline name. */
+function stepsByQuestline(
+	data: ExtractedData,
+	built: DraftEntity[],
+	mapAreas: Map<string, EntityRef[]>
+): Map<string, QuestlineSteps> {
+	const { gear, scenes } = builtLinks(built);
+	const text = new QuestText(data);
+	const found = new Map<string, QuestlineSteps>();
+	for (const mapName of data.manifest.maps) {
+		const map = data.map(mapName);
+		const steps = map ? questlineSteps(map) : [];
+		if (!map || steps.length === 0) {
+			continue;
+		}
+		const ctx: MapQuestContext = {
+			data,
+			gear,
+			map,
+			text,
+			...mapPlace(scenes, mapName, mapAreas.get(mapName) ?? []),
+		};
+		for (const step of steps) {
+			const name = step.questline ?? "";
+			const entry = found.get(name) ?? { maps: [], steps: [] };
+			const builtStep = questStep(ctx, step);
+			if (builtStep) {
+				entry.steps.push({
+					...builtStep,
+					key: uniqueKey(entry, builtStep.key),
+				});
+			}
+			if (!entry.maps.includes(mapName)) {
+				entry.maps.push(mapName);
+			}
+			found.set(name, entry);
+		}
+	}
+	return found;
+}
+
+/**
+ * Questlines with their steps, read from the quest scripts inside the map
+ * files. `built` are the records built before them: the scenes (release,
+ * campaign and map markers of each step's place) and the gear (reward links).
+ */
 export function buildQuestlines(
 	data: ExtractedData,
-	releasedAreas: Set<string>
+	built: DraftEntity[]
 ): DraftEntity[] {
-	const steps = stepsByQuestline(data);
+	const releasedAreas = new Set(
+		built
+			.filter((entity) => isSceneKind(entity.kind) && entity.released)
+			.map((entity) => refKey(entity))
+	);
 	const mapAreas = areasByMap(data);
+	const steps = stepsByQuestline(data, built, mapAreas);
 	const entities: DraftEntity[] = [];
 	for (const entry of data.table(QUESTLINES).entries) {
 		const found = steps.get(entry.name) ?? { maps: [], steps: [] };
@@ -181,10 +164,12 @@ export function buildQuestlines(
 		const name = data.text(row.TID);
 		const released =
 			Boolean(name) && found.steps.length > 0 && shownAreas.length > 0;
-		const questData: QuestlineData = {
-			area: shownAreas[0] ?? areas[0],
+		const questData: QuestlineDetails = defined({
+			areas,
+			campaign: found.steps.find((step) => step.place?.campaign)?.place
+				?.campaign,
 			steps: found.steps,
-		};
+		});
 		entities.push(
 			draftEntity({
 				data: questData,

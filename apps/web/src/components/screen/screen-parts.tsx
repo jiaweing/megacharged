@@ -1,0 +1,484 @@
+"use client";
+
+import { Button } from "@mocodb/ui/components/button";
+import { cn } from "@mocodb/ui/lib/utils";
+import {
+	ChevronDownIcon,
+	LayersIcon,
+	LayoutGridIcon,
+	LinkIcon,
+	MinusIcon,
+	PanelLeftCloseIcon,
+	PanelLeftOpenIcon,
+	PlusIcon,
+	RouteIcon,
+	ScanIcon,
+	Settings2Icon,
+	XIcon,
+} from "lucide-react";
+import { type ReactNode, type RefObject, useEffect, useState } from "react";
+
+import { SettingSwitch } from "@/components/map/filter-rows";
+import type { useMapSettings } from "@/components/map/use-map-settings";
+import type { PanelTab } from "@/lib/screen/panel-state";
+
+/**
+ * The fixed parts of the one map screen around the map itself: the panel
+ * beside it, the buttons on it and the record beside it. What they show and
+ * do comes from the screen (components/map/map-app.tsx).
+ */
+
+const WIDE = "(min-width: 64rem)";
+const ZOOM_STEP = 1.6;
+
+/** True on a desktop width, false on a phone, undefined until the browser has said. */
+export function useWideScreen(): boolean | undefined {
+	const [wide, setWide] = useState<boolean | undefined>(undefined);
+	useEffect(() => {
+		const query = window.matchMedia(WIDE);
+		const read = () => setWide(query.matches);
+		read();
+		query.addEventListener("change", read);
+		return () => query.removeEventListener("change", read);
+	}, []);
+	return wide;
+}
+
+export const NOTICE = (
+	<>
+		This material is unofficial and is not endorsed by Supercell. For more
+		information see Supercell&apos;s Fan Content Policy:{" "}
+		<a
+			className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
+			href="https://www.supercell.com/fan-content-policy"
+			rel="noreferrer"
+			target="_blank"
+		>
+			www.supercell.com/fan-content-policy
+		</a>
+	</>
+);
+
+const TABS = [
+	["legend", "Legend", LayersIcon],
+	["browse", "Browse", LayoutGridIcon],
+] as const;
+
+const TAB_BUTTON =
+	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-bold font-label text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
+const ICON_BUTTON =
+	"flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
+
+/** Legend and Browse: the two things the panel beside the map shows. */
+export function Tabs({
+	className,
+	onPick,
+	tab,
+}: {
+	className?: string;
+	onPick: (tab: PanelTab) => void;
+	tab: PanelTab;
+}) {
+	return (
+		<div
+			aria-label="Panel"
+			className={cn("flex gap-1 rounded-xl bg-muted p-1", className)}
+			role="tablist"
+		>
+			{TABS.map(([value, label, Icon]) => (
+				<button
+					aria-selected={tab === value}
+					className={cn(
+						TAB_BUTTON,
+						tab === value
+							? "bg-card text-foreground shadow-[0_1px_0_rgb(0_0_0/25%)]"
+							: "text-muted-foreground hover:text-foreground"
+					)}
+					key={value}
+					onClick={() => onPick(value)}
+					role="tab"
+					type="button"
+				>
+					<Icon aria-hidden="true" className="size-4 stroke-[2.5]" />
+					{label}
+				</button>
+			))}
+		</div>
+	);
+}
+
+/** The map picker in the top bar: the open map's name, opening the atlas. */
+export function MapPicker({
+	name,
+	onOpen,
+}: {
+	name: string;
+	onOpen: () => void;
+}) {
+	return (
+		<button
+			aria-haspopup="dialog"
+			className="group flex h-9 min-w-0 items-center gap-2 rounded-lg bg-white/10 pr-2 pl-2.5 text-left text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 max-md:order-1 max-md:flex-1 md:max-w-[19rem]"
+			onClick={onOpen}
+			type="button"
+		>
+			<RouteIcon
+				aria-hidden="true"
+				className="size-4 shrink-0 stroke-[2.5] text-moco-cyan"
+			/>
+			<span className="min-w-0 flex-1 truncate font-label font-semibold text-sm">
+				{name}
+			</span>
+			<span className="sr-only">Pick another map</span>
+			<ChevronDownIcon
+				aria-hidden="true"
+				className="size-4 shrink-0 stroke-3 text-white/70 transition-transform group-hover:translate-y-0.5"
+			/>
+		</button>
+	);
+}
+
+/** The folded panel: a rail with one button to open it and one per tab. */
+function PanelRail({
+	onOpen,
+	onPickTab,
+	tab,
+}: {
+	onOpen: () => void;
+	onPickTab: (tab: PanelTab) => void;
+	tab: PanelTab;
+}) {
+	return (
+		<div className="flex flex-col items-center gap-1.5 py-3">
+			<button
+				aria-label="Open the panel"
+				className={ICON_BUTTON}
+				onClick={onOpen}
+				title="Open the panel"
+				type="button"
+			>
+				<PanelLeftOpenIcon className="size-4.5 stroke-[2.25]" />
+			</button>
+			{TABS.map(([value, label, Icon]) => (
+				<button
+					aria-label={label}
+					className={cn(
+						"flex size-9 items-center justify-center rounded-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60",
+						tab === value
+							? "bg-muted text-foreground"
+							: "text-muted-foreground hover:text-foreground"
+					)}
+					key={value}
+					onClick={() => {
+						onOpen();
+						onPickTab(value);
+					}}
+					title={label}
+					type="button"
+				>
+					<Icon className="size-4.5 stroke-[2.25]" />
+				</button>
+			))}
+		</div>
+	);
+}
+
+/**
+ * Desktop: the panel on the map's left with the legend or the browse lists,
+ * or its rail when folded. It widens for a list of records.
+ */
+export function PanelAside({
+	children,
+	gameVersion,
+	onPickTab,
+	onSetOpen,
+	open,
+	scrollRef,
+	showBody,
+	tab,
+	wide,
+}: {
+	/** The legend or the browse lists. */
+	children: ReactNode;
+	gameVersion?: string;
+	onPickTab: (tab: PanelTab) => void;
+	onSetOpen: (open: boolean) => void;
+	open: boolean;
+	/** The scrolling body, for lists that load what is in view. */
+	scrollRef: RefObject<HTMLDivElement | null>;
+	/** False on a phone, where the sheet holds the body instead. */
+	showBody: boolean;
+	tab: PanelTab;
+	/** A list of records is open: twice the width on a large screen. */
+	wide: boolean;
+}) {
+	return (
+		<aside
+			aria-label="Legend and browse"
+			className={cn(
+				"z-10 hidden shrink-0 flex-col bg-card transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+				open ? "w-[22.5rem]" : "w-12",
+				open && wide && "xl:w-[45rem]"
+			)}
+		>
+			{open && showBody ? (
+				<>
+					<div className="flex shrink-0 items-center gap-2 p-3">
+						<Tabs className="flex-1" onPick={onPickTab} tab={tab} />
+						<button
+							aria-label="Fold the panel"
+							className={ICON_BUTTON}
+							onClick={() => onSetOpen(false)}
+							title="Fold the panel"
+							type="button"
+						>
+							<PanelLeftCloseIcon className="size-4.5 stroke-[2.25]" />
+						</button>
+					</div>
+					<div
+						className="scroll-lane min-h-0 flex-1 overflow-y-auto px-3 pb-4"
+						ref={scrollRef}
+					>
+						{children}
+					</div>
+					<p className="shrink-0 bg-muted/50 px-3 py-2.5 font-label font-medium text-[0.68rem] text-muted-foreground leading-snug">
+						{NOTICE}
+						{gameVersion
+							? `. Spawn spots and timers are the game's released data, version ${gameVersion}; live events can differ.`
+							: "."}
+					</p>
+				</>
+			) : (
+				<PanelRail
+					onOpen={() => onSetOpen(true)}
+					onPickTab={onPickTab}
+					tab={tab}
+				/>
+			)}
+		</aside>
+	);
+}
+
+type MapOptions = ReturnType<typeof useMapSettings>;
+
+/** The settings every map shares: grouping, names and found marks. */
+function MapSettings({ options }: { options: MapOptions }) {
+	const { foundEverywhere, settings } = options;
+	const foundHint = settings.hideFound
+		? `${foundEverywhere} found, not shown`
+		: `${foundEverywhere} found, shown with a tick`;
+	return (
+		<section
+			aria-label="Settings for every map"
+			className="absolute top-0 right-12 w-64 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-[0_14px_30px_rgb(0_0_0/40%)]"
+		>
+			<h3 className="flex items-baseline justify-between gap-2 px-3 pt-1.5 pb-1 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
+				All pins, every map
+				{foundEverywhere > 0 ? (
+					<button
+						className="rounded-sm font-bold font-label text-[0.7rem] text-heading-accent normal-case tracking-normal outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+						onClick={options.clearFound}
+						title="Forget every found mark, on every map"
+						type="button"
+					>
+						Clear found
+					</button>
+				) : null}
+			</h3>
+			<SettingSwitch
+				hint={
+					settings.grouped
+						? "Close pins share a count"
+						: "Only pins on one spot share"
+				}
+				label="Group nearby"
+				on={settings.grouped}
+				onToggle={() => options.set("grouped", !settings.grouped)}
+			/>
+			<SettingSwitch
+				hint={
+					settings.names
+						? "By each pin with room for it"
+						: "Only on the pin you pick"
+				}
+				label="Pin names"
+				on={settings.names}
+				onToggle={() => options.set("names", !settings.names)}
+			/>
+			<SettingSwitch
+				hint={foundEverywhere > 0 ? foundHint : "Tick a pin off on its card"}
+				label="Hide found"
+				on={settings.hideFound}
+				onToggle={() => options.set("hideFound", !settings.hideFound)}
+			/>
+		</section>
+	);
+}
+
+/** The buttons on the map: settings and a link on top, zoom and fit below. */
+export function MapTools({
+	onCopy,
+	onFit,
+	onZoom,
+	options,
+}: {
+	onCopy: () => void;
+	onFit: () => void;
+	/** Zooms by a factor around the middle of the map. */
+	onZoom: (factor: number) => void;
+	options: MapOptions;
+}) {
+	const [settingsOpen, setSettingsOpen] = useState(false);
+	return (
+		<>
+			<div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
+				<Button
+					aria-expanded={settingsOpen}
+					aria-label="Map settings"
+					onClick={() => setSettingsOpen(!settingsOpen)}
+					size="icon"
+					title="Map settings"
+					variant="outline"
+				>
+					<Settings2Icon />
+				</Button>
+				{settingsOpen ? <MapSettings options={options} /> : null}
+				<Button
+					aria-label="Copy a link to this view"
+					onClick={onCopy}
+					size="icon"
+					title="Copy a link to this view"
+					variant="outline"
+				>
+					<LinkIcon />
+				</Button>
+			</div>
+
+			<div className="absolute right-3 bottom-3 z-10 flex flex-col gap-2 max-lg:bottom-[4.25rem]">
+				<Button
+					aria-label="Zoom in"
+					onClick={() => onZoom(ZOOM_STEP)}
+					size="icon"
+					title="Zoom in"
+					variant="outline"
+				>
+					<PlusIcon />
+				</Button>
+				<Button
+					aria-label="Zoom out"
+					onClick={() => onZoom(1 / ZOOM_STEP)}
+					size="icon"
+					title="Zoom out"
+					variant="outline"
+				>
+					<MinusIcon />
+				</Button>
+				<Button
+					aria-label="Fit the whole map"
+					onClick={onFit}
+					size="icon"
+					title="Fit the whole map"
+					variant="outline"
+				>
+					<ScanIcon />
+				</Button>
+			</div>
+		</>
+	);
+}
+
+const PHONE_BUTTON =
+	"flex h-11 items-center gap-2 rounded-xl bg-card px-4 font-bold font-label text-foreground text-sm shadow-[0_6px_18px_rgb(0_0_0/35%)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
+
+/**
+ * Phone: the row on the map's bottom edge, with the panel's two tabs as
+ * buttons, or the picked marker's card in their place.
+ */
+export function PhoneBar({
+	card,
+	onBrowse,
+	onLegend,
+	visible,
+}: {
+	/** The picked marker's card; without one the two buttons show. */
+	card: ReactNode;
+	onBrowse: () => void;
+	onLegend: () => void;
+	/** How many categories of the legend are on. */
+	visible: number;
+}) {
+	return (
+		<div
+			className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 px-3 pb-2 *:pointer-events-auto lg:hidden"
+			// The whole-area fit keeps the map clear of this row (FIT_CLEAR in components/map/stage-fit.ts).
+			data-map-fit-clear=""
+		>
+			{card ?? (
+				<div className="flex gap-2">
+					<button className={PHONE_BUTTON} onClick={onLegend} type="button">
+						<LayersIcon aria-hidden="true" className="size-4 stroke-[2.5]" />
+						Legend
+						<span className="rounded-md bg-moco-gold px-1.5 py-0.5 text-[#1b1400] text-xs tabular-nums leading-none">
+							{visible}
+						</span>
+					</button>
+					<button className={PHONE_BUTTON} onClick={onBrowse} type="button">
+						<LayoutGridIcon
+							aria-hidden="true"
+							className="size-4 stroke-[2.5]"
+						/>
+						Browse
+					</button>
+				</div>
+			)}
+			<p className="rounded-md bg-background/80 px-1.5 py-0.5 font-label font-medium text-[0.6rem] text-muted-foreground leading-tight">
+				{NOTICE}
+			</p>
+		</div>
+	);
+}
+
+/** Desktop: the open record, on the far side of the map from the legend. */
+export function RecordAside({
+	children,
+	label,
+	onClose,
+}: {
+	children: ReactNode;
+	label: string;
+	onClose: () => void;
+}) {
+	return (
+		<aside
+			aria-label={label}
+			className="relative z-10 hidden w-[26.25rem] shrink-0 flex-col bg-card lg:flex"
+		>
+			<button
+				aria-label="Close this record"
+				className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+				onClick={onClose}
+				title="Close"
+				type="button"
+			>
+				<XIcon className="size-4 stroke-3" />
+			</button>
+			<div className="scroll-lane min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6 [&>div>header]:pr-12">
+				{children}
+			</div>
+		</aside>
+	);
+}
+
+/** Shown over the map while another map loads. */
+export function OpeningMap() {
+	return (
+		<div
+			aria-live="polite"
+			className="absolute inset-0 z-40 flex items-center justify-center bg-background/75"
+		>
+			<p className="rounded-xl bg-moco-action px-5 py-3 font-black font-heading text-2xl text-white uppercase">
+				Opening the map
+			</p>
+		</div>
+	);
+}

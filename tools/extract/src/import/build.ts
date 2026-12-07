@@ -2,8 +2,10 @@ import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
 import { type DraftEntity, refKey } from "./entity-factory";
 import { buildGear } from "./gear";
+import { holdNewRecords } from "./hold";
 import type { ExtractedData } from "./load";
 import { buildQuestlines } from "./quests";
+import { buildStoryQuests } from "./story-quests";
 
 export interface ImportBuild {
 	entities: DraftEntity[];
@@ -30,23 +32,27 @@ function assignSlugs(entities: DraftEntity[]): void {
 	}
 }
 
+export interface BuildOptions {
+	/**
+	 * Hold mode: "kind:key" of every record in the live version. A released
+	 * record that is not in it stays hidden unless the allowlist releases it.
+	 */
+	holdAgainst?: Set<string>;
+}
+
 /** Turns one extracted game version into entities with their release decision. */
-export function buildImport(data: ExtractedData): ImportBuild {
+export function buildImport(
+	data: ExtractedData,
+	options: BuildOptions = {}
+): ImportBuild {
 	const areas = buildAreas(data);
-	const releasedAreas = new Set(
-		areas.entities
-			.filter(
-				(entity) =>
-					(entity.kind === "area" || entity.kind === "rift") && entity.released
-			)
-			.map((entity) => refKey(entity))
-	);
 	const entities = [
 		...areas.entities,
 		...buildCreatures(data, areas.spawns),
 		...buildGear(data),
-		...buildQuestlines(data, releasedAreas),
 	];
+	entities.push(...buildQuestlines(data, entities));
+	entities.push(...buildStoryQuests(data, entities));
 	const seen = new Set<string>();
 	for (const entity of entities) {
 		const id = refKey(entity);
@@ -54,6 +60,9 @@ export function buildImport(data: ExtractedData): ImportBuild {
 			throw new Error(`duplicate entity ${id}`);
 		}
 		seen.add(id);
+	}
+	if (options.holdAgainst) {
+		holdNewRecords(entities, options.holdAgainst);
 	}
 	assignSlugs(entities);
 	return { entities, images: areas.images };

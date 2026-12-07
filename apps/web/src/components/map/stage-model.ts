@@ -5,33 +5,34 @@ import type {
 	Ground,
 	StageGroup,
 	StageMarker,
+	StagePlace,
+	StageZone,
 	ViewState,
 } from "@/lib/map/model";
 
-/** World pixels per tile at scale 1. */
-export const UNIT = 8;
-/** Closest zoom, in screen pixels per tile. */
-export const MAX_TILE_PX = 72;
 /** Furthest zoom, as a share of the zoom that fits the area. */
 export const MIN_FIT = 0.55;
 export const DRAG_START_PX = 5;
 export const FLY_MS = 340;
 export const WHEEL_SETTLE_MS = 180;
 /**
- * From this many markers on, the pins take their size from the zoom only every
- * PIN_SIZE_EVERY_MS while the map moves, and once more when it stops. Each
- * time costs a restyle of every pin; in between they scale with the map by a
- * few percent, which the eye does not catch.
+ * While the map moves, the layer of pins, counts and names scales with it as
+ * one picture: no restyle, no layout and no React render, so a pan, pinch,
+ * wheel or flight only changes one transform. The layer is laid out again for
+ * the new zoom (pin size `--inv`, detail `data-lod`, the zoom level of the
+ * marks and names) once the map has rested PIN_SIZE_REST_MS, at the end of a
+ * flight, as soon as the picture has grown or shrunk by PIN_SIZE_DRIFT
+ * since the last layout, or when a long drag takes the screen past the box
+ * the pins are drawn in (./stage-fit.ts drawBox). Each layout restyles every
+ * drawn pin (about 35 ms for a story map on a desktop CPU, four times that on
+ * a mid phone), which used to run every 90 ms of a pinch. A uniformly scaled
+ * layout that had no overlaps has none while it scales, so nothing covers
+ * anything in between.
  */
-export const PIN_SIZE_BUSY_FROM = 250;
-export const PIN_SIZE_EVERY_MS = 90;
+export const PIN_SIZE_REST_MS = 120;
+export const PIN_SIZE_DRIFT = 1.5;
 export const KEY_PAN_PX = 80;
 export const KEY_ZOOM = 1.4;
-/** Screen pixels per tile below which spawns are dots, and above which pins are full size. */
-/** Below this, on a phone showing a whole large area, dots get smaller still. */
-export const LOD_TINY = 3.6;
-export const LOD_FAR = 7;
-export const LOD_NEAR = 13;
 /** A fit on a few markers never zooms closer than this many pixels per tile. */
 export const FIT_MAX_TILE_PX = 22;
 export const FIT_MIN_TILES = 14;
@@ -74,6 +75,13 @@ export const NO_INSETS: Insets = { bottom: 0, left: 0, right: 0, top: 0 };
 export interface StageHandle {
 	/** Fit the whole area, or just the given markers, on screen. */
 	fit: (ids?: string[]) => void;
+	/**
+	 * Fly to markers: one marker is brought into view with `room` kept clear
+	 * around it (its card), several are framed together. For the one-screen
+	 * shell: picking a record flies the map to its markers
+	 * (markersOfRecord in lib/map/record-markers.ts finds them).
+	 */
+	flyTo: (ids: string[], room?: Partial<Insets>) => void;
 	/** Bring one marker into view, with room above it for its card. */
 	reveal: (id: string, room?: Partial<Insets>) => void;
 	view: () => ViewState | undefined;
@@ -94,6 +102,12 @@ export interface MapStageProps {
 	/** Ids of markers the reader marked found: drawn stepped back, with a tick. */
 	found?: ReadonlySet<string>;
 	ground: Ground;
+	/**
+	 * The panel's "Group nearby" switch: close pins share a count bubble or a
+	 * stack by the rules of the type table (lib/map/marker-types.ts). Off,
+	 * every pin stands on its own; real piles keep their "+N" list.
+	 */
+	grouped?: boolean;
 	groups: StageGroup[];
 	/** Area height in tiles. */
 	height: number;
@@ -101,14 +115,18 @@ export interface MapStageProps {
 	initialView?: ViewState;
 	/** Screen space covered by panels, kept clear when fitting. */
 	insets?: Insets;
+	/** What a marker is, as its card names it, for the list of a pile. */
+	kindOf?: (marker: StageMarker) => string;
 	label: string;
-	/** Categories that never merge into count bubbles. */
-	loose?: readonly Category[];
 	markers: StageMarker[];
-	/** Every pin shows its name once the map is zoomed in. */
+	/** Every pin's name where it has room; off, only the picked pin's name. */
 	names?: boolean;
+	/** Opens the map of a story map's area (its name plate). */
+	onOpenPlace?: (param: string) => void;
 	onSelect?: (id: string | undefined) => void;
 	onViewChange?: (view: ViewState) => void;
+	/** Areas of a story map, each named by a plate placed with the other names. */
+	places?: StagePlace[];
 	/** Card of the picked marker, drawn standing on its pin. */
 	popup?: ReactNode;
 	/** Classes of the card's holder, to hide it where the card is shown elsewhere. */
@@ -119,4 +137,6 @@ export interface MapStageProps {
 	wheel?: "always" | "ctrl";
 	/** Area width in tiles. */
 	width: number;
+	/** Shapes of the zone markers (markers with `z`), drawn under the pins. */
+	zones?: StageZone[];
 }

@@ -37,6 +37,8 @@ const VAULT = ref("area", `${HIDDEN_WORD}_vault`);
 const GRUB = ref("monster", "meadow_grub");
 const WARDEN = ref("boss", `${HIDDEN_WORD}_warden`);
 const HIDDEN_CAMPAIGN = ref("campaign", `${HIDDEN_WORD}_campaign`);
+/** Never seeded, so it is not released: a zone about it must not leave the API. */
+const HIDDEN_QUESTLINE = ref("questline", `${HIDDEN_WORD}_questline`);
 
 const LEGEND: Record<MarkerLayer, string> = {
 	boss: "Boss",
@@ -47,7 +49,7 @@ const LEGEND: Record<MarkerLayer, string> = {
 	poi: "Point of interest",
 };
 
-const areaData = (scene: string, campaign?: EntityRef): AreaData => ({
+export const areaData = (scene: string, campaign?: EntityRef): AreaData => ({
 	campaign,
 	map: {
 		height: 4,
@@ -87,6 +89,43 @@ const areaData = (scene: string, campaign?: EntityRef): AreaData => ({
 		],
 		tilePixels: 8,
 		width: 4,
+		zones: [
+			{
+				center: { x: 1, y: 1 },
+				id: "fog1",
+				kind: "chaosFog",
+				label: "Chaos Fog 1",
+				marker: "e1",
+				rings: [[0, 0, 2, 0, 2, 2, 0, 2]],
+				room: 1,
+				rule: {
+					message: "Follow the main quest first",
+					unblockedBy: [2, 3, 0],
+				},
+				source: "map script.encounters.encArea, areaDiagonals",
+				stats: [
+					{
+						label: "Energy cost",
+						source: "map script.encounters.energyCost",
+						value: 5,
+					},
+				],
+				tiles: 4,
+			},
+			{
+				center: { x: 3, y: 3 },
+				circle: { radius: 1, x: 3, y: 3 },
+				id: "quest0",
+				kind: "questArea",
+				label: `${HIDDEN_WORD} quest`,
+				ref: HIDDEN_QUESTLINE,
+				rings: [],
+				room: 1,
+				source: "map script quests.objectives.area (centre x, y and width)",
+				stats: [],
+				tiles: 3.14,
+			},
+		],
 	},
 	scene,
 	sceneType: "area",

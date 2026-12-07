@@ -1,211 +1,181 @@
 import { cn } from "@mocodb/ui/lib/utils";
-import { type CSSProperties, type ReactNode, type Ref, useMemo } from "react";
+import {
+	type CSSProperties,
+	type ReactNode,
+	type Ref,
+	useCallback,
+	useId,
+	useState,
+} from "react";
 
-import {
-	type Cluster,
-	type ClusterPoint,
-	clusterMarkers,
-	clusterRadius,
-	foldIntoLeads,
-} from "@/lib/map/cluster";
-import {
-	CATEGORIES,
-	type Category,
-	type Ground,
-	type StageGroup,
-	type StageMarker,
+import type { Mark } from "@/lib/map/marks";
+import type {
+	Category,
+	Ground,
+	StageGroup,
+	StageMarker,
+	StagePlace,
+	StageZone,
 } from "@/lib/map/model";
+import { UNIT } from "@/lib/map/zoom-level";
 
-import { CATEGORY_STYLE, GlyphMark } from "./category-style";
-import { UNIT } from "./stage-model";
+import { CATEGORY_STYLE } from "./category-style";
+import { PileList } from "./pile-list";
+import { inBox, type TileBox } from "./stage-fit";
+import { PinLabels } from "./stage-labels";
+import { CountMark, PinMark } from "./stage-marks";
+import { StoryAreas } from "./story-areas";
+import { StoryPlates } from "./story-plates";
+import { useMapLayout } from "./use-map-layout";
+import { ZoneLayer } from "./zone-layer";
+
+export interface StageWorldProps {
+	children?: ReactNode;
+	focus?: string;
+	found?: ReadonlySet<string>;
+	ground: Ground;
+	/** The panel's "Group nearby" switch. */
+	grouped: boolean;
+	groups: StageGroup[];
+	hidden?: readonly Category[];
+	/** What a marker is, as its card names it, for the list of a pile. */
+	kindOf?: (marker: StageMarker) => string;
+	/** Zoom level (lib/map/zoom-level.ts). */
+	level: number;
+	markers: StageMarker[];
+	/** The panel's "Pin names" switch. */
+	names: boolean;
+	/** Zooms in on these markers until they stand apart. */
+	onCluster?: (ids: string[]) => void;
+	/** Opens the map of a story map's area. */
+	onOpenPlace?: (param: string) => void;
+	/** Brings a marker into view (a pile's badge took the keyboard focus). */
+	onReveal?: (id: string) => void;
+	onSelect?: (id: string | undefined) => void;
+	/** Areas of a story map, each with its name plate. */
+	places?: StagePlace[];
+	popup?: ReactNode;
+	popupClassName?: string;
+	ref: Ref<HTMLDivElement>;
+	selectedId?: string;
+	/**
+	 * Box in tiles to draw pins, counts and pin names in (./stage-fit.ts
+	 * drawBox: the screen and one screen more each side); undefined, all.
+	 * The marks and names are still worked out for the whole area.
+	 */
+	view?: TileBox;
+	worldH: number;
+	worldW: number;
+	zones: StageZone[];
+}
 
 /**
- * Bosses are few and are what people look for, so they never hide in a bubble:
- * a boss keeps its pin, and the spawns around it fold into a badge on it.
+ * The moving layer of the map: ground, story map areas, zones, pins, counts,
+ * names and the card of the picked pin. What is drawn and where the names go is worked out per
+ * zoom level (./use-map-layout.ts), so a pan or pinch never relays it out.
  */
-const LEADS = new Set<Category>(["boss", "campaignBoss"]);
-
-/** The colour ring of a bubble: one arc per category, sized by its share. */
-const ringOf = (cluster: Cluster): string => {
-	const stops: string[] = [];
-	let from = 0;
-	for (const cat of CATEGORIES) {
-		const count = cluster.cats[cat];
-		if (count) {
-			const to = from + (count / cluster.ids.length) * 100;
-			stops.push(`${CATEGORY_STYLE[cat].color} ${from}% ${to}%`);
-			from = to;
-		}
-	}
-	return `conic-gradient(${stops.join(", ")})`;
-};
-
-const countText = (count: number): string =>
-	count >= 1000
-		? `${(count / 1000).toFixed(count >= 10_000 ? 0 : 1)}k`
-		: `${count}`;
-
-/** The pin picture at 96 px, with the 256 px cut for sharp phone screens. */
-const sizesOf = (url: string): string | undefined =>
-	url.includes("/96.webp")
-		? `${url} 96w, ${url.replace("/96.webp", "/256.webp")} 256w`
-		: undefined;
-
-/** The moving layer of the map: ground, zones, pins, count bubbles and the card of the picked pin. */
 export function StageWorld({
 	children,
 	focus,
 	found,
 	ground,
+	grouped,
 	groups,
 	hidden,
-	loose,
+	kindOf,
+	level,
 	markers,
+	names,
 	onCluster,
+	onOpenPlace,
+	onReveal,
 	onSelect,
+	places,
 	popup,
 	popupClassName,
 	ref,
 	selectedId,
+	view,
 	worldH,
 	worldW,
-	zoomStep,
-}: {
-	children?: ReactNode;
-	focus?: string;
-	found?: ReadonlySet<string>;
-	ground: Ground;
-	groups: StageGroup[];
-	hidden?: readonly Category[];
-	/** Categories that keep one pin per marker at every zoom. */
-	loose?: readonly Category[];
-	markers: StageMarker[];
-	onCluster?: (ids: string[]) => void;
-	onSelect?: (id: string | undefined) => void;
-	popup?: ReactNode;
-	popupClassName?: string;
-	ref: Ref<HTMLDivElement>;
-	selectedId?: string;
-	worldH: number;
-	worldW: number;
-	zoomStep: number;
-}) {
-	// Counts follow the filters: hidden, picked and highlighted markers stay out.
-	const { clusters, inside } = useMemo(() => {
-		const off = new Set(hidden);
-		const points: ClusterPoint[] = markers.filter(
-			(marker) =>
-				!off.has(marker.cat) &&
-				marker.id !== selectedId &&
-				(focus === undefined || marker.g !== focus)
-		);
-		const radius = clusterRadius(zoomStep);
-		const apart = new Set(loose);
-		const leads = points.filter((point) => LEADS.has(point.cat));
-		const rest = points.filter(
-			(point) => !(LEADS.has(point.cat) || apart.has(point.cat))
-		);
-		// Only what would hide under a boss pin folds into its badge.
-		return foldIntoLeads(
-			clusterMarkers(rest, radius),
-			rest,
-			leads,
-			radius * 0.55
-		);
-	}, [focus, hidden, loose, markers, selectedId, zoomStep]);
+	zones,
+}: StageWorldProps) {
+	const layout = useMapLayout({
+		focus,
+		grouped,
+		groups,
+		hidden,
+		level,
+		markers,
+		names,
+		places,
+		selectedId,
+		zones,
+	});
+	const { byGroup, byId, labels, marks } = layout;
+	const listId = useId();
+	const [openPile, setOpenPile] = useState<string | undefined>();
+	const closePile = useCallback(() => setOpenPile(undefined), []);
+	const revealPile = useCallback(
+		(mark: Mark) => onReveal?.(mark.lead),
+		[onReveal]
+	);
+	const pile = marks.find(
+		(mark) => mark.kind === "pile" && mark.id === openPile
+	);
 
-	const byId = new Map(groups.map((group) => [group.id, group]));
+	const onCount = (mark: Mark) => {
+		if (mark.kind === "pile") {
+			setOpenPile(openPile === mark.id ? undefined : mark.id);
+		} else {
+			onCluster?.(mark.ids);
+		}
+	};
+
 	const selected = markers.find((marker) => marker.id === selectedId);
-	const zones = markers.filter(
+	const patches = layout.spots.filter(
 		(marker) =>
 			marker.bounds &&
 			(marker.id === selectedId || (focus !== undefined && marker.g === focus))
 	);
 
-	const pins = markers.map((marker) => {
-		if (inside.has(marker.id)) {
-			return null;
+	const drawn: ReactNode[] = [];
+	for (const mark of marks) {
+		if (!(inBox(view, mark.x, mark.y) || mark.picked || mark.id === openPile)) {
+			continue;
 		}
-		const look = CATEGORY_STYLE[marker.cat];
-		const Fallback = look.glyph;
-		const group = byId.get(marker.g);
-		const active = marker.id === selectedId;
-		const done = found?.has(marker.id) ?? false;
-		let mark = <Fallback />;
-		if (group?.iconUrl) {
-			mark = (
-				// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-				<img
-					alt=""
-					decoding="async"
-					draggable={false}
-					height={96}
-					loading="lazy"
-					sizes="48px"
-					src={group.iconUrl}
-					srcSet={sizesOf(group.iconUrl)}
-					width={96}
+		if (mark.kind !== "bubble") {
+			const marker = byId.get(mark.lead);
+			if (!marker) {
+				continue;
+			}
+			drawn.push(
+				<PinMark
+					done={found?.has(marker.id) ?? false}
+					group={byGroup.get(marker.g)}
+					hit={focus !== undefined && marker.g === focus}
+					// Keyed by its marker, so a pin that turns from a stack into a pin stays the same element.
+					key={mark.lead}
+					mark={mark}
+					marker={marker}
+					named={labels.pins.has(marker.id)}
+					onSelect={onSelect}
 				/>
 			);
-		} else if (group?.glyph) {
-			mark = <GlyphMark glyph={group.glyph} />;
 		}
-		return (
-			<button
-				aria-label={done ? `${marker.label}, found` : marker.label}
-				aria-pressed={active}
-				className="moco-pin"
-				data-cat={marker.cat}
-				data-found={done ? "" : undefined}
-				data-hit={focus !== undefined && marker.g === focus ? "" : undefined}
-				data-label={marker.label}
-				key={marker.id}
-				onClick={() => onSelect?.(active ? undefined : marker.id)}
-				style={
-					{
-						"--pin-fill": look.color,
-						left: marker.x * UNIT,
-						top: marker.y * UNIT,
-					} as CSSProperties
-				}
-				tabIndex={active ? 0 : -1}
-				type="button"
-			>
-				{mark}
-				{done ? <span aria-hidden="true" className="moco-pin-tick" /> : null}
-			</button>
-		);
-	});
-
-	const bubbles = clusters.map((cluster) => {
-		const badge = LEADS.has(cluster.leadCat);
-		const lead = badge
-			? markers.find((marker) => marker.id === cluster.lead)
-			: undefined;
-		const count = badge ? cluster.ids.length - 1 : cluster.ids.length;
-		return (
-			<button
-				aria-label={`${count} more ${count === 1 ? "marker" : "markers"} here. Zoom in to see them.`}
-				className="moco-cluster"
-				data-badge={badge ? "" : undefined}
-				data-label={badge ? `${count} more here` : `${count} here`}
-				key={cluster.id}
-				onClick={() => onCluster?.(cluster.ids)}
-				style={
-					{
-						"--ring": ringOf(cluster),
-						"--size": `${Math.round(30 + 6 * Math.log10(count))}px`,
-						left: (lead?.x ?? cluster.x) * UNIT,
-						top: (lead?.y ?? cluster.y) * UNIT,
-					} as CSSProperties
-				}
-				tabIndex={-1}
-				type="button"
-			>
-				{badge ? `+${countText(count)}` : countText(count)}
-			</button>
-		);
-	});
+		if (mark.kind !== "pin") {
+			drawn.push(
+				<CountMark
+					key={`${mark.id}#count`}
+					listId={listId}
+					mark={mark}
+					onFocusPile={revealPile}
+					onOpen={onCount}
+					open={openPile === mark.id}
+				/>
+			);
+		}
+	}
 
 	return (
 		<div
@@ -236,12 +206,30 @@ export function StageWorld({
 
 			{children}
 
-			{zones.map((marker) => {
+			<ZoneLayer
+				drawn={layout.shapes}
+				focus={focus}
+				onSelect={onSelect}
+				selectedId={selectedId}
+				spots={labels.zones}
+				worldH={worldH}
+				worldW={worldW}
+			/>
+
+			{/* Over the zones' shapes: an area's edge is the outer boundary. */}
+			<StoryAreas
+				level={level}
+				places={places}
+				worldH={worldH}
+				worldW={worldW}
+			/>
+
+			{patches.map((marker) => {
 				const [minX, minY, maxX, maxY] = marker.bounds ?? [0, 0, 0, 0];
 				return (
 					<span
 						aria-hidden="true"
-						className="moco-zone"
+						className="moco-spawn-patch"
 						key={`zone-${marker.id}`}
 						style={
 							{
@@ -256,10 +244,29 @@ export function StageWorld({
 				);
 			})}
 
-			<div className="moco-marks">
-				{pins}
-				{bubbles}
-			</div>
+			<div className="moco-marks">{drawn}</div>
+
+			<PinLabels byId={byId} placed={labels.pins} view={view} />
+
+			{places ? (
+				<StoryPlates
+					onOpen={onOpenPlace}
+					placed={labels.places}
+					places={places}
+				/>
+			) : null}
+
+			{pile ? (
+				<PileList
+					byGroup={byGroup}
+					byId={byId}
+					id={listId}
+					kindOf={kindOf}
+					mark={pile}
+					onClose={closePile}
+					onSelect={onSelect}
+				/>
+			) : null}
 
 			{selected && popup ? (
 				<div

@@ -35,11 +35,32 @@ export interface StoredModel {
 	file: string;
 }
 
+/** Sizes of a model still: 1x for list rows and cards, 2x for sharp screens. */
+export const STILL_SIZES = ["1x", "2x"] as const;
+export type StillSize = (typeof STILL_SIZES)[number];
+
+/** What a still adds to a picture: the colour and blur shown while it loads. */
+export interface StillLook {
+	/** A tiny blurred copy of the still as a WebP data URL (a few hundred bytes). */
+	blur: string;
+	/** Main colour of the model, "#rrggbb", alpha weighted. */
+	color: string;
+}
+
+/**
+ * Still of a 3D model, drawn at build time by the still step with the camera
+ * and lights of the model viewer (tools/extract/src/stills). Square, on a
+ * transparent background; `files` holds the STILL_SIZES, width and height
+ * are those of the 1x file.
+ */
+export type StoredStill = StoredArtImage & StillLook;
+
 export interface StoredArt {
 	cover?: StoredArtImage;
 	icon?: StoredArtImage;
 	map?: StoredMapArt;
 	model?: StoredModel;
+	still?: StoredStill;
 }
 
 export const UI_ART_GROUPS = ["glyph", "currency", "world"] as const;
@@ -67,11 +88,19 @@ export interface ModelArt {
 	url: string;
 }
 
+/** API form of a model still: the 1x and 2x URLs plus colour and blur. */
+export interface StillArt extends StillLook {
+	height: number;
+	urls: Record<StillSize, string>;
+	width: number;
+}
+
 export interface EntityArt {
 	cover?: ArtImage;
 	icon?: ArtImage;
 	map?: MapArt;
 	model?: ModelArt;
+	still?: StillArt;
 }
 
 export interface UiArtItem {
@@ -81,7 +110,7 @@ export interface UiArtItem {
 	urls: Record<string, string>;
 }
 
-export type ArtRole = "cover" | "icon";
+export type ArtRole = "cover" | "icon" | "still";
 
 export const ICON_URL_SIZE = "256";
 export const COVER_URL_SIZE = "640";
@@ -133,13 +162,36 @@ const urlsOf = (
 		Object.entries(image.files).map(([size, file]) => [size, url(size, file)])
 	);
 
+/** API form of a stored still; undefined when a size is missing. */
+export function stillArt(
+	kind: EntityKind,
+	slug: string,
+	still: StoredStill | undefined
+): StillArt | undefined {
+	const one = still?.files["1x"];
+	const two = still?.files["2x"];
+	if (!(still && one && two)) {
+		return;
+	}
+	return {
+		blur: still.blur,
+		color: still.color,
+		height: still.height,
+		urls: {
+			"1x": entityArtUrl("still", kind, slug, "1x", one),
+			"2x": entityArtUrl("still", kind, slug, "2x", two),
+		},
+		width: still.width,
+	};
+}
+
 /** API form of the stored art of one record. */
 export function entityArt(
 	kind: EntityKind,
 	slug: string,
 	art: StoredArt | undefined
 ): EntityArt | undefined {
-	if (!(art?.icon || art?.cover || art?.map || art?.model)) {
+	if (!(art?.icon || art?.cover || art?.map || art?.model || art?.still)) {
 		return;
 	}
 	const image = (role: ArtRole, stored: StoredArtImage): ArtImage => ({
@@ -169,6 +221,7 @@ export function entityArt(
 					url: modelArtUrl(kind, slug, model.file),
 				}
 			: undefined,
+		still: stillArt(kind, slug, art.still),
 	};
 }
 
@@ -176,16 +229,31 @@ export function entityArt(
 export interface ArtFileSets {
 	cover?: { files: Record<string, string> };
 	icon?: { files: Record<string, string> };
+	model?: { file: string };
+	still?: StoredStill;
 }
 
-/** The one-URL shortcuts lists and links carry. */
+/** The art shortcuts lists and links carry (ArtShortcuts in api.ts). */
+export interface ArtShortcutUrls {
+	/** Wide scenic art, 640 px (areas, rifts, worlds). */
+	coverUrl?: string;
+	/** Square icon, 256 px. */
+	iconUrl?: string;
+	/** The 3D model (glb) a list card turns live on hover or focus. */
+	modelUrl?: string;
+	/** Still of the 3D model with its loading colour and blur. */
+	still?: StillArt;
+}
+
+/** The art shortcuts lists and links carry. */
 export function artShortcuts(
 	kind: EntityKind,
 	slug: string,
 	art: ArtFileSets | undefined
-): { coverUrl?: string; iconUrl?: string } {
+): ArtShortcutUrls {
 	const icon = art?.icon?.files[ICON_URL_SIZE];
 	const cover = art?.cover?.files[COVER_URL_SIZE];
+	const model = art?.model?.file;
 	return {
 		coverUrl: cover
 			? entityArtUrl("cover", kind, slug, COVER_URL_SIZE, cover)
@@ -193,6 +261,8 @@ export function artShortcuts(
 		iconUrl: icon
 			? entityArtUrl("icon", kind, slug, ICON_URL_SIZE, icon)
 			: undefined,
+		modelUrl: model ? modelArtUrl(kind, slug, model) : undefined,
+		still: stillArt(kind, slug, art?.still),
 	};
 }
 

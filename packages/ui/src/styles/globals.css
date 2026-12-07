@@ -3,6 +3,11 @@
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
 @import "./map.css";
+@import "./map-zones.css";
+@import "./map-markers.css";
+@import "./map-labels.css";
+@import "./map-story.css";
+@import "./records.css";
 @import "./scrollbars.css";
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
@@ -69,7 +74,7 @@
 		@apply font-heading font-black uppercase tracking-tight text-heading italic;
 	}
 	::selection {
-		color: #ffffff;
-		background: var(--moco-purple);
+		color: #06222e;
+		background: var(--moco-cyan);
 	}
 }

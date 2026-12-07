@@ -1,0 +1,163 @@
+import type { StageMarker } from "@/lib/map/model";
+
+import { UNIT } from "@/lib/map/zoom-level";
+
+import { type Insets, REVEAL_TILE_PX, type Transform } from "./stage-model";
+
+/** Pure view maths of the map canvas (map-stage.tsx): which box to frame, where to fly. */
+
+export interface TileBox {
+	maxX: number;
+	maxY: number;
+	minX: number;
+	minY: number;
+}
+
+/** The view that puts a tile box in the middle of the free screen space, zoomed in no further than `cap`. */
+export function frameTransform(
+	box: TileBox,
+	cap: number,
+	size: { h: number; w: number },
+	pad: Insets
+): Transform {
+	const freeW = Math.max(120, size.w - pad.left - pad.right);
+	const freeH = Math.max(120, size.h - pad.top - pad.bottom);
+	const s = Math.min(
+		cap,
+		freeW / ((box.maxX - box.minX) * UNIT),
+		freeH / ((box.maxY - box.minY) * UNIT)
+	);
+	const cx = ((box.minX + box.maxX) / 2) * UNIT;
+	const cy = ((box.minY + box.maxY) / 2) * UNIT;
+	return {
+		s,
+		tx: pad.left + freeW / 2 - cx * s,
+		ty: pad.top + freeH / 2 - cy * s,
+	};
+}
+
+/** Attribute of a panel over the map's bottom edge that the whole-area fit keeps clear (map-app.tsx). */
+export const FIT_CLEAR = "data-map-fit-clear";
+
+/** How near the canvas's bottom edge a panel's bottom must be to count as on it, screen pixels. */
+const BOTTOM_SLACK_PX = 32;
+
+/**
+ * Insets that also keep the canvas's bottom edge clear of the panels on it
+ * (`panels`, in the same screen pixels as `frame`): the bottom inset grows to
+ * the top of the highest panel whose bottom sits on that edge.
+ */
+export function clearOfPanels(
+	pad: Insets,
+	frame: { bottom: number; top: number },
+	panels: readonly { bottom: number; height: number; top: number }[]
+): Insets {
+	let { bottom } = pad;
+	for (const panel of panels) {
+		if (panel.height > 0 && panel.bottom >= frame.bottom - BOTTOM_SLACK_PX) {
+			bottom = Math.max(bottom, frame.bottom - panel.top);
+		}
+	}
+	return { ...pad, bottom: Math.min(bottom, (frame.bottom - frame.top) / 2) };
+}
+
+/** The part of the area on screen, in tiles. */
+export function visibleBox(
+	{ s, tx, ty }: Transform,
+	size: { h: number; w: number }
+): TileBox {
+	const k = UNIT * s;
+	return {
+		maxX: (size.w - tx) / k,
+		maxY: (size.h - ty) / k,
+		minX: -tx / k,
+		minY: -ty / k,
+	};
+}
+
+/**
+ * The box the map draws pins, counts and names in: what is on screen and
+ * half a screen more on every side, so a pan of up to half a screen shows
+ * nothing new before the map rests and draws again. Each pin drawn is
+ * restyled at every zoom level (about 0.2 ms each on a mid phone), so the
+ * margin is a trade of pan reach against the cost of a zoom step.
+ */
+export const DRAW_MARGIN = 0.5;
+
+export function drawBox(visible: TileBox): TileBox {
+	const w = (visible.maxX - visible.minX) * DRAW_MARGIN;
+	const h = (visible.maxY - visible.minY) * DRAW_MARGIN;
+	return {
+		maxX: visible.maxX + w,
+		maxY: visible.maxY + h,
+		minX: visible.minX - w,
+		minY: visible.minY - h,
+	};
+}
+
+/** `inner` lies wholly inside `outer`. */
+export const holds = (outer: TileBox, inner: TileBox): boolean =>
+	inner.minX >= outer.minX &&
+	inner.minY >= outer.minY &&
+	inner.maxX <= outer.maxX &&
+	inner.maxY <= outer.maxY;
+
+/** The spot lies in the box (a missing box holds everything). */
+export const inBox = (box: TileBox | undefined, x: number, y: number) =>
+	!box || (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY);
+
+/** The box around the markers with these ids, in tiles, or undefined when none is on the map. */
+export function markersBox(
+	markers: readonly StageMarker[],
+	ids: readonly string[]
+): TileBox | undefined {
+	const wanted = new Set(ids);
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	for (const marker of markers) {
+		if (wanted.has(marker.id)) {
+			minX = Math.min(minX, marker.x);
+			minY = Math.min(minY, marker.y);
+			maxX = Math.max(maxX, marker.x);
+			maxY = Math.max(maxY, marker.y);
+		}
+	}
+	return Number.isFinite(minX) ? { maxX, maxY, minX, minY } : undefined;
+}
+
+/**
+ * The view that brings a spot into the free screen space with `room` around
+ * it (for its card): zoom towards it first, at least to REVEAL_TILE_PX, then
+ * nudge it inside. Returns `current` when nothing has to move.
+ */
+export function revealTransform(
+	spot: { x: number; y: number },
+	current: Transform,
+	size: { h: number; w: number },
+	pad: Insets,
+	room?: Partial<Insets>
+): Transform {
+	const top = pad.top + (room?.top ?? 24);
+	const bottom = size.h - pad.bottom - (room?.bottom ?? 24);
+	const left = pad.left + (room?.left ?? 24);
+	const right = size.w - pad.right - (room?.right ?? 24);
+	const s = Math.max(current.s, REVEAL_TILE_PX / UNIT);
+	const k = s / current.s;
+	const sx = spot.x * UNIT * current.s + current.tx;
+	const sy = spot.y * UNIT * current.s + current.ty;
+	let tx = sx - (sx - current.tx) * k;
+	let ty = sy - (sy - current.ty) * k;
+	const px = spot.x * UNIT * s + tx;
+	const py = spot.y * UNIT * s + ty;
+	if (left < right) {
+		tx += Math.min(right, Math.max(left, px)) - px;
+	}
+	if (top < bottom) {
+		ty += Math.min(bottom, Math.max(top, py)) - py;
+	}
+	return s === current.s && tx === current.tx && ty === current.ty
+		? current
+		: { s, tx, ty };
+}

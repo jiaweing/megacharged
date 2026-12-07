@@ -1,27 +1,19 @@
-import {
-	ACESFilmicToneMapping,
-	AnimationMixer,
-	Box3,
-	DirectionalLight,
-	HemisphereLight,
-	type Object3D,
-	PerspectiveCamera,
-	PMREMGenerator,
-	Scene,
-	SRGBColorSpace,
-	Timer,
-	Vector3,
-	WebGLRenderer,
-} from "three";
+import { Timer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+import {
+	createRenderer,
+	disposeStage,
+	loadModel,
+	stageModel,
+} from "./model-stage";
 
 /**
- * The 3D part of the model viewer, loaded on demand (model-viewer.tsx imports
- * this module only when a model is about to show), so three.js never lands in
- * the bundle of a page without a model.
+ * The live part of the model viewer, loaded on demand (model-viewer.tsx and
+ * the record cards import this module only when a model is about to show),
+ * so three.js never lands in the bundle of a page or panel without one. The
+ * camera, lights and pose come from model-stage.ts, the same rule the
+ * build-time stills use.
  */
 
 export interface SceneOptions {
@@ -35,94 +27,40 @@ export interface MountedScene {
 	setVisible: (visible: boolean) => void;
 }
 
-const FIELD_OF_VIEW = 30;
 const TURN_SPEED = 0.6;
-/** Camera height above the model's centre, as a share of the distance. */
-const CAMERA_LIFT = 0.18;
-const FIT_MARGIN = 1;
-/** The game's characters face the camera at a slight angle. */
-const START_ANGLE = 0.45;
 const MAX_PIXEL_RATIO = 2;
-
-function frame(
-	root: Object3D,
-	camera: PerspectiveCamera,
-	controls: OrbitControls
-): void {
-	const box = new Box3().setFromObject(root, true);
-	const size = box.getSize(new Vector3());
-	const center = box.getCenter(new Vector3());
-	const radius = Math.max(size.x, size.y, size.z) / 2;
-	const distance =
-		(radius / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)) * FIT_MARGIN;
-	camera.near = distance / 100;
-	camera.far = distance * 100;
-	camera.position.set(
-		center.x + Math.sin(START_ANGLE) * distance,
-		center.y + distance * CAMERA_LIFT,
-		center.z + Math.cos(START_ANGLE) * distance
-	);
-	camera.updateProjectionMatrix();
-	controls.target.copy(center);
-	controls.minDistance = distance * 0.45;
-	controls.maxDistance = distance * 2;
-	controls.update();
-}
+const MIN_ZOOM = 0.45;
+const MAX_ZOOM = 2;
 
 export async function mountModel(
 	host: HTMLElement,
 	url: string,
 	options: SceneOptions
 ): Promise<MountedScene> {
-	const renderer = new WebGLRenderer({
-		alpha: true,
-		antialias: true,
-		powerPreference: "low-power",
-	});
+	const renderer = createRenderer();
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
-	renderer.outputColorSpace = SRGBColorSpace;
-	renderer.toneMapping = ACESFilmicToneMapping;
 	renderer.domElement.className = "size-full touch-pan-y";
 
-	const scene = new Scene();
-	const environment = new PMREMGenerator(renderer);
-	scene.environment = environment.fromScene(
-		new RoomEnvironment(),
-		0.04
-	).texture;
-	environment.dispose();
-	scene.add(new HemisphereLight(0xff_ff_ff, 0x55_33_77, 1.2));
-	const sun = new DirectionalLight(0xff_ff_ff, 2);
-	sun.position.set(2, 4, 3);
-	scene.add(sun);
+	let gltf: Awaited<ReturnType<typeof loadModel>>;
+	try {
+		gltf = await loadModel(url);
+	} catch (error) {
+		renderer.dispose();
+		renderer.forceContextLoss();
+		throw error;
+	}
+	const stage = stageModel(renderer, gltf);
+	const { camera, center, distance, mixer, scene } = stage;
 
-	const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
 	const controls = new OrbitControls(camera, renderer.domElement);
 	controls.enablePan = false;
 	controls.enableDamping = true;
 	controls.autoRotate = options.motion;
 	controls.autoRotateSpeed = TURN_SPEED;
-
-	const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-	let gltf: Awaited<ReturnType<GLTFLoader["loadAsync"]>>;
-	try {
-		gltf = await loader.loadAsync(url);
-	} catch (error) {
-		controls.dispose();
-		renderer.dispose();
-		throw error;
-	}
-	const root = gltf.scene;
-	scene.add(root);
-	const [clip] = gltf.animations;
-	const mixer = clip ? new AnimationMixer(root) : undefined;
-	if (mixer && clip) {
-		mixer.clipAction(clip).play();
-		// A still pose from the clip for reduced motion; the bind pose can be stiff.
-		mixer.update(options.motion ? 0 : clip.duration * 0.25);
-	}
-	root.updateMatrixWorld(true);
-	frame(root, camera, controls);
+	controls.target.copy(center);
+	controls.minDistance = distance * MIN_ZOOM;
+	controls.maxDistance = distance * MAX_ZOOM;
+	controls.update();
 
 	const resize = () => {
 		const { clientHeight, clientWidth } = host;
@@ -154,19 +92,10 @@ export async function mountModel(
 			renderer.setAnimationLoop(null);
 			observer.disconnect();
 			controls.dispose();
-			mixer?.stopAllAction();
-			root.traverse((node) => {
-				const mesh = node as Partial<{
-					geometry: { dispose: () => void };
-					material: { dispose: () => void } | { dispose: () => void }[];
-				}>;
-				mesh.geometry?.dispose();
-				for (const material of [mesh.material ?? []].flat()) {
-					material.dispose();
-				}
-			});
-			scene.environment?.dispose();
+			disposeStage(stage);
 			renderer.dispose();
+			// Frees the WebGL context now; a list opens and closes many in a row.
+			renderer.forceContextLoss();
 			renderer.domElement.remove();
 		},
 		setVisible: (next) => {

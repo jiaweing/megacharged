@@ -1,0 +1,122 @@
+"use client";
+
+import { cn } from "@mocodb/ui/lib/utils";
+import {
+	type ReactNode,
+	type RefObject,
+	useContext,
+	useEffect,
+	useState,
+} from "react";
+
+import type { KindGlyphs } from "@/lib/map/glyphs";
+
+import {
+	createInViewPicker,
+	InViewContext,
+	type InViewPicker,
+	touchOnly,
+} from "./in-view";
+import { LiveSceneContext } from "./live-scene";
+import { type RecordItem, recordId } from "./record-art";
+import { RecordCard } from "./record-card";
+import { RecordRow } from "./record-row";
+
+/**
+ * A list of records as rows or as a grid of cards, for the map's panels:
+ * records and a select callback in, no route, no link, no data fetching.
+ * The grid fills the width it is given (cards at least
+ * --record-card-min wide), so it fits a side panel and a bottom sheet.
+ * On phones the card in view turns live; pass the panel's scroll container
+ * as `scrollRoot` so "in view" means inside the panel.
+ */
+
+export type RecordLayout = "row" | "grid";
+
+export interface RecordCollectionProps {
+	className?: string;
+	/** Shown when `records` is empty. */
+	empty?: ReactNode;
+	/** Legend signs by kind, for records without any art. */
+	glyphs?: KindGlyphs;
+	/** Accessible name of the list, such as "Bosses". */
+	label: string;
+	layout: RecordLayout;
+	/** Called with the record the reader picks. */
+	onSelect: (record: RecordItem) => void;
+	records: RecordItem[];
+	/** The panel's scroll container; the window when absent. */
+	scrollRoot?: RefObject<HTMLElement | null>;
+	/** recordId() of the selected record ("kind:slug"). */
+	selectedId?: string;
+	/** Put the kind above each name, for lists that mix kinds. */
+	showKind?: boolean;
+}
+
+/** One picker per list, on touch devices without reduced motion only. */
+function useInViewPicker(
+	scrollRoot: RefObject<HTMLElement | null> | undefined
+): InViewPicker | undefined {
+	const live = useContext(LiveSceneContext);
+	const [picker, setPicker] = useState<InViewPicker>();
+	useEffect(() => {
+		if (!touchOnly() || live.reducedMotion() || !live.canShow()) {
+			return;
+		}
+		const created = createInViewPicker(scrollRoot?.current ?? null);
+		setPicker(created);
+		return () => {
+			created.dispose();
+			setPicker(undefined);
+		};
+	}, [live, scrollRoot]);
+	return picker;
+}
+
+export function RecordCollection({
+	className,
+	empty,
+	glyphs,
+	label,
+	layout,
+	onSelect,
+	records,
+	scrollRoot,
+	selectedId,
+	showKind,
+}: RecordCollectionProps) {
+	const picker = useInViewPicker(scrollRoot);
+	if (records.length === 0) {
+		return empty ?? null;
+	}
+	const Card = layout === "grid" ? RecordCard : RecordRow;
+	return (
+		<InViewContext.Provider value={picker}>
+			<ul
+				aria-label={label}
+				className={cn(
+					"moco-record-list grid gap-3 *:min-w-0",
+					layout === "grid" &&
+						"grid-cols-[repeat(auto-fill,minmax(var(--record-card-min),1fr))]",
+					className
+				)}
+				data-layout={layout}
+			>
+				{records.map((record) => {
+					const id = recordId(record);
+					return (
+						<li key={id}>
+							<Card
+								glyph={glyphs?.[record.kind]}
+								onSelect={onSelect}
+								record={record}
+								selected={id === selectedId}
+								showKind={showKind}
+							/>
+						</li>
+					);
+				})}
+			</ul>
+		</InViewContext.Provider>
+	);
+}

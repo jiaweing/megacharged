@@ -9,13 +9,21 @@ import {
 	artShortcuts,
 	entityArt,
 } from "@mocodb/game-data/art";
-import type { EntityRef, ResolvedRef } from "@mocodb/game-data/entity";
+import type {
+	EntityRef,
+	QuestlineData,
+	ResolvedRef,
+} from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	collectRefs,
 	refId,
 	stripUnreleased,
 } from "@mocodb/game-data/public-view";
+import {
+	legacyQuestline,
+	type QuestlineDetails,
+} from "@mocodb/game-data/questline";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
 import { oldestFirst } from "@mocodb/game-data/versions";
 
@@ -35,9 +43,17 @@ const SEARCH_LIMIT = 50;
 const WHITESPACE = /\s+/;
 const RELEASED = { released: true } as const;
 
-/** Every imported game version, oldest first by version number. */
+/**
+ * Versions readers may see. An import marks its version live in its last
+ * write; records from before the field existed count as live.
+ */
+export const LIVE_VERSION = { live: { $ne: false } } as const;
+
+/** Every live game version, oldest first by version number. */
 export async function versionNumbers(): Promise<string[]> {
-	return oldestFirst(await GameVersionModel.distinct("gameVersion"));
+	return oldestFirst(
+		await GameVersionModel.distinct("gameVersion", LIVE_VERSION)
+	);
 }
 
 export async function latestVersion(): Promise<string | undefined> {
@@ -53,6 +69,8 @@ export type ReleasedIndex = Map<
 const SUMMARY_FIELDS = {
 	"art.cover.files": 1,
 	"art.icon.files": 1,
+	"art.model.file": 1,
+	"art.still": 1,
 	description: 1,
 	key: 1,
 	kind: 1,
@@ -107,7 +125,7 @@ const toSummary = (doc: SummaryDoc): EntitySummary => ({
 });
 
 /** By name, then by variant, with numbers in order ("Tier 2" before "Tier 10"). */
-const byNameAndVariant = (
+export const byNameAndVariant = (
 	a: { name: string; variant?: string },
 	b: { name: string; variant?: string }
 ): number =>
@@ -116,9 +134,36 @@ const byNameAndVariant = (
 		numeric: true,
 	});
 
-export const resolveVersion = async (
+/**
+ * Embedded data without its references to unreleased records, and the
+ * names and slugs of the released records it still references, by "kind:key".
+ */
+export function linkData<T>(
+	value: T,
+	index: ReleasedIndex
+): { data: T; linked: Record<string, ResolvedRef> } {
+	const data = stripUnreleased(value, index) as T;
+	const linked: Record<string, ResolvedRef> = {};
+	collectRefs(data, (ref) => {
+		const id = refId(ref.kind, ref.key);
+		const hit = index.get(id);
+		if (hit) {
+			linked[id] = { ...ref, ...hit };
+		}
+	});
+	return { data, linked };
+}
+
+/** The asked version when it is live, else undefined; the latest live one when none is asked. */
+export async function resolveVersion(
 	gameVersion?: string
-): Promise<string | undefined> => gameVersion ?? (await latestVersion());
+): Promise<string | undefined> {
+	if (gameVersion === undefined) {
+		return await latestVersion();
+	}
+	const live = await GameVersionModel.exists({ gameVersion, ...LIVE_VERSION });
+	return live ? gameVersion : undefined;
+}
 
 export async function listEntities(
 	kind: EntityKind,
@@ -187,15 +232,14 @@ export function entityDetail(
 			refs.push({ ...raw, ...hit });
 		}
 	}
-	const data = stripUnreleased(doc.data, index) as EntityDetail["data"];
-	const linked: Record<string, ResolvedRef> = {};
-	collectRefs(data, (ref) => {
-		const id = refId(ref.kind, ref.key);
-		const hit = index.get(id);
-		if (hit) {
-			linked[id] = { ...ref, ...hit };
-		}
-	});
+	// Questlines keep their plain form here; GET /api/quests gives the rich one.
+	const stored =
+		doc.kind === "questline"
+			? legacyQuestline(doc.data as QuestlineDetails | QuestlineData, (ref) =>
+					index.has(refId(ref.kind, ref.key))
+				)
+			: doc.data;
+	const { data, linked } = linkData(stored as EntityDetail["data"], index);
 	const hasMap =
 		typeof data === "object" &&
 		data !== null &&

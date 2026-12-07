@@ -12,8 +12,8 @@ import { basename, join } from "node:path";
 import sharp from "sharp";
 import type { ApkSource } from "../apk-source";
 
+import { ART_DIR, ART_FILES_DIR } from "../art/art-files";
 import { astcencVersion } from "../art/astc";
-import { ART_DIR, ART_FILES_DIR } from "../art/extract-art";
 import type { RgbaImage } from "../art/image";
 import type { ScTexture } from "../art/sc2";
 import { decodeScTexture } from "../art/texture";

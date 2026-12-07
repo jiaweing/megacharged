@@ -6,7 +6,9 @@ import {
 } from "@mocodb/game-data/site";
 import {
 	BombIcon,
+	BookOpenIcon,
 	CpuIcon,
+	DumbbellIcon,
 	FlagIcon,
 	GlobeIcon,
 	type LucideIcon,
@@ -40,6 +42,16 @@ const TILE: Record<Tone, string> = {
 	violet: "bg-moco-purple text-white",
 };
 
+/** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
+export const PLATE_INK: Record<Tone, string> = {
+	amber: "text-moco-gold",
+	blue: "text-moco-lavender",
+	mint: "text-moco-cyan",
+	navy: "text-moco-cyan",
+	orange: "text-moco-orange",
+	violet: "text-moco-pink",
+};
+
 const style = (tone: Tone, icon: LucideIcon, blurb: string): KindStyle => ({
 	blurb,
 	icon,
@@ -52,19 +64,25 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	boss: style(
 		"orange",
 		SkullIcon,
-		"The big ones, their health and where they turn up."
+		"The big ones, their stats and where they turn up."
 	),
 	campaign: style(
 		"blue",
 		FlagIcon,
 		"Story campaigns and how their areas link up."
 	),
+	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
 	monster: style("violet", PawPrintIcon, "Every chaos monster and its stats."),
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
 	questline: style("violet", ScrollTextIcon, "Questlines step by step."),
-	rift: style("blue", OrbitIcon, "Rifts, dojos and arenas."),
+	rift: style("blue", OrbitIcon, "Rifts and arenas with their time limits."),
+	storyQuest: style(
+		"violet",
+		BookOpenIcon,
+		"Story quests step by step, with their places."
+	),
 	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
 	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
 	world: style("navy", GlobeIcon, "The worlds and the areas inside them."),
@@ -76,11 +94,13 @@ export const SHELF_ORDER: EntityKind[] = [
 	"monster",
 	"area",
 	"rift",
+	"dojo",
 	"weapon",
 	"gadget",
 	"passive",
 	"upgradeCore",
 	"questline",
+	"storyQuest",
 	"event",
 	"world",
 	"campaign",
@@ -146,13 +166,17 @@ function showStatRaw(stat: Stat): ShownStat {
 	return { label, source, value: number.format(value) };
 }
 
-/** The stat to lead with on a card: health for creatures, damage for gear, else the first. */
+/**
+ * The stat to lead a card with: damage for gear, else the first number.
+ * Creatures (their stats carry "Health") get none: that health is the game
+ * table's base value, half the bosses share the same one, and their other
+ * numbers differ from creature to creature, so no one stat lines a list up.
+ */
 export function leadStat(stats: Stat[] | undefined): Stat | undefined {
-	if (!stats) {
+	if (!stats || stats.some((s) => s.label === "Health")) {
 		return;
 	}
 	return (
-		stats.find((s) => s.label === "Health") ??
 		stats.find((s) => s.label === "Damage") ??
 		stats.find((s) => typeof s.value === "number") ??
 		stats[0]

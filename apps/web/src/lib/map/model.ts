@@ -1,11 +1,20 @@
+import type { CampaignAreaRole } from "@mocodb/game-data/entity";
+import type { Point, Ring } from "@mocodb/game-data/geometry/ring";
 import type { EntityKind } from "@mocodb/game-data/kinds";
+import type { ZoneKind } from "@mocodb/game-data/zone";
+
+import type { MarkerType } from "./marker-types";
 
 /**
  * What the map app shows, in the shape the browser needs. Built on the server
  * from the game API (see ./atlas.ts) so the page ships no more than it draws.
  */
 
-/** Marker categories of the side panel, in the order they are listed. */
+/**
+ * Marker categories of the side panel, in the order they are listed. The
+ * panel, the legend, the filters and the map all read this one table. The
+ * last three are areas with a real shape (zones), drawn under the pins.
+ */
 export const CATEGORIES = [
 	"boss",
 	"campaignBoss",
@@ -17,19 +26,30 @@ export const CATEGORIES = [
 	"quest",
 	"travel",
 	"landmark",
+	"fogArea",
+	"questArea",
+	"safeArea",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const isCategory = (value: string): value is Category =>
 	(CATEGORIES as readonly string[]).includes(value);
 
-/**
- * Categories whose nearby markers merge into count bubbles, and so can be told
- * not to. Bosses are not in it: they always keep their own pin.
- */
-export const GROUPABLE: readonly Category[] = CATEGORIES.filter(
-	(cat) => cat !== "boss" && cat !== "campaignBoss"
+/** The category of each zone kind of the game data (packages/game-data/src/zone.ts). */
+export const ZONE_CATEGORY = {
+	chaosFog: "fogArea",
+	questArea: "questArea",
+	safeZone: "safeArea",
+} as const satisfies Record<ZoneKind, Category>;
+export type ZoneCategory = (typeof ZONE_CATEGORY)[ZoneKind];
+
+const ZONE_CATEGORIES: ReadonlySet<Category> = new Set(
+	Object.values(ZONE_CATEGORY)
 );
+
+/** Is this category an area drawn as a shape, rather than a pin? */
+export const isZoneCategory = (cat: Category): cat is ZoneCategory =>
+	ZONE_CATEGORIES.has(cat);
 
 /** A list of categories as text, for the address and the browser's storage. */
 export const readCategories = (text: string | null | undefined): Category[] =>
@@ -41,6 +61,8 @@ export interface Fact {
 	/** The spawn timer leads the card. */
 	lead?: boolean;
 	value: string;
+	/** A sentence rather than a number: it takes the card's whole width. */
+	wide?: boolean;
 }
 
 export interface StageMarker {
@@ -56,28 +78,77 @@ export interface StageMarker {
 	label: string;
 	/** On a story map: index into the stage's places, the area the marker is in. */
 	p?: number;
-	/** Position in tiles from the top left corner. */
+	/**
+	 * Position in tiles from the top left corner. For a zone: its label point,
+	 * the inside spot furthest from the edge.
+	 */
 	x: number;
 	y: number;
+	/** A zone, not a pin: index into the stage's zones, where its shape is. */
+	z?: number;
+}
+
+/**
+ * The shape of one zone, in tiles from the top left corner of the map. Its
+ * name, card and filters live on the marker that points at it (`z`).
+ */
+export interface StageZone {
+	/** Set instead of `rings` when the game data gives the zone as a circle. */
+	circle?: { r: number; x: number; y: number };
+	kind: ZoneKind;
+	/** Outer rings and holes as flat x, y lists, filled with the even-odd rule. */
+	rings: Ring[];
+	/** Distance from the label point to the nearest edge, in tiles. */
+	room: number;
 }
 
 /** One area of a story map, where the campaign layout puts it. */
 export interface StagePlace {
+	/** The game's number of the area in its campaign. */
 	code: number;
 	ground: Ground;
 	/** Size in tiles on the story map. */
 	h: number;
+	/** The inside point of `outline` furthest from its edge, in tiles on the story map. */
+	label?: Point;
 	name: string;
+	/**
+	 * Where the game writes the area's name on its campaign map, in tiles on
+	 * the story map: beside the area, so the plate goes on the area's ground
+	 * nearest to it (./plate-spots.ts).
+	 */
+	nameSpot?: Point;
+	/** Its place in the story (1 for the first area), when the data has it. */
+	order?: number;
+	/**
+	 * The area's walkable ground on the story map, in tiles: outer rings and
+	 * holes, even-odd. The area is drawn as this shape and named on it; without
+	 * it the area has no outline and no plate.
+	 */
+	outline?: Ring[];
 	/** Address value of the area's own map. */
 	param: string;
+	/** In the story: a main area, an in-between part map, or the final area. */
+	role?: CampaignAreaRole;
 	w: number;
 	/** Top left corner in tiles on the story map. */
 	x: number;
 	y: number;
 }
 
+/** A path of a story map: a teleport link between two of its places, gate to gate. */
+export interface StoryRoute {
+	/** Indices into `places`. */
+	from: number;
+	/** The two ends in tiles on the story map: the link's gates, else the two areas' label points. */
+	points: [Point, Point];
+	to: number;
+}
+
 /** One sign of the game's own map legend. */
 export interface Glyph {
+	/** The sign's name in the art API without "glyph-", such as "teleport-camapign". */
+	name: string;
 	/** One-colour signs are drawn in the ink colour of their category. */
 	tint: boolean;
 	url: string;
@@ -89,12 +160,14 @@ export interface StageGroup {
 	count: number;
 	/** The database entry behind the group, when it has one. */
 	entry?: { kind: EntityKind; slug: string };
-	/** The game's legend sign for the group, shown when it has no icon of its own. */
+	/** The game's map sign of the group's type (./marker-types.ts), shown when it has no icon of its own. */
 	glyph?: Glyph;
 	/** The game's own icon of the thing that spawns here. */
 	iconUrl?: string;
 	id: string;
 	name: string;
+	/** Its row of the marker type table, where its sign and category come from. */
+	type: MarkerType;
 }
 
 /** The picture under the markers. */
@@ -113,7 +186,7 @@ export interface Stage {
 	entry: { kind: EntityKind; slug: string };
 	/** Fact sheets, each used by one or more markers. */
 	facts: Fact[][];
-	/** The game's own map legend sign of a category, when the API has it. */
+	/** The sign of each category row: the sign of its lead type (./marker-types.ts), when the API has it. */
 	glyphs: Partial<Record<Category, Glyph>>;
 	ground: Ground;
 	groups: StageGroup[];
@@ -123,15 +196,15 @@ export interface Stage {
 	legend: Record<Category, string>;
 	markers: StageMarker[];
 	name: string;
-	/** Value of the map in the address: an area slug, "rift:" and a rift slug, or "campaign:" and a campaign slug. */
+	/** Value of the map in the address: an area slug, "rift:" or "dojo:" and that record's slug, or "campaign:" and a campaign slug. */
 	param: string;
 	/**
 	 * A story map: every area of a campaign at its place on the campaign
 	 * layout, with all their markers on one map. Absent on an area's own map.
 	 */
 	places?: StagePlace[];
-	/** Pairs of indices into `places` joined by a path on the story map. */
-	routes?: [number, number][];
+	/** The paths between `places` on a story map. */
+	routes?: StoryRoute[];
 	/**
 	 * Things the game data names for this place without a spot on the map, such
 	 * as the swatches of a level's zone key. Listed in the panel, never pinned.
@@ -141,6 +214,8 @@ export interface Stage {
 	/** Width in tiles. */
 	width: number;
 	world?: string;
+	/** Shapes of the zones; each zone is also a marker with `z` set. */
+	zones: StageZone[];
 }
 
 export interface AtlasArea {

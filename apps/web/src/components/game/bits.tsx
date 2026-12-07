@@ -10,7 +10,13 @@ import type * as React from "react";
 
 import { GlyphMark } from "@/components/map/category-style";
 import { coverUrlOf, iconUrlOf } from "@/lib/asset";
-import { entityHref, KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
+import {
+	entityHref,
+	KIND_STYLE,
+	leadStat,
+	PLATE_INK,
+	showStat,
+} from "@/lib/kind-style";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import type { Glyph } from "@/lib/map/model";
 
@@ -61,16 +67,6 @@ export function PageBand({
 		</section>
 	);
 }
-
-/** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
-const PLATE_INK = {
-	amber: "text-moco-gold",
-	blue: "text-moco-lavender",
-	mint: "text-moco-cyan",
-	navy: "text-moco-cyan",
-	orange: "text-moco-orange",
-	violet: "text-moco-pink",
-} as const;
 
 /**
  * The tilted tile of an entry: the game's own icon or picture of it when the

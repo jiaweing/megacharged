@@ -8,10 +8,14 @@ import type {
 	SpawnSite,
 } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
+import {
+	questPlaces,
+	type StoryQuestData,
+} from "@mocodb/game-data/story-quest";
 import { type EntryLink as MarkerLink, mapHref } from "@/lib/map/model";
 
 export const CREATURES: EntityKind[] = ["monster", "boss", "event"];
-export const PLACES: EntityKind[] = ["area", "rift"];
+export const PLACES: EntityKind[] = ["area", "rift", "dojo"];
 export const GEAR: EntityKind[] = [
 	"weapon",
 	"gadget",
@@ -57,7 +61,7 @@ export const creatureOf = (entity: EntityDetail): CreatureData => {
 	};
 };
 
-/** The address value of a place on the map: areas by slug, rifts with a prefix. */
+/** The address value of a place on the map: areas by slug, rifts and dojos with a prefix. */
 export const mapParam = (link: MarkerLink): string =>
 	link.kind === "area" ? link.slug : `${link.kind}:${link.slug}`;
 
@@ -79,6 +83,13 @@ export function mapTarget(
 	if (entity.kind === "questline") {
 		const { area } = entity.data as QuestlineData;
 		const link = area ? links[refId(area)] : undefined;
+		return link ? mapHref(mapParam(link)) : undefined;
+	}
+	if (entity.kind === "storyQuest") {
+		const { steps = [] } = dataOf<StoryQuestData>(entity);
+		const link = questPlaces(steps)
+			.map((place) => links[refId(place.area)])
+			.find(Boolean);
 		return link ? mapHref(mapParam(link)) : undefined;
 	}
 }
@@ -153,12 +164,15 @@ export function mergePlaces(
 
 const CAMPAIGN_COPY = /-campaign-\d+$/;
 
-/** The small word in front of a place's name: rifts say so, and an area's
+/** The small word in front of a place's name: rifts and dojos say so, and an area's
  * copy inside the campaign says "Campaign", since it shares the name of the
  * area itself ("Overgrown Ruins" twice otherwise). */
 export function placeTag(link: MarkerLink): string | undefined {
 	if (link.kind === "rift") {
 		return "Rift";
+	}
+	if (link.kind === "dojo") {
+		return "Dojo";
 	}
 	if (link.kind === "area" && CAMPAIGN_COPY.test(link.slug)) {
 		return "Campaign";

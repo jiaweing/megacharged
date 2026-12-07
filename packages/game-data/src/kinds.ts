@@ -3,6 +3,7 @@ export const ENTITY_KINDS = [
 	"world",
 	"area",
 	"rift",
+	"dojo",
 	"monster",
 	"boss",
 	"weapon",
@@ -10,6 +11,7 @@ export const ENTITY_KINDS = [
 	"passive",
 	"upgradeCore",
 	"questline",
+	"storyQuest",
 	"event",
 ] as const;
 
@@ -28,12 +30,18 @@ export const KIND_INFO: Record<EntityKind, KindInfo> = {
 	area: { label: "Area", path: "areas", plural: "Areas" },
 	boss: { label: "Boss", path: "bosses", plural: "Bosses" },
 	campaign: { label: "Campaign", path: "campaigns", plural: "Campaigns" },
+	dojo: { label: "Dojo", path: "dojos", plural: "Dojos" },
 	event: { label: "Event", path: "events", plural: "Events" },
 	gadget: { label: "Gadget", path: "gadgets", plural: "Gadgets" },
 	monster: { label: "Monster", path: "monsters", plural: "Monsters" },
 	passive: { label: "Passive", path: "passives", plural: "Passives" },
 	questline: { label: "Questline", path: "quests", plural: "Questlines" },
 	rift: { label: "Rift", path: "rifts", plural: "Rifts" },
+	storyQuest: {
+		label: "Story Quest",
+		path: "story-quests",
+		plural: "Story Quests",
+	},
 	upgradeCore: {
 		label: "Upgrade Core",
 		path: "upgrade-cores",
@@ -48,3 +56,29 @@ export const isEntityKind = (value: string): value is EntityKind =>
 
 export const kindFromPath = (path: string): EntityKind | undefined =>
 	ENTITY_KINDS.find((kind) => KIND_INFO[kind].path === path);
+
+/**
+ * Kinds built from the rows of battle_scenes.csv: open world areas, rifts and
+ * dojos. They have a map, spawns and a cover; tools/extract
+ * src/import/scene-kind.ts decides which kind a row gets.
+ */
+export const SCENE_KINDS = [
+	"area",
+	"rift",
+	"dojo",
+] as const satisfies readonly EntityKind[];
+
+export type SceneKind = (typeof SCENE_KINDS)[number];
+
+export const isSceneKind = (value: string): value is SceneKind =>
+	(SCENE_KINDS as readonly string[]).includes(value);
+
+/**
+ * Identity of a record across game versions, used for first and last seen,
+ * the patch diff and hold mode. A scene keeps its battle_scenes row name when
+ * the import moves it to another scene kind (rifts split into rifts and dojos
+ * in 14.4.0), so the scene kinds share one identity space; every other kind
+ * is told apart by kind and key.
+ */
+export const lineageId = (ref: { key: string; kind: string }): string =>
+	`${isSceneKind(ref.kind) ? "scene" : ref.kind}:${ref.key}`;

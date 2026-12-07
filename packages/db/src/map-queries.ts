@@ -1,11 +1,12 @@
 import type {
 	AreaMarkers,
 	LightMarker,
+	LightZone,
 	SpawnArea,
 } from "@mocodb/game-data/api";
 import { artShortcuts, type StoredArt } from "@mocodb/game-data/art";
 import type { AreaData, EntityRef, SpawnSite } from "@mocodb/game-data/entity";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import { type EntityKind, isSceneKind } from "@mocodb/game-data/kinds";
 
 import { getEntity, releasedIndex, resolveVersion } from "./game-queries";
 import { GameEntityModel } from "./models/game.model";
@@ -16,16 +17,15 @@ import { GameEntityModel } from "./models/game.model";
  * queries of game-queries.ts.
  */
 
-const MAP_KINDS = new Set<EntityKind>(["area", "rift"]);
 const SPAWNING_KINDS = new Set<EntityKind>(["monster", "boss", "event"]);
 const refId = (ref: EntityRef): string => `${ref.kind}:${ref.key}`;
 
-/** Every marker of one released area or rift, without stats and bounds. */
+/** Every marker of one released area, rift or dojo, without stats and bounds. */
 export async function areaMarkers(
 	kind: EntityKind,
 	slug: string
 ): Promise<AreaMarkers | undefined> {
-	if (!MAP_KINDS.has(kind)) {
+	if (!isSceneKind(kind)) {
 		return;
 	}
 	const entity = await getEntity(kind, slug);
@@ -42,15 +42,26 @@ export async function areaMarkers(
 		x: marker.x,
 		y: marker.y,
 	}));
+	const zones: LightZone[] = (map.zones ?? []).map((zone) => ({
+		center: zone.center,
+		circle: zone.circle,
+		id: zone.id,
+		kind: zone.kind,
+		label: zone.label,
+		marker: zone.marker,
+		rings: zone.rings,
+		room: zone.room,
+	}));
 	return {
 		height: map.height,
 		markers,
 		pixelsPerTile: entity.art?.map?.pixelsPerTile,
 		width: map.width,
+		zones,
 	};
 }
 
-/** Released areas and rifts where a released monster, boss or event spawns. */
+/** Released areas, rifts and dojos where a released monster, boss or event spawns. */
 export async function spawnAreas(
 	kind: EntityKind,
 	slug: string

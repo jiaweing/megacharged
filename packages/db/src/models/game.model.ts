@@ -10,6 +10,10 @@ import {
 	type MapImageRecord,
 	type UiArtRecord,
 } from "@mocodb/game-data/records";
+import type {
+	UpdateRunRecord,
+	UpdateStateRecord,
+} from "@mocodb/game-data/update";
 import mongoose, { type Model } from "mongoose";
 
 const { Schema, model, models } = mongoose;
@@ -79,8 +83,11 @@ const gameVersionSchema = new Schema<GameVersionRecord>(
 		counts: { default: {}, type: Schema.Types.Mixed },
 		gameVersion: { required: true, type: String, unique: true },
 		importedAt: { required: true, type: Date },
+		importHash: { type: String },
+		live: { type: Boolean },
 		releasedAt: { type: Date },
 		releasedCounts: { default: {}, type: Schema.Types.Mixed },
+		unreadableFiles: { type: Number },
 	},
 	{ collection: "game_versions" }
 );
@@ -142,6 +149,54 @@ const uiArtSchema = new Schema<UiArtRecord>(
 );
 uiArtSchema.index({ gameVersion: 1, name: 1 }, { unique: true });
 
+/** The one state record of the automatic update job (tools/extract/update.ts). */
+const updateStateSchema = new Schema<UpdateStateRecord>(
+	{
+		bundles: { default: [], type: Schema.Types.Mixed },
+		checkedAt: { type: Date },
+		fetches: { default: [], type: Schema.Types.Mixed },
+		key: { required: true, type: String, unique: true },
+		lastResult: { type: String },
+		lastRunAt: { type: Date },
+		notified: { default: [], type: [String] },
+		storeVersion: { type: String },
+		waitingFor: { type: String },
+	},
+	{ collection: "update_state" }
+);
+
+/** One run of the update job; the job keeps the last 50. */
+const updateRunSchema = new Schema<UpdateRunRecord>(
+	{
+		accepted: { type: [String] },
+		brakes: { type: Schema.Types.Mixed },
+		bundle: { type: Schema.Types.Mixed },
+		command: { required: true, type: String },
+		counts: { type: Schema.Types.Mixed },
+		database: { type: String },
+		diff: { type: Schema.Types.Mixed },
+		dryRun: { required: true, type: Boolean },
+		endedAt: { required: true, type: Date },
+		error: { type: String },
+		exitCode: { required: true, type: Number },
+		fetch: { type: Schema.Types.Mixed },
+		gameVersion: { type: String },
+		handover: { type: Schema.Types.Mixed },
+		liveVersion: { type: String },
+		newlyVisible: { type: Schema.Types.Mixed },
+		note: { type: String },
+		notify: { required: true, type: Boolean },
+		releasedCounts: { type: Schema.Types.Mixed },
+		result: { required: true, type: String },
+		startedAt: { required: true, type: Date },
+		steps: { default: [], type: Schema.Types.Mixed },
+		storeVersion: { type: String },
+		waitingFor: { type: String },
+	},
+	{ collection: "update_runs", minimize: false }
+);
+updateRunSchema.index({ startedAt: -1 });
+
 /* Each model reuses the one hot reload already registered. */
 export const GameEntityModel =
 	(models.GameEntity as Model<GameEntityRecord> | undefined) ??
@@ -158,3 +213,9 @@ export const MapImageModel =
 export const UiArtModel =
 	(models.UiArt as Model<UiArtRecord> | undefined) ??
 	model<UiArtRecord>("UiArt", uiArtSchema);
+export const UpdateStateModel =
+	(models.UpdateState as Model<UpdateStateRecord> | undefined) ??
+	model<UpdateStateRecord>("UpdateState", updateStateSchema);
+export const UpdateRunModel =
+	(models.UpdateRun as Model<UpdateRunRecord> | undefined) ??
+	model<UpdateRunRecord>("UpdateRun", updateRunSchema);

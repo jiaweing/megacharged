@@ -232,6 +232,7 @@ export function MapSearch({
 											className="size-8"
 											glyph={group.glyph}
 											iconUrl={group.iconUrl}
+											type={group.type}
 										/>
 										<span className="min-w-0 flex-1 truncate font-bold text-sm">
 											{group.name}

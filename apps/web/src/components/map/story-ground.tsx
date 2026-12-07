@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
-import type { StagePlace } from "@/lib/map/model";
+import type { StagePlace, StoryRoute } from "@/lib/map/model";
 
-import { UNIT } from "./stage-model";
+import { UNIT } from "@/lib/map/zoom-level";
 
 /** One area's ground at its place on the story map, drawn like an area's own map. */
 function PlaceGround({ place }: { place: StagePlace }) {
@@ -46,65 +46,36 @@ function PlaceGround({ place }: { place: StagePlace }) {
 
 /**
  * The ground of a story map: every area of the campaign where the campaign
- * layout puts it, the story's paths between them, and a name plate on each
- * area that opens the area's own map. Sits under the pins.
+ * layout puts it and the story's paths between them, each from one teleport
+ * gate to the gate it links to. Sits under the pins. The outline of each area
+ * is ./story-areas.tsx, its name plate ./story-plates.tsx.
  */
 export function StoryGround({
-	onOpen,
 	places,
 	routes,
 }: {
-	onOpen: (param: string) => void;
 	places: StagePlace[];
-	routes: [number, number][];
+	routes: readonly StoryRoute[];
 }) {
-	const centre = (place: StagePlace) => ({
-		x: (place.x + place.w / 2) * UNIT,
-		y: (place.y + place.h / 2) * UNIT,
-	});
 	return (
 		<>
 			{places.map((place) => (
 				<PlaceGround key={place.param} place={place} />
 			))}
 			<svg aria-hidden="true" className="moco-story-routes">
-				{routes.map(([from, to]) => {
-					const a = places[from];
-					const b = places[to];
-					if (!(a && b)) {
-						return null;
-					}
-					const p = centre(a);
-					const q = centre(b);
-					return (
-						<line
-							key={`${from}-${to}`}
-							vectorEffect="non-scaling-stroke"
-							x1={p.x}
-							x2={q.x}
-							y1={p.y}
-							y2={q.y}
-						/>
-					);
-				})}
+				{routes.map(({ from, points: [p, q], to }) => (
+					<line
+						data-from={places[from]?.code}
+						data-to={places[to]?.code}
+						key={`${from}-${to}`}
+						vectorEffect="non-scaling-stroke"
+						x1={p.x * UNIT}
+						x2={q.x * UNIT}
+						y1={p.y * UNIT}
+						y2={q.y * UNIT}
+					/>
+				))}
 			</svg>
-			{places.map((place) => (
-				<button
-					aria-label={`Open the map of ${place.code}. ${place.name}`}
-					className="moco-story-plate"
-					key={`plate-${place.param}`}
-					onClick={() => onOpen(place.param)}
-					style={{
-						left: (place.x + place.w / 2) * UNIT,
-						top: place.y * UNIT,
-					}}
-					title={`Open ${place.name} on its own`}
-					type="button"
-				>
-					<span className="moco-story-code">{place.code}</span>
-					<span className="moco-story-name">{place.name}</span>
-				</button>
-			))}
 		</>
 	);
 }

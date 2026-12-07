@@ -1,74 +1,175 @@
 "use client";
 
-import { Button } from "@mocodb/ui/components/button";
-import { cn } from "@mocodb/ui/lib/utils";
-import {
-	ArrowRightIcon,
-	LinkIcon,
-	MinusIcon,
-	PanelLeftCloseIcon,
-	PanelLeftOpenIcon,
-	PlusIcon,
-	ScanIcon,
-	SearchIcon,
-	SlidersHorizontalIcon,
-	XIcon,
-} from "lucide-react";
+import type { VersionInfo } from "@mocodb/game-data/api";
+import type { EntityKind } from "@mocodb/game-data/kinds";
+import { hasPatchHistory } from "@mocodb/game-data/site";
 import type { Route } from "next";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useTransition,
+} from "react";
 import { toast } from "sonner";
 
-import { entityHref } from "@/lib/kind-style";
+import { ModeToggle } from "@/components/mode-toggle";
+import { BrowseIndex, BrowseKind } from "@/components/screen/browse-panel";
+import {
+	type RecordActions,
+	RecordPanel,
+	RecordTitle,
+} from "@/components/screen/record-panel";
+import {
+	MapPicker,
+	MapTools,
+	OpeningMap,
+	PanelAside,
+	PhoneBar,
+	RecordAside,
+	Tabs,
+	useWideScreen,
+} from "@/components/screen/screen-parts";
+import { ScreenSearch } from "@/components/screen/screen-search";
+import { Sheet, type SheetStop } from "@/components/screen/sheet";
+import { TopBar } from "@/components/screen/top-bar";
+import {
+	useAddressSync,
+	useScreenTitle,
+	useSheetFit,
+} from "@/components/screen/use-screen-effects";
+import { VersionList, VersionView } from "@/components/screen/versions-panel";
+import type { KindGlyphs } from "@/lib/map/glyphs";
 import {
 	type Atlas,
 	CATEGORIES,
-	GROUPABLE,
 	type LinkState,
 	type Stage,
 	type StageGroup,
+	type StageMarker,
 	type ViewState,
 	writeLink,
 } from "@/lib/map/model";
+import { markersOfGroup } from "@/lib/map/record-markers";
+import type { ScreenSeed } from "@/lib/screen/load";
+import {
+	type PanelRoute,
+	panelPath,
+	readPanelPath,
+} from "@/lib/screen/panel-path";
+import {
+	closeTarget,
+	isBrowseRoute,
+	isVersionRoute,
+	type PanelTab,
+	panelOf,
+	phoneSheetOf,
+	placeOf,
+	type RecordRef,
+} from "@/lib/screen/panel-state";
+import { useEntity } from "@/lib/screen/use-entity";
 
 import { AreaAtlas } from "./area-atlas";
-import { AreaButton } from "./area-button";
 import { FilterPanel } from "./filter-panel";
-import { MapSearch } from "./map-search";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
+import { StoryRoute } from "./story-route";
 import { useMapFilters } from "./use-map-filters";
 import { useMapSettings } from "./use-map-settings";
 
-const ZOOM_STEP = 1.6;
 const WIDE = "(min-width: 64rem)";
 /** Room a marker needs around it so its card is not cut off. */
 const cardRoom = (): Partial<Insets> =>
 	window.matchMedia(WIDE).matches
-		? { bottom: 48, left: 190, right: 190, top: 450 }
+		? { bottom: 48, left: 190, right: 190, top: 520 }
 		: { bottom: 380, left: 48, right: 48, top: 96 };
 
+/** How many cards across the desktop panel shows, for its width. */
+const gridOf = (wide: boolean): string =>
+	wide ? "grid-cols-2! xl:grid-cols-4!" : "grid-cols-2!";
+
+/** The height the phone sheet that is up rests at. */
+const stopOf = (
+	sheet: "panel" | "record" | undefined,
+	panel: SheetStop,
+	record: SheetStop
+): SheetStop | undefined => {
+	if (!sheet) {
+		return;
+	}
+	return sheet === "record" ? record : panel;
+};
+
+/** The record the address names; the one the page was opened with shows at once. */
+function useOpenRecord(route: PanelRoute, seed?: ScreenSeed) {
+	const recordRef =
+		route.view === "record"
+			? { kind: route.kind, slug: route.slug }
+			: undefined;
+	const seeded = seed?.entity;
+	const matches = Boolean(
+		recordRef &&
+			seeded &&
+			seeded.kind === recordRef.kind &&
+			seeded.slug === recordRef.slug
+	);
+	const record = useEntity(recordRef, matches ? seeded : undefined);
+	return { record, recordRef };
+}
+
 /**
- * The map-first home: a full screen map of one area, a side panel to pick the
- * area and filter what is on it, and a card for the picked marker. What is on
- * screen is kept in the address bar, so any view can be shared.
+ * The whole app on one screen: a full window map, a top bar with the one
+ * search and the map picker, a panel with the legend and the browse lists,
+ * and a record beside the map. On a phone the panel and the record are
+ * bottom sheets. The path says what is open beside the map (see
+ * lib/screen/panel-path.ts) and the query string what the map shows, so any
+ * state can be shared and every old database address opens here.
  */
 export function MapApp({
 	atlas,
+	counts,
+	glyphs,
+	initialQuery,
+	latest,
 	link,
+	seed,
 	stage,
+	versions,
 }: {
 	atlas: Atlas;
+	/** How many records each kind has, for the browse index. */
+	counts: Partial<Record<EntityKind, number>>;
+	/** The game's sign of each record kind. */
+	glyphs: KindGlyphs;
+	/** A search the address came with ("/db?q=..."). */
+	initialQuery?: string;
+	/** The newest game version in the data. */
+	latest?: string;
 	/** Map state read from the address the page was opened with. */
 	link: LinkState;
+	/** The record or list the address names, already fetched. */
+	seed?: ScreenSeed;
 	stage: Stage;
+	/** Every game version mocodb has read, newest first. */
+	versions: VersionInfo[];
 }) {
 	const router = useRouter();
+	const pathname = usePathname();
+	const route = useMemo(() => readPanelPath(pathname), [pathname]);
 	const stageRef = useRef<StageHandle | null>(null);
-	const searchRef = useRef<HTMLInputElement | null>(null);
+	const panelScroll = useRef<HTMLDivElement>(null);
+	const sheetScroll = useRef<HTMLDivElement>(null);
 	const [pending, startTransition] = useTransition();
+	// Before the browser has said which, both layouts are in the page and CSS
+	// shows one; after that only the one in use is drawn, so a list is never
+	// built twice.
+	const wideScreen = useWideScreen();
+	const desktop = wideScreen !== false;
+	const phone = wideScreen !== true;
 
 	const filters = useMapFilters(stage);
 	const { hidden, offItems, shownMarkers } = filters;
@@ -86,8 +187,25 @@ export function MapApp({
 	);
 	const [view, setView] = useState<ViewState | undefined>(link.view);
 	const [atlasOpen, setAtlasOpen] = useState(false);
-	const [sheet, setSheet] = useState<"closed" | "filters" | "search">("closed");
 	const [panelOpen, setPanelOpen] = useState(true);
+	/** Phone: the legend sheet is up. The browse sheet follows the path. */
+	const [legendSheet, setLegendSheet] = useState(false);
+	const [panelStop, setPanelStop] = useState<SheetStop>("half");
+	const [recordStop, setRecordStop] = useState<SheetStop>("half");
+	/** The tab shown while a record is open; else the path decides. */
+	const [recordTab, setRecordTab] = useState<PanelTab>("legend");
+	/** The list to go back to when the open record closes. */
+	const [cameFrom, setCameFrom] = useState<EntityKind | undefined>(undefined);
+	const [nameHint, setNameHint] = useState<string | undefined>(undefined);
+	/** The game version a record was opened from; closing it goes back there. */
+	const [fromVersion, setFromVersion] = useState<string | undefined>(undefined);
+
+	const { record, recordRef } = useOpenRecord(route, seed);
+	const recordId = recordRef && `${recordRef.kind}:${recordRef.slug}`;
+	const { browseKind, tab } = panelOf(route, recordTab, cameFrom);
+	const browsing = tab === "browse";
+	const phonePanel = legendSheet || isBrowseRoute(route);
+	const phoneSheet = phoneSheetOf(phone, Boolean(recordRef), phonePanel);
 
 	// Found markers get no pin when the reader hides them; a picked one stays.
 	const pins = useMemo(
@@ -100,11 +218,8 @@ export function MapApp({
 		[found, selectedId, settings.hideFound, shownMarkers]
 	);
 	const selected = shownMarkers.find((marker) => marker.id === selectedId);
-	const selectedGroup = selected
-		? stage.groups.find((group) => group.id === selected.g)
-		: undefined;
-	const idsOf = (group: string): string[] =>
-		stage.markers.filter((marker) => marker.g === group).map((m) => m.id);
+	const selectedGroup = stage.groups.find((group) => group.id === selected?.g);
+	const idsOf = (group: string): string[] => markersOfGroup(stage, group);
 
 	// Open on what the link points at.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once per opened area
@@ -119,30 +234,44 @@ export function MapApp({
 		}
 	}, []);
 
-	// Keep the address in step with the screen, without a page load.
-	useEffect(() => {
-		const untouched =
-			stage.param === atlas.defaultArea && !(focus || selectedId || view);
-		const query = untouched
-			? ""
-			: writeLink({
-					area: stage.param,
-					focus,
-					marker: selectedId,
-					// Filters and settings are the reader's own, kept in the browser for every map.
-					off: [],
-					view,
-				});
-		const url = query ? `/?${query}` : "/";
-		if (url !== `${window.location.pathname}${window.location.search}`) {
-			window.history.replaceState(null, "", url);
+	useAddressSync({
+		area: stage.param,
+		focus,
+		home: stage.param === atlas.defaultArea,
+		marker: selectedId,
+		pathname,
+		record: route.view === "record",
+		view,
+	});
+	useScreenTitle(route, record.entity?.name);
+
+	// Phone: a fit lands above the sheet that is up. Until the browser has
+	// said it is a phone, no sheet counts.
+	const insets = useSheetFit({
+		focusIds: () => (focus ? idsOf(focus) : undefined),
+		keepFirstView: Boolean(link.view),
+		recordId,
+		selectedId,
+		sheetStop: stopOf(
+			phoneSheetOf(wideScreen === false, Boolean(recordRef), phonePanel),
+			panelStop,
+			recordStop
+		),
+		stageRef,
+	});
+
+	/** Changes what is open beside the map: a new history entry, no page load. */
+	const show = (next: PanelRoute) => {
+		const path = panelPath(next);
+		if (path !== window.location.pathname) {
+			window.history.pushState(null, "", `${path}${window.location.search}`);
 		}
-	}, [atlas.defaultArea, stage.param, focus, selectedId, view]);
+	};
 
 	const select = (id: string | undefined) => {
 		setSelectedId(id);
 		if (id) {
-			setSheet("closed");
+			setLegendSheet(false);
 			requestAnimationFrame(() => stageRef.current?.reveal(id, cardRoom()));
 		}
 	};
@@ -157,7 +286,7 @@ export function MapApp({
 		if (selected && selected.g !== group) {
 			setSelectedId(undefined);
 		}
-		setSheet("closed");
+		setLegendSheet(false);
 		const ids = idsOf(group);
 		if (ids.length === 1 && ids[0]) {
 			select(ids[0]);
@@ -168,7 +297,7 @@ export function MapApp({
 
 	const go = (target: { area: string; focus?: string }) => {
 		setAtlasOpen(false);
-		setSheet("closed");
+		setLegendSheet(false);
 		if (target.area === stage.param) {
 			pickGroup(target.focus);
 			return;
@@ -178,9 +307,63 @@ export function MapApp({
 			focus: target.focus,
 			off: [],
 		});
+		// The path stays: an open record or list comes along to the new map.
 		startTransition(() => {
-			router.push(`/?${query}` as Route);
+			router.push(`${window.location.pathname}?${query}` as Route);
 		});
+	};
+
+	/**
+	 * Opens a record beside the map. One that is on the open map, or has no
+	 * place at all, opens in place and the map stays. A creature or place of
+	 * another map loads that map with the record open.
+	 */
+	const openRecord = (ref: RecordRef, from?: EntityKind) => {
+		const { group, inPlace } = placeOf(stage, ref);
+		const target: PanelRoute = {
+			kind: ref.kind,
+			slug: ref.slug,
+			view: "record",
+		};
+		setNameHint(ref.name);
+		setFromVersion(route.view === "version" ? route.version : undefined);
+		setCameFrom(from);
+		setRecordTab(from ? "browse" : "legend");
+		setRecordStop("half");
+		setLegendSheet(false);
+		if (!inPlace) {
+			startTransition(() => {
+				router.push(panelPath(target) as Route);
+			});
+			return;
+		}
+		show(target);
+		if (group) {
+			pickGroup(group.id);
+		}
+	};
+
+	const closeRecord = () => {
+		// The map goes back to everything when the record that narrowed it closes.
+		const key = record.entity?.key;
+		if (recordRef && key && focus === `${recordRef.kind}:${key}`) {
+			setFocus(undefined);
+		}
+		show(closeTarget({ browseKind, fromVersion, recordTab }));
+	};
+
+	const pickTab = (next: PanelTab) => {
+		if (route.view === "record") {
+			setRecordTab(next);
+			return;
+		}
+		if (next === "browse") {
+			setPanelStop("full");
+			show({ view: "browse" });
+		} else {
+			show({ view: "map" });
+			setLegendSheet(true);
+		}
 	};
 
 	const copyLink = async () => {
@@ -190,11 +373,6 @@ export function MapApp({
 		} catch {
 			toast.error("Could not copy. Copy the address bar instead.");
 		}
-	};
-
-	const openSearch = () => {
-		setSheet("search");
-		requestAnimationFrame(() => searchRef.current?.focus());
 	};
 
 	const visible = CATEGORIES.filter(
@@ -209,33 +387,127 @@ export function MapApp({
 		filters.toggleItem(group);
 	};
 
+	const actions: RecordActions = {
+		onGo: go,
+		onOpen: (entry) => openRecord(entry),
+		onPickGroup: (group) =>
+			pickGroup(focus === group.id ? undefined : group.id),
+	};
+
 	/** `compact`: the phone sheet, where every category starts folded. */
-	const body = (ref?: typeof searchRef, compact = false) => (
-		<MapSearch
-			inputRef={ref}
-			onGo={go}
-			onPickGroup={(group: StageGroup) => pickGroup(group.id)}
-			stage={stage}
-		>
+	const legend = (compact = false) => (
+		<div className="flex flex-col gap-3">
+			{stage.places?.length ? (
+				<StoryRoute onOpen={(area) => go({ area })} places={stage.places} />
+			) : null}
 			<FilterPanel
 				anyFilters={filters.anyFilters}
 				compact={compact}
 				focus={focus}
-				foundCount={options.foundEverywhere}
 				hidden={hidden}
 				offItems={offItems}
-				onClearFound={options.clearFound}
 				onFocus={pickGroup}
 				onSetAll={filters.setAll}
-				onSetting={options.set}
 				onToggle={filters.toggleCategory}
 				onToggleItem={toggleItem}
-				settings={settings}
 				stage={stage}
 				stateOf={filters.stateOf}
 			/>
-		</MapSearch>
+			<button
+				className="self-start rounded-md px-1 font-bold font-label text-heading-accent text-xs outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+				onClick={() =>
+					openRecord({
+						kind: stage.entry.kind,
+						name: stage.name,
+						slug: stage.entry.slug,
+					})
+				}
+				type="button"
+			>
+				About {stage.name}
+			</button>
+		</div>
 	);
+
+	const versionsBody = (): ReactNode =>
+		route.view === "version" ? (
+			<VersionView
+				glyphs={glyphs}
+				key={route.version}
+				latest={latest}
+				onBack={() => show({ view: "versions" })}
+				onOpenKind={(kind) => show({ kind, view: "kind" })}
+				onOpenRecord={(change) =>
+					openRecord({
+						key: change.key,
+						kind: change.kind,
+						name: change.name,
+						slug: change.slug,
+					})
+				}
+				onOpenVersion={(version) => show({ version, view: "version" })}
+				seed={seed?.diff?.gameVersion === route.version ? seed.diff : undefined}
+				version={route.version}
+				versions={versions}
+			/>
+		) : (
+			<VersionList
+				latest={latest}
+				onBack={() => show({ view: "browse" })}
+				onOpenVersion={(version) => show({ version, view: "version" })}
+				versions={versions}
+			/>
+		);
+
+	const browse = (
+		gridClassName: string,
+		scrollRoot: RefObject<HTMLDivElement | null>
+	): ReactNode => {
+		if (isVersionRoute(route)) {
+			return versionsBody();
+		}
+		return browseKind ? (
+			<BrowseKind
+				glyphs={glyphs}
+				gridClassName={gridClassName}
+				key={browseKind}
+				kind={browseKind}
+				onBack={() => {
+					setCameFrom(undefined);
+					show({ view: "browse" });
+				}}
+				onOpenRecord={(item) =>
+					openRecord(
+						{
+							key: item.key,
+							kind: item.kind,
+							name: item.name,
+							slug: item.slug,
+						},
+						browseKind
+					)
+				}
+				scrollRoot={scrollRoot}
+				seed={seed?.list?.kind === browseKind ? seed.list.items : undefined}
+				selectedId={recordId}
+			/>
+		) : (
+			<BrowseIndex
+				counts={counts}
+				glyphs={glyphs}
+				latest={latest}
+				onOpenKind={(kind) => show({ kind, view: "kind" })}
+				onOpenVersions={() => show({ view: "versions" })}
+				versionCount={versions.length}
+			/>
+		);
+	};
+
+	/** What a marker is, as its card names it. */
+	const kindOf = (marker: StageMarker): string =>
+		marker.p === undefined
+			? stage.legend[marker.cat]
+			: `${stage.legend[marker.cat]} in ${stage.places?.[marker.p]?.name ?? stage.name}`;
 
 	const card = (className?: string) =>
 		selected ? (
@@ -245,230 +517,212 @@ export function MapApp({
 				focused={focus === selected.g}
 				found={found.has(selected.id)}
 				group={selectedGroup}
-				kindLabel={
-					selected.p === undefined
-						? stage.legend[selected.cat]
-						: `${stage.legend[selected.cat]} in ${stage.places?.[selected.p]?.name ?? stage.name}`
-				}
+				kindLabel={kindOf(selected)}
 				marker={selected}
 				onClose={() => setSelectedId(undefined)}
 				onCopy={copyLink}
 				onFocus={() => pickGroup(focus === selected.g ? undefined : selected.g)}
-				onFound={() => options.toggleFound(selected)}
+				// An area is not a spot to tick off.
+				onFound={
+					selected.z === undefined
+						? () => options.toggleFound(selected)
+						: undefined
+				}
+				onOpenEntry={(group: StageGroup) => {
+					if (group.entry) {
+						const [, key] = group.id.split(":");
+						// The record takes the card's place; the map shows the whole group.
+						setSelectedId(undefined);
+						openRecord({
+							key,
+							kind: group.entry.kind,
+							name: group.name,
+							slug: group.entry.slug,
+						});
+					}
+				}}
 			/>
 		) : null;
 
-	return (
-		<div className="relative flex h-[calc(100svh-var(--moco-header))] min-h-[30rem] w-full overflow-hidden bg-background">
-			<aside
-				aria-label="Map panel"
-				className={cn(
-					"scroll-lane z-10 hidden w-[22.5rem] shrink-0 flex-col gap-3 overflow-y-auto bg-card py-4 pl-4 shadow-[6px_0_0_var(--surface-lip)]",
-					panelOpen && "lg:flex"
-				)}
-			>
-				<AreaButton onClick={() => setAtlasOpen(true)} stage={stage} />
-				{body()}
-				<div className="mt-auto flex flex-col gap-3 px-1 pt-4">
-					<Link
-						className="inline-flex items-center gap-1.5 self-start font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-						href={entityHref(stage.entry.kind, stage.entry.slug)}
-					>
-						About {stage.name}
-						<ArrowRightIcon aria-hidden="true" className="size-3.5 stroke-3" />
-					</Link>
-					<p className="font-medium text-muted-foreground text-xs/relaxed">
-						Spawn spots and timers are the values in the game&apos;s released
-						data{atlas.gameVersion ? `, version ${atlas.gameVersion}` : ""}.
-						Live events can differ.
-					</p>
-				</div>
-			</aside>
+	const recordLabel = record.entity?.name ?? nameHint ?? "Record";
+	const recordBody = (kind: EntityKind, showHeader: boolean) => (
+		<RecordPanel
+			actions={actions}
+			entity={record.entity}
+			fallbackName={nameHint}
+			history={hasPatchHistory(versions)}
+			kind={kind}
+			onRetry={() => window.location.reload()}
+			showHeader={showHeader}
+			stage={stage}
+			status={record.status}
+		/>
+	);
 
-			<div className="relative min-w-0 flex-1">
-				<MapStage
-					className="absolute inset-0"
-					focus={focus}
-					found={found}
-					ground={stage.ground}
-					groups={stage.groups}
-					height={stage.height}
-					hidden={hidden}
-					initialView={link.view}
-					label={stage.name}
-					loose={settings.grouped ? undefined : GROUPABLE}
-					markers={pins}
-					names={settings.names}
-					onSelect={select}
-					onViewChange={setView}
-					popup={card()}
-					popupClassName="max-lg:hidden"
-					ref={stageRef}
-					selectedId={selectedId}
-					width={stage.width}
+	/** Phone: legend and browse in one sheet. */
+	const panelSheet = () => (
+		<Sheet
+			bodyRef={sheetScroll}
+			className="lg:hidden"
+			label="Legend and browse"
+			onClose={() => {
+				setLegendSheet(false);
+				if (route.view !== "map") {
+					show({ view: "map" });
+				}
+			}}
+			onStop={setPanelStop}
+			stop={panelStop}
+			stops={["half", "full"]}
+			title={<Tabs onPick={pickTab} tab={tab} />}
+		>
+			{browsing ? (
+				browse("grid-cols-3!", sheetScroll)
+			) : (
+				<div className="flex flex-col gap-4">
+					{legend(true)}
+					<div className="flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-1.5">
+						<span className="font-label font-semibold text-foreground text-sm">
+							Light or dark
+						</span>
+						<span className="rounded-lg bg-moco-night">
+							<ModeToggle />
+						</span>
+					</div>
+				</div>
+			)}
+		</Sheet>
+	);
+
+	/** Phone: the open record as a sheet with three sizes. */
+	const recordSheet = (kind: EntityKind) => (
+		<Sheet
+			className="lg:hidden"
+			label={recordLabel}
+			onClose={closeRecord}
+			onStop={setRecordStop}
+			stop={recordStop}
+			stops={["peek", "half", "full"]}
+			title={
+				<RecordTitle
+					compact
+					kind={kind}
+					name={record.entity?.name ?? nameHint}
+					variant={record.entity?.variant}
+				/>
+			}
+		>
+			{recordBody(kind, false)}
+		</Sheet>
+	);
+
+	// The list gets the wide panel only while no record is open beside it.
+	const widePanel = browsing && Boolean(browseKind) && !recordRef;
+
+	return (
+		<div className="flex h-svh min-h-[30rem] w-full flex-col" data-screen="">
+			<TopBar>
+				<ScreenSearch
+					className="max-md:order-2 md:w-[26rem] md:flex-none"
+					initialQuery={initialQuery}
+					onOpenRecord={(result) =>
+						openRecord({
+							key: result.key,
+							kind: result.kind,
+							name: result.name,
+							slug: result.slug,
+						})
+					}
+					onPickGroup={(group) => pickGroup(group.id)}
+					stage={stage}
+				/>
+				<MapPicker name={stage.name} onOpen={() => setAtlasOpen(true)} />
+			</TopBar>
+
+			<div className="relative flex min-h-0 flex-1 overflow-hidden bg-background">
+				<PanelAside
+					gameVersion={atlas.gameVersion}
+					onPickTab={pickTab}
+					onSetOpen={setPanelOpen}
+					open={panelOpen}
+					scrollRef={panelScroll}
+					showBody={desktop}
+					tab={tab}
+					wide={widePanel}
 				>
-					{stage.places ? (
-						<StoryGround
-							onOpen={(area) => go({ area })}
-							places={stage.places}
-							routes={stage.routes ?? []}
+					{browsing ? browse(gridOf(widePanel), panelScroll) : legend()}
+				</PanelAside>
+
+				<div className="relative min-w-0 flex-1">
+					<MapStage
+						className="absolute inset-0"
+						focus={focus}
+						found={found}
+						ground={stage.ground}
+						grouped={settings.grouped}
+						groups={stage.groups}
+						height={stage.height}
+						hidden={hidden}
+						initialView={link.view}
+						insets={insets}
+						kindOf={kindOf}
+						label={stage.name}
+						markers={pins}
+						names={settings.names}
+						onOpenPlace={(area) => go({ area })}
+						onSelect={select}
+						onViewChange={setView}
+						places={stage.places}
+						popup={card()}
+						popupClassName="max-lg:hidden"
+						ref={stageRef}
+						selectedId={selectedId}
+						width={stage.width}
+						zones={stage.zones}
+					>
+						{stage.places ? (
+							<StoryGround places={stage.places} routes={stage.routes ?? []} />
+						) : null}
+					</MapStage>
+
+					<MapTools
+						onCopy={copyLink}
+						onFit={() => stageRef.current?.fit()}
+						onZoom={(factor) => stageRef.current?.zoomBy(factor)}
+						options={options}
+					/>
+
+					<PhoneBar
+						card={card("w-full")}
+						onBrowse={() => pickTab("browse")}
+						onLegend={() => {
+							setPanelStop("half");
+							setLegendSheet(true);
+						}}
+						visible={visible}
+					/>
+
+					{phoneSheet === "panel" ? panelSheet() : null}
+					{phoneSheet === "record" && recordRef
+						? recordSheet(recordRef.kind)
+						: null}
+
+					{atlasOpen ? (
+						<AreaAtlas
+							atlas={atlas}
+							current={stage.param}
+							onClose={() => setAtlasOpen(false)}
+							onPick={(slug) => go({ area: slug })}
 						/>
 					) : null}
-				</MapStage>
 
-				{/* Phone: the area and the search sit on top of the map. */}
-				<div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex items-start gap-2 *:pointer-events-auto lg:hidden">
-					<AreaButton
-						className="flex-1"
-						compact
-						onClick={() => setAtlasOpen(true)}
-						stage={stage}
-					/>
-					<Button
-						aria-label="Search the map"
-						className="size-12 rounded-2xl"
-						onClick={openSearch}
-						size="icon-lg"
-						variant="outline"
-					>
-						<SearchIcon />
-					</Button>
+					{pending ? <OpeningMap /> : null}
 				</div>
 
-				<Button
-					aria-expanded={panelOpen}
-					aria-label={panelOpen ? "Hide the panel" : "Show the panel"}
-					className="absolute top-4 left-5 z-10 max-lg:hidden"
-					onClick={() => setPanelOpen(!panelOpen)}
-					size="icon"
-					title={panelOpen ? "Hide the panel" : "Show the panel"}
-					variant="outline"
-				>
-					{panelOpen ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
-				</Button>
-
-				<div className="absolute top-[4.75rem] right-3 z-10 flex flex-col gap-2.5 lg:top-4 lg:right-4">
-					<Button
-						aria-label="Zoom in"
-						onClick={() => stageRef.current?.zoomBy(ZOOM_STEP)}
-						size="icon"
-						title="Zoom in"
-						variant="outline"
-					>
-						<PlusIcon />
-					</Button>
-					<Button
-						aria-label="Zoom out"
-						onClick={() => stageRef.current?.zoomBy(1 / ZOOM_STEP)}
-						size="icon"
-						title="Zoom out"
-						variant="outline"
-					>
-						<MinusIcon />
-					</Button>
-					<Button
-						aria-label="Fit the whole map"
-						onClick={() => stageRef.current?.fit()}
-						size="icon"
-						title="Fit the whole map"
-						variant="outline"
-					>
-						<ScanIcon />
-					</Button>
-					<Button
-						aria-label="Copy a link to this view"
-						onClick={copyLink}
-						size="icon"
-						title="Copy a link to this view"
-						variant="outline"
-					>
-						<LinkIcon />
-					</Button>
-				</div>
-
-				{/* Phone: filters open from the bottom; a picked marker's card takes their place. */}
-				<div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3 *:pointer-events-auto">
-					{selected ? (
-						<div className="w-full lg:hidden">{card("w-full")}</div>
-					) : (
-						<Button
-							className="lg:hidden"
-							onClick={() => setSheet("filters")}
-							size="lg"
-						>
-							<SlidersHorizontalIcon data-icon="inline-start" />
-							Filters
-							<span className="opacity-75">{visible}</span>
-						</Button>
-					)}
-					<p
-						className={cn(
-							"ml-auto min-w-0 max-w-[14.5rem] rounded-lg bg-moco-night/85 px-2.5 py-1.5 text-right font-semibold text-[0.62rem] text-white/90 leading-snug lg:max-w-[27rem] lg:text-[0.7rem]",
-							selected && "max-lg:hidden"
-						)}
-					>
-						This material is unofficial and is not endorsed by Supercell. For
-						more information see Supercell&apos;s Fan Content Policy:{" "}
-						<a
-							className="font-bold text-moco-cyan underline underline-offset-2 [overflow-wrap:anywhere] hover:text-white lg:whitespace-nowrap"
-							href="https://www.supercell.com/fan-content-policy"
-							rel="noreferrer"
-							target="_blank"
-						>
-							www.supercell.com/fan-content-policy
-						</a>
-					</p>
-				</div>
-
-				{sheet === "closed" ? null : (
-					<div className="absolute inset-0 z-20 flex flex-col justify-end lg:hidden">
-						<button
-							aria-label="Close the filters"
-							className="min-h-16 flex-1 bg-moco-night/50"
-							onClick={() => setSheet("closed")}
-							type="button"
-						/>
-						<div
-							aria-label="Search and filters"
-							className="flex max-h-[80%] flex-col gap-3 overflow-y-auto rounded-t-3xl bg-card p-3 pb-6"
-							role="dialog"
-						>
-							<div className="flex items-center justify-between gap-3 pl-1">
-								<h2 className="text-xl">
-									{sheet === "search" ? "Search" : "Filters"}
-								</h2>
-								<button
-									aria-label="Close"
-									className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-									onClick={() => setSheet("closed")}
-									type="button"
-								>
-									<XIcon className="size-4 stroke-3" />
-								</button>
-							</div>
-							{body(searchRef, true)}
-						</div>
-					</div>
-				)}
-
-				{atlasOpen ? (
-					<AreaAtlas
-						atlas={atlas}
-						current={stage.param}
-						onClose={() => setAtlasOpen(false)}
-						onPick={(slug) => go({ area: slug })}
-					/>
-				) : null}
-
-				{pending ? (
-					<div
-						aria-live="polite"
-						className="absolute inset-0 z-40 flex items-center justify-center bg-background/75"
-					>
-						<p className="moco-display rounded-2xl bg-moco-orange px-5 py-3 text-2xl text-white shadow-[0_3px_0_var(--cta-lip)]">
-							Opening the map
-						</p>
-					</div>
+				{desktop && recordRef ? (
+					<RecordAside label={recordLabel} onClose={closeRecord}>
+						{recordBody(recordRef.kind, true)}
+					</RecordAside>
 				) : null}
 			</div>
 		</div>

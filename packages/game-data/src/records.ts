@@ -35,10 +35,19 @@ export interface GameVersionRecord {
 	counts: KindCounts;
 	gameVersion: string;
 	importedAt: Date;
+	/** Hash of the built records and the art manifest; equal means "identical". */
+	importHash?: string;
+	/**
+	 * False while an import of this version is still being written. Readers
+	 * ignore a version that is not live; records without the field are live.
+	 */
+	live?: boolean;
 	/** Store release day, when `import.ts --released` gave one. */
 	releasedAt?: Date;
 	/** Released records per kind; the only counts the API shows. */
 	releasedCounts: KindCounts;
+	/** Game files the extractor could not read. */
+	unreadableFiles?: number;
 }
 
 export const CHANGE_TYPES = ["added", "changed", "removed"] as const;

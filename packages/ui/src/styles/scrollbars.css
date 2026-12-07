@@ -49,6 +49,12 @@
 		scrollbar-gutter: stable;
 	}
 
+	/* The map screen fills the window and never scrolls as a page, so it keeps
+	   no lane: the map and the record panel reach the window's right edge. */
+	html:has([data-screen]) {
+		scrollbar-gutter: auto;
+	}
+
 	@supports not selector(::-webkit-scrollbar) {
 		* {
 			scrollbar-color: var(--scrollbar-thumb) transparent;

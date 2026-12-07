@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { entityHref } from "@/lib/kind-style";
 import type { MapSettings } from "@/lib/map/found";
+import { legendRows } from "@/lib/map/legend";
 import {
 	CATEGORIES,
 	type Category,
@@ -67,7 +68,9 @@ function EveryMap({
 			</h3>
 			<SettingSwitch
 				hint={
-					settings.grouped ? "Close pins share a count" : "Every pin on its own"
+					settings.grouped
+						? "Close pins share a count"
+						: "Only pins on one spot share"
 				}
 				label="Group nearby"
 				on={settings.grouped}
@@ -76,7 +79,7 @@ function EveryMap({
 			<SettingSwitch
 				hint={
 					settings.names
-						? "Under each pin, up close"
+						? "By each pin with room for it"
 						: "Only on the pin you pick"
 				}
 				label="Pin names"
@@ -119,6 +122,7 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 								className="size-7"
 								glyph={group.glyph}
 								iconUrl={group.iconUrl}
+								type={group.type}
 							/>
 							<span className="min-w-0 flex-1 truncate font-bold text-sm">
 								{group.name}
@@ -226,14 +230,7 @@ export function FilterPanel({
 		(group) => !(hidden.includes(group.cat) || offItems.includes(group.id))
 	);
 
-	const rows = CATEGORIES.map((cat) => {
-		const groups = stage.groups.filter((group) => group.cat === cat);
-		return {
-			cat,
-			count: groups.reduce((sum, group) => sum + group.count, 0),
-			groups,
-		};
-	}).filter((row) => row.count > 0);
+	const rows = legendRows(stage);
 
 	const focused = stage.groups.find((group) => group.id === focus);
 
@@ -302,6 +299,7 @@ export function FilterPanel({
 						className="size-8"
 						glyph={focused.glyph}
 						iconUrl={focused.iconUrl}
+						type={focused.type}
 					/>
 					<p className="min-w-0 flex-1 font-bold text-sm leading-tight">
 						<span className="block font-black font-heading text-[0.65rem] text-white/80 uppercase tracking-wider">
@@ -321,7 +319,7 @@ export function FilterPanel({
 			) : null}
 
 			<ul className="flex flex-col gap-2">
-				{rows.map(({ cat, count, groups }) => {
+				{rows.map(({ cat, count, glyph, groups, type }) => {
 					const look = CATEGORY_STYLE[cat];
 					const state = stateOf(cat);
 					const on = state !== "off";
@@ -355,10 +353,11 @@ export function FilterPanel({
 								<CategoryToggle
 									cat={cat}
 									count={count}
-									glyph={stage.glyphs[cat]}
+									glyph={glyph}
 									onToggle={() => onToggle(cat)}
 									shown={shown}
 									state={state}
+									type={type}
 								/>
 								<button
 									aria-expanded={expanded}

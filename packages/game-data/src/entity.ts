@@ -1,4 +1,8 @@
+import type { Point, Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
+import type { QuestlineDetails } from "./questline";
+import type { StoryQuestData } from "./story-quest";
+import type { MapZone } from "./zone";
 
 /** One labelled number or value, always copied from a named column of the game data. */
 export interface Stat {
@@ -46,6 +50,12 @@ export interface MapMarker {
 	id: string;
 	label: string;
 	layer: MarkerLayer;
+	/**
+	 * Real outline of the painted spawn area in tiles (outer rings and holes,
+	 * even-odd), traced from the map's tile grid by the extract. Absent for
+	 * spots without an area and in data extracted before outlines existed.
+	 */
+	outline?: Ring[];
 	ref?: EntityRef;
 	stats: Stat[];
 	/**
@@ -69,6 +79,8 @@ export interface AreaMap {
 	/** Pixels per tile in the layout image. */
 	tilePixels: number;
 	width: number;
+	/** Areas with a real shape: Chaos Fog encounters, safe zones and quest regions (zone.ts). */
+	zones?: MapZone[];
 }
 
 export interface AreaData {
@@ -79,6 +91,89 @@ export interface AreaData {
 	sceneType: string;
 	worldType?: string;
 }
+
+/** Enemy changes for one enemy size, in percent, copied from battle_scenes.csv. */
+export interface EnemyModifier {
+	/** `<Size>EnemyDamageAndHealingIncreasePercent`. */
+	damageAndHealingIncreasePercent?: number;
+	/** `<Size>EnemyHealthIncreasePercent`. */
+	healthIncreasePercent?: number;
+	/** `<Size>EnemySpeedBoostPercent`. */
+	speedBoostPercent?: number;
+}
+
+/** Enemy changes by size: Small, Large and Boss columns of battle_scenes.csv. */
+export interface EnemyModifiers {
+	boss: EnemyModifier;
+	large: EnemyModifier;
+	small: EnemyModifier;
+}
+
+/** A characters.csv row named by another table, with its English name and record. */
+export interface CharacterLink {
+	/** The characters.csv row. */
+	character: string;
+	/** English name of the character (its EventTID, else its TID). */
+	name?: string;
+	/**
+	 * The monster, boss or event record of the character, when the import
+	 * has one (a character that no map spawns has none). The API drops the
+	 * whole link when that record is not released.
+	 */
+	ref?: EntityRef;
+}
+
+/** One of the RandomEvent1 to RandomEvent6 columns of a scene. */
+export interface RandomEvent extends CharacterLink {
+	/**
+	 * `RandomEvent<N>Chance` as the data stores it. The data does not state
+	 * the unit; the 14.4.0 values are 500, 1000 and 2500.
+	 */
+	chance?: number;
+}
+
+/**
+ * What battle_scenes.csv says about a rift or dojo. Field names follow the
+ * game's column names; a field is absent when the row leaves the cell empty.
+ * Rewards are not here: no table links a loot profile to a scene.
+ */
+export interface RiftDetails {
+	/** Bosses that the scene's map spawns (the API keeps released ones). */
+	bosses: EntityRef[];
+	/** `DungeonSet`, number of the rift or dojo set the scene belongs to. */
+	dungeonSet?: number;
+	/** `DungeonWinCondition`, for example KillAllMonsters or Objective. */
+	dungeonWinCondition?: string;
+	enemyModifiers: EnemyModifiers;
+	/** `EstimatedXpLevelReg`. */
+	estimatedXpLevelReg?: number;
+	/** `GearScore`. */
+	gearScore?: number;
+	/** Monsters that the scene's map spawns (the API keeps released ones). */
+	monsters: EntityRef[];
+	/** `oneButtonDifficulty`, difficulty tier, 1 to 5 in 14.4.0 (some rows hold -1). */
+	oneButtonDifficulty?: number;
+	/** `oneButtonRarity`. */
+	oneButtonRarity?: number;
+	/** `oneButtonRarityTier`. */
+	oneButtonRarityTier?: number;
+	/** `ParagonSeason`, season number (99 marks parked scenes, which stay hidden). */
+	paragonSeason?: number;
+	/** `PlayerCount`, most players in one run. */
+	playerCount?: number;
+	/** `RandomEventLevel`. */
+	randomEventLevel?: number;
+	randomEvents: RandomEvent[];
+	/** `TimeInSeconds`, time limit of one run. */
+	timeInSeconds?: number;
+	/** `VisibleOnlyInMatchingSeason`. */
+	visibleOnlyInMatchingSeason?: boolean;
+	/** `XpLevelReg`. */
+	xpLevelReg?: number;
+}
+
+/** Data of a rift or dojo: its scene and map like an area, plus its battle details. */
+export type RiftData = AreaData & RiftDetails;
 
 /**
  * Placement of one area on its campaign's layout, in tiles, in the same axes as
@@ -91,9 +186,23 @@ export interface AreaData {
  */
 export interface CampaignAreaPlacement {
 	area: EntityRef;
+	/** The game's number of the area in its campaign (worlds json `openAreas[].code`). */
 	code: number;
+	/**
+	 * The area's walkable ground, traced from its map's tile grid (the extract's
+	 * layout image), in tiles of the area map; unset when the map has no image.
+	 */
+	ground?: CampaignAreaGround;
 	/** The area map's height in tiles. */
 	height: number;
+	/**
+	 * Where the game writes the area's name on its campaign map, in tiles of the
+	 * area map: the middle of the area plus `nameOffsetX, nameOffsetY` of the
+	 * worlds json, whose y counts up. It sits beside the area, not on it.
+	 */
+	nameSpot?: Point;
+	/** Its place in the story; unset when the map scripts do not travel to it. */
+	story?: CampaignAreaStory;
 	/** The area map's width in tiles. */
 	width: number;
 	/** Left edge of the area on the campaign map, in tiles. */
@@ -102,12 +211,47 @@ export interface CampaignAreaPlacement {
 	worldY: number;
 }
 
+/** The ground of a campaign area: its outline, and the inside point furthest from the edge. */
+export interface CampaignAreaGround {
+	/** Inside point furthest from the edge (geometry/polylabel.ts), in tiles. */
+	label: Point;
+	/** Outer rings and holes in tiles, even-odd. */
+	rings: Ring[];
+	/** Distance from `label` to the nearest edge, in tiles. */
+	room: number;
+	/** Ground tiles. */
+	tiles: number;
+}
+
+/**
+ * Role of an area in its campaign's story, from the map scripts' main quest
+ * steps (`mainQuestSteps[][].travelToArea`): the story starts in the area no
+ * step travels to and ends in the one whose steps travel nowhere ("final").
+ * "between" is a part map (a code with a letter, such as c01_m02b) that the
+ * story passes through from one numbered map to the next; the rest are "main".
+ */
+export type CampaignAreaRole = "between" | "final" | "main";
+
+export interface CampaignAreaStory {
+	/** 1 for the area the story starts in, then in travel order. */
+	order: number;
+	role: CampaignAreaRole;
+}
+
+/** A link of the campaign's teleport networks, with its closest gate pair when both maps have gates. */
+export interface CampaignLink {
+	from: EntityRef;
+	/** The gate at each end, in tiles of its own area map: [from, to]. */
+	gates?: [Point, Point];
+	to: EntityRef;
+}
+
 export interface CampaignData {
 	areas: CampaignAreaPlacement[];
 	code: number;
 	/** The game's word for a campaign (TID_PORTAL_WORLD_TYPE_CAMPAIGN): "Campaign". */
 	kindLabel: string;
-	links: { from: EntityRef; to: EntityRef }[];
+	links: CampaignLink[];
 	/** The game's campaign id (worlds json campaignId): 1 for the first. For sorting and "Campaign N". */
 	number: number;
 }
@@ -137,12 +281,17 @@ export interface GearData {
 	skill?: string;
 }
 
+/** A step in the plain form of a questline (GET /api/entities/questline). */
 export interface QuestStep {
 	objectives: string[];
 	reward?: string;
 	text: string;
 }
 
+/**
+ * Plain form of a questline as GET /api/entities/questline gives it. The
+ * record stores QuestlineDetails (questline.ts); this form is built from it.
+ */
 export interface QuestlineData {
 	area?: EntityRef;
 	steps: QuestStep[];
@@ -155,10 +304,13 @@ export interface EventData {
 
 export type EntityData =
 	| AreaData
+	| RiftData
 	| CampaignData
 	| CreatureData
 	| GearData
 	| QuestlineData
+	| QuestlineDetails
+	| StoryQuestData
 	| EventData
 	| { areas: EntityRef[] };
 

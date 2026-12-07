@@ -23,6 +23,7 @@ import {
 	type DetailDoc,
 	entityDetail,
 	findReleased,
+	LIVE_VERSION,
 	type ReleasedIndex,
 	releasedIndex,
 	versionNumbers,
@@ -67,10 +68,10 @@ async function changeCounts(): Promise<Map<string, ChangeCounts>> {
 
 /** Release day of each imported version, when known. */
 async function releaseDays(): Promise<Map<string, string | undefined>> {
-	const rows = await GameVersionModel.find(
-		{},
-		{ gameVersion: 1, releasedAt: 1 }
-	).lean();
+	const rows = await GameVersionModel.find(LIVE_VERSION, {
+		gameVersion: 1,
+		releasedAt: 1,
+	}).lean();
 	return new Map(
 		rows.map((row) => [
 			row.gameVersion,
@@ -79,10 +80,10 @@ async function releaseDays(): Promise<Map<string, string | undefined>> {
 	);
 }
 
-/** Every imported version, newest first, with its changes against the one before. */
+/** Every live version, newest first, with its changes against the one before. */
 export async function listVersions(): Promise<VersionInfo[]> {
 	const [versions, counts] = await Promise.all([
-		GameVersionModel.find().lean(),
+		GameVersionModel.find(LIVE_VERSION).lean(),
 		changeCounts(),
 	]);
 	const numbers = versions.map((version) => version.gameVersion);

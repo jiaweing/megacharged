@@ -17,6 +17,13 @@ import type { Fact, StageGroup, StageMarker } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
 
+/**
+ * A pin card holds at most this many facts besides the spawn timer; the
+ * record panel holds the rest. Which game columns reach a card at all is the
+ * stat registry's call (lib/map/marker-sort.ts, toFacts).
+ */
+const CARD_FACTS = 3;
+
 /** What the reader does with one spot: tick it off, or copy a link to it. */
 function SpotActions({
 	found,
@@ -56,16 +63,13 @@ function SpotActions({
 			) : null}
 			{onCopy ? (
 				<button
-					className={cn(
-						buttonVariants({ size: "sm", variant: "outline" }),
-						"flex-1"
-					)}
+					aria-label="Copy a link to this spot"
+					className={buttonVariants({ size: "icon-sm", variant: "outline" })}
 					onClick={onCopy}
 					title="Copy a link that opens the map on this spot"
 					type="button"
 				>
-					<LinkIcon data-icon="inline-start" />
-					Share spot
+					<LinkIcon />
 				</button>
 			) : null}
 		</div>
@@ -86,6 +90,7 @@ export function MarkerCard({
 	onCopy,
 	onFocus,
 	onFound,
+	onOpenEntry,
 }: {
 	className?: string;
 	/** False on the entry's own page, where the link would lead nowhere new. */
@@ -105,9 +110,11 @@ export function MarkerCard({
 	onFocus?: () => void;
 	/** Marks the marker found, or not found again. Without it, the button is not shown. */
 	onFound?: () => void;
+	/** Opens the group's record in place; without it the link loads its address. */
+	onOpenEntry?: (group: StageGroup) => void;
 }) {
 	const lead = facts.find((fact) => fact.lead);
-	const rest = facts.filter((fact) => !fact.lead);
+	const rest = facts.filter((fact) => !fact.lead).slice(0, CARD_FACTS);
 	const look = CATEGORY_STYLE[marker.cat];
 	const many = (group?.count ?? 1) > 1;
 
@@ -117,6 +124,7 @@ export function MarkerCard({
 				"relative flex w-[19.5rem] max-w-full flex-col gap-3 overflow-hidden rounded-3xl bg-card p-4 text-card-foreground shadow-[0_4px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
 				className
 			)}
+			data-cat={marker.cat}
 		>
 			<div className="flex items-start gap-3 pr-8">
 				<CategoryBadge
@@ -124,6 +132,7 @@ export function MarkerCard({
 					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
 					glyph={group?.glyph}
 					iconUrl={group?.iconUrl}
+					type={group?.type}
 				/>
 				<div className="min-w-0 flex-1 pt-0.5">
 					<p
@@ -171,13 +180,21 @@ export function MarkerCard({
 				<dl className="grid grid-cols-2 gap-1.5">
 					{rest.map((fact) => (
 						<div
-							className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-2"
+							className={cn(
+								"flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-2",
+								fact.wide && "col-span-2"
+							)}
 							key={fact.label}
 						>
 							<dt className="truncate font-semibold text-[0.7rem] text-muted-foreground leading-none">
 								{fact.label}
 							</dt>
-							<dd className="font-black font-heading text-heading text-sm tabular-nums leading-none">
+							<dd
+								className={cn(
+									"font-black font-heading text-heading text-sm tabular-nums",
+									fact.wide ? "leading-snug" : "leading-none"
+								)}
+							>
 								{fact.value}
 							</dd>
 						</div>
@@ -187,14 +204,28 @@ export function MarkerCard({
 
 			<div className="flex flex-wrap items-center gap-2 pb-1">
 				{entryLink && group?.entry ? (
+					// A link, so it opens in a new tab too; on the map screen a plain
+					// press opens the record beside the map instead of loading a page.
 					<Link
 						className={cn(
 							buttonVariants({ size: "sm", variant: "cta" }),
 							"flex-1"
 						)}
 						href={entityHref(group.entry.kind, group.entry.slug)}
+						onClick={(event) => {
+							const plain = !(
+								event.metaKey ||
+								event.ctrlKey ||
+								event.shiftKey ||
+								event.altKey
+							);
+							if (onOpenEntry && plain) {
+								event.preventDefault();
+								onOpenEntry(group);
+							}
+						}}
 					>
-						Open entry
+						Open
 						<ArrowRightIcon data-icon="inline-end" />
 					</Link>
 				) : null}

@@ -1,0 +1,147 @@
+/*
+ * Zones: areas of a map with a real shape (Chaos Fog, safe areas around mo.co
+ * stations, quest regions), drawn by apps/web components/map/zone-layer.tsx
+ * under the pins. The shapes are one SVG in tile units inside the map's
+ * moving layer, so a zoom only scales them; lengths are multiplied by --inv
+ * (set on the layer) to stay the same on screen.
+ *
+ * Hooks for the design (no colour below is final; each default reuses an
+ * existing token):
+ * - Per kind, on :root: --zone-<fog|safe|quest>-fill, -stroke, -label, -ink.
+ * - On every zone element, set from its kind: --zone-fill, --zone-stroke,
+ *   --zone-label, and --zone-fill-active for the picked zone.
+ * - Shared: --zone-edge, --zone-edge-active (edge width on screen),
+ *   --zone-label-halo, --zone-dimmed (opacity of zones outside a pick).
+ * - Elements: .moco-zones (the SVG), .moco-zone-shape (each path or circle),
+ *   .moco-zone-labels, .moco-zone-label (each name, a button),
+ *   .moco-zone-swatch (legend and panel sample).
+ * - Kind classes: .moco-zone-chaos-fog, .moco-zone-safe-zone,
+ *   .moco-zone-quest-area; attributes data-zone-kind (chaosFog, safeZone,
+ *   questArea), data-zone-id, data-active (picked), data-hit (its group is
+ *   picked out in the panel).
+ */
+
+:root {
+	--zone-fog-stroke: var(--moco-magenta);
+	--zone-fog-fill: color-mix(in srgb, var(--moco-magenta) 24%, transparent);
+	--zone-fog-label: #ffffff;
+	--zone-fog-ink: #ffffff;
+	--zone-safe-stroke: var(--moco-cyan);
+	--zone-safe-fill: color-mix(in srgb, var(--moco-cyan) 20%, transparent);
+	--zone-safe-label: #ffffff;
+	--zone-safe-ink: var(--moco-night);
+	--zone-quest-stroke: var(--moco-go);
+	--zone-quest-fill: color-mix(in srgb, var(--moco-go) 18%, transparent);
+	--zone-quest-label: #ffffff;
+	--zone-quest-ink: var(--moco-night);
+	--zone-label-halo: var(--moco-night);
+	--zone-edge: 2px;
+	--zone-edge-active: 3.5px;
+	--zone-dimmed: 0.25;
+}
+
+@layer components {
+	.moco-zone-chaos-fog,
+	[data-zone-kind="chaosFog"] {
+		--zone-fill: var(--zone-fog-fill);
+		--zone-stroke: var(--zone-fog-stroke);
+		--zone-label: var(--zone-fog-label);
+	}
+	.moco-zone-safe-zone,
+	[data-zone-kind="safeZone"] {
+		--zone-fill: var(--zone-safe-fill);
+		--zone-stroke: var(--zone-safe-stroke);
+		--zone-label: var(--zone-safe-label);
+	}
+	.moco-zone-quest-area,
+	[data-zone-kind="questArea"] {
+		--zone-fill: var(--zone-quest-fill);
+		--zone-stroke: var(--zone-quest-stroke);
+		--zone-label: var(--zone-quest-label);
+	}
+
+	.moco-zones {
+		position: absolute;
+		inset: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
+	/* --zone-unit is the world pixels per tile, set by the layer: an edge of
+	   --zone-edge on screen is that many tiles in the SVG. */
+	.moco-zone-shape {
+		--zone-edge-now: var(--zone-edge);
+		pointer-events: visiblePainted;
+		cursor: pointer;
+		fill: var(--zone-fill);
+		stroke: var(--zone-stroke);
+		stroke-width: calc(var(--zone-edge-now) * var(--inv) / var(--zone-unit));
+		stroke-linejoin: round;
+	}
+	.moco-zone-shape[data-active] {
+		--zone-edge-now: var(--zone-edge-active);
+		fill: var(
+			--zone-fill-active,
+			color-mix(in srgb, var(--zone-stroke) 38%, transparent)
+		);
+	}
+	.moco-map[data-focus] .moco-zone-shape:not([data-hit], [data-active]),
+	.moco-map[data-focus] .moco-zone-label:not([data-hit], [data-active]) {
+		opacity: var(--zone-dimmed);
+	}
+
+	/* Names sit on each zone's visual centre and keep their size on screen. */
+	.moco-zone-labels {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	/* The font size matches LABEL_FONT_PX in apps/web lib/map/zone-render.ts,
+	   which decides whether a name fits inside its zone. */
+	.moco-zone-label {
+		position: absolute;
+		padding: 2px 4px;
+		font-family: var(--font-moco-heading);
+		font-size: 11px;
+		font-weight: 900;
+		line-height: 1.1;
+		color: var(--zone-label);
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		white-space: nowrap;
+		text-shadow:
+			0 1.5px 0 var(--zone-label-halo),
+			1.5px 0 0 var(--zone-label-halo),
+			-1.5px 0 0 var(--zone-label-halo),
+			0 -1.5px 0 var(--zone-label-halo),
+			1px 1px 0 var(--zone-label-halo),
+			-1px 1px 0 var(--zone-label-halo),
+			1px -1px 0 var(--zone-label-halo),
+			-1px -1px 0 var(--zone-label-halo);
+		pointer-events: auto;
+		cursor: pointer;
+		outline: none;
+		background: none;
+		border: 0;
+		border-radius: 6px;
+		scale: var(--inv);
+		translate: -50% -50%;
+	}
+	.moco-zone-label:focus-visible {
+		box-shadow: 0 0 0 2px var(--ring);
+	}
+
+	/* The sample of a zone kind in the legend and the panel. */
+	.moco-zone-swatch {
+		color: var(--zone-stroke);
+		background:
+			linear-gradient(var(--zone-fill), var(--zone-fill)), var(--card);
+		border-radius: 24%;
+		box-shadow: inset 0 0 0 2px var(--zone-stroke);
+	}
+}
+
+@media (hover: hover) {
+	.moco-zone-shape:hover {
+		--zone-edge-now: var(--zone-edge-active);
+	}
+}

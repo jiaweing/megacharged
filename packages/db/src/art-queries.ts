@@ -14,7 +14,7 @@ import { GameEntityModel, UiArtModel } from "./models/game.model";
  * URL that works.
  */
 
-export type EntityArtRole = "cover" | "icon" | "map";
+export type EntityArtRole = "cover" | "icon" | "map" | "still";
 
 /** Stored file name of one picture of a released record, or undefined. */
 export async function entityArtFile(

@@ -20,8 +20,6 @@ export const kindHref = (kind: EntityKind) =>
 export const entityHref = (kind: EntityKind, slug: string) =>
 	`/db/${KIND_INFO[kind].path}/${slug}` as const;
 
-export const worldMapHref = (slug: string) => `/map/${slug}` as const;
-
 export const patchHref = (version: string) =>
 	`/patches/${encodeURIComponent(version)}` as const;
 
@@ -61,9 +59,9 @@ export interface SitemapInput {
 
 /**
  * Every public page: home, the database and each kind list that has a
- * released record, every released record, the map of each released world,
- * and, once there are two versions to compare, the patch list with each
- * version. Records come only from `entries`, the
+ * released record, every released record (a world's record page is its map;
+ * the old /map/<world> address redirects there), and, once there are two
+ * versions to compare, the patch list with each version. Records come only from `entries`, the
  * API's released list, so an unreleased record can never be named. A page
  * showing the latest data has the latest import time; a patch page has the
  * import time of its version.
@@ -92,9 +90,6 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 			page(kindHref(kind))
 		),
 		...records.map((entry) => page(entityHref(entry.kind, entry.slug))),
-		...records
-			.filter((entry) => entry.kind === "world")
-			.map((entry) => page(worldMapHref(entry.slug))),
 		...(hasPatchHistory(input.versions)
 			? [
 					page("/patches"),

@@ -7,7 +7,6 @@ import {
 	kindHref,
 	patchHref,
 	sitemapPages,
-	worldMapHref,
 } from "../src/site";
 
 /* Made-up versions and records; the gate over real API answers is tested in apps/server. */
@@ -30,12 +29,11 @@ const pagesOf = (entries: Parameters<typeof sitemapPages>[0]["entries"]) =>
 test("builds the page addresses the site links to", () => {
 	expect(kindHref("upgradeCore")).toBe("/db/upgrade-cores");
 	expect(entityHref("boss", "big-one")).toBe("/db/bosses/big-one");
-	expect(worldMapHref("first-world")).toBe("/map/first-world");
 	expect(patchHref("14.4.0")).toBe("/patches/14.4.0");
 	expect(patchHref("1.0 beta")).toBe("/patches/1.0%20beta");
 });
 
-test("lists home, database, kind lists with records, records, world maps and patches", () => {
+test("lists home, database, kind lists with records, records and patches, no old /map address", () => {
 	const pages = pagesOf([
 		{ kind: "world", slug: "first-world" },
 		{ kind: "boss", slug: "big-one" },
@@ -48,7 +46,6 @@ test("lists home, database, kind lists with records, records, world maps and pat
 		"/db/bosses",
 		"/db/worlds/first-world",
 		"/db/bosses/big-one",
-		"/map/first-world",
 		"/patches",
 		"/patches/2.0.0",
 		"/patches/1.0.0",

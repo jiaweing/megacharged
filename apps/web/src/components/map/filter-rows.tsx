@@ -2,6 +2,7 @@
 
 import { cn } from "@mocodb/ui/lib/utils";
 
+import type { MarkerType } from "@/lib/map/marker-types";
 import type { Category, StageGroup } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
@@ -37,7 +38,7 @@ function Light({
 	if (some) {
 		track = "bg-moco-teal/55";
 	} else if (on) {
-		track = "bg-moco-teal shadow-[inset_0_0_0_2px_rgb(0_176_146/55%)]";
+		track = "bg-moco-teal";
 	}
 	return (
 		<span
@@ -50,7 +51,7 @@ function Light({
 		>
 			<span
 				className={cn(
-					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_#6b1a9c] transition-transform motion-reduce:transition-none",
+					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_rgb(0_0_0/35%)] transition-transform motion-reduce:transition-none",
 					small ? "h-[1.15rem] w-[0.85rem]" : "h-[1.4rem] w-[1.05rem]",
 					!(on || some) && "saturate-50",
 					knob
@@ -107,6 +108,7 @@ export function CategoryToggle({
 	onToggle,
 	shown,
 	state,
+	type,
 }: {
 	cat: Category;
 	count: number;
@@ -115,6 +117,8 @@ export function CategoryToggle({
 	/** Markers still on when only some things are. */
 	shown: number;
 	state: Shown;
+	/** The category's lead type, whose sign the row shows. */
+	type: MarkerType;
 }) {
 	const look = CATEGORY_STYLE[cat];
 	const on = state !== "off";
@@ -138,6 +142,7 @@ export function CategoryToggle({
 					!on && "opacity-45 grayscale"
 				)}
 				glyph={glyph}
+				type={type}
 			/>
 			<span
 				className={cn(
@@ -198,6 +203,7 @@ export function GroupRow({
 					)}
 					glyph={group.glyph}
 					iconUrl={group.iconUrl}
+					type={group.type}
 				/>
 				<span
 					className={cn(

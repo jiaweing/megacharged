@@ -1,0 +1,81 @@
+import type { EntitySummary } from "@mocodb/game-data/api";
+import { STILL_PIXELS } from "@mocodb/game-data/still-render";
+
+import { assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
+import type { Glyph } from "@/lib/map/model";
+
+/**
+ * What the picture of a record card shows, decided once for rows and grid
+ * cards: the 3D still (with its live model) when the record has a model,
+ * else the record's own 2D art, else the sign of its kind.
+ */
+
+/** A record as lists get it from the API (GET /api/entities/:kind). */
+export type RecordItem = EntitySummary;
+
+/** "still": 3D still and live model. "art": the game's 2D art. "sign": the kind's sign. */
+export type MediaKind = "still" | "art" | "sign";
+
+export interface RecordPicture {
+	/** Tiny blurred still (data URL), shown under it while it loads. */
+	blur?: string;
+	/** Main colour of the still, shown under it while it loads. */
+	color?: string;
+	kind: MediaKind;
+	/** Absolute URL of the glb; only with a still. */
+	modelUrl?: string;
+	/** Absolute URL of the picture (1x still, icon or cover). */
+	src?: string;
+	/** `srcset` of a still: 1x and 2x by width. */
+	srcSet?: string;
+	/** A cover is a wide scene: cropped, not fitted. */
+	wide?: boolean;
+}
+
+/** Props of one record card, the same for the row and the grid card. */
+export interface RecordCardProps {
+	className?: string;
+	/** Legend sign of the record's kind, for a record without any art. */
+	glyph?: Glyph;
+	/** Called with the record when it is picked (click, tap, Enter, Space). */
+	onSelect?: (record: RecordItem) => void;
+	record: RecordItem;
+	/** This is the selected record (aria-current, data-selected). */
+	selected?: boolean;
+	/** Put the kind above the name, for lists that mix kinds. */
+	showKind?: boolean;
+}
+
+/**
+ * The pressable surface the row and the grid card share (the database card
+ * look): card colours, lip shadow, lift on hover, ring on focus and select.
+ * Each adds its own layout after it.
+ */
+export const RECORD_SURFACE =
+	"group rounded-2xl bg-card p-2.5 text-left text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] data-selected:ring-3 data-selected:ring-ring/60 motion-reduce:transition-none";
+
+/** Key of a record across kinds; the "selected" value of a list. */
+export const recordId = (record: Pick<RecordItem, "kind" | "slug">): string =>
+	`${record.kind}:${record.slug}`;
+
+export function recordPicture(record: RecordItem): RecordPicture {
+	const { modelUrl, still } = record;
+	if (still && modelUrl) {
+		const one = assetUrl(still.urls["1x"]);
+		const two = assetUrl(still.urls["2x"]);
+		return {
+			blur: still.blur,
+			color: still.color,
+			kind: "still",
+			modelUrl: assetUrl(modelUrl),
+			src: one,
+			srcSet: `${one} ${STILL_PIXELS["1x"]}w, ${two} ${STILL_PIXELS["2x"]}w`,
+		};
+	}
+	const icon = iconUrlOf(record);
+	if (icon) {
+		return { kind: "art", src: icon };
+	}
+	const cover = coverUrlOf(record);
+	return cover ? { kind: "art", src: cover, wide: true } : { kind: "sign" };
+}
