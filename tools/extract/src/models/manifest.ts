@@ -15,7 +15,7 @@ export interface ModelEntry {
 	file: string;
 	/** Asset paths it was made from. */
 	from: string[];
-	/** Rig textures replaced by the finished ones of the texture graph. */
+	/** Material texture slots filled from the prefab's texture graphs. */
 	graphTextures: number;
 	/** Size of the bounding box in the file's units. */
 	size: [number, number, number];

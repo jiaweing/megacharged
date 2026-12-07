@@ -14,10 +14,14 @@ import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
 import { alignGlb, glbJson } from "./glb";
-import { matchGraph } from "./graph";
 import { addIdle } from "./idle";
-import { applyMaterial, TextureMaker } from "./materials";
-import { textureAsset } from "./resolve";
+import {
+	applyMaterial,
+	type ScMaterial,
+	type SlotTextures,
+	TextureMaker,
+} from "./materials";
+import { ALL_MATERIALS } from "./prefab";
 
 /**
  * Turns one decoded rig (plain glb from decoder.ts) into the web model: the
@@ -31,11 +35,18 @@ import { textureAsset } from "./resolve";
 export const TEXTURE_SIZE = 512;
 const WEBP_QUALITY = 80;
 
+/** A prefab's texture slots for the materials it names (prefab.ts). */
+export interface MaterialOverride {
+	/** Material names; ALL_MATERIALS for every material. */
+	names: string[];
+	slots: SlotTextures;
+}
+
 export interface ConvertInput {
-	/** Finished textures of the prefab's texture graph (graph.ts). */
-	graph?: RgbaImage[];
 	/** Plain glb of the idle clip, when there is one. */
 	idle?: Uint8Array;
+	/** The prefab's texture slots, in prefab order (a later block wins). */
+	overrides?: MaterialOverride[];
 	/** Decodes a texture asset (path without "assets/") to RGBA. */
 	readTexture: (asset: string) => RgbaImage;
 	/** Plain glb of the rig. */
@@ -45,7 +56,7 @@ export interface ConvertInput {
 export interface ConvertedModel {
 	animated: boolean;
 	bytes: Uint8Array;
-	/** Rig textures replaced by the prefab's texture graph. */
+	/** Material texture slots filled from the prefab's texture graphs. */
 	graphTextures: number;
 	/** Size of the model's bounding box, in the file's units. */
 	size: [number, number, number];
@@ -95,6 +106,23 @@ const triangleCount = (doc: Document): number =>
 			return sum + Math.floor(count / 3);
 		}, 0);
 
+/** The slots the prefab fills for one material, later blocks winning. */
+function overridesOf(
+	sc: ScMaterial,
+	overrides: MaterialOverride[]
+): SlotTextures {
+	const out: SlotTextures = {};
+	for (const override of overrides) {
+		const named = override.names.some(
+			(name) => name === ALL_MATERIALS || name === sc.name
+		);
+		if (named) {
+			Object.assign(out, override.slots);
+		}
+	}
+	return out;
+}
+
 export async function convertModel(
 	input: ConvertInput
 ): Promise<ConvertedModel> {
@@ -103,38 +131,15 @@ export async function convertModel(
 	const doc = await reader.readBinary(rig);
 	const scMaterials = glbJson(rig).materials ?? [];
 	const textures = new TextureMaker(doc, input.readTexture);
-	let graphMatches = 0;
-	if (input.graph?.length) {
-		const assets = new Set(
-			scMaterials.flatMap((m) =>
-				Object.values(m.variables?.textures ?? {}).map(textureAsset)
-			)
-		);
-		const originals = new Map<string, RgbaImage>();
-		for (const asset of assets) {
-			try {
-				originals.set(asset, textures.image(asset));
-			} catch {
-				// A texture that cannot be read is left to applyMaterial to report.
-			}
-		}
-		const firstColor = scMaterials.find(
-			(m) => m.variables?.textures?.diffuseTex2D
-		)?.variables?.textures?.diffuseTex2D;
-		const replaced = matchGraph(
-			input.graph,
-			originals,
-			firstColor ? textureAsset(firstColor) : undefined
-		);
-		textures.replace(replaced);
-		graphMatches = replaced.size;
-	}
+	let graphSlots = 0;
 	const materials = doc.getRoot().listMaterials();
 	for (const [index, material] of materials.entries()) {
 		const sc = scMaterials[index];
 		if (sc) {
+			const slots = overridesOf(sc, input.overrides ?? []);
+			graphSlots += Object.keys(slots).length;
 			// biome-ignore lint/performance/noAwaitInLoops: one material at a time bounds memory
-			await applyMaterial(material, sc, textures);
+			await applyMaterial(material, sc, textures, slots);
 		}
 	}
 	const animated = input.idle
@@ -166,7 +171,7 @@ export async function convertModel(
 	return {
 		animated,
 		bytes: await reader.writeBinary(doc),
-		graphTextures: graphMatches,
+		graphTextures: graphSlots,
 		size,
 		textures: doc.getRoot().listTextures().length,
 		triangles: triangleCount(doc),

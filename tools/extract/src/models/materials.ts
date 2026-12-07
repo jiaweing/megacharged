@@ -2,6 +2,7 @@ import type { Document, Material, Texture } from "@gltf-transform/core";
 import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
+import { PREFAB_SLOTS, type PrefabSlot } from "./prefab";
 import { textureAsset } from "./resolve";
 
 /**
@@ -71,6 +72,18 @@ const metalRough = (pixels: Uint8Array): Uint8Array => {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+/**
+ * A picture for a texture slot: a texture asset the rig names, or a texture
+ * graph output the prefab puts in the slot. `key` names it uniquely.
+ */
+export interface TextureRef {
+	key: string;
+	read: () => RgbaImage;
+}
+
+/** Texture slots of a material, in place of the rig's own textures. */
+export type SlotTextures = Partial<Record<PrefabSlot, TextureRef>>;
+
 export class TextureMaker {
 	private readonly made = new Map<string, Texture>();
 	private readonly doc: Document;
@@ -82,28 +95,26 @@ export class TextureMaker {
 		this.read = read;
 	}
 
-	/** Uses these pictures in place of the named texture assets. */
-	readable(reference: string): boolean {
+	/** The rig's own texture reference ("sc3d/x.sctx#repeat") as a TextureRef. */
+	asset(reference: string): TextureRef {
+		const asset = textureAsset(reference);
+		return { key: asset, read: () => this.read(asset) };
+	}
+
+	readable(ref: TextureRef): boolean {
 		try {
-			this.image(reference);
+			this.image(ref);
 			return true;
 		} catch {
 			return false;
 		}
 	}
 
-	replace(pictures: Map<string, RgbaImage>): void {
-		for (const [asset, image] of pictures) {
-			this.images.set(asset, image);
-		}
-	}
-
-	image(reference: string): RgbaImage {
-		const asset = textureAsset(reference);
-		let image = this.images.get(asset);
+	image(ref: TextureRef): RgbaImage {
+		let image = this.images.get(ref.key);
 		if (!image) {
-			image = this.read(asset);
-			this.images.set(asset, image);
+			image = ref.read();
+			this.images.set(ref.key, image);
 		}
 		return image;
 	}
@@ -124,14 +135,12 @@ export class TextureMaker {
 	}
 }
 
-type Slot = "diffuseTex2D" | "emissionTex2D" | "opacityTex2D" | "utilTex2D";
-
 interface MaterialParts {
 	floats: Partial<Record<string, number>>;
 	/** Whether a channel ("color", "metalness") comes from its texture. */
 	fromTexture: (name: string) => boolean;
-	/** Texture references the APK has, by slot. */
-	refs: Partial<Record<Slot, string>>;
+	/** Readable textures by slot. */
+	refs: SlotTextures;
 	textures: TextureMaker;
 	vectors: Partial<Record<string, number[]>>;
 }
@@ -145,7 +154,7 @@ async function applyColor(
 	if (color && fromTexture("color")) {
 		const base = textures.image(color);
 		const texture = await textures.texture(
-			opacity ? `${color}+${opacity}` : color,
+			opacity ? `${color.key}+${opacity.key}` : color.key,
 			async () =>
 				new Uint8Array(
 					opacity
@@ -180,7 +189,7 @@ async function applySurface(
 	const roughFromTexture = Boolean(util) && fromTexture("roughness");
 	if (util && (metalFromTexture || roughFromTexture)) {
 		const texture = await textures.texture(
-			`${util}:mr`,
+			`${util.key}:mr`,
 			async () => new Uint8Array(await png(textures.image(util), metalRough))
 		);
 		material.setMetallicRoughnessTexture(texture);
@@ -202,7 +211,7 @@ async function applyEmission(
 		const strength = clamp01(floats.emissionScale ?? 1);
 		material.setEmissiveTexture(
 			await textures.texture(
-				emission,
+				emission.key,
 				async () => new Uint8Array(await png(textures.image(emission)))
 			)
 		);
@@ -213,24 +222,40 @@ async function applyEmission(
 	material.setEmissiveFactor([clamp01(r), clamp01(g), clamp01(b)]);
 }
 
+/**
+ * The material's texture per slot: the prefab's texture graph output where
+ * it fills the slot, else the rig's own texture. A texture that cannot be
+ * read (some materials name an artist's file the APK does not have) is left
+ * out; the material falls back to its plain values.
+ */
+function slotTextures(
+	sc: ScMaterial,
+	textures: TextureMaker,
+	overrides: SlotTextures
+): SlotTextures {
+	const out: SlotTextures = {};
+	for (const slot of PREFAB_SLOTS) {
+		const own = sc.variables?.textures?.[slot];
+		const ref = overrides[slot] ?? (own ? textures.asset(own) : undefined);
+		if (ref && textures.readable(ref)) {
+			out[slot] = ref;
+		}
+	}
+	return out;
+}
+
 export async function applyMaterial(
 	material: Material,
 	sc: ScMaterial,
-	textures: TextureMaker
+	textures: TextureMaker,
+	overrides: SlotTextures = {}
 ): Promise<void> {
 	const floats = sc.variables?.floats ?? {};
-	// A texture the APK does not have (some materials name an artist's file)
-	// is left out; the material falls back to its plain values.
-	const refs: Partial<Record<Slot, string>> = Object.fromEntries(
-		Object.entries(sc.variables?.textures ?? {}).filter(([, ref]) =>
-			textures.readable(ref)
-		)
-	);
 	const parts: MaterialParts = {
 		floats,
 		fromTexture: (name) =>
 			(floats[`${name}Source`] ?? TEXTURE_SOURCE) === TEXTURE_SOURCE,
-		refs,
+		refs: slotTextures(sc, textures, overrides),
 		textures,
 		vectors: sc.variables?.floatVectors ?? {},
 	};
