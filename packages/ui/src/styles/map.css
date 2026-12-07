@@ -175,8 +175,8 @@
 		display: inline;
 	}
 
-	/* A spawn zone, painted in the colour of its pin. */
-	.moco-zone {
+	/* The painted spawn patch of the picked pin, in the colour of its pin. */
+	.moco-spawn-patch {
 		position: absolute;
 		pointer-events: none;
 		background: color-mix(in srgb, var(--zone) 34%, transparent);

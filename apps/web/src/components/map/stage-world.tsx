@@ -14,10 +14,12 @@ import {
 	type Ground,
 	type StageGroup,
 	type StageMarker,
+	type StageZone,
 } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, GlyphMark } from "./category-style";
 import { UNIT } from "./stage-model";
+import { ZoneLayer } from "./zone-layer";
 
 /**
  * Bosses are few and are what people look for, so they never hide in a bubble:
@@ -69,6 +71,8 @@ export function StageWorld({
 	selectedId,
 	worldH,
 	worldW,
+	zoneLevel,
+	zones,
 	zoomStep,
 }: {
 	children?: ReactNode;
@@ -88,12 +92,26 @@ export function StageWorld({
 	selectedId?: string;
 	worldH: number;
 	worldW: number;
+	/** Zoom level of the zone outlines (lib/map/zone-render.ts). */
+	zoneLevel: number;
+	zones: StageZone[];
 	zoomStep: number;
 }) {
+	// Zones are shapes in their own layer, never pins or bubbles.
+	const { areas, spots } = useMemo(() => {
+		const off = new Set(hidden);
+		return {
+			areas: markers.filter(
+				(marker) => marker.z !== undefined && !off.has(marker.cat)
+			),
+			spots: markers.filter((marker) => marker.z === undefined),
+		};
+	}, [hidden, markers]);
+
 	// Counts follow the filters: hidden, picked and highlighted markers stay out.
 	const { clusters, inside } = useMemo(() => {
 		const off = new Set(hidden);
-		const points: ClusterPoint[] = markers.filter(
+		const points: ClusterPoint[] = spots.filter(
 			(marker) =>
 				!off.has(marker.cat) &&
 				marker.id !== selectedId &&
@@ -112,17 +130,17 @@ export function StageWorld({
 			leads,
 			radius * 0.55
 		);
-	}, [focus, hidden, loose, markers, selectedId, zoomStep]);
+	}, [focus, hidden, loose, spots, selectedId, zoomStep]);
 
 	const byId = new Map(groups.map((group) => [group.id, group]));
 	const selected = markers.find((marker) => marker.id === selectedId);
-	const zones = markers.filter(
+	const patches = spots.filter(
 		(marker) =>
 			marker.bounds &&
 			(marker.id === selectedId || (focus !== undefined && marker.g === focus))
 	);
 
-	const pins = markers.map((marker) => {
+	const pins = spots.map((marker) => {
 		if (inside.has(marker.id)) {
 			return null;
 		}
@@ -236,12 +254,23 @@ export function StageWorld({
 
 			{children}
 
-			{zones.map((marker) => {
+			<ZoneLayer
+				focus={focus}
+				level={zoneLevel}
+				markers={areas}
+				onSelect={onSelect}
+				selectedId={selectedId}
+				worldH={worldH}
+				worldW={worldW}
+				zones={zones}
+			/>
+
+			{patches.map((marker) => {
 				const [minX, minY, maxX, maxY] = marker.bounds ?? [0, 0, 0, 0];
 				return (
 					<span
 						aria-hidden="true"
-						className="moco-zone"
+						className="moco-spawn-patch"
 						key={`zone-${marker.id}`}
 						style={
 							{

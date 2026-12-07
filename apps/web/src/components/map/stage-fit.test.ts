@@ -1,0 +1,73 @@
+/// <reference types="bun" />
+import { describe, expect, test } from "bun:test";
+
+import type { StageMarker } from "@/lib/map/model";
+
+import { frameTransform, markersBox, revealTransform } from "./stage-fit";
+import { NO_INSETS, REVEAL_TILE_PX, UNIT } from "./stage-model";
+
+const marker = (id: string, x: number, y: number): StageMarker => ({
+	cat: "monster",
+	f: 0,
+	g: "monster:slime",
+	id,
+	label: id,
+	x,
+	y,
+});
+
+describe("map view maths", () => {
+	test("the box around picked markers, or none", () => {
+		const markers = [
+			marker("a", 2, 8),
+			marker("b", 10, 4),
+			marker("c", 50, 50),
+		];
+		expect(markersBox(markers, ["a", "b"])).toEqual({
+			maxX: 10,
+			maxY: 8,
+			minX: 2,
+			minY: 4,
+		});
+		expect(markersBox(markers, ["nope"])).toBeUndefined();
+	});
+
+	test("a box is framed in the free space, no closer than the cap", () => {
+		const size = { h: 400, w: 800 };
+		const pad = { bottom: 0, left: 200, right: 0, top: 0 };
+		const view = frameTransform(
+			{ maxX: 20, maxY: 10, minX: 0, minY: 0 },
+			10,
+			size,
+			pad
+		);
+		// Free space 600 by 400: the box is 160 by 80 world pixels, height and width both allow 3.75.
+		expect(view.s).toBeCloseTo(3.75);
+		expect(view.tx + 10 * UNIT * view.s).toBeCloseTo(200 + 300);
+		expect(view.ty + 5 * UNIT * view.s).toBeCloseTo(200);
+		expect(
+			frameTransform({ maxX: 20, maxY: 10, minX: 0, minY: 0 }, 1, size, pad).s
+		).toBe(1);
+	});
+
+	test("revealing a spot zooms in to the reveal level and keeps it on screen", () => {
+		const current = { s: 0.1, tx: 0, ty: 0 };
+		const view = revealTransform(
+			{ x: 500, y: 500 },
+			current,
+			{ h: 800, w: 800 },
+			NO_INSETS
+		);
+		expect(view.s).toBe(REVEAL_TILE_PX / UNIT);
+		const sx = 500 * UNIT * view.s + view.tx;
+		const sy = 500 * UNIT * view.s + view.ty;
+		expect(sx).toBeGreaterThanOrEqual(24);
+		expect(sx).toBeLessThanOrEqual(776);
+		expect(sy).toBeGreaterThanOrEqual(24);
+		expect(sy).toBeLessThanOrEqual(776);
+		// Already in view and close enough: nothing moves.
+		expect(
+			revealTransform({ x: 500, y: 500 }, view, { h: 800, w: 800 }, NO_INSETS)
+		).toBe(view);
+	});
+});

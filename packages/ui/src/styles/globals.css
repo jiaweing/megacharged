@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
 @import "./map.css";
+@import "./map-zones.css";
 @import "./scrollbars.css";
 @source "../../../apps/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";

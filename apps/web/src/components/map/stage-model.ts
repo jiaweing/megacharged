@@ -5,6 +5,7 @@ import type {
 	Ground,
 	StageGroup,
 	StageMarker,
+	StageZone,
 	ViewState,
 } from "@/lib/map/model";
 
@@ -119,4 +120,6 @@ export interface MapStageProps {
 	wheel?: "always" | "ctrl";
 	/** Area width in tiles. */
 	width: number;
+	/** Shapes of the zone markers (markers with `z`), drawn under the pins. */
+	zones?: StageZone[];
 }

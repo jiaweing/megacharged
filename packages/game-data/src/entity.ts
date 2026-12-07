@@ -79,7 +79,7 @@ export interface AreaMap {
 	/** Pixels per tile in the layout image. */
 	tilePixels: number;
 	width: number;
-	/** Areas with a real shape: Chaos Fog encounters and safe zones (zone.ts). */
+	/** Areas with a real shape: Chaos Fog encounters, safe zones and quest regions (zone.ts). */
 	zones?: MapZone[];
 }
 

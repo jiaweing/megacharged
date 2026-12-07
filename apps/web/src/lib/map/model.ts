@@ -1,11 +1,17 @@
+import type { Ring } from "@mocodb/game-data/geometry/ring";
 import type { EntityKind } from "@mocodb/game-data/kinds";
+import type { ZoneKind } from "@mocodb/game-data/zone";
 
 /**
  * What the map app shows, in the shape the browser needs. Built on the server
  * from the game API (see ./atlas.ts) so the page ships no more than it draws.
  */
 
-/** Marker categories of the side panel, in the order they are listed. */
+/**
+ * Marker categories of the side panel, in the order they are listed. The
+ * panel, the legend, the filters and the map all read this one table. The
+ * last three are areas with a real shape (zones), drawn under the pins.
+ */
 export const CATEGORIES = [
 	"boss",
 	"campaignBoss",
@@ -17,18 +23,38 @@ export const CATEGORIES = [
 	"quest",
 	"travel",
 	"landmark",
+	"fogArea",
+	"questArea",
+	"safeArea",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const isCategory = (value: string): value is Category =>
 	(CATEGORIES as readonly string[]).includes(value);
 
+/** The category of each zone kind of the game data (packages/game-data/src/zone.ts). */
+export const ZONE_CATEGORY = {
+	chaosFog: "fogArea",
+	questArea: "questArea",
+	safeZone: "safeArea",
+} as const satisfies Record<ZoneKind, Category>;
+export type ZoneCategory = (typeof ZONE_CATEGORY)[ZoneKind];
+
+const ZONE_CATEGORIES: ReadonlySet<Category> = new Set(
+	Object.values(ZONE_CATEGORY)
+);
+
+/** Is this category an area drawn as a shape, rather than a pin? */
+export const isZoneCategory = (cat: Category): cat is ZoneCategory =>
+	ZONE_CATEGORIES.has(cat);
+
 /**
  * Categories whose nearby markers merge into count bubbles, and so can be told
- * not to. Bosses are not in it: they always keep their own pin.
+ * not to. Bosses are not in it: they always keep their own pin. Zones are
+ * shapes, never pins, so they never merge.
  */
 export const GROUPABLE: readonly Category[] = CATEGORIES.filter(
-	(cat) => cat !== "boss" && cat !== "campaignBoss"
+	(cat) => cat !== "boss" && cat !== "campaignBoss" && !isZoneCategory(cat)
 );
 
 /** A list of categories as text, for the address and the browser's storage. */
@@ -41,6 +67,8 @@ export interface Fact {
 	/** The spawn timer leads the card. */
 	lead?: boolean;
 	value: string;
+	/** A sentence rather than a number: it takes the card's whole width. */
+	wide?: boolean;
 }
 
 export interface StageMarker {
@@ -56,9 +84,28 @@ export interface StageMarker {
 	label: string;
 	/** On a story map: index into the stage's places, the area the marker is in. */
 	p?: number;
-	/** Position in tiles from the top left corner. */
+	/**
+	 * Position in tiles from the top left corner. For a zone: its label point,
+	 * the inside spot furthest from the edge.
+	 */
 	x: number;
 	y: number;
+	/** A zone, not a pin: index into the stage's zones, where its shape is. */
+	z?: number;
+}
+
+/**
+ * The shape of one zone, in tiles from the top left corner of the map. Its
+ * name, card and filters live on the marker that points at it (`z`).
+ */
+export interface StageZone {
+	/** Set instead of `rings` when the game data gives the zone as a circle. */
+	circle?: { r: number; x: number; y: number };
+	kind: ZoneKind;
+	/** Outer rings and holes as flat x, y lists, filled with the even-odd rule. */
+	rings: Ring[];
+	/** Distance from the label point to the nearest edge, in tiles. */
+	room: number;
 }
 
 /** One area of a story map, where the campaign layout puts it. */
@@ -141,6 +188,8 @@ export interface Stage {
 	/** Width in tiles. */
 	width: number;
 	world?: string;
+	/** Shapes of the zones; each zone is also a marker with `z` set. */
+	zones: StageZone[];
 }
 
 export interface AtlasArea {

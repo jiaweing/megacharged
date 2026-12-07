@@ -254,7 +254,12 @@ export function MapApp({
 				onClose={() => setSelectedId(undefined)}
 				onCopy={copyLink}
 				onFocus={() => pickGroup(focus === selected.g ? undefined : selected.g)}
-				onFound={() => options.toggleFound(selected)}
+				// An area is not a spot to tick off.
+				onFound={
+					selected.z === undefined
+						? () => options.toggleFound(selected)
+						: undefined
+				}
 			/>
 		) : null;
 
@@ -306,6 +311,7 @@ export function MapApp({
 					ref={stageRef}
 					selectedId={selectedId}
 					width={stage.width}
+					zones={stage.zones}
 				>
 					{stage.places ? (
 						<StoryGround

@@ -3,35 +3,38 @@ import type {
 	AreaData,
 	CampaignData,
 	EntityRef,
-	MapMarker,
 	ResolvedRef,
-	Stat,
 } from "@mocodb/game-data/entity";
 
 import { artOf, artUrl, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { apiAsset, getEntities, getEntity, getVersions } from "@/lib/game-api";
-import { showStat } from "@/lib/kind-style";
 
 import { type Glyphs, getGlyphs } from "./glyphs";
+import {
+	LANDMARK_NAMES,
+	refId,
+	type Sorted,
+	sortMarker,
+	toFacts,
+} from "./marker-sort";
 import type {
 	Atlas,
 	AtlasArea,
 	AtlasCampaign,
 	AtlasWorld,
-	Category,
 	Fact,
 	Stage,
 	StageGroup,
 	StageMarker,
+	StageZone,
 } from "./model";
+import { zoneEntries, zoneNames } from "./stage-zones";
 import { CAMPAIGN_PARAM, mergeStory, type StoryPart } from "./story";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
  * maps exist) and one stage (an area with its markers). Server components only.
  */
-
-const refId = (ref: EntityRef): string => `${ref.kind}:${ref.key}`;
 
 const CAMPAIGN_KEY = /^c\d+_m\d+/;
 const WORLD_NUMBER = /^w0?(\d+)_/;
@@ -209,147 +212,6 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 	return value;
 }
 
-const TEST_PROP = /\btest\b/;
-const QUEST_NPC = /^quest (.+)$/;
-const TRADER = /^trader (.+)$/;
-const GENERIC = /^generic (npc|interactionpoint) /;
-const RIFT_DOOR = /^rift entrance/;
-const DIGITS = /\s*\d+$/;
-
-const titled = (text: string): string =>
-	text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * Landmarks come as prop names ("quest jax", "fast travel point"). This sorts
- * them into the panel's categories and gives each a readable name. Test props
- * are left off the map.
- */
-function landmark(
-	raw: string
-): { cat: Category; glyph?: string; label: string } | undefined {
-	const label = raw.trim().toLowerCase();
-	if (TEST_PROP.test(label)) {
-		return;
-	}
-	if (label.includes("chest")) {
-		return { cat: "chest", label: "Chest" };
-	}
-	if (RIFT_DOOR.test(label)) {
-		return { cat: "rift", label: "Rift entrance" };
-	}
-	if (label.includes("main quest post")) {
-		return { cat: "quest", label: "Main quest post" };
-	}
-	const quest = QUEST_NPC.exec(label);
-	if (quest?.[1]) {
-		return { cat: "quest", label: `Quest: ${titled(quest[1])}` };
-	}
-	if (label.startsWith("fast travel point")) {
-		return {
-			cat: "travel",
-			label: label.endsWith("broken")
-				? "Fast travel point (broken)"
-				: "Fast travel point",
-		};
-	}
-	if (label.startsWith("teleport gate")) {
-		return {
-			cat: "travel",
-			label: label.endsWith("coming soon")
-				? "Teleport gate (coming soon)"
-				: "Teleport gate",
-		};
-	}
-	if (label === "moco station") {
-		return { cat: "travel", label: "mo.co station" };
-	}
-	if (label === "viewpoint") {
-		return { cat: "travel", label: "Viewpoint" };
-	}
-	const trader = TRADER.exec(label);
-	if (trader?.[1]) {
-		return {
-			cat: "landmark",
-			glyph: "traders",
-			label: `Trader: ${titled(trader[1])}`,
-		};
-	}
-	return {
-		cat: "landmark",
-		label: titled(label.replace(GENERIC, "").replace(DIGITS, "")),
-	};
-}
-
-const TIMER = /spawn frequency sec$/i;
-const AMBUSH = /^is ambush$/i;
-const seconds = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
-
-/** Marker stats as card lines; the spawn timer goes first. */
-function toFacts(stats: Stat[]): Fact[] {
-	const facts: Fact[] = [];
-	for (const stat of stats) {
-		if (TIMER.test(stat.label) && typeof stat.value === "number") {
-			facts.unshift({
-				label: "Spawns every",
-				lead: true,
-				value: `${seconds.format(stat.value)}s`,
-			});
-			continue;
-		}
-		if (AMBUSH.test(stat.label)) {
-			if (stat.value === true) {
-				facts.push({ label: "Ambush", value: "Yes" });
-			}
-			continue;
-		}
-		const shown = showStat(stat);
-		facts.push({ label: shown.label, value: shown.value });
-	}
-	return facts;
-}
-
-/** Singular names, to sit next to the game's own legend texts on a card. */
-const LANDMARK_NAMES = {
-	chest: "Chest",
-	landmark: "Landmark",
-	quest: "Quest",
-	rift: "Rift",
-	travel: "Travel",
-} as const;
-
-interface Sorted {
-	cat: Category;
-	/** Name of a legend sign that fits better than the one of the category. */
-	glyph?: string;
-	group: string;
-	label: string;
-	ref?: ResolvedRef;
-}
-
-function sortMarker(
-	marker: MapMarker,
-	links: Record<string, ResolvedRef>
-): Sorted | undefined {
-	if (marker.layer === "poi") {
-		const mark = landmark(marker.label);
-		return mark
-			? {
-					cat: mark.cat,
-					glyph: mark.glyph,
-					group: `${mark.cat}:${mark.label}`,
-					label: mark.label,
-				}
-			: undefined;
-	}
-	const ref = marker.ref ? links[refId(marker.ref)] : undefined;
-	return {
-		cat: marker.layer,
-		group: marker.ref ? refId(marker.ref) : `${marker.layer}:${marker.label}`,
-		label: marker.label,
-		ref,
-	};
-}
-
 /** The group a first marker opens: what it is, and the picture it goes by. */
 const toGroup = (sorted: Sorted, glyphs: Glyphs): StageGroup => ({
 	cat: sorted.cat,
@@ -444,6 +306,16 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		});
 		tally(groups, sorted);
 	}
+	// Zones go after the pins: the same marker list, so filters, search and the card treat them alike.
+	const zones: StageZone[] = [];
+	for (const entry of zoneEntries(map.zones ?? [], links)) {
+		markers.push({
+			...entry.marker,
+			f: sheetOf(entry.facts),
+			z: zones.push(entry.shape) - 1,
+		});
+		tally(groups, entry.sorted);
+	}
 	const byCountThenName = (a: StageGroup, b: StageGroup): number =>
 		b.count - a.count || a.name.localeCompare(b.name);
 
@@ -468,6 +340,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 			event: map.legend.event,
 			monster: map.legend.monster,
 			...LANDMARK_NAMES,
+			...zoneNames(map.legend.chaosFog),
 		},
 		markers,
 		name: entity.name,
@@ -479,6 +352,7 @@ export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
 		variant: entity.variant ?? variantOf(entity.key),
 		width: map.width,
 		world: data.worldType,
+		zones,
 	};
 }
 

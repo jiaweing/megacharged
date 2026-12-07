@@ -1,4 +1,5 @@
-import type { Fact, Stage, StageGroup, StageMarker } from "./model";
+import type { Fact, Stage, StageGroup, StageMarker, StageZone } from "./model";
+import { placeZone } from "./stage-zones";
 
 /** Address value prefix of a story map. */
 export const CAMPAIGN_PARAM = "campaign:";
@@ -36,6 +37,7 @@ export function mergeStory(
 		Math.max(...parts.map((p) => p.place.y + p.place.height)) + STORY_PAD;
 
 	const markers: StageMarker[] = [];
+	const zones: StageZone[] = [];
 	const groups = new Map<string, StageGroup>();
 	const unplaced = new Map<string, StageGroup>();
 	const add = (into: Map<string, StageGroup>, group: StageGroup) => {
@@ -65,6 +67,7 @@ export function mergeStory(
 		const sy = place.height / stage.height;
 		for (const marker of stage.markers) {
 			const b = marker.bounds;
+			const shape = marker.z === undefined ? undefined : stage.zones[marker.z];
 			markers.push({
 				...marker,
 				bounds: b
@@ -75,6 +78,7 @@ export function mergeStory(
 				p,
 				x: ox + marker.x * sx,
 				y: oy + marker.y * sy,
+				z: shape ? zones.push(placeZone(shape, ox, oy, sx, sy)) - 1 : undefined,
 			});
 		}
 		for (const group of stage.groups) {
@@ -117,5 +121,6 @@ export function mergeStory(
 		variant: "Story map",
 		width: maxX - minX,
 		world: lead.stage.world,
+		zones,
 	};
 }

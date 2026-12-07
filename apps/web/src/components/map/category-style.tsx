@@ -1,3 +1,4 @@
+import type { ZoneKind } from "@mocodb/game-data/zone";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	CloudFogIcon,
@@ -8,12 +9,18 @@ import {
 	OrbitIcon,
 	PawPrintIcon,
 	ScrollTextIcon,
+	ShieldIcon,
 	SirenIcon,
 	SkullIcon,
 	ZapIcon,
 } from "lucide-react";
 
-import type { Category, Glyph } from "@/lib/map/model";
+import {
+	type Category,
+	type Glyph,
+	isZoneCategory,
+	ZONE_CATEGORY,
+} from "@/lib/map/model";
 
 export interface CategoryStyle {
 	/** Pin fill. */
@@ -64,6 +71,14 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		ink: "#2d0443",
 		plural: "Events",
 	},
+	// Zones take their colours from the zone stylesheet (packages/ui map-zones.css), so the legend, the
+	// panel and the shapes on the map always match.
+	fogArea: {
+		color: "var(--zone-fog-stroke)",
+		glyph: CloudFogIcon,
+		ink: "var(--zone-fog-ink)",
+		plural: "Chaos fog areas",
+	},
 	landmark: {
 		color: "#896beb",
 		glyph: MapPinIcon,
@@ -82,7 +97,19 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		ink: "#2d0443",
 		plural: "Quests",
 	},
+	questArea: {
+		color: "var(--zone-quest-stroke)",
+		glyph: ScrollTextIcon,
+		ink: "var(--zone-quest-ink)",
+		plural: "Quest areas",
+	},
 	rift: { color: "#00e5c8", glyph: OrbitIcon, ink: "#1d052a", plural: "Rifts" },
+	safeArea: {
+		color: "var(--zone-safe-stroke)",
+		glyph: ShieldIcon,
+		ink: "var(--zone-safe-ink)",
+		plural: "Safe areas",
+	},
 	travel: {
 		color: "#ffffff",
 		glyph: ZapIcon,
@@ -90,6 +117,43 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		plural: "Travel",
 	},
 };
+
+/** Zone kind of each zone category, for the data-zone-kind hook of a swatch. */
+const ZONE_KIND_OF: Partial<Record<Category, ZoneKind>> = Object.fromEntries(
+	Object.entries(ZONE_CATEGORY).map(([kind, cat]) => [cat, kind])
+);
+
+/**
+ * The legend sample of a zone category: a small patch filled and edged like
+ * the zone on the map, with the category's sign on it.
+ */
+function ZoneSwatch({
+	cat,
+	className,
+	glyph,
+}: {
+	cat: Category;
+	className?: string;
+	glyph?: Glyph;
+}) {
+	const Fallback = CATEGORY_STYLE[cat].glyph;
+	return (
+		<span
+			aria-hidden="true"
+			className={cn(
+				"moco-zone-swatch flex size-8 shrink-0 items-center justify-center",
+				className
+			)}
+			data-zone-kind={ZONE_KIND_OF[cat]}
+		>
+			{glyph ? (
+				<GlyphMark className="size-[62%]" glyph={glyph} />
+			) : (
+				<Fallback className="size-[56%] stroke-[2.5]" />
+			)}
+		</span>
+	);
+}
 
 /**
  * A sign of the game's map legend. One-colour signs are cut out of the current
@@ -146,6 +210,9 @@ export function CategoryBadge({
 	className?: string;
 }) {
 	const { color, glyph: Fallback, ink } = CATEGORY_STYLE[cat];
+	if (isZoneCategory(cat) && !iconUrl) {
+		return <ZoneSwatch cat={cat} className={className} glyph={glyph} />;
+	}
 	if (iconUrl) {
 		return (
 			<span

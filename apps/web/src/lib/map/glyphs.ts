@@ -20,10 +20,14 @@ const GLYPH_NAMES: Record<Category, string[]> = {
 	chaosFog: ["event-chaos-monsters", "encounter-all"],
 	chest: ["chest"],
 	event: ["event-moco", "event-more-monsters"],
+	fogArea: ["event-chaos-monsters", "encounter-all"],
 	landmark: ["npc", "bonfire"],
 	monster: ["event-more-monsters", "encounter-all"],
 	quest: ["encounter-quest"],
+	questArea: ["encounter-quest"],
 	rift: ["passage"],
+	// The safe area is around a mo.co station, which the game's map signs with its bonfire.
+	safeArea: ["bonfire"],
 	travel: ["teleport"],
 };
 

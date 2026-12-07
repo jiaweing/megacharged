@@ -16,6 +16,10 @@ import {
 	type Transform,
 } from "./stage-model";
 
+/** What a tap can land on: a click there picks it, so it is not a tap on the map. */
+const THINGS =
+	".moco-pin, .moco-cluster, .moco-map-pop, .moco-zone-shape, .moco-zone-label";
+
 /** What the pointer and keyboard handlers of the map need from its stage. */
 export interface StageInputDeps {
 	fitAll: () => Transform;
@@ -133,9 +137,7 @@ export function stageInput({
 		const state = gesture.current;
 		if (!state.moved && event.type === "pointerup") {
 			// A second tap close to the first zooms in there, on any device.
-			const onThing = (event.target as Element).closest(
-				".moco-pin, .moco-cluster, .moco-map-pop"
-			);
+			const onThing = (event.target as Element).closest(THINGS);
 			const now = event.timeStamp;
 			if (
 				!onThing &&
@@ -180,11 +182,7 @@ export function stageInput({
 	};
 
 	const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-		if (
-			!(event.target as Element).closest(
-				".moco-pin, .moco-cluster, .moco-map-pop"
-			)
-		) {
+		if (!(event.target as Element).closest(THINGS)) {
 			onSelect?.(undefined);
 		}
 	};

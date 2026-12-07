@@ -117,6 +117,7 @@ export function MarkerCard({
 				"relative flex w-[19.5rem] max-w-full flex-col gap-3 overflow-hidden rounded-3xl bg-card p-4 text-card-foreground shadow-[0_4px_0_var(--surface-lip),0_14px_28px_rgb(29_5_42/30%)]",
 				className
 			)}
+			data-cat={marker.cat}
 		>
 			<div className="flex items-start gap-3 pr-8">
 				<CategoryBadge
@@ -171,13 +172,21 @@ export function MarkerCard({
 				<dl className="grid grid-cols-2 gap-1.5">
 					{rest.map((fact) => (
 						<div
-							className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-2"
+							className={cn(
+								"flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-2",
+								fact.wide && "col-span-2"
+							)}
 							key={fact.label}
 						>
 							<dt className="truncate font-semibold text-[0.7rem] text-muted-foreground leading-none">
 								{fact.label}
 							</dt>
-							<dd className="font-black font-heading text-heading text-sm tabular-nums leading-none">
+							<dd
+								className={cn(
+									"font-black font-heading text-heading text-sm tabular-nums",
+									fact.wide ? "leading-snug" : "leading-none"
+								)}
+							>
 								{fact.value}
 							</dd>
 						</div>

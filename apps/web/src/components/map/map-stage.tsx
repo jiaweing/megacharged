@@ -10,8 +10,15 @@ import {
 } from "react";
 
 import { clusterStep } from "@/lib/map/cluster";
-import type { StageMarker, ViewState } from "@/lib/map/model";
+import type { StageMarker, StageZone, ViewState } from "@/lib/map/model";
+import { zoneLevel } from "@/lib/map/zone-render";
 
+import {
+	frameTransform,
+	markersBox,
+	revealTransform,
+	type TileBox,
+} from "./stage-fit";
 import { stageInput } from "./stage-input";
 import {
 	easeOut,
@@ -29,7 +36,6 @@ import {
 	PIN_SIZE_BUSY_FROM,
 	PIN_SIZE_EVERY_MS,
 	PINCH_STEP,
-	REVEAL_TILE_PX,
 	reducedMotion,
 	type Transform,
 	UNIT,
@@ -39,6 +45,8 @@ import {
 import { StageWorld } from "./stage-world";
 
 export type { Insets, StageHandle } from "./stage-model";
+
+const NO_ZONES: StageZone[] = [];
 
 /**
  * The map canvas. Drag to pan, wheel or pinch to zoom, arrow keys and plus and
@@ -67,6 +75,7 @@ export function MapStage({
 	selectedId,
 	wheel = "always",
 	width,
+	zones = NO_ZONES,
 }: MapStageProps) {
 	const boxRef = useRef<HTMLDivElement>(null);
 	const layerRef = useRef<HTMLDivElement>(null);
@@ -90,6 +99,8 @@ export function MapStage({
 	);
 	// The zoom step the count bubbles were worked out for; changes a few times per doubling.
 	const [zoomStep, setZoomStep] = useState(Number.POSITIVE_INFINITY);
+	// The detail level of the zone outlines; changes twice per doubling.
+	const [zoneStep, setZoneStep] = useState(0);
 
 	// The latest props, for handlers that outlive a render.
 	const live = useRef({ insets, markers, onViewChange });
@@ -132,6 +143,7 @@ export function MapStage({
 			box.dataset.lod = lod;
 		}
 		setZoomStep(clusterStep(tilePx));
+		setZoneStep(zoneLevel(tilePx));
 	};
 
 	const clampScale = (s: number): number =>
@@ -211,31 +223,8 @@ export function MapStage({
 		frame.current = requestAnimationFrame(step);
 	};
 
-	/** The transform that puts a tile box in the middle of the free screen space. */
-	const frameBox = (
-		minX: number,
-		minY: number,
-		maxX: number,
-		maxY: number,
-		cap: number
-	): Transform => {
-		const { w, h } = size.current;
-		const pad = live.current.insets;
-		const freeW = Math.max(120, w - pad.left - pad.right);
-		const freeH = Math.max(120, h - pad.top - pad.bottom);
-		const s = Math.min(
-			cap,
-			freeW / ((maxX - minX) * UNIT),
-			freeH / ((maxY - minY) * UNIT)
-		);
-		const cx = ((minX + maxX) / 2) * UNIT;
-		const cy = ((minY + maxY) / 2) * UNIT;
-		return {
-			s,
-			tx: pad.left + freeW / 2 - cx * s,
-			ty: pad.top + freeH / 2 - cy * s,
-		};
-	};
+	const frameBox = (box: TileBox, cap: number): Transform =>
+		frameTransform(box, cap, size.current, live.current.insets);
 
 	const measure = (): boolean => {
 		const box = boxRef.current;
@@ -250,10 +239,12 @@ export function MapStage({
 		size.current = { h, w };
 		const margin = Math.min(w, h) * 0.05;
 		fitScale.current = frameBox(
-			-margin / UNIT,
-			-margin / UNIT,
-			width + margin / UNIT,
-			height + margin / UNIT,
+			{
+				maxX: width + margin / UNIT,
+				maxY: height + margin / UNIT,
+				minX: -margin / UNIT,
+				minY: -margin / UNIT,
+			},
 			Number.POSITIVE_INFINITY
 		).s;
 		return true;
@@ -271,29 +262,20 @@ export function MapStage({
 	};
 
 	const fitMarkers = (ids: string[]): Transform | undefined => {
-		const wanted = new Set(ids);
-		let minX = Number.POSITIVE_INFINITY;
-		let minY = Number.POSITIVE_INFINITY;
-		let maxX = Number.NEGATIVE_INFINITY;
-		let maxY = Number.NEGATIVE_INFINITY;
-		for (const marker of live.current.markers) {
-			if (wanted.has(marker.id)) {
-				minX = Math.min(minX, marker.x);
-				minY = Math.min(minY, marker.y);
-				maxX = Math.max(maxX, marker.x);
-				maxY = Math.max(maxY, marker.y);
-			}
-		}
-		if (!Number.isFinite(minX)) {
+		const box = markersBox(live.current.markers, ids);
+		if (!box) {
 			return;
 		}
+		const { maxX, maxY, minX, minY } = box;
 		const growX = Math.max(4, (FIT_MIN_TILES - (maxX - minX)) / 2);
 		const growY = Math.max(4, (FIT_MIN_TILES - (maxY - minY)) / 2);
 		return frameBox(
-			minX - growX,
-			minY - growY,
-			maxX + growX,
-			maxY + growY,
+			{
+				maxX: maxX + growX,
+				maxY: maxY + growY,
+				minX: minX - growX,
+				minY: minY - growY,
+			},
 			Math.max(fitScale.current, FIT_MAX_TILE_PX / UNIT)
 		);
 	};
@@ -332,30 +314,16 @@ export function MapStage({
 			if (!marker) {
 				return;
 			}
-			const { w, h } = size.current;
-			const pad = live.current.insets;
-			const top = pad.top + (room?.top ?? 24);
-			const bottom = h - pad.bottom - (room?.bottom ?? 24);
-			const left = pad.left + (room?.left ?? 24);
-			const right = w - pad.right - (room?.right ?? 24);
 			const { current } = transform;
-			const s = Math.max(current.s, REVEAL_TILE_PX / UNIT);
-			const k = s / current.s;
-			// Zoom towards the marker first, then nudge it into the free space.
-			const sx = marker.x * UNIT * current.s + current.tx;
-			const sy = marker.y * UNIT * current.s + current.ty;
-			let tx = sx - (sx - current.tx) * k;
-			let ty = sy - (sy - current.ty) * k;
-			const px = marker.x * UNIT * s + tx;
-			const py = marker.y * UNIT * s + ty;
-			if (left < right) {
-				tx += Math.min(right, Math.max(left, px)) - px;
-			}
-			if (top < bottom) {
-				ty += Math.min(bottom, Math.max(top, py)) - py;
-			}
-			if (s !== current.s || tx !== current.tx || ty !== current.ty) {
-				fly({ s, tx, ty });
+			const next = revealTransform(
+				marker,
+				current,
+				size.current,
+				live.current.insets,
+				room
+			);
+			if (next !== current) {
+				fly(next);
 			}
 		},
 		view: currentView,
@@ -520,6 +488,8 @@ export function MapStage({
 				selectedId={selectedId}
 				worldH={worldH}
 				worldW={worldW}
+				zoneLevel={zoneStep}
+				zones={zones}
 				zoomStep={zoomStep}
 			>
 				{children}
