@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+	firstSeenNote,
 	type LinkedRefs,
 	labelOf,
 	moreChanges,
