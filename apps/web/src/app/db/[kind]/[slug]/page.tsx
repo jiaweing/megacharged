@@ -1,9 +1,14 @@
-import { KIND_INFO, kindFromPath } from "@mocodb/game-data/kinds";
+import {
+	type EntityKind,
+	KIND_INFO,
+	kindFromPath,
+} from "@mocodb/game-data/kinds";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 import { getEntity } from "@/lib/game-api";
+import { entityHref } from "@/lib/kind-style";
 import { getStage } from "@/lib/map/atlas";
 import { homeOf } from "@/lib/screen/load";
 
@@ -29,6 +34,34 @@ export async function generateMetadata({
 			`${entity.name}, a ${KIND_INFO[kind].label.toLowerCase()} in mo.co.`,
 		title: `${entity.name} (${KIND_INFO[kind].label})`,
 	};
+}
+
+/**
+ * Kinds whose records moved to a kind of their own: the dojos were listed
+ * with the rifts until the 14.4.0 data told them apart.
+ */
+const MOVED_TO: Partial<Record<EntityKind, EntityKind>> = { rift: "dojo" };
+
+/** Sends the old address of a record that changed kind to its new one; else a 404. */
+async function movedOrMissing(
+	kind: EntityKind,
+	slug: string,
+	query: ScreenQuery
+): Promise<never> {
+	const now = MOVED_TO[kind];
+	if (now && (await getEntity(now, slug))) {
+		const asked = new URLSearchParams();
+		for (const [key, value] of Object.entries(query)) {
+			for (const item of [value].flat()) {
+				if (item !== undefined) {
+					asked.append(key, item);
+				}
+			}
+		}
+		const tail = asked.size > 0 ? `?${asked}` : "";
+		permanentRedirect(`${entityHref(now, slug)}${tail}`);
+	}
+	notFound();
 }
 
 /**
@@ -70,7 +103,7 @@ export default async function RecordPage({
 	}
 	const entity = await getEntity(kind, slug);
 	if (entity === null) {
-		notFound();
+		await movedOrMissing(kind, slug, query);
 	}
 	// The API did not answer: the screen still opens and the panel offers a retry.
 	if (!entity) {

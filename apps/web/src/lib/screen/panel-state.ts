@@ -21,6 +21,10 @@ export interface RecordRef {
 	slug: string;
 }
 
+/** Game versions are worth a panel once there are two to compare. */
+export const hasHistory = (versions: readonly unknown[]): boolean =>
+	versions.length > 1;
+
 /** True on the addresses of the game versions panel. */
 export const isVersionRoute = (route: PanelRoute): boolean =>
 	route.view === "versions" || route.view === "version";

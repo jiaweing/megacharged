@@ -61,6 +61,7 @@ import {
 } from "@/lib/screen/panel-path";
 import {
 	closeTarget,
+	hasHistory,
 	isBrowseRoute,
 	isVersionRoute,
 	type PanelTab,
@@ -545,6 +546,7 @@ export function MapApp({
 			actions={actions}
 			entity={record.entity}
 			fallbackName={nameHint}
+			history={hasHistory(versions)}
 			kind={kind}
 			onRetry={() => window.location.reload()}
 			showHeader={showHeader}

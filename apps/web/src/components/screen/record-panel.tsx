@@ -836,6 +836,7 @@ export function RecordPanel({
 	actions,
 	entity,
 	fallbackName,
+	history = false,
 	kind,
 	onRetry,
 	showHeader = true,
@@ -844,6 +845,8 @@ export function RecordPanel({
 }: {
 	/** False where the screen already shows the title (the phone sheet). */
 	showHeader?: boolean;
+	/** More than one game version is in the data, so "since" says something. */
+	history?: boolean;
 	actions: RecordActions;
 	entity?: EntityDetail;
 	/** The name the list or search already knew, shown until the record is here. */
@@ -876,8 +879,8 @@ export function RecordPanel({
 					<Numbers stats={entity.stats} />
 					<KindSections actions={actions} entity={entity} stage={stage} />
 					<p className="font-label font-medium text-muted-foreground text-xs">
-						Game version {entity.gameVersion}. In the data since{" "}
-						{entity.firstSeenVersion}.
+						Game version {entity.gameVersion}.
+						{history ? ` In the data since ${entity.firstSeenVersion}.` : ""}
 					</p>
 				</>
 			) : null}
