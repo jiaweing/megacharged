@@ -175,16 +175,21 @@ async function convertStandIn(
 			.listMaterials()
 			.map((m) => [m.getName(), m])
 	);
-	/** Whether the texture's top left pixel is near `rgb`. */
-	const near = async (image: Uint8Array | null | undefined, rgb: number[]) => {
+	/** Whether the texture's pixel at `x`, `y` (top left by default) is near `rgb`. */
+	const near = async (
+		image: Uint8Array | null | undefined,
+		rgb: number[],
+		[x, y] = [0, 0]
+	) => {
 		if (!image) {
 			return false;
 		}
-		const { data } = await sharp(image)
+		const { data, info } = await sharp(image)
 			.raw()
 			.toBuffer({ resolveWithObject: true });
+		const at = (y * info.width + x) * info.channels;
 		return rgb.every(
-			(value, i) => Math.abs((data[i] as number) - value) <= WEBP_SLACK
+			(value, i) => Math.abs((data[at + i] as number) - value) <= WEBP_SLACK
 		);
 	};
 	return { byName, converted, near };
@@ -302,4 +307,40 @@ test("a glow at scale 0 is off, also for a lit value (the walking prison's cook 
 	expect(byName.get("w01_cookpot_GLSL_MAIN")?.getEmissiveFactor()).toEqual([
 		0, 0, 0,
 	]);
+});
+
+test("colour and glow keep their rgb where the game texture's alpha is 0 (the shader reads rgb only)", async () => {
+	// Like tg_cat_bosssmeltmaster_dg texture0: a full colour atlas with alpha 0
+	// throughout. The colour sits in the left half of the top rows only, so a
+	// row filled with its first pixel shows.
+	const clear = (image: RgbaImage): RgbaImage => ({
+		...image,
+		data: image.data.map((v, i) => {
+			if (i % 4 === 3) {
+				return 0;
+			}
+			return Math.floor(i / 4) % SIDE < SIDE / 2 ? v : 0;
+		}),
+	});
+	const { byName, near } = await convertStandIn([
+		{
+			names: ["glsl_body"],
+			slots: {
+				diffuseTex2D: { key: "graph:d", read: () => clear(TINTED) },
+				emissionTex2D: {
+					key: "graph:e",
+					read: () => clear(halves(200, 40, 60)),
+				},
+			},
+		},
+	]);
+	const body = byName.get("glsl_body");
+	const base = body?.getBaseColorTexture()?.getImage();
+	const glow = body?.getEmissiveTexture()?.getImage();
+	const right: [number, number] = [SIDE - 3, 2];
+	expect(await near(base, [30, 120, 220])).toBe(true);
+	expect(await near(base, [0, 0, 0], right)).toBe(true);
+	expect(await near(glow, [200, 40, 60])).toBe(true);
+	expect(await near(glow, [0, 0, 0], right)).toBe(true);
+	expect(body?.getAlphaMode()).toBe("OPAQUE");
 });

@@ -43,6 +43,20 @@ const png = (image: RgbaImage, map?: (pixels: Uint8Array) => Uint8Array) =>
 		.png()
 		.toBuffer();
 
+/**
+ * Same pixels, fully opaque. The uber shader reads only the rgb of its
+ * colour and glow textures; their alpha holds other data (many texture
+ * graph outputs have alpha 0 throughout), and the WebP encoder drops the
+ * colour of fully transparent pixels.
+ */
+const opaque = (pixels: Uint8Array): Uint8Array => {
+	const out = new Uint8Array(pixels);
+	for (let i = 3; i < out.length; i += 4) {
+		out[i] = FULL;
+	}
+	return out;
+};
+
 /** Same pixels with alpha taken from the red channel of `mask`. */
 async function withAlpha(
 	color: RgbaImage,
@@ -171,7 +185,7 @@ async function applyColor(
 								...base,
 								data: await withAlpha(base, textures.image(opacity)),
 							})
-						: await png(base)
+						: await png(base, opaque)
 				)
 		);
 		material.setBaseColorTexture(texture);
@@ -222,7 +236,7 @@ async function applyEmission(
 		material.setEmissiveTexture(
 			await textures.texture(
 				emission.key,
-				async () => new Uint8Array(await png(textures.image(emission)))
+				async () => new Uint8Array(await png(textures.image(emission), opaque))
 			)
 		);
 	}
