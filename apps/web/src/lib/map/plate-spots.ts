@@ -30,6 +30,12 @@ const INSIDE_SHARE = 0.8;
 const INSIDE_GRID = { max: 900, stepPx: 10 };
 /** The same for a number whose centre only must be on the ground: a finer grid, so narrow paths are met. */
 const CENTRE_GRID = { max: 2500, stepPx: 4 };
+/**
+ * Ground under a number's centre, screen pixels to the area's edge, that its
+ * spots have first: on a far zoom a tile is under a pixel, and a centre on an
+ * edge tile reads as off the area.
+ */
+const CENTRE_ROOM_PX = 3;
 
 /** Widths of a plate in its two forms: number and name, or number alone. */
 export function plateWidths(
@@ -107,6 +113,21 @@ function groundSpots(
 	return spots.sort((a, b) => a.d - b.d);
 }
 
+const deepest = new WeakMap<AreaField, number>();
+
+/** The most ground round any one tile of the area, tiles. */
+function maxRoom(field: AreaField): number {
+	let room = deepest.get(field);
+	if (room === undefined) {
+		room = 0;
+		for (const edge of field.edge) {
+			room = Math.max(room, edge);
+		}
+		deepest.set(field, room);
+	}
+	return room;
+}
+
 /** Where the plate goes first: the game's name spot, else the label point, else the outline's middle. */
 function anchorOf(
 	place: StagePlace,
@@ -150,15 +171,18 @@ export function* plateSpots(
 }
 
 /**
- * The number of an area's plate centred on any of its ground, nearest the
- * game's name spot first (side "centre"): for paths narrower than the number,
- * and, through the placement's cover pass (./label-items.ts), for a far zoom
- * where spawn counts cover all of a small area.
+ * The number of an area's plate centred on its ground, nearest the game's
+ * name spot first (side "centre"), for paths narrower than the number: only
+ * spots well inside the ground (CENTRE_ROOM_PX from its edge, or as deep as
+ * the area goes), unless `edges`, which adds every other ground spot after
+ * them. With edges, for the placement's cover pass (./label-items.ts) on a
+ * far zoom where pins and counts cover all of a small area.
  */
 export function* plateNumberSpots(
 	place: StagePlace,
 	measure: Measure,
-	tilePx: number
+	tilePx: number,
+	edges = false
 ): Iterable<PlateSpot> {
 	const field = placeField(place);
 	if (!(field && tilePx > 0)) {
@@ -167,7 +191,14 @@ export function* plateNumberSpots(
 	const hw = plateWidths(place, measure).code / 2;
 	const hh = PLATE_HALF_HEIGHT_PX;
 	const anchor = anchorOf(place, field);
-	for (const { x, y } of groundSpots(field, anchor, tilePx, CENTRE_GRID)) {
+	const spots = groundSpots(field, anchor, tilePx, CENTRE_GRID);
+	const depth = Math.min(CENTRE_ROOM_PX / tilePx, maxRoom(field));
+	const deep = (spot: { x: number; y: number }) =>
+		groundRoom(field, spot.x, spot.y) >= depth;
+	const order = edges
+		? [...spots.filter(deep), ...spots.filter((spot) => !deep(spot))]
+		: spots.filter(deep);
+	for (const { x, y } of order) {
 		yield { dx: 0, dy: 0, form: "code", hh, hw, side: "centre", x, y };
 	}
 }

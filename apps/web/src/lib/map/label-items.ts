@@ -212,7 +212,7 @@ export function* placeMapLabelsSteps(input: LabelInput): Steps<PlacedLabels> {
 	for (const place of input.places ?? []) {
 		items.push({
 			// Every area is numbered at every zoom: over spawn counts when nothing else is free.
-			cover: () => plateNumberSpots(place, measure, range.lo),
+			cover: () => plateNumberSpots(place, measure, range.lo, true),
 			id: `place:${place.param}`,
 			rank: PLATE_RANK,
 			spots: () => plateSpots(place, measure, range.lo),

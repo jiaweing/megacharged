@@ -147,6 +147,13 @@ describe("Dragonling World story map, 14.4.0", () => {
 					throw new Error(`plate of no area: ${param}`);
 				}
 				expect(groundRoom(field, spot.x, spot.y)).toBeGreaterThan(0);
+				// A number alone is 3 px inside the ground at least, where the area has such ground
+				// (a cover may go to the edge tiles when other plates hold the deep ground).
+				if (spot.side === "centre" && Math.max(...field.edge) * range.lo >= 3) {
+					expect(
+						groundRoom(field, spot.x, spot.y) * range.lo
+					).toBeGreaterThanOrEqual(3);
+				}
 				if (spot.side === "ground") {
 					const hw = (spot.hw * 0.8) / range.lo;
 					const hh = (PLATE_HALF_HEIGHT_PX * 0.8) / range.lo;
