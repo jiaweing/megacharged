@@ -6,7 +6,9 @@ import type { StageMarker, ViewState } from "@/lib/map/model";
 import { lodOf, MAX_TILE_PX, UNIT, zoomLevel } from "@/lib/map/zoom-level";
 
 import {
+	clearOfPanels,
 	drawBox,
+	FIT_CLEAR,
 	frameTransform,
 	holds,
 	markersBox,
@@ -233,6 +235,19 @@ export function useStageCamera({
 		frameTransform(box, cap, size.current, live.current.insets);
 
 	/** Reads the canvas size and the zoom that fits the whole area; false while it has no size. */
+	/** The insets of the whole-area fit: the panels' and the notices' on the bottom edge (FIT_CLEAR). */
+	const fitPad = (): Insets => {
+		const box = boxRef.current;
+		const pad = live.current.insets;
+		if (!box?.parentElement) {
+			return pad;
+		}
+		const panels = [
+			...box.parentElement.querySelectorAll(`[${FIT_CLEAR}]`),
+		].map((panel) => panel.getBoundingClientRect());
+		return clearOfPanels(pad, box.getBoundingClientRect(), panels);
+	};
+
 	const measure = (): boolean => {
 		const box = boxRef.current;
 		if (!box) {
@@ -245,21 +260,23 @@ export function useStageCamera({
 		}
 		size.current = { h, w };
 		const margin = Math.min(w, h) * 0.05;
-		fitScale.current = frameBox(
+		fitScale.current = frameTransform(
 			{
 				maxX: width + margin / UNIT,
 				maxY: height + margin / UNIT,
 				minX: -margin / UNIT,
 				minY: -margin / UNIT,
 			},
-			Number.POSITIVE_INFINITY
+			Number.POSITIVE_INFINITY,
+			size.current,
+			fitPad()
 		).s;
 		return true;
 	};
 
 	const fitAll = (): Transform => {
 		const s = fitScale.current;
-		const pad = live.current.insets;
+		const pad = fitPad();
 		const { w, h } = size.current;
 		return {
 			s,

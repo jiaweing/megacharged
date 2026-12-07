@@ -5,7 +5,12 @@ import { distanceToShape } from "@mocodb/game-data/geometry/ring";
 
 import { areaField, groundRoom, inHull } from "./area-field";
 import { campaignCase } from "./fixtures/campaign-case";
-import { markObstacles, placeMapLabels } from "./label-items";
+import {
+	markObstacles,
+	PLATE_COVER_UP_TO,
+	PLATE_OVER,
+	placeMapLabels,
+} from "./label-items";
 import { estimateWidth } from "./label-measure";
 import { boxesMeet } from "./label-place";
 import { layoutMarks } from "./marks";
@@ -36,6 +41,35 @@ const fieldOf = (place: StagePlace) => {
 	return field;
 };
 const fields = new Map(places.map((place) => [place.code, fieldOf(place)]));
+
+/** Share of a plate's box (9 by 3 points) on other areas' outlines. */
+const onOthers = (
+	place: StagePlace,
+	spot: {
+		dx: number;
+		dy: number;
+		hh: number;
+		hw: number;
+		x: number;
+		y: number;
+	},
+	tilePx: number
+): number => {
+	let hits = 0;
+	for (let j = 0; j < 3; j += 1) {
+		for (let i = 0; i < 9; i += 1) {
+			const x =
+				spot.x + (spot.dx + spot.hw * (((i + 0.5) / 9) * 2 - 1)) / tilePx;
+			const y =
+				spot.y + (spot.dy + spot.hh * (((j + 0.5) / 3) * 2 - 1)) / tilePx;
+			const other = places.some(
+				(p) => p !== place && inHull(fields.get(p.code) ?? fieldOf(p), x, y)
+			);
+			hits += Number(other);
+		}
+	}
+	return hits / 27;
+};
 
 /** Zooms from the whole story map on a phone (under 1 px a tile) to the closest. */
 const LEVELS = [zoomLevel(0.75), zoomLevel(1.4), 8, 10, 12, 14, 16, 18];
@@ -126,7 +160,7 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
-	test("at every zoom each plate sits on its own area's ground, inside its outline, clear of other plates, and of pins unless it is a cover", () => {
+	test("at every zoom each plate is anchored on its own area's ground, clear of other plates, of every pin and of counts it may not cover", () => {
 		for (const level of [...LEVELS, MAX_ZOOM_LEVEL]) {
 			const range = levelRange(level);
 			const marks = layoutMarks(points, { grouped: true, level });
@@ -162,9 +196,15 @@ describe("Dragonling World story map, 14.4.0", () => {
 					expect(inHull(field, spot.x, spot.y - hh)).toBe(true);
 					expect(inHull(field, spot.x, spot.y + hh)).toBe(true);
 				}
+				// Over its area's edge, a plate lies half on other areas' ground at most.
+				if (spot.side === "edge") {
+					expect(onOthers(place, spot, range.lo)).toBeLessThanOrEqual(0.5);
+				}
+				// A plate goes over counts only; a number with no other spot (cover) over
+				// pins too, never the picked one.
+				const may = spot.side === "cover" ? PLATE_COVER_UP_TO : PLATE_OVER;
 				for (const mark of markObstacles(marks, level)) {
-					// A cover spot (no clear one at this zoom) may cover a pin, never the picked one.
-					if (!(spot.side === "cover" && mark.soft)) {
+					if (!(mark.soft && mark.soft <= may)) {
 						expect(boxesMeet(spot, mark, range)).toBe(false);
 					}
 				}

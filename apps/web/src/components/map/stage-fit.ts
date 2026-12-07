@@ -36,6 +36,31 @@ export function frameTransform(
 	};
 }
 
+/** Attribute of a panel over the map's bottom edge that the whole-area fit keeps clear (map-app.tsx). */
+export const FIT_CLEAR = "data-map-fit-clear";
+
+/** How near the canvas's bottom edge a panel's bottom must be to count as on it, screen pixels. */
+const BOTTOM_SLACK_PX = 32;
+
+/**
+ * Insets that also keep the canvas's bottom edge clear of the panels on it
+ * (`panels`, in the same screen pixels as `frame`): the bottom inset grows to
+ * the top of the highest panel whose bottom sits on that edge.
+ */
+export function clearOfPanels(
+	pad: Insets,
+	frame: { bottom: number; top: number },
+	panels: readonly { bottom: number; height: number; top: number }[]
+): Insets {
+	let { bottom } = pad;
+	for (const panel of panels) {
+		if (panel.height > 0 && panel.bottom >= frame.bottom - BOTTOM_SLACK_PX) {
+			bottom = Math.max(bottom, frame.bottom - panel.top);
+		}
+	}
+	return { ...pad, bottom: Math.min(bottom, (frame.bottom - frame.top) / 2) };
+}
+
 /** The part of the area on screen, in tiles. */
 export function visibleBox(
 	{ s, tx, ty }: Transform,

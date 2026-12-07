@@ -26,13 +26,20 @@ export const NAME_GAP_PX = 2;
 /** Area plates of a story map go before every marker type's name. */
 export const PLATE_RANK = -100;
 /**
- * Pins from this rank on (ways around, Chaos Fog entries, events, monsters,
- * landmarks: ./marker-types.ts) and count bubbles are cover tier 1: a story
- * map's area number may cover them when its area has no clear spot at that
- * zoom (the cover pass of ./label-place.ts). Bosses and quests (rank 10, 20)
- * are tier 2, covered only when nothing else is left; the picked pin never.
+ * Pins from this rank on (Chaos Fog entries, events, monsters, landmarks:
+ * ./marker-types.ts), but no way around (travel), are cover tier 2: a story
+ * map's area number may cover them when its area has no other spot at that
+ * zoom (the cover pass of ./label-place.ts). Counts (spawn bubbles, "+N"
+ * badges) are tier 1: an area plate goes over them. Bosses, quests and ways
+ * around are tier 3, which no plate covers; the picked pin no name covers.
  */
 export const COVER_RANK = 30;
+/** What an area plate may cover in its own spots: counts and minor pins (spawns, Chaos Fog entries). */
+export const PLATE_OVER = 1;
+/** What an area number may cover when nothing else is left: counts and minor pins, never bosses, quests or ways around. */
+export const PLATE_COVER_UP_TO = 3;
+/** Pins no area plate covers, whatever their rank. */
+const KEEP_CLEAR = new Set<string>(["boss", "campaignBoss", "quest", "travel"]);
 /** Names of the picked out group go right after the picked thing's. */
 const FOCUS_BOOST = -1000;
 
@@ -61,12 +68,12 @@ export interface PlacedLabels {
 	zones: Map<string, LabelSpot>;
 }
 
-/** How readily a story map's area number may cover a mark: LabelObstacle.soft. */
-const coverTier = (mark: Mark): 1 | 2 | undefined => {
-	if (mark.kind === "bubble" || (!mark.picked && mark.rank >= COVER_RANK)) {
-		return 1;
+/** How readily a story map's area plate may cover a pin: LabelObstacle.soft. */
+const pinTier = (mark: Mark): 2 | 3 | undefined => {
+	if (mark.picked) {
+		return;
 	}
-	return mark.picked ? undefined : 2;
+	return mark.rank >= COVER_RANK && !KEEP_CLEAR.has(mark.leadCat) ? 2 : 3;
 };
 
 /** Pins, bubbles and badges as boxes no name may cover. */
@@ -77,7 +84,8 @@ export function markObstacles(
 	const badge = badgeOf(level);
 	const list: LabelObstacle[] = [];
 	for (const mark of marks) {
-		const soft = coverTier(mark);
+		const soft = pinTier(mark);
+		const count = mark.picked ? undefined : 1;
 		if (mark.kind === "bubble") {
 			const half = bubblePx(mark.ids.length, level) / 2;
 			list.push({
@@ -86,7 +94,7 @@ export function markObstacles(
 				hh: half,
 				hw: half,
 				owner: mark.id,
-				soft,
+				soft: count,
 				x: mark.x,
 				y: mark.y,
 			});
@@ -111,7 +119,7 @@ export function markObstacles(
 				hh: badge.size / 2,
 				hw: badge.size / 2,
 				owner: `${mark.id}#badge`,
-				soft,
+				soft: count,
 				x: mark.x,
 				y: mark.y,
 			});
@@ -211,11 +219,15 @@ export function* placeMapLabelsSteps(input: LabelInput): Steps<PlacedLabels> {
 	}
 	for (const place of input.places ?? []) {
 		items.push({
-			// Every area is numbered at every zoom: over spawn counts when nothing else is free.
+			// The number alone over minor pins when nothing else is free.
 			cover: () => plateNumberSpots(place, measure, range.lo, true),
+			coverUpTo: PLATE_COVER_UP_TO,
 			id: `place:${place.param}`,
+			over: PLATE_OVER,
 			rank: PLATE_RANK,
-			spots: () => plateSpots(place, measure, range.lo),
+			spots: () => plateSpots(place, measure, range.lo, input.places),
+			// Smaller areas first: they have the fewest spots.
+			weight: -place.w * place.h,
 		});
 	}
 	const spots = yield* placeLabelsSteps(

@@ -2,7 +2,8 @@
  * Story map areas: each area of a campaign drawn as its real shape, the
  * outer edge of its walkable ground where the campaign layout puts it (apps/web
  * components/map/story-areas.tsx). One SVG in tile units in the map's moving
- * layer, over the ground and under the zones and pins; lengths are multiplied
+ * layer, over the ground and the zones' shapes (so an area's edge reads as
+ * the outer boundary over Chaos Fog edges) and under the pins; lengths are multiplied
  * by --inv (set on the layer) to stay the same on screen. The area's name
  * plate is in map-labels.css (.moco-story-plate), the paths between areas in
  * map.css (.moco-story-routes).
@@ -10,7 +11,8 @@
  * Hooks for the design (no colour below is final; each default reuses an
  * existing token):
  * - On :root: --story-area-stroke, --story-area-fill, --story-area-edge (edge
- *   width on screen).
+ *   width on screen; twice a zone's edge, --zone-edge in map-zones.css, so
+ *   the area's outline is the widest line on the story map).
  * - Elements: .moco-story-areas (the SVG), .moco-story-area (one path per
  *   area).
  * - Attributes on each area and on its plate: data-code (the game's number of
@@ -23,7 +25,7 @@
 :root {
 	--story-area-stroke: var(--moco-yellow);
 	--story-area-fill: color-mix(in srgb, var(--moco-yellow) 6%, transparent);
-	--story-area-edge: 2px;
+	--story-area-edge: calc(var(--zone-edge) * 2);
 }
 
 @layer components {

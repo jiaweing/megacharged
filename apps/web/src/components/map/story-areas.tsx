@@ -7,8 +7,9 @@ import { UNIT } from "@/lib/map/zoom-level";
 /**
  * Each area of a story map drawn as its real shape: the outer edge of its
  * walkable ground, traced from its map's tile grid, where the campaign layout
- * puts it. One SVG in tile units in the map's moving layer, under the zones
- * and pins; outlines are simplified per zoom level, like the zones'.
+ * puts it. One SVG in tile units in the map's moving layer, over the zones'
+ * shapes and under the pins; outlines are simplified per zoom level, like
+ * the zones'.
  * Decorative: the plate of each area (./story-plates.tsx) is what opens it.
  *
  * Look: map-story.css in packages/ui. Hooks per area: `data-code` (the game's

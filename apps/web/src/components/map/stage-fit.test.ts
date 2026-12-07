@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import type { StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
 import {
+	clearOfPanels,
 	drawBox,
 	frameTransform,
 	holds,
@@ -95,5 +96,29 @@ describe("map view maths", () => {
 		expect(inBox(drawn, -2.5, 23.75)).toBe(true);
 		expect(inBox(drawn, -2.6, 0)).toBe(false);
 		expect(inBox(undefined, 1e9, -1e9)).toBe(true);
+	});
+});
+
+describe("the whole-area fit keeps clear of the panels on the bottom edge", () => {
+	const frame = { bottom: 900, top: 64 };
+
+	test("the fan content notice in the bottom corner lifts the fit's bottom edge to its top", () => {
+		const notice = { bottom: 888, height: 70, top: 818 };
+		expect(clearOfPanels(NO_INSETS, frame, [notice]).bottom).toBe(82);
+	});
+
+	test("a panel not on the bottom edge, a hidden one, and a bigger inset already there change nothing", () => {
+		const high = { bottom: 400, height: 100, top: 300 };
+		const hidden = { bottom: 0, height: 0, top: 0 };
+		expect(clearOfPanels(NO_INSETS, frame, [high, hidden])).toEqual(NO_INSETS);
+		const pad = { ...NO_INSETS, bottom: 120 };
+		expect(
+			clearOfPanels(pad, frame, [{ bottom: 888, height: 70, top: 818 }]).bottom
+		).toBe(120);
+	});
+
+	test("never more than half the canvas", () => {
+		const card = { bottom: 888, height: 700, top: 188 };
+		expect(clearOfPanels(NO_INSETS, frame, [card]).bottom).toBe(418);
 	});
 });

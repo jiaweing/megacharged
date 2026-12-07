@@ -38,17 +38,23 @@ export interface LabelSpot extends Box {
 export interface LabelItem {
 	/**
 	 * Spots for when none of `spots` is clear: the first of these that covers
-	 * no other name and only obstacles of cover tier 1 (counts, and pins less
-	 * important than quests: COVER_RANK in ./label-items.ts) is taken, else
-	 * the first that covers only tiers 1 and 2 (every pin but the picked one),
-	 * marked side "cover". For a story map's area numbers: on a far zoom a
-	 * small area is all under its own pins, and it must still be numbered.
+	 * no other name and no obstacle above cover tier `over`, then one more,
+	 * up to `coverUpTo`, marked side "cover". For a story map's area numbers: on
+	 * a far zoom a small area is all under its own pins, and it must still be
+	 * numbered if it can.
 	 */
 	cover?: () => Iterable<LabelSpot>;
+	/** The highest cover tier the cover spots may cover (LabelObstacle.soft). */
+	coverUpTo?: number;
 	/** Unique among all names: "pin:", "zone:" or "place:" and the thing's id. */
 	id: string;
 	/** Always shown: the picked thing. */
 	must?: boolean;
+	/**
+	 * Obstacles up to this cover tier (LabelObstacle.soft) do not block the
+	 * item's spots: a story map's area plate goes over spawn counts.
+	 */
+	over?: number;
 	/** Mark the name belongs to: its own pin is not in its way. */
 	owner?: string;
 	/** Lower goes first. */
@@ -64,11 +70,11 @@ export interface LabelObstacle extends Box {
 	/** The mark it is part of. */
 	owner?: string;
 	/**
-	 * Whether a `cover` item with no clear spot may cover it: 1 a count or a
-	 * pin less important than quests, 2 any other pin but the picked one;
-	 * unset never.
+	 * Which items may cover it (LabelItem.over, coverUpTo): 1 a count, 2 a
+	 * pin less important than quests that is no way around, 3 a boss, quest
+	 * or travel pin; unset never (the picked pin).
 	 */
-	soft?: 1 | 2;
+	soft?: 1 | 2 | 3;
 }
 
 /** The first clear spot of an item, else its cover spot, else its first spot when it must show. */
@@ -78,22 +84,27 @@ function chooseSpot(
 ): LabelSpot | undefined {
 	const spots = typeof item.spots === "function" ? item.spots() : item.spots;
 	let first: LabelSpot | undefined;
+	const over = item.over ?? 0;
 	for (const spot of spots) {
 		first ??= spot;
-		if (clear(spot, 0)) {
+		if (clear(spot, over)) {
 			return spot;
 		}
 	}
-	const cover = item.cover ? coverSpot(item.cover, clear) : undefined;
+	const cover = item.cover
+		? coverSpot(item.cover, over, item.coverUpTo ?? over, clear)
+		: undefined;
 	return cover ?? (item.must ? first : undefined);
 }
 
-/** The first cover spot clear but for tier 1 obstacles, else for tiers 1 and 2. */
+/** The first cover spot clear but for obstacles up to tier `over`, else one tier more, up to `upTo`. */
 function coverSpot(
 	cover: () => Iterable<LabelSpot>,
+	over: number,
+	upTo: number,
 	clear: (spot: LabelSpot, soft: number) => boolean
 ): LabelSpot | undefined {
-	for (const tier of [1, 2]) {
+	for (let tier = over; tier <= upTo; tier += 1) {
 		for (const spot of cover()) {
 			if (clear(spot, tier)) {
 				return { ...spot, side: "cover" };

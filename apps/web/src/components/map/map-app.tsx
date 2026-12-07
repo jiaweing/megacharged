@@ -398,7 +398,11 @@ export function MapApp({
 				</div>
 
 				{/* Phone: filters open from the bottom; a picked marker's card takes their place. */}
-				<div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3 *:pointer-events-auto">
+				<div
+					className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-end justify-between gap-3 *:pointer-events-auto"
+					// The whole-area fit keeps the map clear of this row (FIT_CLEAR in ./stage-fit.ts).
+					data-map-fit-clear=""
+				>
 					{selected ? (
 						<div className="w-full lg:hidden">{card("w-full")}</div>
 					) : (

@@ -30,6 +30,8 @@ const INSIDE_SHARE = 0.8;
 const INSIDE_GRID = { max: 900, stepPx: 10 };
 /** The same for a number whose centre only must be on the ground: a finer grid, so narrow paths are met. */
 const CENTRE_GRID = { max: 2500, stepPx: 4 };
+/** The same for a plate over its area's edge: fine enough to meet a small area's rim. */
+const EDGE_GRID = { max: 900, stepPx: 4 };
 /**
  * Ground under a number's centre, screen pixels to the area's edge, that its
  * spots have first: on a far zoom a tile is under a pixel, and a centre on an
@@ -139,17 +141,98 @@ function anchorOf(
 	);
 }
 
+/** Points over a plate's box, 9 across and 3 down, tested against the outlines. */
+const SAMPLES_X = 9;
+const SAMPLES_Y = 3;
+/** Share of a plate over its own edge spot that may lie on another area's ground. */
+const MAX_ON_OTHERS = 0.5;
+/** Costs this close count as equal, so the spot nearer the name spot wins. */
+const COST_STEP = 0.05;
+
+/** Shares of a plate's box outside its own area's outline and on other areas' outlines. */
+function overlapOf(
+	field: AreaField,
+	others: readonly AreaField[],
+	x: number,
+	y: number,
+	hw: number,
+	hh: number
+): { off: number; others: number } {
+	let off = 0;
+	let onOthers = 0;
+	const near = others.filter(
+		(o) =>
+			o.x0 < x + hw &&
+			o.x0 + o.w > x - hw &&
+			o.y0 < y + hh &&
+			o.y0 + o.h > y - hh
+	);
+	for (let j = 0; j < SAMPLES_Y; j += 1) {
+		const sy = y - hh + ((j + 0.5) / SAMPLES_Y) * 2 * hh;
+		for (let i = 0; i < SAMPLES_X; i += 1) {
+			const sx = x - hw + ((i + 0.5) / SAMPLES_X) * 2 * hw;
+			if (!inHull(field, sx, sy)) {
+				off += 1;
+				if (near.some((o) => inHull(o, sx, sy))) {
+					onOthers += 1;
+				}
+			}
+		}
+	}
+	const n = SAMPLES_X * SAMPLES_Y;
+	return { off: off / n, others: onOthers / n };
+}
+
+/** A spot of the plate's anchor with the plate's middle `dx` tiles to its right and `dy` down. */
+interface EdgeSpot {
+	dx: number;
+	dy: number;
+	x: number;
+	y: number;
+}
+
+/**
+ * Spots for the whole plate when it fits inside nowhere: its anchor on the
+ * area's own ground, with the plate's middle there or its number there (the
+ * name running on to the right), the plate level with it, above or below it
+ * (`shifts`), least of the plate over the area's
+ * edge first (a share over another area's ground counts twice, and over
+ * MAX_ON_OTHERS rules it out), then nearest the name spot (side "edge").
+ */
+function edgeSpots(
+	field: AreaField,
+	others: readonly AreaField[],
+	spots: readonly { x: number; y: number }[],
+	size: { hh: number; hw: number; shifts: readonly [number, number][] }
+): EdgeSpot[] {
+	const costed: (EdgeSpot & { cost: number; i: number })[] = [];
+	spots.forEach(({ x, y }, i) => {
+		for (const [dx, dy] of size.shifts) {
+			const share = overlapOf(field, others, x + dx, y + dy, size.hw, size.hh);
+			if (share.others <= MAX_ON_OTHERS) {
+				const cost = Math.round((share.off + share.others) / COST_STEP);
+				costed.push({ cost, dx, dy, i, x, y });
+			}
+		}
+	});
+	return costed.sort((a, b) => a.cost - b.cost || a.i - b.i);
+}
+
 /**
  * The spots of an area's plate at a level whose smallest zoom is `tilePx`,
- * all on the area's own ground and nearest the game's name spot first: the
- * whole plate inside the area's outline; else the number alone inside it;
- * else the number centred on any of its ground, for paths narrower than the
+ * all with their middle on the area's own ground, nearest the game's name
+ * spot first: the whole plate inside the area's outline (side "ground");
+ * else the whole plate over the outline's edge by the least, its middle or
+ * its number on the ground (side "edge", kept off the other areas,
+ * `others`); else the number alone inside it;
+ * else the number centred on its ground, for paths narrower than the
  * number at this zoom (side "centre").
  */
 export function* plateSpots(
 	place: StagePlace,
 	measure: Measure,
-	tilePx: number
+	tilePx: number,
+	others: readonly StagePlace[] = []
 ): Iterable<PlateSpot> {
 	const field = placeField(place);
 	if (!(field && tilePx > 0)) {
@@ -159,12 +242,36 @@ export function* plateSpots(
 	const hh = PLATE_HALF_HEIGHT_PX;
 	const anchor = anchorOf(place, field);
 	const inside = groundSpots(field, anchor, tilePx, INSIDE_GRID);
-	for (const form of ["full", "code"] as const) {
-		const hw = widths[form] / 2;
-		for (const { x, y } of inside) {
-			if (fits(field, x, y, hw / tilePx, hh / tilePx)) {
-				yield { dx: 0, dy: 0, form, hh, hw, side: "ground", x, y };
-			}
+	const hw = widths.full / 2;
+	for (const { x, y } of inside) {
+		if (fits(field, x, y, hw / tilePx, hh / tilePx)) {
+			yield { dx: 0, dy: 0, form: "full", hh, hw, side: "ground", x, y };
+		}
+	}
+	const otherFields = others.flatMap((other) => {
+		const f = other === place ? undefined : placeField(other);
+		return f ? [f] : [];
+	});
+	const code = widths.code / 2;
+	// The plate's middle, its number or its left end on the spot, the plate
+	// level with it, above it or below it (the spot on its bottom or top edge):
+	// a small area under its own boss keeps its name just beside it.
+	const shifts: [number, number][] = [];
+	for (const dy of [0, -hh, hh]) {
+		for (const dx of [0, hw - code, hw]) {
+			shifts.push([dx / tilePx, dy / tilePx]);
+		}
+	}
+	const size = { hh: hh / tilePx, hw: hw / tilePx, shifts };
+	const rim = groundSpots(field, anchor, tilePx, EDGE_GRID);
+	for (const spot of edgeSpots(field, otherFields, rim, size)) {
+		const { x, y } = spot;
+		const [dx, dy] = [spot.dx * tilePx, spot.dy * tilePx];
+		yield { dx, dy, form: "full", hh, hw, side: "edge", x, y };
+	}
+	for (const { x, y } of inside) {
+		if (fits(field, x, y, code / tilePx, hh / tilePx)) {
+			yield { dx: 0, dy: 0, form: "code", hh, hw: code, side: "ground", x, y };
 		}
 	}
 	yield* plateNumberSpots(place, measure, tilePx);

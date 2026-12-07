@@ -206,19 +206,20 @@ export function StageWorld({
 
 			{children}
 
-			<StoryAreas
-				level={level}
-				places={places}
-				worldH={worldH}
-				worldW={worldW}
-			/>
-
 			<ZoneLayer
 				drawn={layout.shapes}
 				focus={focus}
 				onSelect={onSelect}
 				selectedId={selectedId}
 				spots={labels.zones}
+				worldH={worldH}
+				worldW={worldW}
+			/>
+
+			{/* Over the zones' shapes: an area's edge is the outer boundary. */}
+			<StoryAreas
+				level={level}
+				places={places}
 				worldH={worldH}
 				worldW={worldW}
 			/>
