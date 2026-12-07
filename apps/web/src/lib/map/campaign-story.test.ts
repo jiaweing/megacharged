@@ -181,12 +181,17 @@ describe("Dragonling World story map, 14.4.0", () => {
 					throw new Error(`plate of no area: ${param}`);
 				}
 				expect(groundRoom(field, spot.x, spot.y)).toBeGreaterThan(0);
-				// A number alone is 3 px inside the ground at least, where the area has such ground
+				// A number alone is 3 px inside the ground at least, the anchor of a plate over the
+				// edge 1.5 px, where the area has such ground
 				// (a cover may go to the edge tiles when other plates hold the deep ground).
-				if (spot.side === "centre" && Math.max(...field.edge) * range.lo >= 3) {
+				const depth = spot.side === "edge" ? 1.5 : 3;
+				if (
+					(spot.side === "centre" || spot.side === "edge") &&
+					Math.max(...field.edge) * range.lo >= depth
+				) {
 					expect(
 						groundRoom(field, spot.x, spot.y) * range.lo
-					).toBeGreaterThanOrEqual(3);
+					).toBeGreaterThanOrEqual(depth);
 				}
 				if (spot.side === "ground") {
 					const hw = (spot.hw * 0.8) / range.lo;
@@ -231,6 +236,43 @@ describe("Dragonling World story map, 14.4.0", () => {
 			const shown = places.filter((place) => placed.has(place.param));
 			// Closer than the fit, an area off screen still has its plate: placement covers the whole map.
 			expect(shown.map((place) => place.code)).toEqual(
+				places.map((place) => place.code)
+			);
+		}
+	});
+
+	test("names: at the 1440 wide fit 7 of the 11 areas show their name, all 11 from 2.83 px a tile (one more zoom step) up", () => {
+		const named = (tilePx: number) => {
+			const level = zoomLevel(tilePx);
+			const placed = placeMapLabels({
+				labelOf: () => "",
+				level,
+				marks: layoutMarks(points, { grouped: true, level }),
+				measure: estimateWidth,
+				names: false,
+				places,
+				zones: [],
+			}).places;
+			return places
+				.filter((place) => placed.get(place.param)?.form === "full")
+				.map((place) => place.code);
+		};
+		// 1.3 px a tile: the fit of the whole map at 1440 by 900, and one zoom step in on a 390 phone.
+		// 5 and 6 are full of bosses, 7 and 9 smaller than their own boss there: numbers only.
+		expect(named(1.3)).toEqual([1, 2, 3, 4, 8, 10, 11]);
+		// 0.77 px a tile: the fit on a 390 phone.
+		expect(named(0.77)).toEqual([3, 4, 8, 11]);
+		for (const level of [
+			zoomLevel(2.83),
+			8,
+			10,
+			12,
+			14,
+			16,
+			18,
+			MAX_ZOOM_LEVEL,
+		]) {
+			expect(named(levelRange(level).lo)).toEqual(
 				places.map((place) => place.code)
 			);
 		}

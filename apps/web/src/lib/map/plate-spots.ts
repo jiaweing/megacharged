@@ -38,6 +38,8 @@ const EDGE_GRID = { max: 900, stepPx: 4 };
  * edge tile reads as off the area.
  */
 const CENTRE_ROOM_PX = 3;
+/** The same for the anchor of a plate over its area's edge, which must get near the rim. */
+const EDGE_ROOM_PX = 1.5;
 
 /** Widths of a plate in its two forms: number and name, or number alone. */
 export function plateWidths(
@@ -263,7 +265,12 @@ export function* plateSpots(
 		}
 	}
 	const size = { hh: hh / tilePx, hw: hw / tilePx, shifts };
-	const rim = groundSpots(field, anchor, tilePx, EDGE_GRID);
+	// Anchors off the outermost tiles (EDGE_ROOM_PX): on a far zoom an anchor
+	// on an edge tile reads as off the area.
+	const depth = Math.min(EDGE_ROOM_PX / tilePx, maxRoom(field));
+	const rim = groundSpots(field, anchor, tilePx, EDGE_GRID).filter(
+		(spot) => groundRoom(field, spot.x, spot.y) >= depth
+	);
 	for (const spot of edgeSpots(field, otherFields, rim, size)) {
 		const { x, y } = spot;
 		const [dx, dy] = [spot.dx * tilePx, spot.dy * tilePx];
