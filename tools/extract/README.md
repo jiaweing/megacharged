@@ -406,6 +406,41 @@ two tiles of each zone, stacked in columns (for example x 0 to 2, y 0 to 16 on
   `unplaced` as its own count.
 - A map without a layout image of its own size has no swatches.
 
+## Map zones
+
+`map.zones` of an area, rift or dojo record holds every area of its map that
+the game data gives a real shape (`MapZone` in
+`packages/game-data/src/zone.ts`, built by `src/import/zones.ts`). Shapes are
+rings in tiles from the top left corner of the map, like markers; `center` is
+the inside point furthest from the edge (polylabel), `room` its distance to
+the edge. Read from 14.4.0:
+
+| Kind | File and fields | Shape |
+| --- | --- | --- |
+| `chaosFog` | map script object, `encounters[]`: `encArea` boxes `[x, y, w, h]` plus `areaDiagonals` half tiles `[x, y, corner]` (1 top left, 2 top right, 3 bottom right, 4 bottom left) | tile outline, holes kept |
+| `safeZone` | map script object, `safeZones` boxes `[x, y, w, h]`, one zone per connected piece | tile outline |
+| `questArea` | quest steps of the map scripts, `objectives[].areaPolygon` (points in tiles), else `objectives[].area` `[x, y, size]` | polygon as drawn, else a circle of radius `size / 2` around the centre of tile `x, y` |
+
+Unlock rules come from the encounter's `unblockedBy` `[type, code, step]`:
+type 2 waits for the encounter with that code, types 3 and 4 for a quest step
+of the character whose prefab has that code; `blockedMsg` and
+`hiddenUntilUnblocked` are kept as written.
+
+Only the campaign maps (`c01_*`) and test or disabled maps carry map scripts
+in 14.4.0, so rifts, dojos and other areas have no zones. What the data gives
+only as a point stays a marker: Chaos Fog entry spots (`nexus`, `lobby`), boss
+spawners (`encounters[].spawners[]` x, y), every prefab (mo.co stations, fast
+travel points, teleport gates, chests, quest characters, traders, rift
+entrances, viewpoints) and the editor's `markerLayers`. Spawn patches already
+have their painted outline on the marker (`bounds`, `outline`).
+
+Left out on purpose: `worlds/*.json` `openAreas[].encounters[].encArea` and
+`terrainAreas` belong to scenes that only appear in worlds with
+`disabled: true` (W01_OA01, W01_OA04, two Cat World copies, SLICE1_JOSHTEST),
+so those scenes are not released; the map script `layers[].paints[].rects` of
+c01_m05 and c01_m07b are light and water effects that a quest step fades in,
+scenery rather than a place.
+
 ## Campaign names
 
 A campaign's worlds json file has only an editor label ("Campaign 1") and no
