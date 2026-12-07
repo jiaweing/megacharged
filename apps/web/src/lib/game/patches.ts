@@ -1,9 +1,11 @@
 import type {
+	ChangeCounts,
 	DiffChange,
 	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
+import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 
 import { SHELF_ORDER } from "@/lib/kind-style";
 
@@ -12,14 +14,18 @@ import { SHELF_ORDER } from "@/lib/kind-style";
  * itself is computed by the API from released records only.
  */
 
-export const CHANGE_TYPES = ["added", "changed", "removed"] as const;
-export type ChangeType = (typeof CHANGE_TYPES)[number];
-
 export const CHANGE_LABEL: Record<ChangeType, string> = {
 	added: "Added",
 	changed: "Changed",
 	removed: "Removed",
 };
+
+/** Tag colour of each kind of change, on the patch pages and in a record's history. */
+export const CHANGE_TONE = {
+	added: "mint",
+	changed: "amber",
+	removed: "orange",
+} as const satisfies Record<ChangeType, string>;
 
 export interface KindGroup {
 	items: DiffChange[];
@@ -51,9 +57,20 @@ export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
 		}));
 }
 
+/** Added, changed and removed record counts of a diff. */
+export const diffCounts = (diff: VersionDiff): ChangeCounts => ({
+	added: diff.added.length,
+	changed: diff.changed.length,
+	removed: diff.removed.length,
+});
+
 /** Number of added, changed and removed records together. */
+export const countTotal = (counts: ChangeCounts): number =>
+	CHANGE_TYPES.reduce((sum, type) => sum + counts[type], 0);
+
+/** Number of added, changed and removed records of a diff together. */
 export const diffSize = (diff: VersionDiff): number =>
-	CHANGE_TYPES.reduce((sum, type) => sum + diff[type].length, 0);
+	countTotal(diffCounts(diff));
 
 /** Released records in a version, all kinds together. */
 export const versionTotal = (info: VersionInfo): number =>
@@ -97,3 +114,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 /** Import date as "3 Dec 2026" (UTC, so server and browser agree). */
 export const importedOn = (info: VersionInfo): string =>
 	dateFormat.format(new Date(info.importedAt));
+
+/** A store release day (YYYY-MM-DD) as "1 Dec 2026". */
+export const releaseDay = (day: string): string =>
+	dateFormat.format(new Date(`${day}T00:00:00Z`));

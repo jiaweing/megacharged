@@ -10,13 +10,15 @@ Run from the repo root.
 ```sh
 bun tools/extract/run.ts --apk <apk, apkm, xapk or folder of split apks> --out <folder>
 bun tools/extract/art.ts --apk <same apk> --data <folder written by run.ts> --astcenc <path to astcenc>
-bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> --art-dir <ART_DIR>
+bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> --art-dir <ART_DIR> [--released YYYY-MM-DD]
 ```
 
 - `run.ts` only unzips and parses. It checks the APK signature, then writes the
   data tables, texts, worlds, maps and a `manifest.json` to the output folder.
 - `import.ts` builds the records, decides `released` for each one, and replaces
-  the records of that game version. Older versions stay for the patch diff.
+  the records of that game version. Older versions stay for the patch diff and
+  the version history (see below). `--released` stores the day the version
+  reached the store; without it a re-import keeps the day stored before.
 - `art.ts` draws the game art into `<data>/art`: every icon, cover and map
   glyph the tables point at, cut from the `.sc` sprite sheets and saved as
   WebP in web sizes, plus one top-down map base per map, drawn from its tile
@@ -88,17 +90,48 @@ The gate itself is in `packages/db/src/game-queries.ts`: every query filters on
 `released` and strips references to hidden records, so nothing unreleased
 leaves the API.
 
+## Version history
+
+Versions are ordered by number, part by part (`1.10.0` is newer than `1.9.0`),
+never by the time they were imported, so versions can be imported in any
+order, older after newer included, and give the same database.
+
+- First and last seen of every record are recomputed over all versions.
+- `game_changes` holds one document per released record that was added,
+  changed or removed in a version against the version just below it:
+  `gameVersion`, `previousVersion`, `kind`, `key`, `name`, `slug`, `variant`,
+  `type` and, for a changed record, `fields` (`path`, `before`, `after`; at
+  most 200, the rest counted in `moreFields`). After a version is stored, the
+  import recomputes the documents of that version and of the next higher one.
+- Only what the API shows counts: released records, with references to hidden
+  records stripped (`packages/game-data/src/public-view.ts`), compared on
+  name, variant, description, stats, data and refs. Art, search text, the
+  content hash and first and last seen are not compared. A record hidden in
+  the version before and released now is added; one released before and
+  hidden or gone now is removed. A change document never names a record that
+  was hidden in its version.
+- Field paths are stable (`packages/game-data/src/field-diff.ts`):
+  `stats.Damage` (stats by label), `data.drops[weapon:old_sword].chance` (list
+  items that are a reference or carry an id, key or ref by that identity, so a
+  reorder is not a change), `data.steps[0].text` (other lists by index).
+- Release days: the `--released` day of the version, else the table in
+  `packages/game-data/src/release-dates.ts` (store listing dates). A version
+  in neither has no date; it is never guessed.
+- `tools/extract/test/import-order.test.ts` imports three versions in all six
+  orders and checks that the records, versions and changes come out the same.
+
 ## Game API
 
 All routes are read only and live under `/api` in `apps/server`.
 
 | Route | Returns |
 | --- | --- |
-| `GET /api/versions` | Imported game versions with released counts per kind |
+| `GET /api/versions` | Imported game versions, newest first, with released counts per kind, `releasedAt` when known, `previousVersion` and `changes` (added, changed, removed against it) |
 | `GET /api/entities/:kind` | List of one kind (`?version=` for an older version) |
-| `GET /api/entities/:kind/:slug` | One record with its data, stats and links |
+| `GET /api/entities/:kind/:slug` | One record with its data, stats and links; a record that left the game answers as it was in its last version, with `removedInVersion` and no art |
+| `GET /api/entities/:kind/:slug/history` | `firstVersion`, `sinceOrEarlier` (true when that is the oldest version read), `removedInVersion`, and one entry per version it was added, changed (with its fields) or removed in, newest first |
 | `GET /api/search?q=` | Search over all kinds |
-| `GET /api/diff/:version` | Added, changed and removed records against the version before |
+| `GET /api/diff/:version` | Added, changed (with their fields) and removed records against the version before, and `linked` names of records the fields refer to |
 | `GET /api/sitemap` | Kind and slug of every released record |
 | `GET /api/maps/:kind/:slug.png` | Layout image of a released area |
 | `GET /api/markers/:kind/:slug` | Light marker list of a released area or rift |

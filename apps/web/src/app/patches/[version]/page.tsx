@@ -1,3 +1,4 @@
+import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 import { Tag } from "@mocodb/ui/components/tag";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,28 +14,24 @@ import {
 import { getDiff } from "@/lib/game/patch-api";
 import {
 	CHANGE_LABEL,
-	CHANGE_TYPES,
-	type ChangeType,
+	CHANGE_TONE,
+	diffCounts,
 	diffSize,
 	groupByKind,
 	importedOn,
 	neighbours,
+	releaseDay,
 	versionTotal,
 } from "@/lib/game/patches";
 import { getVersions } from "@/lib/game-api";
 
 type Params = Promise<{ version: string }>;
 
-const CHANGE_TONE = {
-	added: "mint",
-	changed: "amber",
-	removed: "orange",
-} as const satisfies Record<ChangeType, string>;
-
 const CHANGE_NOTE: Record<ChangeType, string> = {
 	added: "New in this version, or released in it for the first time.",
 	changed: "Names, text, stats or map data differ from the version before.",
-	removed: "Live in the version before, gone or no longer released now.",
+	removed:
+		"Live in the version before, gone or no longer released now. Each page shows the record as it was.",
 };
 
 export async function generateMetadata({
@@ -96,6 +93,7 @@ export default async function PatchPage({ params }: { params: Params }) {
 						Patch {version}
 					</h1>
 					<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
+						{info.releasedAt ? `Released ${releaseDay(info.releasedAt)}. ` : ""}
 						Content {info.contentVersion}, read {importedOn(info)}.{" "}
 						{versionTotal(info)} released entries.
 					</p>
@@ -115,7 +113,10 @@ export default async function PatchPage({ params }: { params: Params }) {
 							title="At a"
 							tone="navy"
 						/>
-						<DiffCounts diff={diff} />
+						<DiffCounts
+							changes={diffCounts(diff)}
+							previousVersion={diff.previousVersion}
+						/>
 					</section>
 				) : null}
 
@@ -134,7 +135,8 @@ export default async function PatchPage({ params }: { params: Params }) {
 								</SectionHead>
 								<ChangeList
 									groups={groupByKind(diff[type])}
-									linked={type !== "removed"}
+									linked={diff.linked}
+									type={type}
 								/>
 							</section>
 						))

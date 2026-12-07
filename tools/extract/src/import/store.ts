@@ -1,4 +1,3 @@
-import { compareVersions } from "@mocodb/db/game-queries";
 import {
 	GameEntityModel,
 	GameVersionModel,
@@ -7,14 +6,18 @@ import {
 import type { EntityRef } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
+import { compareVersions } from "@mocodb/game-data/versions";
 import type { AnyBulkWriteOperation } from "mongoose";
 
 import type { ImportBuild } from "./build";
+import { recomputeChanges } from "./changes";
 import { refKey } from "./entity-factory";
 
 const BATCH = 500;
 
 export interface StoreSummary {
+	/** Released records added, changed or removed against the version before. */
+	changes: number;
 	counts: Partial<Record<EntityKind, number>>;
 	gameVersion: string;
 	images: number;
@@ -29,14 +32,21 @@ const countBy = (kinds: EntityKind[]): Partial<Record<EntityKind, number>> => {
 	return counts;
 };
 
+export interface StoreOptions {
+	/** Store release day; a re-import without it keeps the one stored before. */
+	releasedAt?: Date;
+}
+
 /**
- * Replaces the records of one game version and recomputes first and last seen
- * versions for every key across all imported versions. Other versions stay.
+ * Replaces the records of one game version, recomputes first and last seen
+ * versions for every key across all imported versions, and recomputes the
+ * change records this version affects. Other versions stay.
  */
 export async function storeVersion(
 	build: ImportBuild,
 	gameVersion: string,
-	contentVersion: string
+	contentVersion: string,
+	options: StoreOptions = {}
 ): Promise<StoreSummary> {
 	await GameEntityModel.deleteMany({ gameVersion });
 	await MapImageModel.deleteMany({ gameVersion });
@@ -73,11 +83,19 @@ export async function storeVersion(
 			gameVersion,
 			importedAt: new Date(),
 			releasedCounts,
+			...(options.releasedAt ? { releasedAt: options.releasedAt } : {}),
 		},
 		{ upsert: true }
 	);
 	await recomputeSeenVersions();
-	return { counts, gameVersion, images: build.images.size, releasedCounts };
+	const changes = await recomputeChanges(gameVersion);
+	return {
+		changes,
+		counts,
+		gameVersion,
+		images: build.images.size,
+		releasedCounts,
+	};
 }
 
 async function recomputeSeenVersions(): Promise<void> {

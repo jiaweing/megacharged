@@ -1,5 +1,6 @@
 import type { StoredArt, StoredArtImage, UiArtGroup } from "./art";
 import type { GameEntity } from "./entity";
+import type { FieldChange } from "./field-diff";
 import type { EntityKind } from "./kinds";
 
 /**
@@ -34,8 +35,36 @@ export interface GameVersionRecord {
 	counts: KindCounts;
 	gameVersion: string;
 	importedAt: Date;
+	/** Store release day, when `import.ts --released` gave one. */
+	releasedAt?: Date;
 	/** Released records per kind; the only counts the API shows. */
 	releasedCounts: KindCounts;
+}
+
+export const CHANGE_TYPES = ["added", "changed", "removed"] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
+
+/**
+ * One released record whose public view differs between a version and the
+ * version before it by number (collection game_changes). Written by the
+ * importer from game_entities; the API reads the version history from here.
+ */
+export interface GameChangeRecord {
+	/** Field changes; empty for added and removed records. */
+	fields: FieldChange[];
+	gameVersion: string;
+	key: string;
+	kind: EntityKind;
+	/** Field changes left out when there are more than 200; 0 otherwise. */
+	moreFields: number;
+	/** Name in this version (in the version before for a removed record). */
+	name: string;
+	/** The version just below `gameVersion` that it is compared with. */
+	previousVersion: string;
+	/** Slug of the record's page, as in `name`. */
+	slug: string;
+	type: ChangeType;
+	variant?: string;
 }
 
 /** Layout image of one map scene (collection game_map_images). */

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
 import { LOCAL_DATABASE_URL } from "@mocodb/db/local";
+import { parseReleaseDay } from "@mocodb/game-data/release-dates";
 import mongoose from "mongoose";
 
 import { optionalArg, requireArgs } from "./src/args";
@@ -22,11 +23,18 @@ import { ExtractedData } from "./src/import/load";
 import { storeVersion } from "./src/import/store";
 
 const USAGE =
-	"bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>]";
+	"bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>]";
 
 const argv = process.argv.slice(2);
 const args = requireArgs(argv, ["data", "version"], USAGE);
 const artDir = optionalArg(argv, "art-dir") ?? process.env.ART_DIR;
+const releasedText = optionalArg(argv, "released") ?? "";
+const releasedAt = parseReleaseDay(releasedText);
+if (argv.includes("--released") && !releasedAt) {
+	throw new Error(
+		`--released needs a calendar day as YYYY-MM-DD, got "${releasedText}"\nusage: ${USAGE}`
+	);
+}
 const data = new ExtractedData(resolve(args.data));
 if (data.manifest.gameVersion !== args.version) {
 	throw new Error(
@@ -60,7 +68,8 @@ try {
 	const summary = await storeVersion(
 		build,
 		args.version,
-		data.manifest.contentVersion
+		data.manifest.contentVersion,
+		{ releasedAt }
 	);
 	const lines = Object.entries(summary.counts).map(
 		([kind, count]) =>
@@ -90,6 +99,7 @@ try {
 			`imported ${summary.gameVersion}`,
 			...lines,
 			`${summary.images} map images`,
+			`${summary.changes} released records added, changed or removed against the version before`,
 			"",
 		].join("\n")
 	);

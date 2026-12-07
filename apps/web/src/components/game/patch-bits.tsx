@@ -1,13 +1,8 @@
-import type { VersionDiff, VersionInfo } from "@mocodb/game-data/api";
+import type { ChangeCounts, VersionInfo } from "@mocodb/game-data/api";
 import { KIND_INFO } from "@mocodb/game-data/kinds";
+import { CHANGE_TYPES } from "@mocodb/game-data/records";
 import Link from "next/link";
-
-import {
-	CHANGE_LABEL,
-	CHANGE_TYPES,
-	diffSize,
-	kindCounts,
-} from "@/lib/game/patches";
+import { CHANGE_LABEL, countTotal, kindCounts } from "@/lib/game/patches";
 import { kindHref } from "@/lib/kind-style";
 
 import { KindTile } from "./bits";
@@ -34,26 +29,25 @@ export function PatchesCrumb({ version }: { version?: string }) {
 	);
 }
 
-/** Added, changed and removed counts of a diff, or why there are none. */
-export function DiffCounts({ diff }: { diff?: VersionDiff | null }) {
-	if (!diff) {
-		return (
-			<p className="font-semibold text-muted-foreground text-sm">
-				Changes could not be loaded.
-			</p>
-		);
-	}
-	if (!diff.previousVersion) {
+/** Added, changed and removed counts of a version, or why there are none. */
+export function DiffCounts({
+	changes,
+	previousVersion,
+}: {
+	changes?: ChangeCounts;
+	previousVersion?: string;
+}) {
+	if (!(previousVersion && changes)) {
 		return (
 			<p className="font-semibold text-muted-foreground text-sm">
 				First version in mocodb, nothing to compare with.
 			</p>
 		);
 	}
-	if (diffSize(diff) === 0) {
+	if (countTotal(changes) === 0) {
 		return (
 			<p className="font-semibold text-muted-foreground text-sm">
-				No released content changed since {diff.previousVersion}.
+				No released content changed since {previousVersion}.
 			</p>
 		);
 	}
@@ -68,7 +62,7 @@ export function DiffCounts({ diff }: { diff?: VersionDiff | null }) {
 						{CHANGE_LABEL[type]}
 					</dt>
 					<dd className="font-black font-heading text-heading text-lg tabular-nums leading-none">
-						{diff[type].length}
+						{changes[type]}
 					</dd>
 				</div>
 			))}

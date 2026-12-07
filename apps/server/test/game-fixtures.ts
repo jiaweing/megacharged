@@ -1,14 +1,17 @@
 import {
+	GameChangeModel,
 	GameEntityModel,
 	GameVersionModel,
 	MapImageModel,
 } from "@mocodb/db/models/game.model";
+import { computeChanges } from "@mocodb/game-data/changes";
 import type {
 	AreaData,
 	CreatureData,
 	EntityData,
 	EntityRef,
 	MarkerLayer,
+	Stat,
 } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { GameEntityRecord, KindCounts } from "@mocodb/game-data/records";
@@ -111,6 +114,7 @@ interface Seed {
 	name: string;
 	refs?: EntityRef[];
 	released: boolean;
+	stats?: Stat[];
 	/** Tells this record apart from another with the same name. */
 	variant?: string;
 	version: string;
@@ -134,7 +138,7 @@ const record = (seed: Seed): GameEntityRecord => {
 		releaseRule: seed.released ? "fixture: released" : "hidden: fixture",
 		searchText: `${shownAs} ${seed.key} ${description}`.toLowerCase(),
 		slug: slugify(shownAs),
-		stats: [],
+		stats: seed.stats ?? [],
 		variant: seed.variant,
 	};
 };
@@ -182,6 +186,7 @@ export const OLD_RECORDS: GameEntityRecord[] = [
 	grub(OLD_VERSION),
 	shown(OLD_VERSION, "weapon", "plain_blade", "Plain Blade", {
 		hash: "blade-v1",
+		stats: [{ label: "Damage", source: "weapons.Damage", value: 10 }],
 	}),
 	shown(OLD_VERSION, "passive", "old_charm", "Old Charm"),
 	shown(OLD_VERSION, "upgradeCore", "faded_ring", "Faded Ring"),
@@ -193,6 +198,7 @@ export const NEW_RECORDS: GameEntityRecord[] = [
 	grub(NEW_VERSION),
 	shown(NEW_VERSION, "weapon", "plain_blade", "Plain Blade", {
 		hash: "blade-v2",
+		stats: [{ label: "Damage", source: "weapons.Damage", value: 12 }],
 	}),
 	shown(NEW_VERSION, "gadget", "late_gadget", "Late Gadget"),
 	hidden(NEW_VERSION, "area", VAULT.key, "vault", {
@@ -224,6 +230,26 @@ export const versionRow = (
 	releasedCounts: countBy(records.filter((item) => item.released)),
 });
 
+/**
+ * Writes the change records of each version against the one before it (the
+ * list is oldest first), computed as the importer does.
+ */
+export async function seedChanges(
+	versions: readonly [string, GameEntityRecord[]][]
+): Promise<void> {
+	await GameChangeModel.init();
+	const changes = versions.slice(1).flatMap(([gameVersion, records], index) => {
+		const [previousVersion, previous] = versions[index] ?? ["", []];
+		return computeChanges(
+			{ gameVersion, records },
+			{ gameVersion: previousVersion, records: previous }
+		);
+	});
+	if (changes.length > 0) {
+		await GameChangeModel.insertMany(changes);
+	}
+}
+
 /** Writes both fixture versions into the connected (throwaway) database. */
 export async function seedGameFixtures(): Promise<void> {
 	await Promise.all([
@@ -235,6 +261,10 @@ export async function seedGameFixtures(): Promise<void> {
 	await GameVersionModel.insertMany([
 		versionRow(OLD_VERSION, OLD_RECORDS),
 		versionRow(NEW_VERSION, NEW_RECORDS),
+	]);
+	await seedChanges([
+		[OLD_VERSION, OLD_RECORDS],
+		[NEW_VERSION, NEW_RECORDS],
 	]);
 	await MapImageModel.insertMany([
 		{

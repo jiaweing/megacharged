@@ -79,6 +79,16 @@ describe("GET /versions", () => {
 			weapon: 1,
 		});
 	});
+
+	test("gives each version its changes against the version before", async () => {
+		const { versions } = await getJson<{ versions: VersionInfo[] }>(
+			"/versions"
+		);
+		expect(versions[0]?.previousVersion).toBe(OLD_VERSION);
+		expect(versions[0]?.changes).toEqual({ added: 1, changed: 1, removed: 2 });
+		expect(versions[1]?.previousVersion).toBeUndefined();
+		expect(versions[1]?.changes).toBeUndefined();
+	});
 });
 
 describe("GET /entities/:kind", () => {
@@ -122,6 +132,9 @@ describe("GET /entities/:kind/:slug", () => {
 			`/entities/weapon/${HIDDEN_WORD}-cannon`,
 			`/entities/upgradeCore/${HIDDEN_WORD}-faded-ring`,
 			`/entities/gadget/${HIDDEN_WORD}-gadget?version=${OLD_VERSION}`,
+			`/entities/upgradeCore/${HIDDEN_WORD}-faded-ring/history`,
+			`/entities/boss/${HIDDEN_WORD}-warden/history`,
+			`/entities/gadget/${HIDDEN_WORD}-gadget/history`,
 		];
 		const statuses = await Promise.all(
 			paths.map(async (path) => (await get(path)).status)
@@ -187,6 +200,23 @@ describe("GET /diff/:version", () => {
 		expect(keysOf(diff.removed)).toEqual(["faded_ring", "old_charm"]);
 	});
 
+	test("lists the field changes of a changed record", async () => {
+		const { diff } = await getJson<{ diff: VersionDiff }>(
+			`/diff/${NEW_VERSION}`
+		);
+		expect(diff.changed[0]?.fields).toEqual([
+			{ after: 12, before: 10, path: "stats.Damage" },
+		]);
+		expect(diff.changed[0]?.moreFields).toBe(0);
+		expect(diff.added[0]?.fields).toBeUndefined();
+		expect(
+			diff.removed.map((change) => [change.name, change.slug]).sort()
+		).toEqual([
+			["Faded Ring", "faded-ring"],
+			["Old Charm", "old-charm"],
+		]);
+	});
+
 	test("has no changes for the first version", async () => {
 		const { diff } = await getJson<{ diff: VersionDiff }>(
 			`/diff/${OLD_VERSION}`
@@ -250,6 +280,12 @@ describe("every endpoint", () => {
 			"/entities/area/open-meadow",
 			`/entities/area/open-meadow?version=${OLD_VERSION}`,
 			"/entities/monster/meadow-grub",
+			"/entities/passive/old-charm",
+			"/entities/upgradeCore/faded-ring",
+			"/entities/upgradeCore/faded-ring/history",
+			"/entities/weapon/plain-blade/history",
+			"/entities/area/open-meadow/history",
+			"/entities/gadget/late-gadget/history",
 			`/entities/area/${HIDDEN_WORD}-vault`,
 			`/search?q=${HIDDEN_WORD}`,
 			"/search?q=meadow",
