@@ -36,9 +36,9 @@ export interface DecodeResult {
 	file: string;
 	ok: boolean;
 	/**
-	 * What the converter printed while it read the file, for example
-	 * `Unknown format "22" in attribute "a_uv0". Skip...`: each is a part of
-	 * the file it left out.
+	 * What the converter printed while it read the file. Each line, for
+	 * example `Unknown format "22" in attribute "a_uv0". Skip...`, is a part
+	 * of the file it left out.
 	 */
 	warnings?: string[];
 }
