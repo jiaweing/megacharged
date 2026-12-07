@@ -2,6 +2,7 @@ import type {
 	EntityDetail,
 	EntitySummary,
 	SearchResult,
+	SitemapEntry,
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
@@ -47,6 +48,12 @@ export interface Versions {
 
 export const getVersions = (): Promise<Versions | undefined> =>
 	get<Versions>("/versions");
+
+/** Kind and slug of every released record of the latest version. */
+export async function getSitemapEntries(): Promise<SitemapEntry[] | undefined> {
+	const body = await get<{ entries: SitemapEntry[] }>("/sitemap");
+	return body?.entries;
+}
 
 export async function getEntities(
 	kind: EntityKind

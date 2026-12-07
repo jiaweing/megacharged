@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from "@mocodb/game-data/site";
 import { FanNotice } from "@mocodb/ui/components/fan-notice";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 	description:
 		"A fan-made map and database for mo.co. Unofficial and not endorsed by Supercell.",
 	// Share cards need a full address for their picture.
-	metadataBase: new URL("https://mocodb.titan.tf"),
+	metadataBase: new URL(SITE_ORIGIN),
 	title: {
 		default: "mocodb, the unofficial mo.co field guide",
 		template: "%s | mocodb",
@@ -37,7 +38,7 @@ export default function RootLayout({
 				<ChunkReload />
 				{process.env.NODE_ENV === "production" && (
 					<Script
-						data-domain="mocodb.titan.tf"
+						data-domain={new URL(SITE_ORIGIN).host}
 						defer
 						src="https://data.amajor.ai/js/script.outbound-links.js"
 						strategy="afterInteractive"
