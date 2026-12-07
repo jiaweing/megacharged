@@ -148,6 +148,46 @@
 		padding-right: 6px;
 		font-size: 12px;
 	}
+	/* The number is the area's step in the story. A part map the story passes
+	   through (data-role="between") gets a quieter disc, the last area an
+	   orange one and a "Final" tag, so the route reads at a glance. */
+	/* The route list in the legend (story-route.tsx) uses the same discs. */
+	.moco-story-route .moco-story-code {
+		font-family: var(--font-moco-heading);
+		font-weight: 900;
+		line-height: 1;
+	}
+	.moco-story-route [data-role="between"] .moco-story-code,
+	.moco-story-plate[data-role="between"] .moco-story-code {
+		color: var(--moco-yellow);
+		background: color-mix(in srgb, var(--moco-yellow) 22%, rgb(29 5 42));
+	}
+	.moco-story-route [data-role="final"] .moco-story-code,
+	.moco-story-plate[data-role="final"] .moco-story-code {
+		color: #ffffff;
+		background: var(--moco-action);
+	}
+	.moco-story-tag {
+		padding: 3px 7px;
+		margin-right: 2px;
+		font-size: 10px;
+		color: #ffffff;
+		letter-spacing: 0.06em;
+		background: var(--moco-action);
+		border-radius: 999px;
+	}
+	.moco-story-route-tag {
+		color: var(--muted-foreground);
+	}
+	.moco-story-route [data-role="final"] .moco-story-route-tag {
+		padding: 3px 7px;
+		color: #ffffff;
+		background: var(--moco-action);
+		border-radius: 999px;
+	}
+	.moco-story-plate[data-form="code"] .moco-story-tag {
+		display: none;
+	}
 	/* Where the whole plate has no room, the number stays (data-form="code",
 	   from the placement); the name shows on focus. */
 	.moco-story-plate[data-form="code"] .moco-story-name {

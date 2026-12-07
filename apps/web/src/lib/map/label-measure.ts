@@ -42,6 +42,13 @@ export const PLATE_NAME: TextStyle = {
 	pad: 6,
 	spacing: 0.02,
 };
+/** The "Final" tag on the last area's plate (map-labels.css .moco-story-tag). */
+export const PLATE_TAG: TextStyle = {
+	font: 10,
+	height: 10,
+	pad: 14,
+	spacing: 0.06,
+};
 
 /** Width of a text's box in screen pixels, padding included. */
 export type Measure = (text: string, style: TextStyle) => number;

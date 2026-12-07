@@ -1,5 +1,5 @@
 import { type AreaField, areaField, groundRoom, inHull } from "./area-field";
-import { type Measure, PLATE_NAME } from "./label-measure";
+import { type Measure, PLATE_NAME, PLATE_TAG } from "./label-measure";
 import type { LabelSpot } from "./label-place";
 import type { StagePlace } from "./model";
 
@@ -41,15 +41,39 @@ const CENTRE_ROOM_PX = 3;
 /** The same for the anchor of a plate over its area's edge, which must get near the rim. */
 const EDGE_ROOM_PX = 1.5;
 
+/**
+ * The number on an area's plate: its step in the story (the order a player
+ * travels the areas in, campaign-story.ts in the extract), else the game's
+ * area code. The code is the worlds json's own count, main maps first and
+ * their part maps after (Temple Interior is 7 but the third area you reach),
+ * so it does not read as a route.
+ */
+export const plateNumber = (
+	place: Pick<StagePlace, "code" | "order">
+): number => place.order ?? place.code;
+
+/** The word a final area's plate adds after its name (map-labels.css .moco-story-tag). */
+export const FINAL_TAG = "Final";
+
 /** Widths of a plate in its two forms: number and name, or number alone. */
 export function plateWidths(
-	place: Pick<StagePlace, "code" | "name">,
+	place: Pick<StagePlace, "code" | "name" | "order" | "role">,
 	measure: Measure
 ): { code: number; full: number } {
 	const codeStyle = { ...PLATE_NAME, pad: PLATE_CODE_PAD_PX };
-	const disc = Math.max(PLATE_CODE_PX, measure(String(place.code), codeStyle));
+	const disc = Math.max(
+		PLATE_CODE_PX,
+		measure(String(plateNumber(place)), codeStyle)
+	);
 	const code = disc + PLATE_PAD_PX * 2;
-	return { code, full: code + PLATE_GAP_PX + measure(place.name, PLATE_NAME) };
+	const tag =
+		place.role === "final"
+			? PLATE_GAP_PX + measure(FINAL_TAG.toUpperCase(), PLATE_TAG)
+			: 0;
+	return {
+		code,
+		full: code + PLATE_GAP_PX + measure(place.name, PLATE_NAME) + tag,
+	};
 }
 
 /** Fields are built once per outline: places are the same objects while their stage is shown. */
@@ -146,8 +170,13 @@ function anchorOf(
 /** Points over a plate's box, 9 across and 3 down, tested against the outlines. */
 const SAMPLES_X = 9;
 const SAMPLES_Y = 3;
-/** Share of a plate over its own edge spot that may lie on another area's ground. */
-const MAX_ON_OTHERS = 0.5;
+/**
+ * Share of a plate over its own edge spot that may lie on another area's
+ * outline: a corner at most. More reads as that neighbour's name
+ * (Corrupt Spirit Chamber, a thin part map, read as the name of Tangled
+ * Tunnels beside it).
+ */
+const MAX_ON_OTHERS = 0.15;
 /**
  * Share of such a plate that may lie past the box round all the areas below
  * PAST_FREE_TILE_PX: under a pixel a tile the whole map fits only a phone,

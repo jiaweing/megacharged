@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 
 import type { PlacedLabels } from "@/lib/map/label-items";
 import type { StagePlace } from "@/lib/map/model";
+import { FINAL_TAG, plateNumber } from "@/lib/map/plate-spots";
 import { UNIT } from "@/lib/map/zoom-level";
 
 /**
@@ -23,7 +24,7 @@ const ROLE_TEXT: Record<NonNullable<StagePlace["role"]>, string> = {
 
 const describe = (place: StagePlace): string =>
 	[
-		`${place.code}. ${place.name}`,
+		`${plateNumber(place)}. ${place.name}`,
 		place.role ? ROLE_TEXT[place.role] : undefined,
 		place.order ? `story step ${place.order}` : undefined,
 	]
@@ -67,8 +68,11 @@ export function StoryPlates({
 						title={`Open ${place.name} on its own (${describe(place)})`}
 						type="button"
 					>
-						<span className="moco-story-code">{place.code}</span>
+						<span className="moco-story-code">{plateNumber(place)}</span>
 						<span className="moco-story-name">{place.name}</span>
+						{place.role === "final" ? (
+							<span className="moco-story-tag">{FINAL_TAG}</span>
+						) : null}
 					</button>
 				);
 			})}

@@ -77,6 +77,7 @@ import { FilterPanel } from "./filter-panel";
 import { type Insets, MapStage, type StageHandle } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
+import { StoryRoute } from "./story-route";
 import { useMapFilters } from "./use-map-filters";
 import { useMapSettings } from "./use-map-settings";
 
@@ -396,6 +397,9 @@ export function MapApp({
 	/** `compact`: the phone sheet, where every category starts folded. */
 	const legend = (compact = false) => (
 		<div className="flex flex-col gap-3">
+			{stage.places?.length ? (
+				<StoryRoute onOpen={(area) => go({ area })} places={stage.places} />
+			) : null}
 			<FilterPanel
 				anyFilters={filters.anyFilters}
 				compact={compact}
