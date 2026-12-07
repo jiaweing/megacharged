@@ -91,6 +91,8 @@ export type ReleasedIndex = Map<
 const SUMMARY_FIELDS = {
 	"art.cover.files": 1,
 	"art.icon.files": 1,
+	"art.model.file": 1,
+	"art.still": 1,
 	description: 1,
 	key: 1,
 	kind: 1,

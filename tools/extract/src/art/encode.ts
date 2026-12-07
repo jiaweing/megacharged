@@ -19,7 +19,11 @@ export interface ArtVariants {
 	width: number;
 }
 
-const WEBP = { alphaQuality: 90, effort: 5, quality: 84 } as const;
+export const WEBP_OPTIONS = {
+	alphaQuality: 90,
+	effort: 5,
+	quality: 84,
+} as const;
 /** Transparent margin around square icons, as a share of the side. */
 const ICON_MARGIN = 0.04;
 
@@ -32,7 +36,8 @@ const raw = (image: RgbaImage) =>
 		raw: { channels: 4, height: image.height, width: image.width },
 	});
 
-function store(dir: string, bytes: Buffer): string {
+/** Writes WebP bytes into the files folder under their content hash name. */
+export function storeArtFile(dir: string, bytes: Buffer): string {
 	const name = `${createHash("sha256").update(bytes).digest("hex").slice(0, ART_HASH_LENGTH)}.webp`;
 	const path = join(dir, name);
 	if (!existsSync(path)) {
@@ -66,9 +71,9 @@ export async function writeSquareVariants(
 					right: size - inner - pad,
 					top: pad,
 				})
-				.webp(WEBP)
+				.webp(WEBP_OPTIONS)
 				.toBuffer();
-			return [String(size), store(dir, bytes)] as const;
+			return [String(size), storeArtFile(dir, bytes)] as const;
 		})
 	);
 	const files: Record<string, string> = Object.fromEntries(entries);
@@ -85,13 +90,16 @@ export async function writeWideVariants(
 		widths.map(async (width) => {
 			const bytes = await raw(image)
 				.resize(Math.min(width, image.width), undefined, { kernel: "lanczos3" })
-				.webp(WEBP)
+				.webp(WEBP_OPTIONS)
 				.toBuffer();
-			return [String(width), store(dir, bytes)] as const;
+			return [String(width), storeArtFile(dir, bytes)] as const;
 		})
 	);
 	const files: Record<string, string> = Object.fromEntries(entries);
-	files.full = store(dir, await raw(image).webp(WEBP).toBuffer());
+	files.full = storeArtFile(
+		dir,
+		await raw(image).webp(WEBP_OPTIONS).toBuffer()
+	);
 	return { files, height: image.height, width: image.width };
 }
 
@@ -101,7 +109,7 @@ export async function writeSingle(
 	image: RgbaImage
 ): Promise<ArtVariants> {
 	const files = {
-		full: store(dir, await raw(image).webp(WEBP).toBuffer()),
+		full: storeArtFile(dir, await raw(image).webp(WEBP_OPTIONS).toBuffer()),
 	};
 	return { files, height: image.height, width: image.width };
 }

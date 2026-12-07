@@ -1,17 +1,12 @@
-import type { EntityArt } from "./art";
+import type { ArtShortcutUrls, EntityArt } from "./art";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
 import type { MapZone } from "./zone";
 
-/** One-URL art shortcuts on lists and details (see art.ts for the sizes). */
-export interface ArtShortcuts {
-	/** Wide scenic art, 640 px (areas, rifts, worlds). */
-	coverUrl?: string;
-	/** Square icon, 256 px. */
-	iconUrl?: string;
-}
+/** Art shortcuts on lists and details (see art.ts for the sizes). */
+export type ArtShortcuts = ArtShortcutUrls;
 
 /** List item returned by the API; never contains unreleased records. */
 export interface EntitySummary extends ArtShortcuts {

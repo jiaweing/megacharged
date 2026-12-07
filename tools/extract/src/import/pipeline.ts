@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
 import type { ArtManifest } from "../art/extract-art";
+import { loadStillManifest } from "../stills/manifest";
 import {
 	linkEntityArt,
 	loadArtManifest,
@@ -12,6 +13,11 @@ import {
 import { copyArtFiles, otherVersionFiles, pruneArtFiles } from "./art-store";
 import { type BuildOptions, buildImport, type ImportBuild } from "./build";
 import type { ExtractedData } from "./load";
+import {
+	linkStills,
+	otherVersionStillFiles,
+	releasedStillFiles,
+} from "./still-links";
 import { type StoreHooks, type StoreSummary, storeVersion } from "./store";
 
 /**
@@ -70,6 +76,14 @@ export function prepareImport(
 			);
 		}
 		linkEntityArt(data, art, build.entities, models);
+		/* The stills of those models are the step after it (render-stills.ts). */
+		const stills = loadStillManifest(data.dir);
+		if (stills && stills.gameVersion !== gameVersion) {
+			throw new Error(
+				`art/stills.json is for ${stills.gameVersion}, not ${gameVersion}`
+			);
+		}
+		linkStills(build.entities, stills);
 	}
 	return {
 		art,
@@ -77,7 +91,12 @@ export function prepareImport(
 		contentVersion,
 		data,
 		gameVersion,
-		needed: art ? neededFiles(build.entities, ui) : new Set(),
+		needed: art
+			? new Set([
+					...neededFiles(build.entities, ui),
+					...releasedStillFiles(build.entities),
+				])
+			: new Set(),
 		ui,
 	};
 }
@@ -112,6 +131,10 @@ export async function publishImport(
 	if (!(files && artDir)) {
 		return { store };
 	}
-	const keep = new Set([...needed, ...(await otherVersionFiles(gameVersion))]);
+	const keep = new Set([
+		...needed,
+		...(await otherVersionFiles(gameVersion)),
+		...(await otherVersionStillFiles(gameVersion)),
+	]);
 	return { art: { ...files, removed: pruneArtFiles(artDir, keep) }, store };
 }

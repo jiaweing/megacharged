@@ -69,6 +69,35 @@ For 14.4.0 the step writes 249 models, 43.8 MB in all (about 176 kB each,
 814 kB at most). 20 characters have no rig in the APK under any name the
 naming rule finds; `models.json` lists them under `unresolved`.
 
+### Model stills
+
+```sh
+bun tools/extract/stills.ts --data <folder after models.ts> --browser <headless chromium> [--cache <folder kept between runs>]
+```
+
+- `stills.ts` draws one still per model file of `art/models.json`, after the
+  models step: square, transparent, with the camera, lights and pose of the
+  site's model viewer (`apps/web/src/components/game/model-stage.ts`; the
+  page `model-still.ts` is bundled with three.js and run in the browser). It
+  writes WebP at 1x (256 px) and 2x (512 px) into `art/files`, named by
+  content hash like the other art, plus the main colour and a tiny blurred
+  copy, and lists them in `art/stills.json` by model file.
+- A model whose file (its content hash) already has a still of the current
+  rule (`STILL_RULE` in `src/stills/manifest.ts`) in the data folder or the
+  cache folder is not drawn again. Bump the rule when the camera, lights,
+  pose, sizes or encoding change.
+- The browser is a local program like astcenc (`--browser` or
+  `MOCODB_STILLS_BROWSER`), for example Playwright's
+  `chrome-headless-shell`. It is driven over a pipe (no port), opens only
+  about:blank with our bundled page, and draws with SwiftShader, so the
+  pixels do not depend on a GPU.
+- `import.ts` links each still to the records of its model (`art.still`)
+  and copies its files with the other art. The server serves them at
+  `/api/art/still/<kind>/<slug>/<1x|2x>.webp`; lists carry `still` and
+  `modelUrl`.
+
+For 14.4.0 the step draws 232 stills (one per distinct model file).
+
 The art is not in git. For 14.4.0 the art step writes 39 MB (2071 files), and
 the import copies the 17 MB (639 files) of released records into `ART_DIR`, a
 folder on the server's data volume that is filled on each game update.
