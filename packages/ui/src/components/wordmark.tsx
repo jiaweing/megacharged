@@ -2,18 +2,25 @@ import { cn } from "@mocodb/ui/lib/utils";
 import type * as React from "react";
 
 /**
- * The mocodb mark: three claw slashes, orange on a dark plum tile. The hunt
- * in one bold stroke set, so it reads at favicon size. It is our own drawing:
+ * The mocodb mark: three claw slashes cut into a tile, in black and white
+ * only. The tile takes the ink of the ground it stands on (black on a light
+ * ground, white on a dark one) and the claws take the other. The hunt in one
+ * bold stroke set, so it reads at favicon size. It is our own drawing:
  * nothing in it is taken, traced or adapted from Supercell or mo.co art, and
  * it must stay clearly different from their logos. The same drawing is in
  * apps/web/src/app/icon.svg and public/favicon.
  */
 const MARK_GLYPH =
 	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
-const MARK_TILE = "#2a1338";
-const MARK_INK = "#ff7b1c";
 
-function Mark({ className, ...props }: React.ComponentProps<"svg">) {
+function Mark({
+	className,
+	onDark = false,
+	...props
+}: React.ComponentProps<"svg"> & {
+	/** The ground is dark in both themes (the top bar, the footer). */
+	onDark?: boolean;
+}) {
 	return (
 		<svg
 			aria-hidden="true"
@@ -21,8 +28,16 @@ function Mark({ className, ...props }: React.ComponentProps<"svg">) {
 			viewBox="0 0 64 64"
 			{...props}
 		>
-			<rect fill={MARK_TILE} height="64" rx="18" width="64" />
-			<path d={MARK_GLYPH} fill={MARK_INK} />
+			<rect
+				className={onDark ? "fill-white" : "fill-black dark:fill-white"}
+				height="64"
+				rx="18"
+				width="64"
+			/>
+			<path
+				className={onDark ? "fill-black" : "fill-white dark:fill-black"}
+				d={MARK_GLYPH}
+			/>
 		</svg>
 	);
 }
@@ -38,20 +53,19 @@ function Wordmark({
 				// Our own type, never the game's font: the wordmark must not read as
 				// a Supercell logo.
 				"inline-flex items-center gap-2 font-black font-wordmark text-xl lowercase not-italic leading-none tracking-tight",
-				onDark ? "text-white" : "text-heading",
+				onDark ? "text-white" : "text-black dark:text-white",
 				className
 			)}
 			{...props}
 		>
-			<Mark />
+			<Mark onDark={onDark} />
 			<span>
 				moco
-				<span className={onDark ? "text-moco-cyan" : "text-heading-accent"}>
-					db
-				</span>
+				{/* The second half is the same ink, only lighter: no colour. */}
+				<span className="opacity-60">db</span>
 			</span>
 		</span>
 	);
 }
 
-export { MARK_GLYPH, MARK_INK, MARK_TILE, Mark, Wordmark };
+export { MARK_GLYPH, Mark, Wordmark };

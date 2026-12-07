@@ -15,7 +15,8 @@ export const contentType = "image/png";
 
 /**
  * The mocodb mark, the same drawing as Mark in @mocodb/ui/components/wordmark:
- * three claw slashes, orange on a dark plum tile. Our own drawing.
+ * three claw slashes, black on a white tile here, since the card is dark.
+ * Black and white only. Our own drawing.
  */
 const MARK_GLYPH =
 	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
@@ -78,8 +79,8 @@ export default async function OpenGraphImage() {
 			<div style={{ alignItems: "center", display: "flex", gap: 18 }}>
 				{/* biome-ignore lint/a11y/noSvgWithoutTitle: next/og prints a title as text on the card */}
 				<svg height="64" viewBox="0 0 64 64" width="64">
-					<rect fill="#1d052a" height="64" rx="18" width="64" />
-					<path d={MARK_GLYPH} fill="#ff7b1c" />
+					<rect fill="#ffffff" height="64" rx="18" width="64" />
+					<path d={MARK_GLYPH} fill="#000000" />
 				</svg>
 				<div
 					style={{
@@ -91,7 +92,7 @@ export default async function OpenGraphImage() {
 					}}
 				>
 					<span>moco</span>
-					<span style={{ color: "#00bcfe" }}>db</span>
+					<span style={{ opacity: 0.6 }}>db</span>
 				</div>
 			</div>
 
