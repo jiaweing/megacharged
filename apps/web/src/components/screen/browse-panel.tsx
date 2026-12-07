@@ -28,7 +28,7 @@ type Sort = "name" | "stat";
 /** The stored number behind a card's lead stat, for the "Most ..." sort. */
 const leadNumber = (item: EntitySummary): number => {
 	const source = leadStat(item.kind, item.stats)?.shown.source;
-	const value = item.stats?.find((stat) => stat.source === source)?.value;
+	const value = item.stats.find((stat) => stat.source === source)?.value;
 	return typeof value === "number" ? value : Number.NEGATIVE_INFINITY;
 };
 
