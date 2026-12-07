@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "@mocodb/ui/lib/utils";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import {
+	type UIEvent,
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+} from "react";
 
 import type { StageZone } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
@@ -21,6 +27,19 @@ import { type CameraLive, useStageCamera } from "./use-stage-camera";
 export type { Insets, StageHandle } from "./stage-model";
 
 const NO_ZONES: StageZone[] = [];
+
+/**
+ * The map moves by its transform only. Focusing a pin or badge off screen
+ * (Tab) makes the browser scroll the clipped canvas to it, which would shift
+ * the whole map; this puts it back.
+ */
+const keepUnscrolled = (event: UIEvent<HTMLDivElement>) => {
+	const box = event.currentTarget;
+	if (box.scrollLeft !== 0 || box.scrollTop !== 0) {
+		box.scrollLeft = 0;
+		box.scrollTop = 0;
+	}
+};
 
 /** What takes the wheel and the pointer itself, so the map leaves it alone. */
 const OWN_INPUT = ".moco-map-pop, .moco-pile-list";
@@ -239,6 +258,7 @@ export function MapStage({
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerEnd}
+			onScroll={keepUnscrolled}
 			ref={boxRef}
 			role="application"
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: the map takes keyboard panning
@@ -257,6 +277,7 @@ export function MapStage({
 				names={names}
 				onCluster={camera.openCluster}
 				onOpenPlace={onOpenPlace}
+				onReveal={camera.reveal}
 				onSelect={onSelect}
 				places={places}
 				popup={popup}

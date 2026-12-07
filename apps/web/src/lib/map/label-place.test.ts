@@ -287,4 +287,39 @@ describe("story map plates", () => {
 			}
 		}
 	});
+
+	test("an area whose plate spots are all under pins keeps its number on a clear spot inside it", () => {
+		const area = place(4, 0, "Tangled Tunnels");
+		const level = 12;
+		// Bosses on the top edge's middle and the area's middle: the whole
+		// plate and the number above, below and in the middle all meet a pin.
+		const marks = layoutMarks(
+			[
+				{ cat: "boss", id: "top", type: "boss", x: 15, y: 10 },
+				{ cat: "boss", id: "middle", type: "boss", x: 15, y: 30 },
+			],
+			{ grouped: false, level }
+		);
+		const placed = placeMapLabels({
+			labelOf: () => "",
+			level,
+			marks,
+			measure: estimateWidth,
+			names: false,
+			places: [area],
+			zones: [],
+		});
+		const spot = placed.places.get("area-4");
+		expect(spot?.side).toBe("inside");
+		expect(spot?.form).toBe("code");
+		const range = levelRange(level);
+		for (const mark of markObstacles(marks, level)) {
+			expect(boxesMeet(spot as Box, mark, range)).toBe(false);
+		}
+		// Inside the area.
+		expect(spot?.x).toBeGreaterThan(area.x);
+		expect(spot?.x).toBeLessThan(area.x + area.w);
+		expect(spot?.y).toBeGreaterThan(area.y);
+		expect(spot?.y).toBeLessThan(area.y + area.h);
+	});
 });

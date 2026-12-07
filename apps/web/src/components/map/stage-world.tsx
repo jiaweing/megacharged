@@ -47,6 +47,8 @@ export interface StageWorldProps {
 	onCluster?: (ids: string[]) => void;
 	/** Opens the map of a story map's area. */
 	onOpenPlace?: (param: string) => void;
+	/** Brings a marker into view (a pile's badge took the keyboard focus). */
+	onReveal?: (id: string) => void;
 	onSelect?: (id: string | undefined) => void;
 	/** Areas of a story map, each with its name plate. */
 	places?: StagePlace[];
@@ -78,6 +80,7 @@ export function StageWorld({
 	names,
 	onCluster,
 	onOpenPlace,
+	onReveal,
 	onSelect,
 	places,
 	popup,
@@ -104,6 +107,10 @@ export function StageWorld({
 	const listId = useId();
 	const [openPile, setOpenPile] = useState<string | undefined>();
 	const closePile = useCallback(() => setOpenPile(undefined), []);
+	const revealPile = useCallback(
+		(mark: Mark) => onReveal?.(mark.lead),
+		[onReveal]
+	);
 	const pile = marks.find(
 		(mark) => mark.kind === "pile" && mark.id === openPile
 	);
@@ -149,6 +156,7 @@ export function StageWorld({
 					key={`${mark.id}#count`}
 					listId={listId}
 					mark={mark}
+					onFocusPile={revealPile}
 					onOpen={onCount}
 					open={openPile === mark.id}
 				/>

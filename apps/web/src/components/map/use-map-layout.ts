@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import { type PlacedLabels, placeMapLabels } from "@/lib/map/label-items";
 import { ZONE_NAME } from "@/lib/map/label-measure";
+import { markPointsOf } from "@/lib/map/mark-points";
 import { categoryType, type MarkerType, rankOf } from "@/lib/map/marker-types";
-import { layoutMarks, type Mark, type MarkPoint } from "@/lib/map/marks";
+import { layoutMarks, type Mark } from "@/lib/map/marks";
 import type {
 	Category,
 	StageGroup,
@@ -117,24 +118,12 @@ export function useMapLayout({
 
 	const marks = useMemo(() => {
 		const start = performance.now();
-		const off = new Set(hidden);
-		const points: MarkPoint[] = [];
-		const keep = new Set<string>();
-		for (const marker of spots) {
-			if (off.has(marker.cat) && marker.id !== selectedId) {
-				continue;
-			}
-			if (focus !== undefined && marker.g === focus) {
-				keep.add(marker.id);
-			}
-			points.push({
-				cat: marker.cat,
-				id: marker.id,
-				type: lookups.typeOf(marker),
-				x: marker.x,
-				y: marker.y,
-			});
-		}
+		const { keep, points } = markPointsOf(spots, {
+			focus,
+			hidden,
+			selectedId,
+			typeOf: lookups.typeOf,
+		});
 		// Before the map knows its size (the server's page), only the piles.
 		const laid = Number.isFinite(level)
 			? layoutMarks(points, { grouped, keep, level, selectedId })

@@ -48,12 +48,15 @@ export interface LabelInput {
 	zones: readonly ZoneLabelInput[];
 }
 
+/** A plate's spot, with its form: number and name ("full"), or the number alone ("code"). */
+export type PlateSpot = LabelSpot & { form: "code" | "full" };
+
 /** Where the names go: the spot of each name shown, by the thing's own id. */
 export interface PlacedLabels {
 	/** By marker id of the pin's lead, with the name's width. */
 	pins: Map<string, LabelSpot & PinText>;
 	/** By place param, with the plate's form ("full" or "code"). */
-	places: Map<string, LabelSpot & { form: "code" | "full" }>;
+	places: Map<string, PlateSpot>;
 	/** By zone marker id. */
 	zones: Map<string, LabelSpot>;
 }
@@ -135,23 +138,40 @@ export function plateWidths(
 	return { code, full: code + PLATE_GAP_PX + measure(place.name, PLATE_NAME) };
 }
 
-/** The spots of a plate: over the area's top edge, else just inside it, else in its middle; whole, else the number alone. */
-function plateSpots(place: StagePlace, measure: Measure) {
+/** Spots across an area tried for a plate's number, per side of the grid. */
+const PLATE_GRID = 7;
+
+/**
+ * The spots of a plate: over the area's top edge, else just inside it, else
+ * in its middle; whole, else the number alone; else the number anywhere
+ * inside the area, nearest its middle first (a story map's busy areas have
+ * pins on all three, and the number is how a reader finds the area).
+ */
+function* plateSpots(place: StagePlace, measure: Measure): Iterable<PlateSpot> {
 	const widths = plateWidths(place, measure);
 	const hh = PLATE_CODE_PX / 2 + PLATE_PAD_PX;
 	const lift = hh + PLATE_LIFT_PX;
 	const top = { x: place.x + place.w / 2, y: place.y };
 	const middle = { x: place.x + place.w / 2, y: place.y + place.h / 2 };
-	const spots: (LabelSpot & { form: "code" | "full" })[] = [];
 	for (const form of ["full", "code"] as const) {
 		const hw = widths[form] / 2;
-		spots.push(
-			{ ...top, dx: 0, dy: -lift, form, hh, hw, side: "above" },
-			{ ...top, dx: 0, dy: lift, form, hh, hw, side: "below" },
-			{ ...middle, dx: 0, dy: 0, form, hh, hw, side: "middle" }
-		);
+		yield { ...top, dx: 0, dy: -lift, form, hh, hw, side: "above" };
+		yield { ...top, dx: 0, dy: lift, form, hh, hw, side: "below" };
+		yield { ...middle, dx: 0, dy: 0, form, hh, hw, side: "middle" };
 	}
-	return spots;
+	const inside: { d: number; x: number; y: number }[] = [];
+	for (let i = 0; i < PLATE_GRID; i += 1) {
+		for (let j = 0; j < PLATE_GRID; j += 1) {
+			const x = place.x + (place.w * (i + 0.5)) / PLATE_GRID;
+			const y = place.y + (place.h * (j + 0.5)) / PLATE_GRID;
+			inside.push({ d: (x - middle.x) ** 2 + (y - middle.y) ** 2, x, y });
+		}
+	}
+	inside.sort((a, b) => a.d - b.d);
+	const hw = widths.code / 2;
+	for (const { x, y } of inside) {
+		yield { dx: 0, dy: 0, form: "code", hh, hw, side: "inside", x, y };
+	}
 }
 
 interface PinText {
@@ -202,7 +222,7 @@ function sortPlaced(
 		} else if (kind === "zone") {
 			placed.zones.set(own, spot);
 		} else if (kind === "place") {
-			placed.places.set(own, spot as LabelSpot & { form: "code" | "full" });
+			placed.places.set(own, spot as PlateSpot);
 		}
 	}
 	return placed;
@@ -224,7 +244,7 @@ export function placeMapLabels(input: LabelInput): PlacedLabels {
 		items.push({
 			id: `place:${place.param}`,
 			rank: PLATE_RANK,
-			spots: plateSpots(place, measure),
+			spots: () => plateSpots(place, measure),
 		});
 	}
 	const spots = placeLabels(items, markObstacles(marks, level), range);

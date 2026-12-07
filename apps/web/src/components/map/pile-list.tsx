@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { type FocusEvent, type KeyboardEvent, useEffect, useRef } from "react";
 
 import type { Mark } from "@/lib/map/marks";
 import type { StageGroup, StageMarker } from "@/lib/map/model";
@@ -37,22 +37,32 @@ export function PileList({
 		listRef.current?.querySelector("button")?.focus({ preventScroll: true });
 	}, []);
 
+	const badgeSelector = `[data-id="${CSS.escape(`${mark.id}#badge`)}"]`;
+	/** Is this element the list, inside it, or the pile's own badge? */
+	const ownsElement = (target: Element | null) =>
+		Boolean(
+			target?.closest(`#${CSS.escape(id)}`) || target?.closest(badgeSelector)
+		);
+
 	// A tap or click anywhere else closes the list.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: ownsElement reads only id and mark.id
 	useEffect(() => {
 		const onDown = (event: PointerEvent) => {
-			const target = event.target as Element | null;
-			if (
-				!(
-					target?.closest(`#${CSS.escape(id)}`) ||
-					target?.closest(`[data-id="${CSS.escape(`${mark.id}#badge`)}"]`)
-				)
-			) {
+			if (!ownsElement(event.target as Element | null)) {
 				onClose();
 			}
 		};
 		document.addEventListener("pointerdown", onDown, true);
 		return () => document.removeEventListener("pointerdown", onDown, true);
 	}, [id, mark.id, onClose]);
+
+	// The keyboard leaving the list (Tab past its end) closes it too.
+	const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+		const next = event.relatedTarget as Element | null;
+		if (next && !ownsElement(next)) {
+			onClose();
+		}
+	};
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		const buttons = [
@@ -63,7 +73,10 @@ export function PileList({
 		if (event.key === "Escape") {
 			event.preventDefault();
 			event.stopPropagation();
+			// Back to the "+N" that opened it, as a menu does.
+			const badge = document.querySelector<HTMLElement>(badgeSelector);
 			onClose();
+			badge?.focus({ preventScroll: true });
 		} else if (event.key in step && buttons.length > 0) {
 			event.preventDefault();
 			const next =
@@ -79,6 +92,7 @@ export function PileList({
 			className="moco-pile-list"
 			data-for={mark.id}
 			id={id}
+			onBlur={onBlur}
 			onKeyDown={onKeyDown}
 			ref={listRef}
 			role="dialog"

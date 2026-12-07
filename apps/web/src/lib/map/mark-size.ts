@@ -35,9 +35,13 @@ export const BADGE_OFFSET_PX = 17;
 export const pinPx = (cat: Category, level: number, picked = false): number =>
 	PIN_PX[cat] * (picked ? PICKED_PIN_K : pinScale(level));
 
-/** Screen size of a count bubble of `count` markers (map.css .moco-cluster, `--size`). */
+/** `--size` of a count bubble of `count` markers (map.css .moco-cluster), before the zoom's pin scale. */
+export const bubbleBasePx = (count: number): number =>
+	Math.round(30 + 6 * Math.log10(Math.max(1, count)));
+
+/** Screen size of a count bubble of `count` markers at a zoom level. */
 export const bubblePx = (count: number, level: number): number =>
-	Math.round(30 + 6 * Math.log10(Math.max(1, count))) * pinScale(level);
+	bubbleBasePx(count) * pinScale(level);
 
 /** Screen size and offset of the "+N" badge at a zoom level. */
 export const badgeOf = (level: number): { offset: number; size: number } => {

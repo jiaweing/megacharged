@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 
+import { bubbleBasePx } from "@/lib/map/mark-size";
 import type { Mark } from "@/lib/map/marks";
 import { CATEGORIES, type StageGroup, type StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
@@ -128,16 +129,21 @@ export function PinMark({
  * A count: a bubble standing for its markers, or the "+N" badge on the
  * shoulder of a stack's or pile's pin. A bubble or a stack zooms in until its
  * markers stand apart; a pile's badge opens the list of what is on the spot.
+ * A pile's badge is in the Tab order (no zoom reaches what is under it) and
+ * brings its spot into view when it takes the focus.
  */
 export function CountMark({
 	listId,
 	mark,
+	onFocusPile,
 	onOpen,
 	open,
 }: {
 	/** Id of the pile's list, when it is open. */
 	listId?: string;
 	mark: Mark;
+	/** A pile's badge took the keyboard focus. */
+	onFocusPile?: (mark: Mark) => void;
 	onOpen: (mark: Mark) => void;
 	open?: boolean;
 }) {
@@ -163,15 +169,17 @@ export function CountMark({
 			data-label={bubble ? `${count} here` : `${count} more here`}
 			data-open={open ? "" : undefined}
 			onClick={() => onOpen(mark)}
+			onFocus={pile ? () => onFocusPile?.(mark) : undefined}
 			style={
 				{
 					"--ring": ringOf(mark),
-					"--size": `${Math.round(30 + 6 * Math.log10(Math.max(1, count)))}px`,
+					// Bubbles grow with their count; a "+N" badge keeps map.css's size (BADGE_PX).
+					"--size": bubble ? `${bubbleBasePx(count)}px` : undefined,
 					left: mark.x * UNIT,
 					top: mark.y * UNIT,
 				} as CSSProperties
 			}
-			tabIndex={-1}
+			tabIndex={pile ? 0 : -1}
 			type="button"
 		>
 			{bubble ? countText(count) : `+${countText(count)}`}
