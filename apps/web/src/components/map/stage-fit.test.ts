@@ -3,7 +3,15 @@ import { describe, expect, test } from "bun:test";
 
 import type { StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
-import { frameTransform, markersBox, revealTransform } from "./stage-fit";
+import {
+	drawBox,
+	frameTransform,
+	holds,
+	inBox,
+	markersBox,
+	revealTransform,
+	visibleBox,
+} from "./stage-fit";
 
 import { NO_INSETS, REVEAL_TILE_PX } from "./stage-model";
 
@@ -70,5 +78,22 @@ describe("map view maths", () => {
 		expect(
 			revealTransform({ x: 500, y: 500 }, view, { h: 800, w: 800 }, NO_INSETS)
 		).toBe(view);
+	});
+
+	test("the drawn box is the screen and one screen more each side", () => {
+		// 2 world px per tile px: 16 screen px per tile; the screen is 400 by 200 px.
+		const visible = visibleBox({ s: 2, tx: -160, ty: -80 }, { h: 200, w: 400 });
+		expect(visible).toEqual({ maxX: 35, maxY: 17.5, minX: 10, minY: 5 });
+		const drawn = drawBox(visible);
+		expect(drawn).toEqual({ maxX: 60, maxY: 30, minX: -15, minY: -7.5 });
+		expect(holds(drawn, visible)).toBe(true);
+		// A pan of less than a screen stays inside; more does not.
+		const panned = visibleBox({ s: 2, tx: -500, ty: -80 }, { h: 200, w: 400 });
+		expect(holds(drawn, panned)).toBe(true);
+		const far = visibleBox({ s: 2, tx: -900, ty: -80 }, { h: 200, w: 400 });
+		expect(holds(drawn, far)).toBe(false);
+		expect(inBox(drawn, -15, 30)).toBe(true);
+		expect(inBox(drawn, -15.1, 0)).toBe(false);
+		expect(inBox(undefined, 1e9, -1e9)).toBe(true);
 	});
 });

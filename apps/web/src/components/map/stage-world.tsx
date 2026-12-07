@@ -21,6 +21,7 @@ import { UNIT } from "@/lib/map/zoom-level";
 
 import { CATEGORY_STYLE } from "./category-style";
 import { PileList } from "./pile-list";
+import { inBox, type TileBox } from "./stage-fit";
 import { PinLabels } from "./stage-labels";
 import { CountMark, PinMark } from "./stage-marks";
 import { StoryPlates } from "./story-plates";
@@ -56,6 +57,12 @@ export interface StageWorldProps {
 	popupClassName?: string;
 	ref: Ref<HTMLDivElement>;
 	selectedId?: string;
+	/**
+	 * Box in tiles to draw pins, counts and pin names in (./stage-fit.ts
+	 * drawBox: the screen and one screen more each side); undefined, all.
+	 * The marks and names are still worked out for the whole area.
+	 */
+	view?: TileBox;
 	worldH: number;
 	worldW: number;
 	zones: StageZone[];
@@ -87,6 +94,7 @@ export function StageWorld({
 	popupClassName,
 	ref,
 	selectedId,
+	view,
 	worldH,
 	worldW,
 	zones,
@@ -132,6 +140,9 @@ export function StageWorld({
 
 	const drawn: ReactNode[] = [];
 	for (const mark of marks) {
+		if (!(inBox(view, mark.x, mark.y) || mark.picked || mark.id === openPile)) {
+			continue;
+		}
 		if (mark.kind !== "bubble") {
 			const marker = byId.get(mark.lead);
 			if (!marker) {
@@ -226,7 +237,7 @@ export function StageWorld({
 
 			<div className="moco-marks">{drawn}</div>
 
-			<PinLabels byId={byId} placed={labels.pins} />
+			<PinLabels byId={byId} placed={labels.pins} view={view} />
 
 			{places ? (
 				<StoryPlates

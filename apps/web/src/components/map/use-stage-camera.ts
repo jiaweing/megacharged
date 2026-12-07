@@ -6,10 +6,13 @@ import type { StageMarker, ViewState } from "@/lib/map/model";
 import { lodOf, MAX_TILE_PX, UNIT, zoomLevel } from "@/lib/map/zoom-level";
 
 import {
+	drawBox,
 	frameTransform,
+	holds,
 	markersBox,
 	revealTransform,
 	type TileBox,
+	visibleBox,
 } from "./stage-fit";
 import {
 	easeOut,
@@ -23,6 +26,14 @@ import {
 	reducedMotion,
 	type Transform,
 } from "./stage-model";
+
+/** What the layer was last laid out for: the zoom level and the box it draws in. */
+interface Laid {
+	level: number;
+	view?: TileBox;
+}
+
+const NOT_LAID: Laid = { level: Number.NEGATIVE_INFINITY };
 
 export interface CameraLive {
 	insets: Insets;
@@ -59,8 +70,8 @@ export function useStageCamera({
 	const layoutLater = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined
 	);
-	// The zoom level the pins, counts and names are laid out for.
-	const [level, setLevel] = useState(Number.NEGATIVE_INFINITY);
+	// The zoom level the pins, counts and names are laid out for, and the box they are drawn in.
+	const [laid, setLaid] = useState<Laid>(NOT_LAID);
 
 	useLayoutEffect(
 		() => () => {
@@ -91,7 +102,17 @@ export function useStageCamera({
 		if (box.dataset.lod !== lod) {
 			box.dataset.lod = lod;
 		}
-		setLevel(next);
+		const { h, w } = size.current;
+		const visible =
+			w > 0 && h > 0 ? visibleBox(transform.current, size.current) : undefined;
+		setLaid((before) =>
+			before.level === next &&
+			(before.view === undefined
+				? visible === undefined
+				: visible !== undefined && holds(before.view, visible))
+				? before
+				: { level: next, view: visible && drawBox(visible) }
+		);
 	};
 
 	/** Moves the layer; lays it out now when it has drifted far, else once the map rests. */
@@ -306,7 +327,7 @@ export function useStageCamera({
 		fly,
 		jump,
 		layerRef,
-		level,
+		level: laid.level,
 		measure,
 		middle,
 		openCluster,
@@ -315,6 +336,8 @@ export function useStageCamera({
 		size,
 		stopFlight,
 		transform,
+		/** Box in tiles the pins, counts and names are drawn in (undefined: everywhere). */
+		view: laid.view,
 		worldH,
 		worldW,
 		zoomAt,

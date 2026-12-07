@@ -36,6 +36,47 @@ export function frameTransform(
 	};
 }
 
+/** The part of the area on screen, in tiles. */
+export function visibleBox(
+	{ s, tx, ty }: Transform,
+	size: { h: number; w: number }
+): TileBox {
+	const k = UNIT * s;
+	return {
+		maxX: (size.w - tx) / k,
+		maxY: (size.h - ty) / k,
+		minX: -tx / k,
+		minY: -ty / k,
+	};
+}
+
+/**
+ * The box the map draws pins, counts and names in: what is on screen and one
+ * screen more on every side, so a pan of up to a screen shows nothing new
+ * before the map rests and draws again.
+ */
+export function drawBox(visible: TileBox): TileBox {
+	const w = visible.maxX - visible.minX;
+	const h = visible.maxY - visible.minY;
+	return {
+		maxX: visible.maxX + w,
+		maxY: visible.maxY + h,
+		minX: visible.minX - w,
+		minY: visible.minY - h,
+	};
+}
+
+/** `inner` lies wholly inside `outer`. */
+export const holds = (outer: TileBox, inner: TileBox): boolean =>
+	inner.minX >= outer.minX &&
+	inner.minY >= outer.minY &&
+	inner.maxX <= outer.maxX &&
+	inner.maxY <= outer.maxY;
+
+/** The spot lies in the box (a missing box holds everything). */
+export const inBox = (box: TileBox | undefined, x: number, y: number) =>
+	!box || (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY);
+
 /** The box around the markers with these ids, in tiles, or undefined when none is on the map. */
 export function markersBox(
 	markers: readonly StageMarker[],

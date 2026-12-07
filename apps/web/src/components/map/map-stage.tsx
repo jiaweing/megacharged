@@ -284,6 +284,7 @@ export function MapStage({
 				popupClassName={popupClassName}
 				ref={camera.layerRef}
 				selectedId={selectedId}
+				view={camera.view}
 				worldH={camera.worldH}
 				worldW={camera.worldW}
 				zones={zones}
