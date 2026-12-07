@@ -17,6 +17,7 @@ import { alignGlb, glbJson } from "./glb";
 import { addIdle } from "./idle";
 import {
 	applyMaterial,
+	otherShader,
 	type ScMaterial,
 	type SlotTextures,
 	TextureMaker,
@@ -58,6 +59,8 @@ export interface ConvertedModel {
 	bytes: Uint8Array;
 	/** Material texture slots filled from the prefab's texture graphs. */
 	graphTextures: number;
+	/** Materials whose look is not carried (materials.ts otherShader). */
+	notCarried: string[];
 	/** Size of the model's bounding box, in the file's units. */
 	size: [number, number, number];
 	textures: number;
@@ -132,12 +135,17 @@ export async function convertModel(
 	const scMaterials = glbJson(rig).materials ?? [];
 	const textures = new TextureMaker(doc, input.readTexture);
 	let graphSlots = 0;
+	const notCarried: string[] = [];
 	const materials = doc.getRoot().listMaterials();
 	for (const [index, material] of materials.entries()) {
 		const sc = scMaterials[index];
 		if (sc) {
 			const slots = overridesOf(sc, input.overrides ?? []);
 			graphSlots += Object.keys(slots).length;
+			const other = otherShader(sc);
+			if (other) {
+				notCarried.push(other);
+			}
 			// biome-ignore lint/performance/noAwaitInLoops: one material at a time bounds memory
 			await applyMaterial(material, sc, textures, slots);
 		}
@@ -172,6 +180,7 @@ export async function convertModel(
 		animated,
 		bytes: await reader.writeBinary(doc),
 		graphTextures: graphSlots,
+		notCarried,
 		size,
 		textures: doc.getRoot().listTextures().length,
 		triangles: triangleCount(doc),

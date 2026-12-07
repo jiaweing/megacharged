@@ -29,7 +29,8 @@ export interface ModelManifest {
 	createdAt: string;
 	/**
 	 * What went wrong, by item: a file the converter could not read, each
-	 * part of a file it left out (its printed warning), a model that failed.
+	 * part of a file it left out (its printed warning), a model that failed,
+	 * a material whose game shader glTF cannot carry.
 	 */
 	failures: { error: string; item: string }[];
 	gameVersion: string;

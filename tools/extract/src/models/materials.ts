@@ -11,6 +11,13 @@ import { textureAsset } from "./resolve";
  * values and textures.
  */
 
+/**
+ * The shader these rules are read from. Other game shaders ("shardboss" on
+ * the chaos variants, "fire") draw from their own built-in rules; their
+ * materials get the same plain values and are listed as not carried
+ * (otherShader).
+ */
+const UBER_SHADER = "uber";
 const VALUE_SOURCE = 0;
 const TEXTURE_SOURCE = 1;
 const FULL = 255;
@@ -243,6 +250,16 @@ function slotTextures(
 		}
 	}
 	return out;
+}
+
+/**
+ * Why a material's look is not carried, when the game draws it with another
+ * shader than uber; undefined for an uber material.
+ */
+export function otherShader(sc: ScMaterial): string | undefined {
+	return sc.shader === UBER_SHADER
+		? undefined
+		: `material ${sc.name ?? "(no name)"}: the game draws it with the "${sc.shader ?? "(none)"}" shader, whose look glTF cannot carry; only its plain values are kept`;
 }
 
 export async function applyMaterial(

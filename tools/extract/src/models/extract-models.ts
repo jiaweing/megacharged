@@ -155,6 +155,9 @@ export async function extractModels(
 					textures: converted.textures,
 					triangles: converted.triangles,
 				};
+				manifest.failures.push(
+					...converted.notCarried.map((why) => failure(`model ${model}`, why))
+				);
 			} catch (error) {
 				manifest.failures.push(failure(`model ${model}`, error));
 			}

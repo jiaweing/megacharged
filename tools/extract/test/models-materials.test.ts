@@ -20,8 +20,13 @@ import type { ScMaterial } from "../src/models/materials";
  * needs no decoder.
  */
 
-/** Real SC_shader materials of 14.4.0 rigs. */
-const BONE_SMASHER: ScMaterial[] = [
+/**
+ * Real SC_shader materials of 14.4.0 rigs (texture names shortened, the
+ * "booleans" and "constants" the step does not read left out): glsl_weapon
+ * and glsl_body of dragonling_dungeonbossmelee_guardian_rig_highres,
+ * glsl_slimeFront of beetle_spiritboss_chaos_rig_highres.
+ */
+const REAL_MATERIALS: ScMaterial[] = [
 	{
 		name: "glsl_weapon",
 		shader: "uber",
@@ -153,7 +158,7 @@ function standInRig(materials: ScMaterial[]): Uint8Array {
 
 async function convertStandIn(
 	overrides: MaterialOverride[],
-	materials = BONE_SMASHER
+	materials = REAL_MATERIALS
 ) {
 	const converted = await convertModel({
 		overrides,
@@ -287,7 +292,7 @@ describe("conversion", () => {
 
 test("a glow brighter than 1 keeps its brightness as KHR_materials_emissive_strength", async () => {
 	// dragonling_bosscharger glsl_body1 sets emissionScale 1.33.
-	const [weapon, slime, body] = BONE_SMASHER as [
+	const [weapon, slime, body] = REAL_MATERIALS as [
 		ScMaterial,
 		ScMaterial,
 		ScMaterial,
@@ -305,4 +310,26 @@ test("a glow brighter than 1 keeps its brightness as KHR_materials_emissive_stre
 	expect(
 		byName.get("glsl_weapon")?.getExtension("KHR_materials_emissive_strength")
 	).toBeNull();
+});
+
+test("a chaos variant's shardboss material is listed as not carried, with no colour made up", async () => {
+	// dragonling_dungeonbossmelee_chaos_rig_highres: the whole body is this one material.
+	const chaos: ScMaterial = {
+		name: "glsl_chaos",
+		shader: "shardboss",
+		variables: {
+			floats: { projMode: 1 },
+			textures: { projTex2D: "sc3d/shardboss_dots.sctx#repeat" },
+		},
+	};
+	const { byName, converted } = await convertStandIn([], [chaos]);
+	expect(converted.notCarried).toEqual([
+		'material glsl_chaos: the game draws it with the "shardboss" shader, whose look glTF cannot carry; only its plain values are kept',
+	]);
+	const body = byName.get("glsl_chaos");
+	expect(body?.getBaseColorFactor()).toEqual([1, 1, 1, 1]);
+	expect(body?.getBaseColorTexture()).toBeNull();
+	expect(body?.getEmissiveFactor()).toEqual([0, 0, 0]);
+	const { converted: uber } = await convertStandIn([]);
+	expect(uber.notCarried).toEqual([]);
 });
