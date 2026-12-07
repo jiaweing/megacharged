@@ -51,18 +51,17 @@ describe("marker type table", () => {
 	});
 
 	test("the types the game has no sign for are listed as needing a drawn icon", () => {
-		expect(MARKER_TYPE_LIST.filter((type) => def(type).needsDrawn)).toEqual([
-			"monster",
-			"viewpoint",
-			"interactionPoint",
-			"landmark",
-		]);
+		expect(
+			MARKER_TYPE_LIST.filter((type) => def(type).needsDrawn).sort()
+		).toEqual(["interactionPoint", "landmark", "monster", "viewpoint"]);
 	});
 
 	test("a category row shows the sign of its lead type, borrowed only where the category has nothing else", () => {
 		for (const cat of CATEGORIES) {
+			const lead = categoryType(cat);
+			expect(def(lead).cat).toBe(cat);
 			const ownSign = typesOf(cat).some((type) => !def(type).needsDrawn);
-			expect(Boolean(def(categoryType(cat)).needsDrawn)).toBe(!ownSign);
+			expect(Boolean(def(lead).needsDrawn)).toBe(!ownSign);
 		}
 		expect(categoryType("monster")).toBe("monster");
 		expect(categoryType("travel")).toBe("fastTravel");

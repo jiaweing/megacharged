@@ -165,6 +165,7 @@ export function StageWorld({
 		const group = byId.get(marker.g);
 		const active = marker.id === selectedId;
 		const done = found?.has(marker.id) ?? false;
+		const hooks = group ? markerHooks(group) : {};
 		let mark = <Fallback />;
 		if (group?.iconUrl) {
 			mark = (
@@ -190,10 +191,12 @@ export function StageWorld({
 				aria-pressed={active}
 				className="moco-pin"
 				data-cat={marker.cat}
-				{...(group ? markerHooks(group) : {})}
 				data-found={done ? "" : undefined}
 				data-hit={focus !== undefined && marker.g === focus ? "" : undefined}
+				data-icon={hooks["data-icon"]}
 				data-label={marker.label}
+				data-marker-type={hooks["data-marker-type"]}
+				data-sign={hooks["data-sign"]}
 				key={marker.id}
 				onClick={() => onSelect?.(active ? undefined : marker.id)}
 				style={

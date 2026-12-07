@@ -17,7 +17,11 @@ import {
 
 import type { CSSProperties } from "react";
 
-import { iconSource, type MarkerType } from "@/lib/map/marker-types";
+import {
+	type IconSource,
+	iconSource,
+	type MarkerType,
+} from "@/lib/map/marker-types";
 import {
 	type Category,
 	type Glyph,
@@ -142,7 +146,7 @@ function ZoneSwatch({
 	cat: Category;
 	className?: string;
 	glyph?: Glyph;
-	hooks: Record<string, string | undefined>;
+	hooks: MarkerHooks;
 }) {
 	const Fallback = CATEGORY_STYLE[cat].glyph;
 	return (
@@ -189,11 +193,17 @@ export function GlyphMark({
 }
 
 /** The design hooks of a marker picture (packages/ui map-markers.css). */
+export interface MarkerHooks {
+	"data-icon"?: IconSource;
+	"data-marker-type"?: MarkerType;
+	"data-sign"?: string;
+}
+
 export const markerHooks = (thing: {
 	glyph?: Glyph;
 	iconUrl?: string;
 	type?: MarkerType;
-}): Record<string, string | undefined> =>
+}): MarkerHooks =>
 	thing.type
 		? {
 				"data-icon": iconSource({ ...thing, type: thing.type }),

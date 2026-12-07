@@ -80,32 +80,34 @@ export const MARKER_TYPES = {
 
 export type MarkerType = keyof typeof MARKER_TYPES;
 
-/** Every type, in the order of the table. */
+/** Every type, by key. */
 export const MARKER_TYPE_LIST = Object.keys(MARKER_TYPES) as MarkerType[];
 
-export const isMarkerType = (value: string): value is MarkerType =>
-	Object.hasOwn(MARKER_TYPES, value);
-
-export const typeDef = (type: MarkerType): MarkerTypeDef => MARKER_TYPES[type];
-
-/** The types of one category, in the order of the table. */
+/** The types of one category. */
 export const typesOf = (cat: Category): MarkerType[] =>
 	MARKER_TYPE_LIST.filter((type) => MARKER_TYPES[type].cat === cat);
 
 /**
- * The type whose sign a category row shows: its first type with a sign of its
- * own. Fast travel leads Travel.
+ * The type whose sign each category row shows: a type of that category with a
+ * sign of its own, where it has one. Fast travel leads Travel.
  */
-export function categoryType(cat: Category): MarkerType {
-	const types = typesOf(cat);
-	const lead =
-		types.find((type) => !(MARKER_TYPES[type] as MarkerTypeDef).needsDrawn) ??
-		types[0];
-	if (!lead) {
-		throw new Error(`No marker type in category ${cat}`);
-	}
-	return lead;
-}
+const CATEGORY_LEAD = {
+	boss: "boss",
+	campaignBoss: "campaignBoss",
+	chaosFog: "chaosFog",
+	chest: "chest",
+	event: "event",
+	fogArea: "fogArea",
+	landmark: "npc",
+	monster: "monster",
+	quest: "questGiver",
+	questArea: "questArea",
+	rift: "riftEntrance",
+	safeArea: "safeArea",
+	travel: "fastTravel",
+} as const satisfies Record<Category, MarkerType>;
+
+export const categoryType = (cat: Category): MarkerType => CATEGORY_LEAD[cat];
 
 /** The game sign of a type: its first sign the art API serves. */
 export const signOf = (
