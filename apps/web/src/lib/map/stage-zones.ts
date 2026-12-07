@@ -31,18 +31,15 @@ export interface ZoneEntry {
 	sorted: Sorted;
 }
 
-const tiles = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
-
-/** Card lines of a zone: its size, when the game opens it, then its own stats. */
+/**
+ * Card lines of a zone: when the game opens it, then its own stats. Its size
+ * in map tiles is left out: no player measures a zone in tiles.
+ */
 function zoneFacts(
 	zone: MapZone,
 	labelOf: (id: string) => string | undefined
 ): Fact[] {
-	const facts: Fact[] = [
-		zone.circle
-			? fact("Radius", `${tiles.format(zone.circle.radius)} tiles`)
-			: fact("Area", `${tiles.format(zone.tiles)} tiles`),
-	];
+	const facts: Fact[] = [];
 	const { rule } = zone;
 	if (rule?.afterZone) {
 		facts.push(fact("Opens after", labelOf(rule.afterZone) ?? rule.afterZone));

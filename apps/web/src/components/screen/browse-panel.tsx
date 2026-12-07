@@ -2,6 +2,7 @@
 
 import type { EntitySummary } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronLeftIcon,
@@ -14,7 +15,7 @@ import { type RefObject, useMemo, useState } from "react";
 import { KindTile } from "@/components/game/bits";
 import type { RecordItem } from "@/components/records/record-art";
 import { RecordCollection } from "@/components/records/record-collection";
-import { KIND_STYLE, leadStat } from "@/lib/kind-style";
+import { KIND_STYLE } from "@/lib/kind-style";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import { useRecords } from "@/lib/records/use-records";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
@@ -24,8 +25,10 @@ const PAGE = 48;
 
 type Sort = "name" | "stat";
 
+/** The stored number behind a card's lead stat, for the "Most ..." sort. */
 const leadNumber = (item: EntitySummary): number => {
-	const value = leadStat(item.stats)?.value;
+	const source = leadStat(item.kind, item.stats)?.shown.source;
+	const value = item.stats?.find((stat) => stat.source === source)?.value;
 	return typeof value === "number" ? value : Number.NEGATIVE_INFINITY;
 };
 
@@ -154,8 +157,13 @@ export function BrowseKind({
 	const [sort, setSort] = useState<Sort>("name");
 	const [limit, setLimit] = useState(PAGE);
 	const info = KIND_INFO[kind];
-	const statLabel = useMemo(
-		() => items.map((item) => leadStat(item.stats)?.label).find(Boolean),
+	// The registry names the sort when one helps ("Most damage"); a kind
+	// whose lead stat sorts nothing useful gets A to Z only.
+	const sortLabel = useMemo(
+		() =>
+			items
+				.map((item) => leadStat(item.kind, item.stats)?.rule.sortLabel)
+				.find(Boolean),
 		[items]
 	);
 	const sorted = useMemo(
@@ -189,13 +197,13 @@ export function BrowseKind({
 				{KIND_STYLE[kind].blurb}
 			</p>
 
-			{statLabel && items.length > 1 ? (
+			{sortLabel && items.length > 1 ? (
 				<fieldset className="flex gap-1.5 border-0">
 					<legend className="sr-only">Sort</legend>
 					{(
 						[
 							["name", "A to Z"],
-							["stat", `Most ${statLabel.toLowerCase()}`],
+							["stat", sortLabel],
 						] as const
 					).map(([value, label]) => (
 						<button

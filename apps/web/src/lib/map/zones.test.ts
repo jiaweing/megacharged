@@ -204,17 +204,14 @@ describe("zone entries for the stage", () => {
 		expect(entries[4]?.shape.circle).toEqual({ r: 10, x: 40.5, y: 40.5 });
 	});
 
-	test("card lines: size, when it opens, its stats, and the game's words", () => {
+	test("card lines: when it opens, the quest step, and the game's words; no size, no unconfirmed script values", () => {
 		expect(entries[1]?.facts).toEqual([
-			{ label: "Area", value: "24 tiles" },
 			{ label: "Opens after", value: "Chaos Fog 1" },
 			{ label: "Opens with quest", value: "Luna, step 3" },
 			{ label: "Before it opens", value: "Hidden" },
-			{ label: "Energy cost", value: "5" },
 			{ label: "While shut", value: "Follow the main quest first", wide: true },
 		]);
 		expect(entries[4]?.facts).toEqual([
-			{ label: "Radius", value: "10 tiles" },
 			{
 				label: "Quest step",
 				value: "Clear the vines around the old well",

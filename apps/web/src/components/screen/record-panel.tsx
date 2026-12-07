@@ -10,6 +10,8 @@ import type {
 	Stat,
 } from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import { type ShownStat, showStats } from "@mocodb/game-data/stats/registry";
+import { statTable } from "@mocodb/game-data/stats/table";
 import type { StoryQuestData } from "@mocodb/game-data/story-quest";
 import { cn } from "@mocodb/ui/lib/utils";
 import { MapPinIcon } from "lucide-react";
@@ -19,7 +21,7 @@ import { ModelViewer } from "@/components/game/model-viewer";
 import { CategoryBadge } from "@/components/map/category-style";
 import { artOf, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { chatText, stepJobs } from "@/lib/game/story-quest";
-import { KIND_STYLE, showStat } from "@/lib/kind-style";
+import { KIND_STYLE } from "@/lib/kind-style";
 import {
 	CREATURES,
 	creatureOf,
@@ -72,74 +74,74 @@ function Section({ children, title }: { children: ReactNode; title: string }) {
 }
 
 /**
- * A creature's "Health" is the base value of the game's table: half the
- * bosses share 97,200 and each fight adds its own share. It says "Base
- * health" and sits in the table, so the tiles lead with what tells
- * creatures apart.
+ * A record's numbers come only through the stat registry
+ * (@mocodb/game-data/stats): it keeps the columns a player understands, in
+ * plain words with units and a short hint where the label needs one, and
+ * leaves out internal tuning columns and anything whose meaning the data
+ * cannot confirm.
  */
-const BASE_HEALTH = "Health";
-function creatureStats(stats: Stat[]): Stat[] {
-	const health = stats.filter((stat) => stat.label === BASE_HEALTH);
-	const rest = stats.filter((stat) => stat.label !== BASE_HEALTH);
-	return [
-		...rest.slice(0, LEAD_STATS),
-		...health.map((stat) => ({ ...stat, label: "Base health" })),
-		...rest.slice(LEAD_STATS),
-	];
+function StatLabel({ stat }: { stat: ShownStat }) {
+	return (
+		<>
+			{stat.label}
+			{stat.hint ? (
+				<span className="mt-0.5 block font-medium text-[0.7rem] text-muted-foreground/80 leading-snug">
+					{stat.hint}
+				</span>
+			) : null}
+		</>
+	);
 }
 
 /** The first numbers as tiles, the rest as a two column table. */
-function Numbers({ creature, stats }: { creature: boolean; stats: Stat[] }) {
+function Numbers({ stats }: { stats: ShownStat[] }) {
 	if (stats.length === 0) {
 		return null;
 	}
-	const ordered = creature ? creatureStats(stats) : stats;
-	const lead = ordered.slice(0, LEAD_STATS);
-	const rest = ordered.slice(LEAD_STATS);
+	const lead = stats.slice(0, LEAD_STATS);
+	const rest = stats.slice(LEAD_STATS);
 	return (
 		<>
 			<dl className="grid grid-cols-2 gap-2">
-				{lead.map((stat) => {
-					const shown = showStat(stat);
-					return (
-						<div
-							className="flex flex-col-reverse gap-1 rounded-xl bg-muted px-3 py-2.5 text-foreground"
-							key={`${stat.source}-${stat.label}`}
-						>
-							<dt className="font-label font-semibold text-muted-foreground text-xs">
-								{shown.label}
-							</dt>
-							<dd className="font-black font-heading text-2xl tabular-nums leading-none">
-								{shown.value}
-							</dd>
-						</div>
-					);
-				})}
+				{lead.map((stat, index) => (
+					<div
+						className={cn(
+							"flex flex-col-reverse justify-end gap-1 rounded-xl bg-muted px-3 py-2.5 text-foreground",
+							// An odd last tile takes the row, so no hole is left.
+							lead.length % 2 === 1 && index === lead.length - 1 && "col-span-2"
+						)}
+						key={stat.source}
+					>
+						<dt className="font-label font-semibold text-muted-foreground text-xs">
+							<StatLabel stat={stat} />
+						</dt>
+						<dd className="font-black font-heading text-2xl tabular-nums leading-none">
+							{stat.value}
+						</dd>
+					</div>
+				))}
 			</dl>
 			{rest.length > 0 ? <StatTable stats={rest} /> : null}
 		</>
 	);
 }
 
-function StatTable({ stats }: { stats: Stat[] }) {
+function StatTable({ stats }: { stats: ShownStat[] }) {
 	return (
 		<dl className="overflow-hidden rounded-xl">
-			{stats.map((stat) => {
-				const shown = showStat(stat);
-				return (
-					<div
-						className="flex items-baseline justify-between gap-4 px-3 py-2 odd:bg-muted even:bg-muted/45"
-						key={`${stat.source}-${stat.label}`}
-					>
-						<dt className="font-label font-medium text-muted-foreground text-sm">
-							{shown.label}
-						</dt>
-						<dd className="text-right font-bold font-label text-foreground text-sm tabular-nums">
-							{shown.value}
-						</dd>
-					</div>
-				);
-			})}
+			{stats.map((stat) => (
+				<div
+					className="flex items-baseline justify-between gap-4 px-3 py-2 odd:bg-muted even:bg-muted/45"
+					key={stat.source}
+				>
+					<dt className="font-label font-medium text-muted-foreground text-sm">
+						<StatLabel stat={stat} />
+					</dt>
+					<dd className="shrink-0 text-right font-bold font-label text-foreground text-sm tabular-nums">
+						{stat.value}
+					</dd>
+				</div>
+			))}
 		</dl>
 	);
 }
@@ -285,9 +287,15 @@ function Places({
 
 function Variants({ entity }: { entity: EntityDetail }) {
 	const withStats = creatureOf(entity).variants.filter(
-		(variant) => variant.stats.length > 0
+		(variant) => showStats(entity.kind, variant.stats, "variant").length > 0
 	);
-	if (withStats.length < 2 || sameStats(withStats)) {
+	const shownOf = (stats: Stat[]) =>
+		JSON.stringify(showStats(entity.kind, stats, "variant"));
+	if (
+		withStats.length < 2 ||
+		sameStats(withStats) ||
+		new Set(withStats.map((variant) => shownOf(variant.stats))).size < 2
+	) {
 		return null;
 	}
 	const tags = variantTags(withStats);
@@ -299,7 +307,9 @@ function Variants({ entity }: { entity: EntityDetail }) {
 						<p className="font-black font-heading text-base text-heading uppercase leading-none">
 							{tags.get(variant.character)}
 						</p>
-						<StatTable stats={variant.stats} />
+						<StatTable
+							stats={showStats(entity.kind, variant.stats, "variant")}
+						/>
 					</div>
 				))}
 			</div>
@@ -354,10 +364,9 @@ function Residents({
 					</ul>
 				</Section>
 			) : null}
-			{data.gameMode || data.worldType || campaign ? (
+			{data.worldType || campaign ? (
 				<Section title="About this place">
 					<dl className="overflow-hidden rounded-xl">
-						{data.gameMode ? <Fact label="Mode" value={data.gameMode} /> : null}
 						{data.worldType ? (
 							<Fact label="World" value={data.worldType} />
 						) : null}
@@ -388,8 +397,8 @@ function GearLevels({ entity }: { entity: EntityDetail }) {
 	const levels = (dataOf<GearData>(entity).levels ?? []).filter(
 		(level) => level.length > 0
 	);
-	const columns = levels[0]?.map((stat) => showStat(stat).label) ?? [];
-	if (levels.length === 0) {
+	const table = statTable(entity.kind, levels);
+	if (levels.length === 0 || table.columns.length === 0) {
 		return null;
 	}
 	return (
@@ -401,29 +410,30 @@ function GearLevels({ entity }: { entity: EntityDetail }) {
 							<th className="px-3 py-2 font-label font-semibold text-muted-foreground text-xs">
 								Level
 							</th>
-							{columns.map((label) => (
+							{table.columns.map((column) => (
 								<th
 									className="whitespace-nowrap px-3 py-2 font-label font-semibold text-muted-foreground text-xs"
-									key={label}
+									key={column.source}
+									title={column.hint}
 								>
-									{label}
+									{column.label}
 								</th>
 							))}
 						</tr>
 					</thead>
 					<tbody>
-						{levels.map((level, index) => (
+						{table.rows.map((row, index) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: levels are an ordered list
 							<tr className="odd:bg-muted" key={index}>
 								<td className="px-3 py-1.5 font-bold font-label text-count text-sm tabular-nums">
 									{index + 1}
 								</td>
-								{level.map((stat) => (
+								{row.map((value, column) => (
 									<td
 										className="whitespace-nowrap px-3 py-1.5 font-bold font-label text-foreground text-sm tabular-nums"
-										key={`${stat.source}-${stat.label}`}
+										key={table.columns[column]?.source}
 									>
-										{showStat(stat).value}
+										{value}
 									</td>
 								))}
 							</tr>
@@ -884,10 +894,7 @@ export function RecordPanel({
 							{entity.description}
 						</p>
 					) : null}
-					<Numbers
-						creature={CREATURES.includes(entity.kind)}
-						stats={entity.stats}
-					/>
+					<Numbers stats={showStats(entity.kind, entity.stats)} />
 					<KindSections actions={actions} entity={entity} stage={stage} />
 					<p className="font-label font-medium text-muted-foreground text-xs">
 						Game version {entity.gameVersion}.

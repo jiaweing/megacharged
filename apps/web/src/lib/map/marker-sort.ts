@@ -4,6 +4,7 @@ import type {
 	ResolvedRef,
 	Stat,
 } from "@mocodb/game-data/entity";
+import { showValue } from "@mocodb/game-data/stats/registry";
 
 import { showStat } from "@/lib/kind-style";
 
@@ -102,11 +103,17 @@ export function landmark(
 	return { label: PROP_NAMES[name] ?? titled(name), type };
 }
 
-const TIMER = /spawn frequency sec$/i;
-const AMBUSH = /^is ambush$/i;
 /** Values longer than this read as a sentence and take the card's whole width. */
 const WIDE_FROM_CHARS = 18;
-const seconds = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+/** Game table columns of a map's spawn zones; the stat registry decides each one. */
+const ZONE_TABLE = "zones.";
+const SPAWN_TIMER = "zones.NPCSpawnFrequencySec";
+/**
+ * Map script values a card may show as they are. The encounter number, its
+ * spawner count and its "energy cost" are left out: the game's texts never
+ * show a player any of them, so their meaning cannot be confirmed.
+ */
+const SCRIPT_FACTS = new Set(["map script quests"]);
 
 /** One card line; a long value takes the card's whole width. */
 export const fact = (label: string, value: string): Fact =>
@@ -114,26 +121,31 @@ export const fact = (label: string, value: string): Fact =>
 		? { label, value, wide: true }
 		: { label, value };
 
-/** Marker stats as card lines; the spawn timer goes first. */
+/**
+ * Marker stats as card lines; the spawn timer goes first. A game table
+ * column shows only when the stat registry keeps it (in its plain label and
+ * unit); stats the map scripts give a label of their own show as they are.
+ */
 export function toFacts(stats: Stat[]): Fact[] {
 	const facts: Fact[] = [];
 	for (const stat of stats) {
-		if (TIMER.test(stat.label) && typeof stat.value === "number") {
-			facts.unshift({
-				label: "Spawns every",
-				lead: true,
-				value: `${seconds.format(stat.value)}s`,
-			});
-			continue;
-		}
-		if (AMBUSH.test(stat.label)) {
-			if (stat.value === true) {
-				facts.push({ label: "Ambush", value: "Yes" });
+		if (!stat.source.startsWith(ZONE_TABLE)) {
+			if (SCRIPT_FACTS.has(stat.source)) {
+				const shown = showStat(stat);
+				facts.push(fact(shown.label, shown.value));
 			}
 			continue;
 		}
-		const shown = showStat(stat);
-		facts.push(fact(shown.label, shown.value));
+		// Zone columns are kept or dropped the same for areas and rifts.
+		const shown = showValue("area", stat.source, stat.value, "marker");
+		if (!shown) {
+			continue;
+		}
+		if (stat.source === SPAWN_TIMER) {
+			facts.unshift({ label: shown.label, lead: true, value: shown.value });
+		} else {
+			facts.push(fact(shown.label, shown.value));
+		}
 	}
 	return facts;
 }

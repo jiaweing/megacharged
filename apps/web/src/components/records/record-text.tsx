@@ -1,7 +1,6 @@
 import { KIND_INFO } from "@mocodb/game-data/kinds";
+import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
-
-import { leadStat, showStat } from "@/lib/kind-style";
 
 import type { RecordItem } from "./record-art";
 
@@ -20,8 +19,7 @@ export function RecordText({
 	/** Put the kind above the name, for lists that mix kinds. */
 	showKind?: boolean;
 }) {
-	const lead = leadStat(record.stats);
-	const shown = lead ? showStat(lead) : undefined;
+	const shown = leadStat(record.kind, record.stats)?.shown;
 	return (
 		<span className={cn("moco-record-text block min-w-0", className)}>
 			{showKind ? (
@@ -38,11 +36,11 @@ export function RecordText({
 				</span>
 			) : null}
 			{shown ? (
-				<span className="moco-record-stat mt-0.5 block truncate font-semibold text-muted-foreground text-sm">
-					{shown.label}{" "}
+				<span className="moco-record-stat mt-0.5 block font-semibold text-muted-foreground text-sm leading-snug">
 					<span className="font-black font-heading text-heading-accent">
 						{shown.value}
-					</span>
+					</span>{" "}
+					{shown.label.toLowerCase()}
 				</span>
 			) : null}
 		</span>

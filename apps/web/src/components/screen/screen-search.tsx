@@ -1,13 +1,14 @@
 "use client";
 
 import type { SearchResult } from "@mocodb/game-data/api";
+import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import { MapPinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CategoryBadge } from "@/components/map/category-style";
 import { apiBase, iconUrlOf } from "@/lib/asset";
-import { KIND_STYLE, leadStat, showStat } from "@/lib/kind-style";
+import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
 import { groupOfKind, KIND_GROUPS } from "@/lib/screen/panel-path";
 
@@ -23,12 +24,11 @@ interface Remote {
 
 /** Second line of a result: its kind, and its lead stat to tell namesakes apart. */
 function hint(result: SearchResult): string {
-	const lead = leadStat(result.stats);
+	const shown = leadStat(result.kind, result.stats)?.shown;
 	const variant = result.variant ? `, ${result.variant}` : "";
-	if (!lead) {
+	if (!shown) {
 		return `${result.kindLabel}${variant}`;
 	}
-	const shown = showStat(lead);
 	return `${result.kindLabel}${variant}, ${shown.label.toLowerCase()} ${shown.value}`;
 }
 

@@ -19,17 +19,10 @@ import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
 
 /**
  * A pin card holds at most this many facts besides the spawn timer; the
- * record panel holds the rest. Raw game columns whose unit or meaning a
- * reader cannot tell ("NPC count 25%", "Patrol chance 1,000") stay off it.
+ * record panel holds the rest. Which game columns reach a card at all is the
+ * stat registry's call (lib/map/marker-sort.ts, toFacts).
  */
 const CARD_FACTS = 3;
-const UNCLEAR_FACTS = new Set([
-	"NPC count",
-	"Patrol chance",
-	"Minimum blocked",
-	"Elite chance",
-	"Mega elite chance",
-]);
 
 /** What the reader does with one spot: tick it off, or copy a link to it. */
 function SpotActions({
@@ -121,9 +114,7 @@ export function MarkerCard({
 	onOpenEntry?: (group: StageGroup) => void;
 }) {
 	const lead = facts.find((fact) => fact.lead);
-	const rest = facts
-		.filter((fact) => !(fact.lead || UNCLEAR_FACTS.has(fact.label)))
-		.slice(0, CARD_FACTS);
+	const rest = facts.filter((fact) => !fact.lead).slice(0, CARD_FACTS);
 	const look = CATEGORY_STYLE[marker.cat];
 	const many = (group?.count ?? 1) > 1;
 
