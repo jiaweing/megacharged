@@ -27,6 +27,10 @@ export interface ModelManifest {
 	/** Character (characters.csv row name) to model name. */
 	characters: Record<string, string>;
 	createdAt: string;
+	/**
+	 * What went wrong, by item: a file the converter could not read, each
+	 * part of a file it left out (its printed warning), a model that failed.
+	 */
 	failures: { error: string; item: string }[];
 	gameVersion: string;
 	/** By prefab name (characters.csv GraphicsAsset without "sc3d/pf_"). */

@@ -20,8 +20,14 @@ import { decodeScTexture } from "../art/texture";
 import { CHARACTERS } from "../import/characters";
 import { type ExtractedData, str } from "../import/load";
 import { convertModel, TEXTURE_SIZE } from "./convert";
-import { type DecoderTool, decodeFiles, decoderVersion } from "./decoder";
+import {
+	type DecoderTool,
+	decodeFiles,
+	decodeProblems,
+	decoderVersion,
+} from "./decoder";
 import { graphTextures } from "./graph";
+import { MODEL_MANIFEST, type ModelManifest } from "./manifest";
 import { type ModelFiles, modelFiles, textureGraphs } from "./resolve";
 
 /**
@@ -34,36 +40,6 @@ import { type ModelFiles, modelFiles, textureGraphs } from "./resolve";
 /** characters.csv types that become monster and boss records. */
 const CREATURE_TYPES = new Set(["Boss", "Normal", "Strong"]);
 const HASH_LENGTH = 20;
-export const MODEL_MANIFEST = "models.json";
-
-export interface ModelEntry {
-	animated: boolean;
-	bytes: number;
-	/** File name in the art files folder: content hash plus ".glb". */
-	file: string;
-	/** Asset paths it was made from. */
-	from: string[];
-	/** Rig textures replaced by the finished ones of the texture graph. */
-	graphTextures: number;
-	/** Size of the bounding box in the file's units. */
-	size: [number, number, number];
-	textures: number;
-	triangles: number;
-}
-
-/** art/models.json: what the import needs to link models to records. */
-export interface ModelManifest {
-	/** Character (characters.csv row name) to model name. */
-	characters: Record<string, string>;
-	createdAt: string;
-	failures: { error: string; item: string }[];
-	gameVersion: string;
-	/** By prefab name (characters.csv GraphicsAsset without "sc3d/pf_"). */
-	models: Record<string, ModelEntry>;
-	tools: Record<string, string>;
-	/** Characters whose prefab has no rig file that the naming finds. */
-	unresolved: string[];
-}
 
 const storeModel = (dir: string, bytes: Uint8Array): string => {
 	const name = `${createHash("sha256").update(bytes).digest("hex").slice(0, HASH_LENGTH)}.glb`;
@@ -147,13 +123,10 @@ function decodeAll(
 		[...assets].map((asset) => join(rawDir, basename(asset))),
 		plainDir
 	);
-	for (const result of decoded.filter((r) => !r.ok)) {
-		manifest.failures.push(
-			failure(`decode ${result.file}`, result.error ?? "failed")
-		);
-	}
+	const problems = decodeProblems(decoded);
+	manifest.failures.push(...problems);
 	log(
-		`${decoded.filter((r) => r.ok).length} of ${decoded.length} files decoded`
+		`${decoded.results.filter((r) => r.ok).length} of ${decoded.results.length} files decoded, ${problems.length} decode problems`
 	);
 	return (asset) => {
 		const path = join(plainDir, basename(asset));

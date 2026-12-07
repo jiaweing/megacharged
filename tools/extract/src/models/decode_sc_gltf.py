@@ -16,22 +16,34 @@ import contextlib
 import io
 import json
 import os
+import struct
 import sys
 
 # a_uv0 and a_uv1 (Odin attribute indices 2 and 3) in vertex format 22: two
-# unsigned 16 bit numbers per vertex, 0 to 65535 for texture coordinates 0 to
-# 1. The converter knows only the float form (format 29) and skips these.
+# signed normalised 16 bit numbers per vertex (little endian), value / 32767,
+# clamped at -1 as in GL and Vulkan. The converter knows only the float form
+# (format 29) and skips these. Read as unsigned (value / 65535) the 14.4.0
+# rigs would use only the top left quarter of their textures: no value is
+# over 32767 and the islands line up with the texture only at / 32767.
 PACKED_UV_FORMAT = 22
 PACKED_UV_BYTES = 4
+PACKED_UV = struct.Struct("<hh")
+FLOAT_UV = struct.Struct("<ff")
+SNORM16_MAX = 32767
 UV_NAMES = {2: "TEXCOORD_0", 3: "TEXCOORD_1"}
-UNSIGNED_SHORT = 5123
+FLOAT = 5126
 MAX_VERTICES = 1 << 24
 MAX_WARNINGS = 64
 MAX_WARNING_LENGTH = 300
 
 
+def snorm16(value):
+    return max(value / SNORM16_MAX, -1.0)
+
+
 def packed_uvs(data, offset, stride, attribute_offset, count):
-    """The 4 byte texture coordinates of `count` vertices, packed back to back.
+    """The texture coordinates of `count` vertices as little endian float
+    pairs, back to back (a glTF FLOAT VEC2 buffer).
 
     Fails (ValueError) on any value outside the vertex buffer, so a damaged
     descriptor never reads past it."""
@@ -42,11 +54,10 @@ def packed_uvs(data, offset, stride, attribute_offset, count):
         raise ValueError(f"bad packed uv descriptor {values}")
     if count and offset + stride * (count - 1) + attribute_offset + PACKED_UV_BYTES > len(data):
         raise ValueError(f"packed uvs run past the vertex buffer ({len(data)} bytes)")
-    view = memoryview(data)
-    out = bytearray(count * PACKED_UV_BYTES)
+    out = bytearray(count * FLOAT_UV.size)
     for vertex in range(count):
-        at = offset + stride * vertex + attribute_offset
-        out[vertex * PACKED_UV_BYTES:(vertex + 1) * PACKED_UV_BYTES] = view[at:at + PACKED_UV_BYTES]
+        u, v = PACKED_UV.unpack_from(data, offset + stride * vertex + attribute_offset)
+        FLOAT_UV.pack_into(out, vertex * FLOAT_UV.size, snorm16(u), snorm16(v))
     return bytes(out)
 
 
@@ -77,9 +88,8 @@ def read_packed_uvs(odin_class, buffer_view_class):
             attributes[UV_NAMES[attribute["index"]]] = len(self.json["accessors"])
             self.json["accessors"].append({
                 "bufferView": len(self.buffers) - 1,
-                "componentType": UNSIGNED_SHORT,
+                "componentType": FLOAT,
                 "count": count,
-                "normalized": True,
                 "type": "VEC2",
             })
 
