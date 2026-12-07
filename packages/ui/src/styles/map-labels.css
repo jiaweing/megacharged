@@ -177,9 +177,10 @@
 		cursor: default;
 		background: var(--card);
 		border-radius: 16px;
+		/* The marker card's shadow (components/map/marker-card.tsx): both are cards over the map. */
 		box-shadow:
-			0 3px 0 var(--surface-lip, rgb(29 5 42 / 45%)),
-			0 8px 24px rgb(29 5 42 / 25%);
+			0 4px 0 var(--surface-lip),
+			0 14px 28px rgb(29 5 42 / 30%);
 		transform: translate(-50%, calc(-100% - 34px));
 		transform-origin: 0 0;
 		scale: var(--inv);
