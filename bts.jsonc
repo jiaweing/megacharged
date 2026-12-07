@@ -10,11 +10,8 @@
   "$schema": "https://r2.better-t-stack.dev/schema.json",
   "version": "3.49.2",
   "createdAt": "2026-12-03T12:16:54.685Z",
-  "reproducibleCommand": "bun create better-t-stack@latest mocodb --frontend next --backend hono --runtime bun --database mongodb --orm mongoose --api none --auth better-auth --payments polar --addons biome evlog fumadocs husky mcp pwa skills turborepo ultracite --examples none --db-setup none --web-deploy none --server-deploy none --git --package-manager bun --install",
+  "reproducibleCommand": "bun create better-t-stack@latest mocodb --frontend next --backend hono --runtime bun --database mongodb --orm mongoose --api none --auth better-auth --payments polar --addons biome evlog husky mcp pwa skills turborepo ultracite --examples none --db-setup none --web-deploy none --server-deploy none --git --package-manager bun --install",
   "addonOptions": {
-    "fumadocs": {
-      "template": "next-mdx",
-    },
     "mcp": {
       "scope": "project",
     },
@@ -36,7 +33,6 @@
   "addons": [
     "biome",
     "evlog",
-    "fumadocs",
     "husky",
     "mcp",
     "pwa",

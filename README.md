@@ -42,7 +42,6 @@ bun run dev
 ```
 
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The docs site (Fumadocs) is at [http://localhost:4000](http://localhost:4000).
 The API is running at [http://localhost:3000](http://localhost:3000).
 
 ## UI Customization
@@ -92,7 +91,6 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 mocodb/
 ├── apps/
 │   ├── web/         # Frontend application (Next.js)
-│   ├── fumadocs/    # Docs site and public API reference (Next.js, Fumadocs)
 │   └── server/      # Backend API (Hono)
 ├── packages/
 │   ├── ui/          # Shared shadcn/ui components and styles
