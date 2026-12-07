@@ -1,4 +1,4 @@
-import type { Ring } from "./geometry/ring";
+import type { Point, Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
@@ -186,9 +186,23 @@ export type RiftData = AreaData & RiftDetails;
  */
 export interface CampaignAreaPlacement {
 	area: EntityRef;
+	/** The game's number of the area in its campaign (worlds json `openAreas[].code`). */
 	code: number;
+	/**
+	 * The area's walkable ground, traced from its map's tile grid (the extract's
+	 * layout image), in tiles of the area map; unset when the map has no image.
+	 */
+	ground?: CampaignAreaGround;
 	/** The area map's height in tiles. */
 	height: number;
+	/**
+	 * Where the game writes the area's name on its campaign map, in tiles of the
+	 * area map: the middle of the area plus `nameOffsetX, nameOffsetY` of the
+	 * worlds json, whose y counts up. It sits beside the area, not on it.
+	 */
+	nameSpot?: Point;
+	/** Its place in the story; unset when the map scripts do not travel to it. */
+	story?: CampaignAreaStory;
 	/** The area map's width in tiles. */
 	width: number;
 	/** Left edge of the area on the campaign map, in tiles. */
@@ -197,12 +211,47 @@ export interface CampaignAreaPlacement {
 	worldY: number;
 }
 
+/** The ground of a campaign area: its outline, and the inside point furthest from the edge. */
+export interface CampaignAreaGround {
+	/** Inside point furthest from the edge (geometry/polylabel.ts), in tiles. */
+	label: Point;
+	/** Outer rings and holes in tiles, even-odd. */
+	rings: Ring[];
+	/** Distance from `label` to the nearest edge, in tiles. */
+	room: number;
+	/** Ground tiles. */
+	tiles: number;
+}
+
+/**
+ * Role of an area in its campaign's story, from the map scripts' main quest
+ * steps (`mainQuestSteps[][].travelToArea`): the story starts in the area no
+ * step travels to and ends in the one whose steps travel nowhere ("final").
+ * "between" is a part map (a code with a letter, such as c01_m02b) that the
+ * story passes through from one numbered map to the next; the rest are "main".
+ */
+export type CampaignAreaRole = "between" | "final" | "main";
+
+export interface CampaignAreaStory {
+	/** 1 for the area the story starts in, then in travel order. */
+	order: number;
+	role: CampaignAreaRole;
+}
+
+/** A link of the campaign's teleport networks, with its closest gate pair when both maps have gates. */
+export interface CampaignLink {
+	from: EntityRef;
+	/** The gate at each end, in tiles of its own area map: [from, to]. */
+	gates?: [Point, Point];
+	to: EntityRef;
+}
+
 export interface CampaignData {
 	areas: CampaignAreaPlacement[];
 	code: number;
 	/** The game's word for a campaign (TID_PORTAL_WORLD_TYPE_CAMPAIGN): "Campaign". */
 	kindLabel: string;
-	links: { from: EntityRef; to: EntityRef }[];
+	links: CampaignLink[];
 	/** The game's campaign id (worlds json campaignId): 1 for the first. For sorting and "Campaign N". */
 	number: number;
 }

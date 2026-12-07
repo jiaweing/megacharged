@@ -1,25 +1,18 @@
-import type {
-	AreaData,
-	CampaignAreaPlacement,
-	CampaignData,
-	EntityData,
-	EntityRef,
-} from "@mocodb/game-data/entity";
+import type { AreaData, EntityData, EntityRef } from "@mocodb/game-data/entity";
 import { SCENE_KINDS, type SceneKind } from "@mocodb/game-data/kinds";
 import { displayName, slugify } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
-import { campaignPlacement, type MapSize } from "./campaign-layout";
+import type { MapSize } from "./campaign-layout";
 import {
 	type CampaignName,
 	campaignName,
 	campaignNumberLabel,
-	campaignSlug,
 } from "./campaign-names";
+import { buildCampaigns, campaignKey } from "./campaigns";
 import {
 	type DraftEntity,
 	draftEntity,
-	type Release,
 	refKey,
 	statsFrom,
 } from "./entity-factory";
@@ -34,9 +27,6 @@ import {
 	sceneMapName,
 	sceneRelease,
 } from "./scene-release";
-
-/** Leading campaign map code of a scene name, for example c1_m2b. */
-const CAMPAIGN_MAP_CODE = /^c\d+_m\d+b?/i;
 
 const SCENE_STAT_COLUMNS = [
 	"XpLevelReg",
@@ -85,9 +75,6 @@ function campaignScenes(worlds: WorldFile[]): Map<string, WorldFile> {
 	}
 	return byScene;
 }
-
-const campaignKey = (world: WorldFile): string =>
-	`campaign_${world.campaignId}`;
 
 /** Every area, rift and dojo row with the release decision of its own flags. */
 function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
@@ -313,80 +300,4 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 		...buildCampaigns(data, worlds, ctx.releasedAreas, ctx.mapSizes)
 	);
 	return ctx.build;
-}
-
-const scenePrefix = (scene: string): string =>
-	CAMPAIGN_MAP_CODE.exec(scene)?.[0].toLowerCase() ?? scene.toLowerCase();
-
-function buildCampaigns(
-	data: ExtractedData,
-	worlds: WorldFile[],
-	releasedAreas: Set<string>,
-	mapSizes: Map<string, MapSize>
-): DraftEntity[] {
-	const out: DraftEntity[] = [];
-	for (const world of worlds) {
-		if (world.campaignId === undefined) {
-			continue;
-		}
-		const areas: CampaignAreaPlacement[] = (world.openAreas ?? []).map((area) =>
-			campaignPlacement(area, mapSizes.get(area.scene))
-		);
-		const byPrefix = new Map(
-			areas.map((placement) => [
-				scenePrefix(placement.area.key),
-				placement.area,
-			])
-		);
-		const links: CampaignData["links"] = [];
-		for (const network of world.teleportNetworks ?? []) {
-			const [from, to] = network.name
-				.split("<->")
-				.map((part) => byPrefix.get(scenePrefix(part.trim())));
-			if (from && to) {
-				links.push({ from, to });
-			}
-		}
-		const anyReleased = areas.some((placement) =>
-			releasedAreas.has(refKey(placement.area))
-		);
-		const flagged = world.disabled === true || world.debugOnly === true;
-		const release: Release =
-			anyReleased && !flagged
-				? {
-						released: true,
-						rule: "worlds json: not disabled, not debug, has released areas",
-					}
-				: {
-						released: false,
-						rule: flagged
-							? "hidden: disabled or debugOnly in worlds json"
-							: "hidden: no released areas",
-					};
-		const name = campaignName(data, world);
-		out.push(
-			draftEntity({
-				data: {
-					areas,
-					code: world.code,
-					kindLabel: name.kindLabel,
-					links,
-					number: name.number,
-				},
-				gameVersion: data.manifest.gameVersion,
-				key: campaignKey(world),
-				keywords: [campaignNumberLabel(name.number)],
-				kind: "campaign",
-				name: name.name,
-				nameKey: name.nameKey,
-				refs: areas.map((placement) => placement.area),
-				release,
-				slug: campaignSlug(name),
-				stats: [
-					{ label: "Areas", source: "worlds.openAreas", value: areas.length },
-				],
-			})
-		);
-	}
-	return out;
 }

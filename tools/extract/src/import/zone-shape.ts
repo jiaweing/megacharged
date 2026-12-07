@@ -47,22 +47,30 @@ export function tileShape(boxes: unknown[], halves: unknown[] = []): TileShape {
 	return shape;
 }
 
-/** A zone from outline rings, or undefined when they have no inside. */
-export function zoneFromRings(
-	rings: Ring[],
-	fields: ZoneFields
-): MapZone | undefined {
+/** A traced shape as stored: rounded rings, label point, room around it and area. */
+export type StoredShape = Pick<MapZone, "center" | "rings" | "room" | "tiles">;
+
+/** Rings with their label point, room and area, or undefined when they have no inside. */
+export function storedShape(rings: Ring[]): StoredShape | undefined {
 	const center = polylabel(rings);
 	if (!center) {
 		return;
 	}
 	return {
-		...fields,
 		center: { x: round2(center.x), y: round2(center.y) },
 		rings: rings.map((ring) => roundRing(ring)),
 		room: round2(distanceToShape(center, rings)),
 		tiles: round2(shapeArea(rings)),
 	};
+}
+
+/** A zone from outline rings, or undefined when they have no inside. */
+export function zoneFromRings(
+	rings: Ring[],
+	fields: ZoneFields
+): MapZone | undefined {
+	const shape = storedShape(rings);
+	return shape ? { ...fields, ...shape } : undefined;
 }
 
 /** A zone from the filled tiles of a map script. */
