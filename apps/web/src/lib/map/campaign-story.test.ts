@@ -241,7 +241,7 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
-	test("names: at the 1440 wide fit 7 of the 11 areas show their name, all 11 from 2.83 px a tile (one more zoom step) up", () => {
+	test("names: at the 1440 wide fit 9 of the 11 areas show their name, all 11 from 2.83 px a tile up", () => {
 		const named = (tilePx: number) => {
 			const level = zoomLevel(tilePx);
 			const placed = placeMapLabels({
@@ -258,10 +258,10 @@ describe("Dragonling World story map, 14.4.0", () => {
 				.map((place) => place.code);
 		};
 		// 1.3 px a tile: the fit of the whole map at 1440 by 900, and one zoom step in on a 390 phone.
-		// 5 and 6 are full of bosses, 7 and 9 smaller than their own boss there: numbers only.
-		expect(named(1.3)).toEqual([1, 2, 3, 4, 8, 10, 11]);
-		// 0.77 px a tile: the fit on a 390 phone.
-		expect(named(0.77)).toEqual([3, 4, 8, 11]);
+		// 7 and 9 are hardly bigger than their own boss there, between other areas' pins: numbers only.
+		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 6, 8, 10, 11]);
+		// 0.77 px a tile: the fit on a 390 phone; 10 too is a number there.
+		expect(named(0.77)).toEqual([1, 2, 3, 4, 5, 6, 8, 11]);
 		for (const level of [
 			zoomLevel(2.83),
 			8,

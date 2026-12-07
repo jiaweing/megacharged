@@ -151,17 +151,47 @@ const MAX_ON_OTHERS = 0.5;
 /** Costs this close count as equal, so the spot nearer the name spot wins. */
 const COST_STEP = 0.05;
 
-/** Shares of a plate's box outside its own area's outline and on other areas' outlines. */
+/** The story map's extent, tiles: the box round all its areas. */
+interface Bounds {
+	x0: number;
+	x1: number;
+	y0: number;
+	y1: number;
+}
+
+/** The box round the areas (`places`, else the one field), which a plate over an edge stays inside. */
+function boundsOf(places: readonly StagePlace[], field: AreaField): Bounds {
+	if (places.length === 0) {
+		return {
+			x0: field.x0,
+			x1: field.x0 + field.w,
+			y0: field.y0,
+			y1: field.y0 + field.h,
+		};
+	}
+	return {
+		x0: Math.min(...places.map((p) => p.x)),
+		x1: Math.max(...places.map((p) => p.x + p.w)),
+		y0: Math.min(...places.map((p) => p.y)),
+		y1: Math.max(...places.map((p) => p.y + p.h)),
+	};
+}
+
+/**
+ * Shares of a plate's box outside its own area's outline, on other areas'
+ * outlines, and past the box round all the areas (which the fit shows).
+ */
 function overlapOf(
-	field: AreaField,
-	others: readonly AreaField[],
+	area: { bounds: Bounds; field: AreaField; others: readonly AreaField[] },
 	x: number,
 	y: number,
 	hw: number,
 	hh: number
-): { off: number; others: number } {
+): { off: number; others: number; past: number } {
+	const { bounds, field, others } = area;
 	let off = 0;
 	let onOthers = 0;
+	let past = 0;
 	const near = others.filter(
 		(o) =>
 			o.x0 < x + hw &&
@@ -173,6 +203,14 @@ function overlapOf(
 		const sy = y - hh + ((j + 0.5) / SAMPLES_Y) * 2 * hh;
 		for (let i = 0; i < SAMPLES_X; i += 1) {
 			const sx = x - hw + ((i + 0.5) / SAMPLES_X) * 2 * hw;
+			if (
+				sx < bounds.x0 ||
+				sx > bounds.x1 ||
+				sy < bounds.y0 ||
+				sy > bounds.y1
+			) {
+				past += 1;
+			}
 			if (!inHull(field, sx, sy)) {
 				off += 1;
 				if (near.some((o) => inHull(o, sx, sy))) {
@@ -182,7 +220,7 @@ function overlapOf(
 		}
 	}
 	const n = SAMPLES_X * SAMPLES_Y;
-	return { off: off / n, others: onOthers / n };
+	return { off: off / n, others: onOthers / n, past: past / n };
 }
 
 /** A spot of the plate's anchor with the plate's middle `dx` tiles to its right and `dy` down. */
@@ -198,21 +236,23 @@ interface EdgeSpot {
  * area's own ground, with the plate's middle there or its number there (the
  * name running on to the right), the plate level with it, above or below it
  * (`shifts`), least of the plate over the area's
- * edge first (a share over another area's ground counts twice, and over
- * MAX_ON_OTHERS rules it out), then nearest the name spot (side "edge").
+ * edge first (a share over another area's ground or past the map's box
+ * counts twice, over MAX_ON_OTHERS on other areas rules it out), then
+ * nearest the name spot (side "edge").
  */
 function edgeSpots(
-	field: AreaField,
-	others: readonly AreaField[],
+	area: { bounds: Bounds; field: AreaField; others: readonly AreaField[] },
 	spots: readonly { x: number; y: number }[],
 	size: { hh: number; hw: number; shifts: readonly [number, number][] }
 ): EdgeSpot[] {
 	const costed: (EdgeSpot & { cost: number; i: number })[] = [];
 	spots.forEach(({ x, y }, i) => {
 		for (const [dx, dy] of size.shifts) {
-			const share = overlapOf(field, others, x + dx, y + dy, size.hw, size.hh);
+			const share = overlapOf(area, x + dx, y + dy, size.hw, size.hh);
 			if (share.others <= MAX_ON_OTHERS) {
-				const cost = Math.round((share.off + share.others) / COST_STEP);
+				const cost = Math.round(
+					(share.off + share.others + share.past) / COST_STEP
+				);
 				costed.push({ cost, dx, dy, i, x, y });
 			}
 		}
@@ -255,23 +295,26 @@ export function* plateSpots(
 		return f ? [f] : [];
 	});
 	const code = widths.code / 2;
-	// The plate's middle, its number or its left end on the spot, the plate
-	// level with it, above it or below it (the spot on its bottom or top edge):
-	// a small area under its own boss keeps its name just beside it.
+	// The plate's middle, its number, its left or its right end on the spot,
+	// the plate level with it, above it or below it (the spot on its bottom or
+	// top edge): a small area under its own boss keeps its name just beside
+	// it. A share past the box round all the areas (which the fit shows)
+	// counts against a spot like a share over another area.
 	const shifts: [number, number][] = [];
 	for (const dy of [0, -hh, hh]) {
-		for (const dx of [0, hw - code, hw]) {
+		for (const dx of [0, hw - code, hw, -hw]) {
 			shifts.push([dx / tilePx, dy / tilePx]);
 		}
 	}
 	const size = { hh: hh / tilePx, hw: hw / tilePx, shifts };
+	const area = { bounds: boundsOf(others, field), field, others: otherFields };
 	// Anchors off the outermost tiles (EDGE_ROOM_PX): on a far zoom an anchor
 	// on an edge tile reads as off the area.
 	const depth = Math.min(EDGE_ROOM_PX / tilePx, maxRoom(field));
 	const rim = groundSpots(field, anchor, tilePx, EDGE_GRID).filter(
 		(spot) => groundRoom(field, spot.x, spot.y) >= depth
 	);
-	for (const spot of edgeSpots(field, otherFields, rim, size)) {
+	for (const spot of edgeSpots(area, rim, size)) {
 		const { x, y } = spot;
 		const [dx, dy] = [spot.dx * tilePx, spot.dy * tilePx];
 		yield { dx, dy, form: "full", hh, hw, side: "edge", x, y };
