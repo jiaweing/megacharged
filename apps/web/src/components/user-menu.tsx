@@ -1,4 +1,4 @@
-import { Button } from "@mocodb/ui/components/button";
+import { Button, buttonVariants } from "@mocodb/ui/components/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -24,10 +24,11 @@ export default function UserMenu() {
 
 	if (!session) {
 		return (
-			<Link href="/login">
-				<Button size="sm" variant="cta">
-					Sign In
-				</Button>
+			<Link
+				className={buttonVariants({ size: "sm", variant: "cta" })}
+				href="/login"
+			>
+				Sign In
 			</Link>
 		);
 	}
@@ -43,9 +44,16 @@ export default function UserMenu() {
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="min-w-56">
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>My Account</DropdownMenuLabel>
+					<DropdownMenuLabel>
+						My Account
+						<span className="block truncate font-normal font-sans text-muted-foreground normal-case tracking-normal">
+							{session.user.email}
+						</span>
+					</DropdownMenuLabel>
 					<DropdownMenuSeparator />
-					<DropdownMenuItem>{session.user.email}</DropdownMenuItem>
+					<DropdownMenuItem onClick={() => router.push("/dashboard")}>
+						Profile
+					</DropdownMenuItem>
 					<DropdownMenuItem
 						onClick={() => {
 							authClient.signOut({
