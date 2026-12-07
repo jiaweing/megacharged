@@ -69,6 +69,11 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   With `art/models.json` it adds the model to the
   art of each released boss and monster, and copies its GLB into `ART_DIR`.
   The server serves it at `/api/art/model/<kind>/<slug>.glb`.
+- Before it stores anything, `import.ts` prints how many art and model files
+  the prune would remove from `ART_DIR` ("art files to remove: N of M"). It
+  refuses to run when that is more than 5 files and more than a tenth of
+  them, since an empty or half-failed manifest would otherwise delete art that
+  live pages use; pass `--allow-large-prune` when a large removal is meant.
 
 For 14.4.0 the step writes 249 models, 43.8 MB in all (about 176 kB each,
 814 kB at most). 20 characters have no rig in the APK under any name the

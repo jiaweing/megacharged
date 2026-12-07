@@ -71,19 +71,66 @@ export function copyArtFiles(
 	return { copied, present };
 }
 
+/** The art files a prune would remove, out of all files named like ours. */
+export interface ArtPrunePlan {
+	ours: number;
+	remove: string[];
+}
+
+/** A prune may remove this many files, or this share of ours, without a flag. */
+export const PRUNE_FREE_FILES = 5;
+export const PRUNE_FREE_SHARE = 0.1;
+
+/** Flag that lets an import remove more art files than the limit above. */
+export const ALLOW_LARGE_PRUNE = "--allow-large-prune";
+
 /**
- * Removes art files from the served folder that nothing released uses any
- * more, for example the art of a record that a later import hides. Only files
- * named like the art step's output are touched. Returns how many were removed.
+ * The art files in the served folder that nothing released uses any more,
+ * for example the art of a record that a later import hides. Only files named
+ * like the art step's output count.
  */
-export function pruneArtFiles(target: string, keep: Set<string>): number {
-	let removed = 0;
-	for (const file of readdirSync(target)) {
-		const ours = ART_FILE_NAME.test(file) || MODEL_FILE_NAME.test(file);
-		if (ours && !keep.has(file)) {
-			rmSync(join(target, file));
-			removed += 1;
-		}
+export function planArtPrune(target: string, keep: Set<string>): ArtPrunePlan {
+	if (!existsSync(target)) {
+		return { ours: 0, remove: [] };
 	}
-	return removed;
+	const ours = readdirSync(target).filter(
+		(file) => ART_FILE_NAME.test(file) || MODEL_FILE_NAME.test(file)
+	);
+	return { ours: ours.length, remove: ours.filter((file) => !keep.has(file)) };
+}
+
+/**
+ * Refuses a prune that would remove more than a few files and more than a
+ * tenth of them, unless the caller passed the flag. A missing, empty or
+ * half-failed manifest unlinks art, and the prune would then delete the files
+ * live pages still need.
+ */
+export function assertPruneSafe(plan: ArtPrunePlan, allowLarge: boolean) {
+	const limit = Math.max(PRUNE_FREE_FILES, plan.ours * PRUNE_FREE_SHARE);
+	if (plan.remove.length > limit && !allowLarge) {
+		throw new Error(
+			`the import would remove ${plan.remove.length} of ${plan.ours} art files (limit ${Math.floor(limit)}): check art/manifest.json and art/models.json, or pass ${ALLOW_LARGE_PRUNE} if that is meant`
+		);
+	}
+}
+
+/** Removes the files of a checked plan. Returns how many were removed. */
+export function removeArtFiles(target: string, plan: ArtPrunePlan): number {
+	for (const file of plan.remove) {
+		rmSync(join(target, file));
+	}
+	return plan.remove.length;
+}
+
+/**
+ * Plans, checks and removes in one step. Returns how many were removed.
+ */
+export function pruneArtFiles(
+	target: string,
+	keep: Set<string>,
+	allowLarge = false
+): number {
+	const plan = planArtPrune(target, keep);
+	assertPruneSafe(plan, allowLarge);
+	return removeArtFiles(target, plan);
 }

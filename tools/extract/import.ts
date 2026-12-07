@@ -14,9 +14,13 @@ import {
 	uiArt,
 } from "./src/import/art-links";
 import {
+	ALLOW_LARGE_PRUNE,
+	type ArtPrunePlan,
+	assertPruneSafe,
 	copyArtFiles,
 	otherVersionFiles,
-	pruneArtFiles,
+	planArtPrune,
+	removeArtFiles,
 	storeUiArt,
 } from "./src/import/art-store";
 import { buildImport } from "./src/import/build";
@@ -24,7 +28,7 @@ import { ExtractedData } from "./src/import/load";
 import { storeVersion } from "./src/import/store";
 
 const WITHOUT_MODELS = "--without-models";
-const USAGE = `bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>] [${WITHOUT_MODELS}]`;
+const USAGE = `bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>] [${WITHOUT_MODELS}] [${ALLOW_LARGE_PRUNE}]`;
 
 const argv = process.argv.slice(2);
 const args = requireArgs(argv, ["data", "version"], USAGE);
@@ -65,6 +69,22 @@ if (art) {
 
 await mongoose.connect(process.env.DATABASE_URL ?? LOCAL_DATABASE_URL);
 try {
+	// Plan and check the art prune before anything is stored, so a refused
+	// run leaves both the database and the served files as they were.
+	let prune: ArtPrunePlan | undefined;
+	let needed = new Set<string>();
+	if (art && artDir) {
+		needed = neededFiles(build.entities, ui);
+		const keep = new Set([
+			...needed,
+			...(await otherVersionFiles(args.version)),
+		]);
+		prune = planArtPrune(resolve(artDir), keep);
+		process.stdout.write(
+			`art files to remove: ${prune.remove.length} of ${prune.ours}\n`
+		);
+		assertPruneSafe(prune, argv.includes(ALLOW_LARGE_PRUNE));
+	}
 	const summary = await storeVersion(
 		build,
 		args.version,
@@ -75,15 +95,10 @@ try {
 		([kind, count]) =>
 			`${kind}: ${count} records, ${summary.releasedCounts[kind as keyof typeof summary.counts] ?? 0} released`
 	);
-	if (art && artDir) {
+	if (art && artDir && prune) {
 		await storeUiArt(args.version, ui);
-		const needed = neededFiles(build.entities, ui);
 		const files = copyArtFiles(data.dir, resolve(artDir), needed);
-		const keep = new Set([
-			...needed,
-			...(await otherVersionFiles(args.version)),
-		]);
-		const removed = pruneArtFiles(resolve(artDir), keep);
+		const removed = removeArtFiles(resolve(artDir), prune);
 		const withArt = build.entities.filter((e) => e.released && e.art);
 		const withModel = withArt.filter((e) => e.art?.model);
 		lines.push(
