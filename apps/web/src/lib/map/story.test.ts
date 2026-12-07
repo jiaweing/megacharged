@@ -100,7 +100,16 @@ describe("mergeStory", () => {
 				stage: area("two", 50, 100),
 			},
 		],
-		[[0, 1]]
+		[
+			{
+				from: 0,
+				gates: [
+					{ x: 49, y: 50 },
+					{ x: 1, y: 10 },
+				],
+				to: 1,
+			},
+		]
 	);
 
 	test("moves each area's markers by its place, from one shared corner", () => {
@@ -129,7 +138,17 @@ describe("mergeStory", () => {
 			[1, "one", 18, 68],
 			[2, "two", 138, 18],
 		]);
-		expect(story?.routes).toEqual([[0, 1]]);
+		// Gate to gate, each gate moved (and scaled) with its own area.
+		expect(story?.routes).toEqual([
+			{
+				from: 0,
+				points: [
+					{ x: 67, y: 118 },
+					{ x: 139, y: 23 },
+				],
+				to: 1,
+			},
+		]);
 	});
 
 	test("moves and scales each zone with its area, pointing at the merged list", () => {

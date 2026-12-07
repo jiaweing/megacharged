@@ -1,6 +1,7 @@
 import type { Ring } from "@mocodb/game-data/geometry/ring";
 import { simplifyShape } from "@mocodb/game-data/geometry/simplify";
 
+import { outerRings } from "./area-field";
 import { ZONE_NAME } from "./label-measure";
 import type { StageZone } from "./model";
 import { levelTilePx } from "./zoom-level";
@@ -47,6 +48,14 @@ export function ringsPath(rings: Ring[]): string {
  */
 export const zonePath = (zone: StageZone, level: number): string =>
 	ringsPath(simplifyShape(zone.rings, zoneTolerance(level)));
+
+/**
+ * The outline of a story map area at a zoom level: the outer edge of its
+ * ground (walls between its paths stay inside the area), simplified like a
+ * zone's. Empty when the area is too small to see at that zoom.
+ */
+export const areaOutlinePath = (rings: Ring[], level: number): string =>
+	ringsPath(simplifyShape(outerRings(rings), zoneTolerance(level)));
 
 /**
  * Does a zone's name fit inside it at this zoom? The name sits on the zone's

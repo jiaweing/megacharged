@@ -1,6 +1,16 @@
+import type { CampaignAreaPlacement } from "@mocodb/game-data/entity";
+import type { Point, Ring } from "@mocodb/game-data/geometry/ring";
+
 import { factSheets } from "./fact-sheets";
 import { groupIdFor } from "./marker-sort";
-import type { Stage, StageGroup, StageMarker, StageZone } from "./model";
+import type {
+	Stage,
+	StageGroup,
+	StageMarker,
+	StagePlace,
+	StageZone,
+	StoryRoute,
+} from "./model";
 import { placeZone } from "./stage-zones";
 
 /** Address value prefix of a story map. */
@@ -10,10 +20,82 @@ const STORY_PAD = 18;
 
 /** One area of a story map: its own map, and where the campaign layout puts it. */
 export interface StoryPart {
+	/** What the campaign says of the area beyond its box: ground, name spot, story. */
+	area?: Pick<CampaignAreaPlacement, "ground" | "nameSpot" | "story">;
 	code: number;
 	/** Box of the area on the campaign layout, in tiles. */
 	place: { height: number; width: number; x: number; y: number };
 	stage: Stage;
+}
+
+/** A teleport link between two parts, with its gates in tiles of each part's own map. */
+export interface StoryLink {
+	from: number;
+	gates?: [Point, Point];
+	to: number;
+}
+
+/** Moves and scales a point of an area map onto the story map. */
+interface Shift {
+	ox: number;
+	oy: number;
+	sx: number;
+	sy: number;
+}
+
+const shiftPoint = ({ ox, oy, sx, sy }: Shift, p: Point): Point => ({
+	x: ox + p.x * sx,
+	y: oy + p.y * sy,
+});
+
+const shiftRing = ({ ox, oy, sx, sy }: Shift, ring: Ring): Ring =>
+	ring.map((value, i) => (i % 2 === 0 ? ox + value * sx : oy + value * sy));
+
+/** The place of one part on the story map: its box, ground outline, name spot and story. */
+function placeOf(part: StoryPart, shift: Shift): StagePlace {
+	const { area, code, place, stage } = part;
+	const ground = area?.ground;
+	return {
+		code,
+		ground: stage.ground,
+		h: place.height,
+		label: ground ? shiftPoint(shift, ground.label) : undefined,
+		name: stage.name,
+		nameSpot: area?.nameSpot ? shiftPoint(shift, area.nameSpot) : undefined,
+		order: area?.story?.order,
+		outline: ground?.rings.map((ring) => shiftRing(shift, ring)),
+		param: stage.param,
+		role: area?.story?.role,
+		w: place.width,
+		x: shift.ox,
+		y: shift.oy,
+	};
+}
+
+/**
+ * The paths of a story map: each link from gate to gate, or, when a map has
+ * no gate, between the two areas' label points; a link with neither is left
+ * out (nothing to draw it from that is on the ground).
+ */
+function storyRoutes(
+	links: readonly StoryLink[],
+	parts: readonly StoryPart[],
+	shifts: readonly Shift[]
+): StoryRoute[] {
+	const routes: StoryRoute[] = [];
+	for (const { from, gates, to } of links) {
+		const a = shifts[from];
+		const b = shifts[to];
+		if (!(a && b)) {
+			continue;
+		}
+		const pa = gates?.[0] ?? parts[from]?.area?.ground?.label;
+		const pb = gates?.[1] ?? parts[to]?.area?.ground?.label;
+		if (pa && pb) {
+			routes.push({ from, points: [shiftPoint(a, pa), shiftPoint(b, pb)], to });
+		}
+	}
+	return routes;
 }
 
 /**
@@ -25,7 +107,7 @@ export interface StoryPart {
 export function mergeStory(
 	campaign: { name: string; slug: string },
 	parts: StoryPart[],
-	links: [number, number][]
+	links: StoryLink[]
 ): Stage | null {
 	const [lead] = parts;
 	if (!lead) {
@@ -54,12 +136,15 @@ export function mergeStory(
 		return id;
 	};
 	const { sheetOf, sheets } = factSheets();
+	const shifts: Shift[] = parts.map(({ place, stage }) => ({
+		ox: place.x - minX,
+		oy: place.y - minY,
+		sx: place.width / stage.width,
+		sy: place.height / stage.height,
+	}));
 
-	parts.forEach(({ code, place, stage }, p) => {
-		const ox = place.x - minX;
-		const oy = place.y - minY;
-		const sx = place.width / stage.width;
-		const sy = place.height / stage.height;
+	parts.forEach(({ code, stage }, p) => {
+		const { ox, oy, sx, sy } = shifts[p] as Shift;
 		const storyId = new Map(
 			stage.groups.map((group) => [group.id, add(groups, group)])
 		);
@@ -100,17 +185,8 @@ export function mergeStory(
 		markers,
 		name: campaign.name,
 		param: `${CAMPAIGN_PARAM}${campaign.slug}`,
-		places: parts.map(({ code, place, stage }) => ({
-			code,
-			ground: stage.ground,
-			h: place.height,
-			name: stage.name,
-			param: stage.param,
-			w: place.width,
-			x: place.x - minX,
-			y: place.y - minY,
-		})),
-		routes: links,
+		places: parts.map((part, p) => placeOf(part, shifts[p] as Shift)),
+		routes: storyRoutes(links, parts, shifts),
 		unplaced: [...unplaced.values()]
 			.filter((group) => !groups.has(group.id))
 			.sort(byCountThenName),

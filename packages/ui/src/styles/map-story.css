@@ -1,0 +1,43 @@
+/*
+ * Story map areas: each area of a campaign drawn as its real shape, the
+ * outer edge of its walkable ground where the campaign layout puts it (apps/web
+ * components/map/story-areas.tsx). One SVG in tile units in the map's moving
+ * layer, over the ground and under the zones and pins; lengths are multiplied
+ * by --inv (set on the layer) to stay the same on screen. The area's name
+ * plate is in map-labels.css (.moco-story-plate), the paths between areas in
+ * map.css (.moco-story-routes).
+ *
+ * Hooks for the design (no colour below is final; each default reuses an
+ * existing token):
+ * - On :root: --story-area-stroke, --story-area-fill, --story-area-edge (edge
+ *   width on screen).
+ * - Elements: .moco-story-areas (the SVG), .moco-story-area (one path per
+ *   area).
+ * - Attributes on each area and on its plate: data-code (the game's number of
+ *   the area), data-order (its place in the story, 1 first), data-role (main;
+ *   between: a part map the story passes through, such as Temple Interior;
+ *   final: the last area of the story). Route lines carry data-from and
+ *   data-to (the codes of the areas they join).
+ */
+
+:root {
+	--story-area-stroke: var(--moco-yellow);
+	--story-area-fill: color-mix(in srgb, var(--moco-yellow) 6%, transparent);
+	--story-area-edge: 2px;
+}
+
+@layer components {
+	.moco-story-areas {
+		position: absolute;
+		inset: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
+	/* --zone-unit is the world pixels per tile, set by the layer. */
+	.moco-story-area {
+		fill: var(--story-area-fill);
+		stroke: var(--story-area-stroke);
+		stroke-width: calc(var(--story-area-edge) * var(--inv) / var(--zone-unit));
+		stroke-linejoin: round;
+	}
+}

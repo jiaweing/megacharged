@@ -20,7 +20,12 @@ import type {
 } from "./model";
 import { buildStage } from "./stage-build";
 import { zoneNames } from "./stage-zones";
-import { CAMPAIGN_PARAM, mergeStory, type StoryPart } from "./story";
+import {
+	CAMPAIGN_PARAM,
+	mergeStory,
+	type StoryLink,
+	type StoryPart,
+} from "./story";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
@@ -303,7 +308,9 @@ async function storyStage(slug: string): Promise<Stage | null | undefined> {
 			continue;
 		}
 		indexOf.set(refId(entry.placement.area), parts.length);
+		const { ground, nameSpot, story } = entry.placement;
 		parts.push({
+			area: { ground, nameSpot, story },
 			code: entry.placement.code,
 			place: {
 				height: entry.placement.height,
@@ -314,12 +321,12 @@ async function storyStage(slug: string): Promise<Stage | null | undefined> {
 			stage,
 		});
 	}
-	const links: [number, number][] = [];
-	for (const { from, to } of data.links) {
+	const links: StoryLink[] = [];
+	for (const { from, gates, to } of data.links) {
 		const a = indexOf.get(refId(from));
 		const b = indexOf.get(refId(to));
 		if (a !== undefined && b !== undefined) {
-			links.push([a, b]);
+			links.push({ from: a, gates, to: b });
 		}
 	}
 	return mergeStory(campaign, parts, links);

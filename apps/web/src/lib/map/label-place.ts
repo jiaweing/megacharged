@@ -36,6 +36,15 @@ export interface LabelSpot extends Box {
 }
 
 export interface LabelItem {
+	/**
+	 * Spots for when none of `spots` is clear: the first of these that covers
+	 * no other name and only obstacles of cover tier 1 (counts, and pins less
+	 * important than quests: COVER_RANK in ./label-items.ts) is taken, else
+	 * the first that covers only tiers 1 and 2 (every pin but the picked one),
+	 * marked side "cover". For a story map's area numbers: on a far zoom a
+	 * small area is all under its own pins, and it must still be numbered.
+	 */
+	cover?: () => Iterable<LabelSpot>;
 	/** Unique among all names: "pin:", "zone:" or "place:" and the thing's id. */
 	id: string;
 	/** Always shown: the picked thing. */
@@ -54,6 +63,43 @@ export interface LabelItem {
 export interface LabelObstacle extends Box {
 	/** The mark it is part of. */
 	owner?: string;
+	/**
+	 * Whether a `cover` item with no clear spot may cover it: 1 a count or a
+	 * pin less important than quests, 2 any other pin but the picked one;
+	 * unset never.
+	 */
+	soft?: 1 | 2;
+}
+
+/** The first clear spot of an item, else its cover spot, else its first spot when it must show. */
+function chooseSpot(
+	item: LabelItem,
+	clear: (spot: LabelSpot, soft: number) => boolean
+): LabelSpot | undefined {
+	const spots = typeof item.spots === "function" ? item.spots() : item.spots;
+	let first: LabelSpot | undefined;
+	for (const spot of spots) {
+		first ??= spot;
+		if (clear(spot, 0)) {
+			return spot;
+		}
+	}
+	const cover = item.cover ? coverSpot(item.cover, clear) : undefined;
+	return cover ?? (item.must ? first : undefined);
+}
+
+/** The first cover spot clear but for tier 1 obstacles, else for tiers 1 and 2. */
+function coverSpot(
+	cover: () => Iterable<LabelSpot>,
+	clear: (spot: LabelSpot, soft: number) => boolean
+): LabelSpot | undefined {
+	for (const tier of [1, 2]) {
+		for (const spot of cover()) {
+			if (clear(spot, tier)) {
+				return { ...spot, side: "cover" };
+			}
+		}
+	}
 }
 
 /** The zooms (screen pixels per tile) a placement must hold for. */
@@ -191,7 +237,8 @@ export function* placeLabelsSteps(
 	const names = new BoxGrid<LabelSpot>(range);
 	let done = 0;
 	for (const item of [...items].sort(byImportance)) {
-		const clear = (spot: LabelSpot) =>
+		/** No name in the way, and no mark but those of cover tier `soft` or lower. */
+		const clear = (spot: LabelSpot, soft: number) =>
 			!(
 				names.any(spot, (other) =>
 					boxesMeet(spot, other, range, LABEL_GAP_PX)
@@ -199,23 +246,12 @@ export function* placeLabelsSteps(
 				marks.any(
 					spot,
 					(mark) =>
+						!(mark.soft && mark.soft <= soft) &&
 						(item.owner === undefined || mark.owner !== item.owner) &&
 						boxesMeet(spot, mark, range)
 				)
 			);
-		const spots = typeof item.spots === "function" ? item.spots() : item.spots;
-		let first: LabelSpot | undefined;
-		let chosen: LabelSpot | undefined;
-		for (const spot of spots) {
-			first ??= spot;
-			if (clear(spot)) {
-				chosen = spot;
-				break;
-			}
-		}
-		if (!chosen && item.must) {
-			chosen = first;
-		}
+		const chosen = chooseSpot(item, clear);
 		if (chosen) {
 			names.add(chosen);
 			placed.set(item.id, chosen);

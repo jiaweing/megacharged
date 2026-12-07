@@ -11,9 +11,12 @@
  *   left: where the placement put it around its pin).
  * - .moco-zone-label (map-zones.css) and .moco-story-plate take
  *   their place from the same pass. Plates carry data-form (full, or code:
- *   the number alone) and data-side (above or below the area's top edge,
- *   middle of the area, or inside: the number alone on a clear spot inside
- *   the area).
+ *   the number alone), data-side (ground: on the area's own ground, nearest
+ *   where the game writes the area's name, plate wholly inside its outline;
+ *   centre: the number alone centred on its ground, when no whole plate fits;
+ *   cover: the number over one of its pins, the area having no clear spot at
+ *   that zoom), and data-role and data-order (the
+ *   area's place in the story, map-story.css).
  * - Set by the map on each placed name, not design values: --label-w (the
  *   width the name was placed with), --label-dx and --label-dy (offset of its
  *   centre from its anchor, screen pixels).

@@ -1,0 +1,191 @@
+/// <reference types="bun" />
+import { describe, expect, test } from "bun:test";
+
+import { distanceToShape } from "@mocodb/game-data/geometry/ring";
+
+import { areaField, groundRoom, inHull } from "./area-field";
+import { campaignCase } from "./fixtures/campaign-case";
+import { markObstacles, placeMapLabels } from "./label-items";
+import { estimateWidth } from "./label-measure";
+import { boxesMeet } from "./label-place";
+import { layoutMarks } from "./marks";
+import type { StagePlace } from "./model";
+import { PLATE_HALF_HEIGHT_PX } from "./plate-spots";
+import { levelRange, MAX_ZOOM_LEVEL, zoomLevel } from "./zoom-level";
+
+/*
+ * The Dragonling World story map of the real 14.4.0 import
+ * (fixtures/campaign-14.4.0.json): every area drawn as its ground at its
+ * place, named on its own ground, every in-between and the final area there.
+ */
+
+const { points, stage } = campaignCase();
+const places = stage.places ?? [];
+const byCode = (code: number): StagePlace => {
+	const found = places.find((place) => place.code === code);
+	if (!found) {
+		throw new Error(`no area ${code}`);
+	}
+	return found;
+};
+const fieldOf = (place: StagePlace) => {
+	const field = areaField(place.outline ?? []);
+	if (!field) {
+		throw new Error(`area ${place.code} has no ground`);
+	}
+	return field;
+};
+const fields = new Map(places.map((place) => [place.code, fieldOf(place)]));
+
+/** Zooms from the whole story map on a phone (under 1 px a tile) to the closest. */
+const LEVELS = [zoomLevel(0.75), zoomLevel(1.4), 8, 10, 12, 14, 16, 18];
+
+describe("Dragonling World story map, 14.4.0", () => {
+	test("all 11 areas with the game's number, name and place in the story", () => {
+		expect(
+			places.map((place) => [place.code, place.name, place.order, place.role])
+		).toEqual([
+			[1, "Landing Zone", 1, "main"],
+			[2, "Temple's Edge", 2, "main"],
+			[3, "Overgrown Ruins", 4, "main"],
+			[4, "Tangled Tunnels", 6, "main"],
+			[5, "Sanctum Gardens", 8, "main"],
+			[6, "Hall Of Idols", 9, "main"],
+			[7, "Temple Interior", 3, "between"],
+			[8, "Corrupt Spirit Chamber", 5, "between"],
+			[9, "Ancestral Flame", 7, "between"],
+			[10, "Chamber Of Vapor", 11, "final"],
+			[11, "Cave Of Spirits", 10, "main"],
+		]);
+	});
+
+	test("every area has its outline, inside its box, as the campaign layout places it", () => {
+		for (const place of places) {
+			const field = fields.get(place.code);
+			expect(field).toBeDefined();
+			if (!field) {
+				continue;
+			}
+			expect(field.x0).toBeGreaterThanOrEqual(place.x);
+			expect(field.y0).toBeGreaterThanOrEqual(place.y);
+			expect(field.x0 + field.w).toBeLessThanOrEqual(place.x + place.w);
+			expect(field.y0 + field.h).toBeLessThanOrEqual(place.y + place.h);
+		}
+		// Worlds json y counts up: Landing Zone (top left) is above Cave of Spirits.
+		expect(byCode(1)).toMatchObject({ x: 18, y: 23 });
+		expect(byCode(11)).toMatchObject({ x: 294, y: 401 });
+		expect(stage.width).toBe(502);
+		expect(stage.height).toBe(579);
+	});
+
+	test("each label point is on its own area's ground and on no other area's", () => {
+		for (const place of places) {
+			const { label } = place;
+			expect(label).toBeDefined();
+			if (!label) {
+				continue;
+			}
+			expect(distanceToShape(label, place.outline ?? [])).toBeGreaterThan(5);
+			for (const other of places) {
+				if (other !== place) {
+					expect(
+						groundRoom(
+							fields.get(other.code) ?? fieldOf(other),
+							label.x,
+							label.y
+						)
+					).toBe(0);
+				}
+			}
+		}
+	});
+
+	test("the game's name spot of each area is off its ground: the plate must not go there", () => {
+		for (const place of places) {
+			const spot = place.nameSpot;
+			expect(spot).toBeDefined();
+			if (spot) {
+				expect(distanceToShape(spot, place.outline ?? [])).toBeLessThan(0);
+			}
+		}
+	});
+
+	test("11 paths, each from a gate on one area's ground to a gate on the other's", () => {
+		const routes = stage.routes ?? [];
+		expect(routes).toHaveLength(11);
+		for (const { from, points: ends, to } of routes) {
+			const [a, b] = [places[from], places[to]];
+			if (!(a && b)) {
+				throw new Error("route to no place");
+			}
+			expect(distanceToShape(ends[0], a.outline ?? [])).toBeGreaterThan(-1);
+			expect(distanceToShape(ends[1], b.outline ?? [])).toBeGreaterThan(-1);
+			expect(
+				Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y)
+			).toBeLessThan(40.4);
+		}
+	});
+
+	test("at every zoom each plate sits on its own area's ground, inside its outline, clear of other plates, and of pins unless it is a cover", () => {
+		for (const level of [...LEVELS, MAX_ZOOM_LEVEL]) {
+			const range = levelRange(level);
+			const marks = layoutMarks(points, { grouped: true, level });
+			const placed = placeMapLabels({
+				labelOf: () => "",
+				level,
+				marks,
+				measure: estimateWidth,
+				names: false,
+				places,
+				zones: [],
+			}).places;
+			const spots = [...placed.entries()];
+			for (const [param, spot] of spots) {
+				const place = places.find((p) => p.param === param);
+				const field = place ? fields.get(place.code) : undefined;
+				if (!(place && field)) {
+					throw new Error(`plate of no area: ${param}`);
+				}
+				expect(groundRoom(field, spot.x, spot.y)).toBeGreaterThan(0);
+				if (spot.side === "ground") {
+					const hw = (spot.hw * 0.8) / range.lo;
+					const hh = (PLATE_HALF_HEIGHT_PX * 0.8) / range.lo;
+					expect(inHull(field, spot.x - hw, spot.y)).toBe(true);
+					expect(inHull(field, spot.x + hw, spot.y)).toBe(true);
+					expect(inHull(field, spot.x, spot.y - hh)).toBe(true);
+					expect(inHull(field, spot.x, spot.y + hh)).toBe(true);
+				}
+				for (const mark of markObstacles(marks, level)) {
+					// A cover spot (no clear one at this zoom) may cover a pin, never the picked one.
+					if (!(spot.side === "cover" && mark.soft)) {
+						expect(boxesMeet(spot, mark, range)).toBe(false);
+					}
+				}
+			}
+			spots.forEach(([, a], i) => {
+				for (const [, b] of spots.slice(i + 1)) {
+					expect(boxesMeet(a, b, range)).toBe(false);
+				}
+			});
+		}
+	});
+
+	test("at every zoom, every area is named or numbered on its ground, in-between and final ones too", () => {
+		for (const level of [...LEVELS, MAX_ZOOM_LEVEL]) {
+			const placed = placeMapLabels({
+				labelOf: () => "",
+				level,
+				marks: layoutMarks(points, { grouped: true, level }),
+				measure: estimateWidth,
+				names: false,
+				places,
+				zones: [],
+			}).places;
+			const shown = places.filter((place) => placed.has(place.param));
+			// Closer than the fit, an area off screen still has its plate: placement covers the whole map.
+			expect(shown.map((place) => place.code)).toEqual(
+				places.map((place) => place.code)
+			);
+		}
+	});
+});

@@ -1,4 +1,4 @@
-import { type Measure, PIN_NAME, PLATE_NAME } from "./label-measure";
+import { type Measure, PIN_NAME } from "./label-measure";
 import {
 	type LabelItem,
 	type LabelObstacle,
@@ -8,13 +8,14 @@ import {
 import { badgeOf, bubblePx, pinPx } from "./mark-size";
 import type { Mark } from "./marks";
 import type { StagePlace } from "./model";
+import { type PlateSpot, plateNumberSpots, plateSpots } from "./plate-spots";
 import { runToEnd, type Steps } from "./slice";
 import { type ZoneLabelInput, zoneLabelItem } from "./zone-labels";
 import { levelRange } from "./zoom-level";
 
 /**
  * Everything the one placement pass of a zoom level needs, and its result:
- * the story map's area plates, the pin names and the zone names as items,
+ * the story map's area plates (on each area's own ground, ./plate-spots.ts), the pin names and the zone names as items,
  * every pin, bubble and badge as an obstacle (./label-place.ts). Pure.
  */
 
@@ -24,15 +25,16 @@ export const PIN_SOLID_SHARE = 0.8;
 export const NAME_GAP_PX = 2;
 /** Area plates of a story map go before every marker type's name. */
 export const PLATE_RANK = -100;
+/**
+ * Pins from this rank on (ways around, Chaos Fog entries, events, monsters,
+ * landmarks: ./marker-types.ts) and count bubbles are cover tier 1: a story
+ * map's area number may cover them when its area has no clear spot at that
+ * zoom (the cover pass of ./label-place.ts). Bosses and quests (rank 10, 20)
+ * are tier 2, covered only when nothing else is left; the picked pin never.
+ */
+export const COVER_RANK = 30;
 /** Names of the picked out group go right after the picked thing's. */
 const FOCUS_BOOST = -1000;
-
-/** A plate is a pill: 4 px padding round a 24 px number disc, then the name. */
-const PLATE_PAD_PX = 4;
-const PLATE_CODE_PX = 24;
-const PLATE_CODE_PAD_PX = 12;
-const PLATE_GAP_PX = 6;
-const PLATE_LIFT_PX = 6;
 
 export interface LabelInput {
 	/** Markers of the picked out group. */
@@ -49,9 +51,6 @@ export interface LabelInput {
 	zones: readonly ZoneLabelInput[];
 }
 
-/** A plate's spot, with its form: number and name ("full"), or the number alone ("code"). */
-export type PlateSpot = LabelSpot & { form: "code" | "full" };
-
 /** Where the names go: the spot of each name shown, by the thing's own id. */
 export interface PlacedLabels {
 	/** By marker id of the pin's lead, with the name's width. */
@@ -62,6 +61,14 @@ export interface PlacedLabels {
 	zones: Map<string, LabelSpot>;
 }
 
+/** How readily a story map's area number may cover a mark: LabelObstacle.soft. */
+const coverTier = (mark: Mark): 1 | 2 | undefined => {
+	if (mark.kind === "bubble" || (!mark.picked && mark.rank >= COVER_RANK)) {
+		return 1;
+	}
+	return mark.picked ? undefined : 2;
+};
+
 /** Pins, bubbles and badges as boxes no name may cover. */
 export function markObstacles(
 	marks: readonly Mark[],
@@ -70,6 +77,7 @@ export function markObstacles(
 	const badge = badgeOf(level);
 	const list: LabelObstacle[] = [];
 	for (const mark of marks) {
+		const soft = coverTier(mark);
 		if (mark.kind === "bubble") {
 			const half = bubblePx(mark.ids.length, level) / 2;
 			list.push({
@@ -78,6 +86,7 @@ export function markObstacles(
 				hh: half,
 				hw: half,
 				owner: mark.id,
+				soft,
 				x: mark.x,
 				y: mark.y,
 			});
@@ -91,6 +100,7 @@ export function markObstacles(
 			hh: half,
 			hw: half,
 			owner: mark.id,
+			soft,
 			x: mark.x,
 			y: mark.y,
 		});
@@ -101,6 +111,7 @@ export function markObstacles(
 				hh: badge.size / 2,
 				hw: badge.size / 2,
 				owner: `${mark.id}#badge`,
+				soft,
 				x: mark.x,
 				y: mark.y,
 			});
@@ -126,53 +137,6 @@ export function pinNameSpots(
 		{ ...base, dx: r + NAME_GAP_PX + hw, dy: 0, side: "right" },
 		{ ...base, dx: -(r + NAME_GAP_PX + hw), dy: 0, side: "left" },
 	];
-}
-
-/** Widths of a plate in its two forms: number and name, or number alone. */
-export function plateWidths(
-	place: StagePlace,
-	measure: Measure
-): { code: number; full: number } {
-	const codeStyle = { ...PLATE_NAME, pad: PLATE_CODE_PAD_PX };
-	const disc = Math.max(PLATE_CODE_PX, measure(String(place.code), codeStyle));
-	const code = disc + PLATE_PAD_PX * 2;
-	return { code, full: code + PLATE_GAP_PX + measure(place.name, PLATE_NAME) };
-}
-
-/** Spots across an area tried for a plate's number, per side of the grid. */
-const PLATE_GRID = 7;
-
-/**
- * The spots of a plate: over the area's top edge, else just inside it, else
- * in its middle; whole, else the number alone; else the number anywhere
- * inside the area, nearest its middle first (a story map's busy areas have
- * pins on all three, and the number is how a reader finds the area).
- */
-function* plateSpots(place: StagePlace, measure: Measure): Iterable<PlateSpot> {
-	const widths = plateWidths(place, measure);
-	const hh = PLATE_CODE_PX / 2 + PLATE_PAD_PX;
-	const lift = hh + PLATE_LIFT_PX;
-	const top = { x: place.x + place.w / 2, y: place.y };
-	const middle = { x: place.x + place.w / 2, y: place.y + place.h / 2 };
-	for (const form of ["full", "code"] as const) {
-		const hw = widths[form] / 2;
-		yield { ...top, dx: 0, dy: -lift, form, hh, hw, side: "above" };
-		yield { ...top, dx: 0, dy: lift, form, hh, hw, side: "below" };
-		yield { ...middle, dx: 0, dy: 0, form, hh, hw, side: "middle" };
-	}
-	const inside: { d: number; x: number; y: number }[] = [];
-	for (let i = 0; i < PLATE_GRID; i += 1) {
-		for (let j = 0; j < PLATE_GRID; j += 1) {
-			const x = place.x + (place.w * (i + 0.5)) / PLATE_GRID;
-			const y = place.y + (place.h * (j + 0.5)) / PLATE_GRID;
-			inside.push({ d: (x - middle.x) ** 2 + (y - middle.y) ** 2, x, y });
-		}
-	}
-	inside.sort((a, b) => a.d - b.d);
-	const hw = widths.code / 2;
-	for (const { x, y } of inside) {
-		yield { dx: 0, dy: 0, form: "code", hh, hw, side: "inside", x, y };
-	}
 }
 
 interface PinText {
@@ -247,9 +211,11 @@ export function* placeMapLabelsSteps(input: LabelInput): Steps<PlacedLabels> {
 	}
 	for (const place of input.places ?? []) {
 		items.push({
+			// Every area is numbered at every zoom: over spawn counts when nothing else is free.
+			cover: () => plateNumberSpots(place, measure, range.lo),
 			id: `place:${place.param}`,
 			rank: PLATE_RANK,
-			spots: () => plateSpots(place, measure),
+			spots: () => plateSpots(place, measure, range.lo),
 		});
 	}
 	const spots = yield* placeLabelsSteps(

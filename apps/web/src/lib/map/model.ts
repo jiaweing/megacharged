@@ -1,4 +1,5 @@
-import type { Ring } from "@mocodb/game-data/geometry/ring";
+import type { CampaignAreaRole } from "@mocodb/game-data/entity";
+import type { Point, Ring } from "@mocodb/game-data/geometry/ring";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ZoneKind } from "@mocodb/game-data/zone";
 
@@ -103,17 +104,45 @@ export interface StageZone {
 
 /** One area of a story map, where the campaign layout puts it. */
 export interface StagePlace {
+	/** The game's number of the area in its campaign. */
 	code: number;
 	ground: Ground;
 	/** Size in tiles on the story map. */
 	h: number;
+	/** The inside point of `outline` furthest from its edge, in tiles on the story map. */
+	label?: Point;
 	name: string;
+	/**
+	 * Where the game writes the area's name on its campaign map, in tiles on
+	 * the story map: beside the area, so the plate goes on the area's ground
+	 * nearest to it (./plate-spots.ts).
+	 */
+	nameSpot?: Point;
+	/** Its place in the story (1 for the first area), when the data has it. */
+	order?: number;
+	/**
+	 * The area's walkable ground on the story map, in tiles: outer rings and
+	 * holes, even-odd. The area is drawn as this shape and named on it; without
+	 * it the area has no outline and no plate.
+	 */
+	outline?: Ring[];
 	/** Address value of the area's own map. */
 	param: string;
+	/** In the story: a main area, an in-between part map, or the final area. */
+	role?: CampaignAreaRole;
 	w: number;
 	/** Top left corner in tiles on the story map. */
 	x: number;
 	y: number;
+}
+
+/** A path of a story map: a teleport link between two of its places, gate to gate. */
+export interface StoryRoute {
+	/** Indices into `places`. */
+	from: number;
+	/** The two ends in tiles on the story map: the link's gates, else the two areas' label points. */
+	points: [Point, Point];
+	to: number;
 }
 
 /** One sign of the game's own map legend. */
@@ -174,8 +203,8 @@ export interface Stage {
 	 * layout, with all their markers on one map. Absent on an area's own map.
 	 */
 	places?: StagePlace[];
-	/** Pairs of indices into `places` joined by a path on the story map. */
-	routes?: [number, number][];
+	/** The paths between `places` on a story map. */
+	routes?: StoryRoute[];
 	/**
 	 * Things the game data names for this place without a spot on the map, such
 	 * as the swatches of a level's zone key. Listed in the panel, never pinned.

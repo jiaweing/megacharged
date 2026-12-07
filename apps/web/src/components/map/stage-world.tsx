@@ -24,6 +24,7 @@ import { PileList } from "./pile-list";
 import { inBox, type TileBox } from "./stage-fit";
 import { PinLabels } from "./stage-labels";
 import { CountMark, PinMark } from "./stage-marks";
+import { StoryAreas } from "./story-areas";
 import { StoryPlates } from "./story-plates";
 import { useMapLayout } from "./use-map-layout";
 import { ZoneLayer } from "./zone-layer";
@@ -69,8 +70,8 @@ export interface StageWorldProps {
 }
 
 /**
- * The moving layer of the map: ground, zones, pins, counts, names and the card
- * of the picked pin. What is drawn and where the names go is worked out per
+ * The moving layer of the map: ground, story map areas, zones, pins, counts,
+ * names and the card of the picked pin. What is drawn and where the names go is worked out per
  * zoom level (./use-map-layout.ts), so a pan or pinch never relays it out.
  */
 export function StageWorld({
@@ -204,6 +205,13 @@ export function StageWorld({
 			) : null}
 
 			{children}
+
+			<StoryAreas
+				level={level}
+				places={places}
+				worldH={worldH}
+				worldW={worldW}
+			/>
 
 			<ZoneLayer
 				drawn={layout.shapes}

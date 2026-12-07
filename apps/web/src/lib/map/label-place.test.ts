@@ -11,7 +11,7 @@ import {
 import { estimateWidth, PIN_NAME, ZONE_NAME } from "./label-measure";
 import { type Box, boxesMeet, LABEL_GAP_PX } from "./label-place";
 import { rankOf } from "./marker-types";
-import { layoutMarks, type Mark } from "./marks";
+import { layoutMarks, type Mark, type MarkPoint } from "./marks";
 import type { StagePlace } from "./model";
 import { levelRange, MAX_ZOOM_LEVEL } from "./zoom-level";
 
@@ -253,73 +253,109 @@ describe("zones and pins share one space", () => {
 });
 
 describe("story map plates", () => {
-	const place = (code: number, x: number, name: string): StagePlace => ({
+	/** An area whose ground is its whole box, as the import traces it. */
+	const place = (
+		code: number,
+		x: number,
+		name: string,
+		size = { h: 40, w: 30 }
+	): StagePlace => ({
 		code,
 		ground: {},
-		h: 40,
+		h: size.h,
 		name,
+		outline: [[x, 10, x + size.w, 10, x + size.w, 10 + size.h, x, 10 + size.h]],
 		param: `area-${code}`,
-		w: 30,
+		w: size.w,
 		x,
 		y: 10,
 	});
-
-	test("plates of areas side by side never cover each other: the second moves or keeps its number only", () => {
-		const places = [
-			place(2, 0, "Temple's Edge"),
-			place(7, 32, "Temple Interior"),
-		];
-		for (const level of [2, 4, 6, 8, 12]) {
-			const placed = placeMapLabels({
-				labelOf: () => "",
-				level,
-				marks: [],
-				measure: estimateWidth,
-				names: true,
-				places,
-				zones: [],
-			});
-			const a = placed.places.get("area-2");
-			const b = placed.places.get("area-7");
-			expect(a).toBeDefined();
-			if (a && b) {
-				expect(boxesMeet(a, b, levelRange(level))).toBe(false);
-			}
-		}
-	});
-
-	test("an area whose plate spots are all under pins keeps its number on a clear spot inside it", () => {
-		const area = place(4, 0, "Tangled Tunnels");
-		const level = 12;
-		// Bosses on the top edge's middle and the area's middle: the whole
-		// plate and the number above, below and in the middle all meet a pin.
-		const marks = layoutMarks(
-			[
-				{ cat: "boss", id: "top", type: "boss", x: 15, y: 10 },
-				{ cat: "boss", id: "middle", type: "boss", x: 15, y: 30 },
-			],
-			{ grouped: false, level }
-		);
-		const placed = placeMapLabels({
+	const plates = (
+		places: StagePlace[],
+		level: number,
+		marks: Mark[] = []
+	): PlacedLabels =>
+		placeMapLabels({
 			labelOf: () => "",
 			level,
 			marks,
 			measure: estimateWidth,
 			names: false,
-			places: [area],
+			places,
 			zones: [],
 		});
-		const spot = placed.places.get("area-4");
-		expect(spot?.side).toBe("inside");
-		expect(spot?.form).toBe("code");
+
+	test("plates of areas side by side never cover each other, and each sits on its own ground", () => {
+		const places = [
+			place(2, 0, "Temple's Edge"),
+			place(7, 32, "Temple Interior"),
+		];
+		for (const level of [2, 4, 6, 8, 12]) {
+			const placed = plates(places, level);
+			const a = placed.places.get("area-2");
+			const b = placed.places.get("area-7");
+			expect(a).toBeDefined();
+			expect(b).toBeDefined();
+			if (a && b) {
+				expect(boxesMeet(a, b, levelRange(level))).toBe(false);
+				expect(a.x).toBeLessThan(30);
+				expect(b.x).toBeGreaterThan(32);
+			}
+		}
+	});
+
+	test("an area with no traced ground gets no plate: nothing is drawn where the data has no shape", () => {
+		const { outline: _, ...bare } = place(3, 0, "Overgrown Ruins");
+		expect(plates([bare], 8).places.size).toBe(0);
+	});
+
+	test("a plate goes around the pins on its area's ground when there is room", () => {
+		const area = place(4, 0, "Tangled Tunnels");
+		const level = 12;
+		const marks = layoutMarks(
+			[
+				{ cat: "boss", id: "top", type: "boss", x: 15, y: 14 },
+				{ cat: "boss", id: "middle", type: "boss", x: 15, y: 30 },
+			],
+			{ grouped: false, level }
+		);
+		const spot = plates([area], level, marks).places.get("area-4");
+		expect(spot?.side).toBe("ground");
 		const range = levelRange(level);
 		for (const mark of markObstacles(marks, level)) {
 			expect(boxesMeet(spot as Box, mark, range)).toBe(false);
 		}
-		// Inside the area.
-		expect(spot?.x).toBeGreaterThan(area.x);
-		expect(spot?.x).toBeLessThan(area.x + area.w);
-		expect(spot?.y).toBeGreaterThan(area.y);
-		expect(spot?.y).toBeLessThan(area.y + area.h);
+	});
+
+	test("a small area all under its own pins still shows its number, covering a pin but never the picked one", () => {
+		const area = place(7, 0, "Temple Interior", { h: 6, w: 6 });
+		const level = 4;
+		const points: MarkPoint[] = [
+			{ cat: "boss", id: "boss", type: "boss", x: 3, y: 13 },
+			{ cat: "quest", id: "quest", type: "questGiver", x: 3, y: 16 },
+		];
+		const marks = layoutMarks(points, { grouped: false, level });
+		const spot = plates([area], level, marks).places.get("area-7");
+		expect(spot?.side).toBe("cover");
+		expect(spot?.form).toBe("code");
+		expect(spot?.x).toBeGreaterThan(0);
+		expect(spot?.x).toBeLessThan(6);
+		expect(spot?.y).toBeGreaterThan(10);
+		expect(spot?.y).toBeLessThan(16);
+		// The picked pin is never covered.
+		const picked = layoutMarks(points, {
+			grouped: false,
+			level,
+			selectedId: "boss",
+		});
+		const range = levelRange(level);
+		const kept = plates([area], level, picked).places.get("area-7");
+		const pickedBoxes = markObstacles(picked, level).filter(
+			(mark) => mark.owner === "boss"
+		);
+		expect(pickedBoxes).toHaveLength(1);
+		for (const mark of pickedBoxes) {
+			expect(kept && boxesMeet(kept, mark, range)).toBeFalsy();
+		}
 	});
 });

@@ -126,10 +126,12 @@ export function nameSpot(
 	return { x: size.width / 2 + dx, y: size.height / 2 - dy };
 }
 
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
 const gatesOf = (map: ExtractedMap | undefined): Point[] =>
 	(map?.prefabs ?? [])
 		.filter((prefab) => prefab.name === TELEPORT_GATE)
-		.map((prefab) => ({ x: prefab.x, y: prefab.y }));
+		.map((prefab) => ({ x: round2(prefab.x), y: round2(prefab.y) }));
 
 /**
  * The two gates a teleport link joins: of every gate pair of the two maps,

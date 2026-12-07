@@ -7,10 +7,28 @@ import { UNIT } from "@/lib/map/zoom-level";
 /**
  * The name plate of each area of a story map, which opens the area's own
  * map. Plates are placed with every other name of the map (lib/map
- * label-items.ts): over the area's top edge, else just inside it, else in its
- * middle; whole, else the number alone (`data-form="code"`), else not at this
- * zoom. Look: packages/ui map-labels.css (.moco-story-plate).
+ * label-items.ts), always on the area's own ground (lib/map/plate-spots.ts):
+ * nearest the spot where the game writes the area's name; whole, else the
+ * number alone (`data-form="code"`), else not at this zoom. Look:
+ * packages/ui map-labels.css (.moco-story-plate); `data-role` and
+ * `data-order` say the area's place in the story.
  */
+
+/** What the plate says of an area's role, for its accessible name and tip. */
+const ROLE_TEXT: Record<NonNullable<StagePlace["role"]>, string> = {
+	between: "in-between area",
+	final: "final area",
+	main: "area",
+};
+
+const describe = (place: StagePlace): string =>
+	[
+		`${place.code}. ${place.name}`,
+		place.role ? ROLE_TEXT[place.role] : undefined,
+		place.order ? `story step ${place.order}` : undefined,
+	]
+		.filter(Boolean)
+		.join(", ");
 export function StoryPlates({
 	onOpen,
 	placed,
@@ -29,9 +47,11 @@ export function StoryPlates({
 				}
 				return (
 					<button
-						aria-label={`Open the map of ${place.code}. ${place.name}`}
+						aria-label={`Open the map of ${describe(place)}`}
 						className="moco-story-plate"
 						data-form={spot.form}
+						data-order={place.order}
+						data-role={place.role}
 						data-side={spot.side}
 						key={place.param}
 						onClick={() => onOpen?.(place.param)}
@@ -44,7 +64,7 @@ export function StoryPlates({
 								top: spot.y * UNIT,
 							} as CSSProperties
 						}
-						title={`Open ${place.name} on its own`}
+						title={`Open ${place.name} on its own (${describe(place)})`}
 						type="button"
 					>
 						<span className="moco-story-code">{place.code}</span>
