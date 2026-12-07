@@ -16,6 +16,7 @@ import {
 	type StageMarker,
 	type StageZone,
 } from "@/lib/map/model";
+import type { LabelObstacle } from "@/lib/map/zone-labels";
 
 import { CATEGORY_STYLE, GlyphMark } from "./category-style";
 import { UNIT } from "./stage-model";
@@ -131,6 +132,21 @@ export function StageWorld({
 			radius * 0.55
 		);
 	}, [focus, hidden, loose, spots, selectedId, zoomStep]);
+
+	// What the zone names must not hide under: every pin and bubble on screen.
+	const obstacles = useMemo(() => {
+		const off = new Set(hidden);
+		const list: LabelObstacle[] = spots.filter(
+			(marker) => !(off.has(marker.cat) || inside.has(marker.id))
+		);
+		// A boss badge sits on its boss pin, which is in the list already.
+		for (const cluster of clusters) {
+			if (!LEADS.has(cluster.leadCat)) {
+				list.push(cluster);
+			}
+		}
+		return list;
+	}, [clusters, hidden, inside, spots]);
 
 	const byId = new Map(groups.map((group) => [group.id, group]));
 	const selected = markers.find((marker) => marker.id === selectedId);
@@ -258,6 +274,7 @@ export function StageWorld({
 				focus={focus}
 				level={zoneLevel}
 				markers={areas}
+				obstacles={obstacles}
 				onSelect={onSelect}
 				selectedId={selectedId}
 				worldH={worldH}

@@ -11,14 +11,14 @@ import type { StageZone } from "./model";
  */
 
 /** Zoom levels per doubling of the zoom. */
-export const ZONE_LEVELS_PER_OCTAVE = 2;
+export const ZONE_LEVELS_PER_OCTAVE = 4;
 /** How far a simplified outline may stray from the real one, in screen pixels. */
 export const ZONE_TOLERANCE_PX = 0.6;
 /** Levels are clamped to this range; a tile is 1/16 px to 128 px on screen. */
-const MIN_LEVEL = -8;
-const MAX_LEVEL = 14;
+const MIN_LEVEL = -16;
+const MAX_LEVEL = 28;
 
-/** The zone level of a zoom, in screen pixels per tile. Steps at 1, 1.41, 2, 2.83 and so on. */
+/** The zone level of a zoom, in screen pixels per tile. Steps at 1, 1.19, 1.41, 1.68, 2 and so on. */
 export function zoneLevel(tilePx: number): number {
 	if (!(tilePx > 0 && Number.isFinite(tilePx))) {
 		return MIN_LEVEL;

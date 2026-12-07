@@ -226,17 +226,17 @@ describe("zone entries for the stage", () => {
 });
 
 describe("zone drawing helpers", () => {
-	test("two zoom levels per doubling, clamped at the ends", () => {
+	test("four zoom levels per doubling, clamped at the ends", () => {
 		expect(zoneLevel(1)).toBe(0);
-		expect(zoneLevel(1.5)).toBe(1);
-		expect(zoneLevel(2)).toBe(2);
-		expect(zoneLevel(8)).toBe(6);
-		expect(zoneLevel(0.25)).toBe(-4);
-		expect(zoneLevel(0)).toBe(-8);
-		expect(zoneLevel(1e9)).toBe(14);
-		expect(levelTilePx(6)).toBe(8);
+		expect(zoneLevel(1.5)).toBe(2);
+		expect(zoneLevel(2)).toBe(4);
+		expect(zoneLevel(8)).toBe(12);
+		expect(zoneLevel(0.25)).toBe(-8);
+		expect(zoneLevel(0)).toBe(-16);
+		expect(zoneLevel(1e9)).toBe(28);
+		expect(levelTilePx(12)).toBe(8);
 		// Never more than 0.6 px off on screen at the smallest zoom of the level.
-		expect(zoneTolerance(6) * levelTilePx(6)).toBeCloseTo(0.6);
+		expect(zoneTolerance(12) * levelTilePx(12)).toBeCloseTo(0.6);
 	});
 
 	test("rings become closed sub-paths with short numbers", () => {

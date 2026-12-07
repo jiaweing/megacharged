@@ -2,7 +2,8 @@ import type { ZoneKind } from "@mocodb/game-data/zone";
 import { type CSSProperties, type MouseEvent, useMemo } from "react";
 
 import type { StageMarker, StageZone } from "@/lib/map/model";
-import { labelFits, levelTilePx, zonePath } from "@/lib/map/zone-render";
+import { type LabelObstacle, placeLabels } from "@/lib/map/zone-labels";
+import { levelTilePx, zonePath } from "@/lib/map/zone-render";
 
 import { UNIT } from "./stage-model";
 
@@ -12,7 +13,7 @@ import { UNIT } from "./stage-model";
  * only scales it with the layer: no layout, no redraw per frame. Outlines are
  * simplified to what the zoom can show, and swapped only when the zoom level
  * changes. Each name is a button on the zone's visual centre, shown when it
- * fits inside the zone at that zoom.
+ * fits inside the zone at that zoom and keeps clear of the pins.
  *
  * Look: map-zones.css in packages/ui. Hooks per zone: the class
  * `moco-zone-<kind>` and `data-zone-kind`, `data-zone-id`, `data-active`,
@@ -43,6 +44,7 @@ export function ZoneLayer({
 	focus,
 	level,
 	markers,
+	obstacles,
 	onSelect,
 	selectedId,
 	worldH,
@@ -55,6 +57,8 @@ export function ZoneLayer({
 	level: number;
 	/** The zone markers to draw (markers with `z`), already filtered. */
 	markers: StageMarker[];
+	/** Pins and count bubbles on screen, in tiles: names keep clear of them. */
+	obstacles: readonly LabelObstacle[];
 	onSelect?: (id: string | undefined) => void;
 	selectedId?: string;
 	worldH: number;
@@ -78,15 +82,39 @@ export function ZoneLayer({
 		return list.sort((a, b) => b.shape.room - a.shape.room);
 	}, [level, markers, zones]);
 
-	if (drawn.length === 0) {
+	const items: DrawnZone[] = useMemo(
+		() =>
+			drawn.map((zone) => ({
+				...zone,
+				active: zone.marker.id === selectedId,
+				hit: focus !== undefined && zone.marker.g === focus,
+			})),
+		[drawn, focus, selectedId]
+	);
+
+	// Names keep clear of the pins and of each other (lib/map/zone-labels.ts).
+	const spots = useMemo(
+		() =>
+			placeLabels(
+				items.map((zone) => ({
+					circle: zone.shape.circle,
+					id: zone.marker.id,
+					label: zone.marker.label,
+					must: zone.active || zone.hit,
+					rings: zone.shape.rings,
+					room: zone.shape.room,
+					x: zone.marker.x,
+					y: zone.marker.y,
+				})),
+				obstacles,
+				levelTilePx(level)
+			),
+		[items, level, obstacles]
+	);
+
+	if (items.length === 0) {
 		return null;
 	}
-	const tilePx = levelTilePx(level);
-	const items: DrawnZone[] = drawn.map((zone) => ({
-		...zone,
-		active: zone.marker.id === selectedId,
-		hit: focus !== undefined && zone.marker.g === focus,
-	}));
 	const pick = (zone: DrawnZone) => () =>
 		onSelect?.(zone.active ? undefined : zone.marker.id);
 	const hooks = (zone: DrawnZone) => ({
@@ -143,28 +171,24 @@ export function ZoneLayer({
 				})}
 			</svg>
 			<div className="moco-zone-labels">
-				{items
-					.filter(
-						(zone) =>
-							zone.active ||
-							zone.hit ||
-							labelFits(zone.shape, zone.marker.label, tilePx)
-					)
-					.map((zone) => (
+				{items.map((zone) => {
+					const spot = spots.get(zone.marker.id);
+					return spot ? (
 						<button
 							aria-label={zone.marker.label}
 							aria-pressed={zone.active}
 							className={`moco-zone-label ${ZONE_KIND_CLASS[zone.shape.kind]}`}
 							key={zone.marker.id}
 							onClick={pick(zone)}
-							style={{ left: zone.marker.x * UNIT, top: zone.marker.y * UNIT }}
+							style={{ left: spot.x * UNIT, top: spot.y * UNIT }}
 							tabIndex={zone.active ? 0 : -1}
 							type="button"
 							{...hooks(zone)}
 						>
 							{zone.marker.label}
 						</button>
-					))}
+					) : null;
+				})}
 			</div>
 		</>
 	);
