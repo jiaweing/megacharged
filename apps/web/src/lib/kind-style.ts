@@ -38,6 +38,16 @@ const TILE: Record<Tone, string> = {
 	violet: "bg-moco-purple text-white",
 };
 
+/** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
+export const PLATE_INK: Record<Tone, string> = {
+	amber: "text-moco-gold",
+	blue: "text-moco-lavender",
+	mint: "text-moco-cyan",
+	navy: "text-moco-cyan",
+	orange: "text-moco-orange",
+	violet: "text-moco-pink",
+};
+
 const style = (tone: Tone, icon: LucideIcon, blurb: string): KindStyle => ({
 	blurb,
 	icon,

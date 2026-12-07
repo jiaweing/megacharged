@@ -3,9 +3,8 @@
 import { cn } from "@mocodb/ui/lib/utils";
 import { type CSSProperties, useState } from "react";
 
-import { PLATE_INK } from "@/components/game/bits";
 import { GlyphMark } from "@/components/map/category-style";
-import { KIND_STYLE } from "@/lib/kind-style";
+import { KIND_STYLE, PLATE_INK } from "@/lib/kind-style";
 import type { Glyph } from "@/lib/map/model";
 
 import {
@@ -27,10 +26,14 @@ import type { LiveModel } from "./use-live-model";
 const withoutModel = (record: RecordItem): RecordPicture =>
 	recordPicture({ ...record, modelUrl: undefined, still: undefined });
 
+/** The kind's sign in its plate ink, which one-colour signs take as their colour. */
 function Sign({ glyph, record }: { glyph?: Glyph; record: RecordItem }) {
 	const { icon: Icon, tone } = KIND_STYLE[record.kind];
 	return glyph ? (
-		<GlyphMark className="moco-record-sign size-[56%]" glyph={glyph} />
+		<GlyphMark
+			className={cn("moco-record-sign size-[56%]", PLATE_INK[tone])}
+			glyph={glyph}
+		/>
 	) : (
 		<Icon
 			aria-hidden="true"

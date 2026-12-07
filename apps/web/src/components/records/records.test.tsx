@@ -3,10 +3,16 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import type { EntitySummary } from "@mocodb/game-data/api";
 import type { ReactNode } from "react";
 
-import type { MountedScene, SceneOptions } from "@/components/game/model-scene";
 import { fire, installDom, type TestDom, wait } from "@/test/dom";
 
-import type { LiveScene } from "./live-scene";
+import {
+	BARE,
+	BOB,
+	type FakeViewer,
+	fakeViewer,
+	ICON_ONLY,
+	OVERLORD,
+} from "./records-fixtures";
 
 /*
  * The record row, grid card and list in a small DOM (linkedom): the still
@@ -25,82 +31,6 @@ const { RecordCard } = await import("./record-card");
 const { RecordCollection } = await import("./record-collection");
 const { RecordRow } = await import("./record-row");
 const { HOVER_DELAY_MS } = await import("./use-live-trigger");
-
-/** Shaped like GET /api/entities/boss of the 14.4.0 import. */
-const BOB = {
-	iconUrl: "/api/art/icon/boss/bob/256.webp?v=aaaaaaaaaaaaaaaaaaaa",
-	key: "Bob",
-	kind: "boss",
-	modelUrl: "/api/art/model/boss/bob.glb?v=bbbbbbbbbbbbbbbbbbbb",
-	name: "Bob",
-	slug: "bob",
-	stats: [{ label: "Health", source: "characters.Hitpoints", value: 12_000 }],
-	still: {
-		blur: "data:image/webp;base64,UklGRgAAAAA=",
-		color: "#b6385b",
-		height: 256,
-		urls: {
-			"1x": "/api/art/still/boss/bob/1x.webp?v=cccccccccccccccccccc",
-			"2x": "/api/art/still/boss/bob/2x.webp?v=dddddddddddddddddddd",
-		},
-		width: 256,
-	},
-} as EntitySummary;
-const OVERLORD = {
-	...BOB,
-	key: "Overlord",
-	modelUrl: "/api/art/model/boss/overlord.glb?v=eeeeeeeeeeeeeeeeeeee",
-	name: "Overlord",
-	slug: "overlord",
-} as EntitySummary;
-/** A boss with only its 2D icon (no model in the game files). */
-const ICON_ONLY = {
-	iconUrl: "/api/art/icon/boss/alarm-bell/256.webp?v=ffffffffffffffffffff",
-	key: "AlarmBell",
-	kind: "boss",
-	name: "Alarm Bell",
-	slug: "alarm-bell",
-	stats: [],
-} as EntitySummary;
-const BARE = {
-	key: "Bare",
-	kind: "boss",
-	name: "Bare",
-	slug: "bare",
-	stats: [],
-} as EntitySummary;
-
-interface FakeViewer {
-	disposed: string[];
-	live: LiveScene;
-	mounted: { options: SceneOptions; url: string }[];
-	reduced: boolean;
-}
-
-function fakeViewer(): FakeViewer {
-	const viewer: FakeViewer = {
-		disposed: [],
-		live: {
-			canShow: () => true,
-			mount: (host, url, options): Promise<MountedScene> => {
-				viewer.mounted.push({ options, url });
-				const canvas = host.ownerDocument.createElement("canvas");
-				host.append(canvas);
-				return Promise.resolve({
-					dispose: () => {
-						viewer.disposed.push(url);
-						canvas.remove();
-					},
-					setVisible: () => undefined,
-				});
-			},
-			reducedMotion: () => viewer.reduced,
-		},
-		mounted: [],
-		reduced: false,
-	};
-	return viewer;
-}
 
 let root: ReturnType<typeof createRoot> | undefined;
 
@@ -343,6 +273,17 @@ describe("records without a model", () => {
 		const media = mediaOf("Bare");
 		expect(media.dataset.media).toBe("sign");
 		expect(media.querySelector(".moco-record-sign")).not.toBeNull();
+	});
+
+	test("the game's one-colour sign takes the kind's ink on the dark plate", async () => {
+		const glyph = { name: "boss", tint: true, url: "/api/art/ui/glyph-boss" };
+		await render(
+			createElement(RecordCard, { glyph, record: BARE }),
+			fakeViewer()
+		);
+		const sign = mediaOf("Bare").querySelector(".moco-record-sign");
+		expect(sign?.hasAttribute("data-tint")).toBe(true);
+		expect(sign?.getAttribute("class")).toContain("text-moco-orange");
 	});
 });
 

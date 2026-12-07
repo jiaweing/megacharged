@@ -4,8 +4,8 @@ import { parseHTML } from "linkedom";
 /**
  * A small browser for component tests: linkedom's document as the globals
  * React needs, plus the few browser APIs linkedom lacks (matchMedia,
- * IntersectionObserver) as controllable stand-ins. Call `installDom` before
- * importing react-dom/client.
+ * IntersectionObserver, element boxes) as controllable stand-ins. Call
+ * `installDom` before importing react-dom/client.
  */
 
 export interface TestDom {
@@ -19,19 +19,55 @@ export interface TestDom {
 
 const globals = globalThis as Record<string, unknown>;
 
+type ObserverCallback = (entries: IntersectionObserverEntry[]) => void;
+
+/** Live stand-in observers; `intersect` reports to those watching a target. */
+const observers = new Set<StandInIntersectionObserver>();
+
 class StandInIntersectionObserver {
-	disconnect(): void {
-		// Nothing observed for real in tests.
+	readonly callback: ObserverCallback;
+	readonly targets = new Set<Element>();
+
+	constructor(callback: ObserverCallback) {
+		this.callback = callback;
+		observers.add(this);
 	}
-	observe(): void {
-		// Nothing observed for real in tests.
+	disconnect(): void {
+		this.targets.clear();
+		observers.delete(this);
+	}
+	observe(target: Element): void {
+		this.targets.add(target);
 	}
 	takeRecords(): [] {
 		return [];
 	}
-	unobserve(): void {
-		// Nothing observed for real in tests.
+	unobserve(target: Element): void {
+		this.targets.delete(target);
 	}
+}
+
+/** Tells every observer watching `target` that this share of it is visible. */
+export function intersect(target: Element, ratio: number): void {
+	for (const observer of observers) {
+		if (observer.targets.has(target)) {
+			observer.callback([
+				{
+					intersectionRatio: ratio,
+					isIntersecting: ratio > 0,
+					target,
+				} as IntersectionObserverEntry,
+			]);
+		}
+	}
+}
+
+/** Gives an element a fixed box, as layout would (linkedom has none). */
+export function placeAt(element: Element, top: number, height: number): void {
+	Object.defineProperty(element, "getBoundingClientRect", {
+		configurable: true,
+		value: () => ({ bottom: top + height, height, left: 0, top }),
+	});
 }
 
 export function installDom(): TestDom {

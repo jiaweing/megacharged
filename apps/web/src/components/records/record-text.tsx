@@ -29,7 +29,7 @@ export function RecordText({
 					{KIND_INFO[record.kind].label}
 				</span>
 			) : null}
-			<span className="moco-record-name block truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
+			<span className="moco-record-name line-clamp-2 break-words font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
 				{record.name}
 			</span>
 			{record.variant ? (

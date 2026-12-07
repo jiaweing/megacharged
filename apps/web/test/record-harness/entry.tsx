@@ -1,7 +1,14 @@
 import type { EntitySummary } from "@mocodb/game-data/api";
 import type { UiArtItem } from "@mocodb/game-data/art";
 import type { EntityKind } from "@mocodb/game-data/kinds";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	type CSSProperties,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 
 import { recordId } from "@/components/records/record-art";
@@ -21,6 +28,9 @@ import { useRecords } from "@/lib/records/use-records";
  * - mode: "after" (default) or "before": the same records and components
  *   with the stills off (no still, no model URL), so each card shows its
  *   2D art as lists did before the still step
+ * - frame: "page" (default, the list in the page) or "panel": the list in
+ *   its own scroll container at the right, about as wide as the side panel
+ *   (all of a phone's width), passed to the list as its scroll root
  * - only: comma separated slugs, in that order (else every record)
  * - limit: at most this many records
  */
@@ -31,6 +41,19 @@ const stillsOff = query.get("mode") === "before";
 const layout = (query.get("layout") ?? "grid") as RecordLayout;
 const limit = Number(query.get("limit") ?? "0");
 const only = query.get("only")?.split(",").filter(Boolean);
+const inPanel = query.get("frame") === "panel";
+/**
+ * The panel frame as inline style: the site's stylesheet holds only the
+ * classes the site uses.
+ */
+const PANEL_FRAME: CSSProperties = {
+	bottom: 0,
+	overflowY: "auto",
+	position: "fixed",
+	right: 0,
+	top: 0,
+	width: "min(28rem, 100%)",
+};
 
 if (query.get("theme") === "dark") {
 	document.documentElement.classList.add("dark");
@@ -70,12 +93,21 @@ function Harness() {
 		(record: EntitySummary) => setSelected(recordId(record)),
 		[]
 	);
+	const scrollRoot = useRef<HTMLElement | null>(null);
 	return (
 		<section
-			className="mx-auto w-full max-w-6xl px-5 pt-6 pb-20 md:px-8"
+			className={
+				inPanel
+					? "border-border border-l bg-background p-4"
+					: "mx-auto w-full max-w-6xl px-5 pt-6 pb-20 md:px-8"
+			}
+			data-frame={inPanel ? "panel" : "page"}
 			data-harness={status}
 			data-mode={stillsOff ? "before" : "after"}
 			data-records={shown.length}
+			data-selected-record={selected}
+			ref={scrollRoot}
+			style={inPanel ? PANEL_FRAME : undefined}
 		>
 			<RecordCollection
 				glyphs={glyphs}
@@ -83,6 +115,7 @@ function Harness() {
 				layout={layout}
 				onSelect={onSelect}
 				records={shown}
+				scrollRoot={inPanel ? scrollRoot : undefined}
 				selectedId={selected}
 			/>
 		</section>

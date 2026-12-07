@@ -18,6 +18,8 @@ const PORT = Number(process.env.HARNESS_PORT ?? "3165");
 const ENTRY = fileURLToPath(new URL("./entry.tsx", import.meta.url));
 const STYLESHEET = /<link rel="stylesheet" href="([^"]+)"/g;
 const TEXT_TYPE = /^(text\/|application\/(json|javascript))/;
+const ENV_MODULE = /^@\/env$/;
+const ANY = /.*/;
 
 const bundle = await build({
 	define: { "process.env.NODE_ENV": '"production"' },
@@ -25,6 +27,23 @@ const bundle = await build({
 	format: "esm",
 	minify: true,
 	naming: { chunk: "[name]-[hash].js", entry: "harness.js" },
+	plugins: [
+		{
+			// The page has no environment: an empty one makes the API paths
+			// relative (lib/asset.ts), and this server passes them on.
+			name: "no-environment",
+			setup: (builder) => {
+				builder.onResolve({ filter: ENV_MODULE }, () => ({
+					namespace: "harness-env",
+					path: "env",
+				}));
+				builder.onLoad({ filter: ANY, namespace: "harness-env" }, () => ({
+					contents: "export const ENV = {};",
+					loader: "js",
+				}));
+			},
+		},
+	],
 	splitting: true,
 	target: "browser",
 });
