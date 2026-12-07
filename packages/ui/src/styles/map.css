@@ -6,20 +6,20 @@
 
 :root {
 	/* Colours from the 14.4.0 game UI art; see NOTES.md in the screenshots folder. */
-	--map-void: #ece3ff;
-	--map-dot: rgb(45 4 67 / 14%);
+	--map-void: #e7e7e3;
+	--map-dot: rgb(22 23 26 / 11%);
 	/* Ground is the grey of the game's battle map (ui_values BattleMapOther
 	   AreaRed/Green/Blue = 0.46, so rgb 117 117 117), drawn see-through. */
 	--map-ground: #757575;
 	--map-ground-alpha: 0.82;
 	--map-grid: rgb(255 255 255 / 9%);
-	--map-lip: #1d052a;
-	--map-art-shade: rgb(45 4 67 / 22%);
+	--map-lip: #16171a;
+	--map-art-shade: rgb(22 23 26 / 22%);
 }
 
 .dark {
-	--map-void: #12001c;
-	--map-dot: rgb(0 188 254 / 12%);
+	--map-void: #0b0c0e;
+	--map-dot: rgb(255 255 255 / 7%);
 	--map-ground: #757575;
 	--map-ground-alpha: 0.72;
 	--map-grid: rgb(255 255 255 / 8%);

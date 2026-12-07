@@ -64,8 +64,8 @@
 
 :root {
 	/* Game colours, the same in light and dark. */
-	--moco-night: #1d052a;
-	--moco-plum: #2d0443;
+	--moco-night: #0d0e10;
+	--moco-plum: #16171a;
 	--moco-purple: #883cb9;
 	--moco-electric: #b828f8;
 	--moco-lavender: #896beb;
@@ -75,7 +75,7 @@
 	--moco-gold: #ffc600;
 	--moco-pink: #f96dfa;
 	--moco-magenta: #ff29a5;
-	--moco-orange: #fc6900;
+	--moco-orange: #ff5331;
 	--moco-green: #0bd38c;
 
 	/* The game's menu chrome, read from ui.sc of 14.4.0 (colour transforms of
@@ -86,20 +86,23 @@
 	--moco-action-lip: #e44401;
 	--moco-go: #03ce4e;
 	--moco-go-lip: #159900;
-	--moco-plate: #d5fefe;
-	--moco-plate-lip: #74eae2;
-	--moco-plate-ink: #2a1741;
-	--moco-tab-off: #332257;
-	--moco-row: #963fc4;
+	--moco-plate: #00bcfe;
+	--moco-plate-lip: #0090c4;
+	--moco-plate-ink: #06222e;
+	--moco-tab-off: #262a31;
+	--moco-row: #343943;
 	--moco-row-open: #00c8ff;
-	--moco-panel: #5e0095;
-	--moco-panel-deep: #4c0475;
-	--moco-frame: #54236e;
-	--moco-knob: #a330e0;
-	--moco-teal: #51c9b6;
+	--moco-panel: #15171b;
+	--moco-panel-deep: #1b1d22;
+	--moco-frame: #3a3f48;
+	--moco-knob: #ffffff;
+	--moco-teal: #03ce4e;
 
-	--font-moco-body:
-		"mocoSans", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+	/* Running text and small labels: Golos. mocoSans draws M and W as three
+     strokes, which reads as "III" under about 16 px. */
+	--font-moco-label:
+		"Golos Text Variable", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
+	--font-moco-body: var(--font-moco-label);
 	--font-moco-heading:
 		"mocoSans Title", "Golos Text Variable", "Segoe UI", system-ui, sans-serif;
 	--font-moco-display: var(--font-moco-heading);
@@ -107,98 +110,103 @@
 	--font-moco-wordmark:
 		"Golos Text Variable", "Figtree Variable", "Segoe UI", system-ui, sans-serif;
 
-	/* Light: the game's news popup, white bodies on a pale ground with plum
-     frames. */
-	--background: #f1ecf6;
-	--foreground: #2d0443;
+	/* Light: a neutral paper ground with white panels and near-black ink.
+     Colour comes from the game art and from three game accents: the confirm
+     orange for the main action, cyan for selection and links, yellow for
+     counts. Purple is kept for Chaos Fog on the map only. */
+	--background: #f4f4f2;
+	--foreground: #16171a;
 	--card: #ffffff;
-	--card-foreground: #2d0443;
+	--card-foreground: #16171a;
 	--popover: #ffffff;
-	--popover-foreground: #2d0443;
-	--primary: #963fc4;
+	--popover-foreground: #16171a;
+	--primary: #ff5331;
 	--primary-foreground: #ffffff;
-	--secondary: #d5fefe;
-	--secondary-foreground: #2a1741;
-	--muted: #ebe2f5;
-	--muted-foreground: #5e3d86;
-	--accent: #00bcfe;
-	--accent-foreground: #1d052a;
+	--secondary: #e6e7e4;
+	--secondary-foreground: #16171a;
+	--muted: #ecece9;
+	--muted-foreground: #5b5e66;
+	--accent: #dff4fd;
+	--accent-foreground: #06222e;
 	--destructive: #d1124f;
-	--border: rgb(45 4 67 / 12%);
-	--input: #ece4fb;
-	--ring: #883cb9;
-	--chart-1: #883cb9;
+	--border: rgb(22 23 26 / 12%);
+	--input: #ecece9;
+	--ring: #00a3dc;
+	--chart-1: #00bcfe;
 	--chart-2: #fc6900;
 	--chart-3: #0bd38c;
 	--chart-4: #00bcfe;
 	--chart-5: #ffc600;
 	--radius: 0.625rem;
 	--sidebar: #ffffff;
-	--sidebar-foreground: #2d0443;
-	--sidebar-primary: #883cb9;
+	--sidebar-foreground: #16171a;
+	--sidebar-primary: #ff5331;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #e7dcfc;
-	--sidebar-accent-foreground: #2d0443;
-	--sidebar-border: rgb(45 4 67 / 12%);
-	--sidebar-ring: #883cb9;
+	--sidebar-accent: #ecece9;
+	--sidebar-accent-foreground: #16171a;
+	--sidebar-border: rgb(22 23 26 / 12%);
+	--sidebar-ring: #00a3dc;
 
 	/* Extra roles the game look needs. The game's main button is red-orange. */
 	--cta: var(--moco-action);
 	--cta-top: var(--moco-action-shine);
 	--cta-foreground: #ffffff;
 	--cta-lip: var(--moco-action-lip);
-	--primary-lip: #5e0095;
-	--secondary-lip: #74eae2;
-	--surface-lip: rgb(84 35 110 / 24%);
-	--heading: #2d0443;
-	--heading-accent: #883cb9;
-	--band: #2d0443;
+	--primary-lip: #e44401;
+	--secondary-lip: #c9cac6;
+	--surface-lip: rgb(22 23 26 / 14%);
+	--heading: #16171a;
+	--heading-accent: #0079a6;
+	--band: #16171a;
 	--band-foreground: #ffffff;
 	--band-accent: #00bcfe;
+	/* Counts: the game's yellow, darkened where the ground is light. */
+	--count: #946000;
 }
 
 .dark {
-	/* Dark: plum night, like the game's panels. */
-	--background: #1d052a;
-	--foreground: #ffffff;
-	--card: #4c0475;
-	--card-foreground: #ffffff;
-	--popover: #5e0095;
-	--popover-foreground: #ffffff;
-	--primary: #963fc4;
+	/* Dark: neutral graphite, so the game art is the colour on screen. */
+	--background: #121316;
+	--foreground: #f3f4f6;
+	--card: #1b1d22;
+	--card-foreground: #f3f4f6;
+	--popover: #262a31;
+	--popover-foreground: #f3f4f6;
+	--primary: #ff5331;
 	--primary-foreground: #ffffff;
-	--secondary: #d5fefe;
-	--secondary-foreground: #2a1741;
-	--muted: #380358;
-	--muted-foreground: #dcc9f5;
-	--accent: #383898;
+	--secondary: #2f343d;
+	--secondary-foreground: #ffffff;
+	--muted: #262a31;
+	--muted-foreground: #a4a9b4;
+	--accent: #333944;
 	--accent-foreground: #ffffff;
 	--destructive: #ff5c8a;
 	--border: rgb(255 255 255 / 12%);
-	--input: #1e0035;
+	--input: #0d0e10;
 	--ring: #00bcfe;
-	--chart-1: #b828f8;
+	--chart-1: #00bcfe;
 	--chart-2: #fc6900;
 	--chart-3: #0bd38c;
 	--chart-4: #00bcfe;
 	--chart-5: #ffc600;
-	--sidebar: #4c0475;
+	--sidebar: #1b1d22;
 	--sidebar-foreground: #ffffff;
-	--sidebar-primary: #883cb9;
+	--sidebar-primary: #ff5331;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #3a1466;
+	--sidebar-accent: #262a31;
 	--sidebar-accent-foreground: #ffffff;
 	--sidebar-border: rgb(255 255 255 / 12%);
 	--sidebar-ring: #00bcfe;
 
-	--primary-lip: #5e0095;
-	--secondary-lip: #74eae2;
-	--surface-lip: #23003a;
+	--primary-lip: #e44401;
+	--secondary-lip: #15171b;
+	--surface-lip: rgb(0 0 0 / 45%);
 	--heading: #ffffff;
 	--heading-accent: #00bcfe;
-	--band: #12001c;
+	--band: #0d0e10;
 	--band-foreground: #ffffff;
 	--band-accent: #00bcfe;
+	--count: #ffd21f;
 }
 
 @theme inline {
@@ -206,6 +214,7 @@
 	--font-heading: var(--font-moco-heading);
 	--font-display: var(--font-moco-display);
 	--font-wordmark: var(--font-moco-wordmark);
+	--font-label: var(--font-moco-label);
 	--color-moco-night: var(--moco-night);
 	--color-moco-plum: var(--moco-plum);
 	--color-moco-purple: var(--moco-purple);
@@ -239,6 +248,7 @@
 	--color-band: var(--band);
 	--color-band-foreground: var(--band-foreground);
 	--color-band-accent: var(--band-accent);
+	--color-count: var(--count);
 }
 
 @layer components {
@@ -529,15 +539,11 @@
 	/* Panel: the game's popup body, deep purple with a soft glow. */
 	.moco-panel {
 		color: #ffffff;
-		background: radial-gradient(
-			120% 90% at 50% 15%,
-			#6a0aa0,
-			var(--moco-panel-deep)
-		);
+		background: var(--moco-panel-deep);
 		border-radius: var(--radius-2xl);
 		box-shadow:
-			0 0 2.2rem rgb(222 53 255 / 22%),
-			0 0.3rem 0 #0b002c;
+			0 1rem 2.2rem rgb(0 0 0 / 35%),
+			0 0.3rem 0 #0b0c0e;
 	}
 
 	/* Chunky lip under buttons and panels. */
@@ -549,5 +555,39 @@
 /* Height of the web app's sticky header, one row at every width. Pages that
    fill the screen, like the map and the chat, subtract it. */
 :root {
-	--moco-header: 4rem;
+	--moco-header: 3rem;
+}
+
+/*
+ * Small labels. mocoSans draws M and W as three strokes: fine in a title,
+ * but under about 24 px "MAP" reads as "IIIAP" and "ALARM BELL" as "ALARIII
+ * BELL". Labels up to text-xl take Golos, upright. Titles from text-2xl up,
+ * and the big numbers, keep mocoSans. Unlayered on purpose, so it holds over
+ * the utilities of each element.
+ */
+.font-heading:is(
+	.text-xs,
+	.text-sm,
+	.text-base,
+	.text-lg,
+	.text-xl,
+	[class*="text-[0."],
+	[class*="text-[1.0"],
+	[class*="text-[1.1"]
+),
+.uppercase:is(.text-xs, .text-sm, [class*="text-[0."]) {
+	font-family: var(--font-moco-label);
+	font-style: normal;
+}
+.font-heading:is(
+	.text-xs,
+	.text-sm,
+	.text-base,
+	.text-lg,
+	.text-xl,
+	[class*="text-[0."],
+	[class*="text-[1.0"],
+	[class*="text-[1.1"]
+) {
+	font-weight: 800;
 }

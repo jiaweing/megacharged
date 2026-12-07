@@ -74,7 +74,7 @@
 		@apply font-heading font-black uppercase tracking-tight text-heading italic;
 	}
 	::selection {
-		color: #ffffff;
-		background: var(--moco-purple);
+		color: #06222e;
+		background: var(--moco-cyan);
 	}
 }

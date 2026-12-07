@@ -7,6 +7,7 @@ import ChunkReload from "@/components/chunk-reload";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
+import { SiteFoot } from "@/components/screen/site-foot";
 import { apiBase } from "@/lib/asset";
 
 export const metadata: Metadata = {
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-	themeColor: "#1d052a",
+	themeColor: "#0d0e10",
 };
 
 export default function RootLayout({
@@ -51,7 +52,9 @@ export default function RootLayout({
 					<div className="flex min-h-svh flex-col">
 						<Header />
 						<main className="flex min-h-0 flex-1 flex-col">{children}</main>
-						<FanNotice />
+						<SiteFoot>
+							<FanNotice />
+						</SiteFoot>
 					</div>
 				</Providers>
 			</body>

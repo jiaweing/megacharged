@@ -86,6 +86,7 @@ export function MarkerCard({
 	onCopy,
 	onFocus,
 	onFound,
+	onOpenEntry,
 }: {
 	className?: string;
 	/** False on the entry's own page, where the link would lead nowhere new. */
@@ -105,6 +106,8 @@ export function MarkerCard({
 	onFocus?: () => void;
 	/** Marks the marker found, or not found again. Without it, the button is not shown. */
 	onFound?: () => void;
+	/** Opens the group's record in place; without it the link loads its address. */
+	onOpenEntry?: (group: StageGroup) => void;
 }) {
 	const lead = facts.find((fact) => fact.lead);
 	const rest = facts.filter((fact) => !fact.lead);
@@ -197,14 +200,28 @@ export function MarkerCard({
 
 			<div className="flex flex-wrap items-center gap-2 pb-1">
 				{entryLink && group?.entry ? (
+					// A link, so it opens in a new tab too; on the map screen a plain
+					// press opens the record beside the map instead of loading a page.
 					<Link
 						className={cn(
 							buttonVariants({ size: "sm", variant: "cta" }),
 							"flex-1"
 						)}
 						href={entityHref(group.entry.kind, group.entry.slug)}
+						onClick={(event) => {
+							const plain = !(
+								event.metaKey ||
+								event.ctrlKey ||
+								event.shiftKey ||
+								event.altKey
+							);
+							if (onOpenEntry && plain) {
+								event.preventDefault();
+								onOpenEntry(group);
+							}
+						}}
 					>
-						Open entry
+						Open
 						<ArrowRightIcon data-icon="inline-end" />
 					</Link>
 				) : null}

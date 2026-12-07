@@ -38,7 +38,7 @@ function Light({
 	if (some) {
 		track = "bg-moco-teal/55";
 	} else if (on) {
-		track = "bg-moco-teal shadow-[inset_0_0_0_2px_rgb(0_176_146/55%)]";
+		track = "bg-moco-teal";
 	}
 	return (
 		<span
@@ -51,7 +51,7 @@ function Light({
 		>
 			<span
 				className={cn(
-					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_#6b1a9c] transition-transform motion-reduce:transition-none",
+					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_rgb(0_0_0/35%)] transition-transform motion-reduce:transition-none",
 					small ? "h-[1.15rem] w-[0.85rem]" : "h-[1.4rem] w-[1.05rem]",
 					!(on || some) && "saturate-50",
 					knob
