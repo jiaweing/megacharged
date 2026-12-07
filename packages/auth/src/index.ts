@@ -1,4 +1,3 @@
-import { expo } from "@better-auth/expo";
 import type { Database } from "@mocodb/db";
 import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
@@ -49,18 +48,11 @@ export function authOptions(
 					portal(),
 				],
 			}),
-			expo(),
 		],
 		rateLimit: rateLimitOptions(env),
 		secret: env.BETTER_AUTH_SECRET,
 		session: sessionOptions(),
-		trustedOrigins: [
-			env.CORS_ORIGIN,
-			...desktopOrigins,
-			"mocodb://",
-			"exp://",
-			"http://localhost:8081",
-		],
+		trustedOrigins: [env.CORS_ORIGIN, ...desktopOrigins],
 	} satisfies BetterAuthOptions;
 }
 

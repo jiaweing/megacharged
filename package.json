@@ -14,19 +14,16 @@
       "varlock": "1.25.0",
       "better-auth": "1.7.22",
       "evlog": "^2.35.1",
-      "ai": "^7.0.170",
       "lucide-react": "^1.72.0",
       "next-themes": "^0.4.6",
       "sonner": "^2.0.8",
       "@tanstack/react-form": "^1.33.5",
       "@polar-sh/better-auth": "^2.1.4",
       "@polar-sh/sdk": "^1.1.0",
-      "@ai-sdk/react": "^4.0.174",
       "@tailwindcss/postcss": "^4.3.5",
       "@types/node": "^26.6.6",
       "@types/react-dom": "^19.3.0",
-      "tailwindcss": "^4.3.5",
-      "@better-auth/expo": "1.7.22"
+      "tailwindcss": "^4.3.5"
     }
   },
   "scripts": {
@@ -34,13 +31,11 @@
     "check": "ultracite check",
     "check-types": "turbo run check-types",
     "dev": "turbo run dev",
-    "dev:native": "turbo run dev -F native --",
     "dev:server": "turbo run dev -F server --",
-    "dev:tui": "turbo run dev -F tui --",
     "dev:web": "turbo run dev -F web --",
-    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/native/ && varlock codegen --path ./packages/db/",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "fix": "ultracite fix",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/native/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "prepare": "husky",
     "test": "turbo run test"
   },

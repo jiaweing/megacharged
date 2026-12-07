@@ -29,10 +29,7 @@ export function clientIpHeaders(value: string | undefined): string[] {
  * Cookie and visitor address settings. The web app serves /api/auth on its own
  * origin and passes the calls on, so the session cookie is first-party there:
  * no Domain (the cookie stays on the one host that received it) and
- * SameSite=Lax. The native app on a phone keeps its session in its own secure
- * store, not in a browser cookie. Its browser preview (expo start --web) does
- * use the cookie, and with Lax that works where the preview and the API are on
- * one site, as on localhost.
+ * SameSite=Lax.
  */
 export function advancedOptions(env: { CLIENT_IP_HEADER?: string }) {
 	return {

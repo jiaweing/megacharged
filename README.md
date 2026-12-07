@@ -8,8 +8,6 @@ This project was created with [Better-T-Stack](https://github.com/AmanVarshney01
 
 - **TypeScript** - For type safety and improved developer experience
 - **Next.js** - Full-stack React framework
-- **React Native** - Build mobile apps using React
-- **Expo** - Tools for React Native development
 - **TailwindCSS** - Utility-first CSS for rapid UI development
 - **Shared UI package** - shadcn/ui primitives live in `packages/ui`
 - **Hono** - Lightweight, performant server framework
@@ -44,7 +42,6 @@ bun run dev
 ```
 
 Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-From `apps/native`, run the `ios` script for iOS or the `android` script for Android to build and launch the app. See [Expo development builds](https://docs.expo.dev/develop/development-builds/introduction/) for device setup.
 The API is running at [http://localhost:3000](http://localhost:3000).
 
 ## UI Customization
@@ -94,12 +91,15 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 mocodb/
 ├── apps/
 │   ├── web/         # Frontend application (Next.js)
-│   ├── native/      # Mobile application (React Native, Expo)
 │   └── server/      # Backend API (Hono)
 ├── packages/
 │   ├── ui/          # Shared shadcn/ui components and styles
 │   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
+│   ├── config/      # Shared TypeScript config
+│   ├── db/          # Database schema & queries
+│   └── game-data/   # Game record types, kinds and the release gate
+└── tools/
+    └── extract/     # Game data extractor and importer
 ```
 
 ## Available Scripts
@@ -109,6 +109,5 @@ mocodb/
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
 - `bun run check-types`: Check TypeScript types across all apps
-- `bun run dev:native`: Start the React Native/Expo development server
 - `bun run check`: Run Biome formatting and linting
 - `cd apps/web && bun run generate-pwa-assets`: Generate PWA assets

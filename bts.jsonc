@@ -10,17 +10,8 @@
   "$schema": "https://r2.better-t-stack.dev/schema.json",
   "version": "3.49.2",
   "createdAt": "2026-12-03T12:16:54.685Z",
-  "reproducibleCommand": "bun create better-t-stack@latest mocodb --frontend next native-uniwind --backend hono --runtime bun --database mongodb --orm mongoose --api none --auth better-auth --payments polar --addons biome evlog fumadocs husky mcp opentui pwa skills turborepo ultracite wxt --examples ai --db-setup none --web-deploy none --server-deploy none --git --package-manager bun --install",
+  "reproducibleCommand": "bun create better-t-stack@latest mocodb --frontend next --backend hono --runtime bun --database mongodb --orm mongoose --api none --auth better-auth --payments polar --addons biome evlog husky mcp pwa skills turborepo ultracite --examples none --db-setup none --web-deploy none --server-deploy none --git --package-manager bun --install",
   "addonOptions": {
-    "wxt": {
-      "template": "react",
-    },
-    "fumadocs": {
-      "template": "next-mdx",
-    },
-    "opentui": {
-      "template": "react",
-    },
     "mcp": {
       "scope": "project",
     },
@@ -38,21 +29,18 @@
   "orm": "mongoose",
   "backend": "hono",
   "runtime": "bun",
-  "frontend": ["next", "native-uniwind"],
+  "frontend": ["next"],
   "addons": [
     "biome",
     "evlog",
-    "fumadocs",
     "husky",
     "mcp",
-    "opentui",
     "pwa",
     "skills",
     "turborepo",
     "ultracite",
-    "wxt",
   ],
-  "examples": ["ai"],
+  "examples": [],
   "auth": "better-auth",
   "payments": "polar",
   "packageManager": "bun",

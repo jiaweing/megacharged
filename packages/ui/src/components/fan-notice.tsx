@@ -5,7 +5,7 @@ import { Wordmark } from "./wordmark";
 
 /**
  * Site footer with the notice that Supercell's Fan Content Policy asks for.
- * Keep it on every page of the web app and the docs.
+ * Keep it on every page of the web app.
  */
 function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
 	return (

@@ -1,5 +1,9 @@
 import type { Stat } from "@mocodb/game-data/entity";
-import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import type { EntityKind } from "@mocodb/game-data/kinds";
+import {
+	entityHref as siteEntityHref,
+	kindHref as siteKindHref,
+} from "@mocodb/game-data/site";
 import {
 	BombIcon,
 	CpuIcon,
@@ -82,11 +86,12 @@ export const SHELF_ORDER: EntityKind[] = [
 	"campaign",
 ];
 
-export const kindHref = (kind: EntityKind) =>
-	`/db/${KIND_INFO[kind].path}` as const;
+/* The address formulas live with the sitemap's page list in game-data, so
+   the links and the sitemap cannot drift apart. */
+export const kindHref = (kind: EntityKind) => siteKindHref(kind);
 
 export const entityHref = (kind: EntityKind, slug: string) =>
-	`/db/${KIND_INFO[kind].path}/${slug}` as const;
+	siteEntityHref(kind, slug);
 
 const MS_SUFFIX = / ms$/i;
 const SECONDS_SUFFIX = / (in )?sec(onds)?$/i;

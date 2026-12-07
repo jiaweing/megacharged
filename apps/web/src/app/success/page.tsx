@@ -1,4 +1,4 @@
-import { Button } from "@mocodb/ui/components/button";
+import { buttonVariants } from "@mocodb/ui/components/button";
 import { Shards } from "@mocodb/ui/components/shards";
 import { Tag } from "@mocodb/ui/components/tag";
 import Link from "next/link";
@@ -30,10 +30,11 @@ export default async function SuccessPage({
 						Checkout ID: {checkout_id}
 					</p>
 				) : null}
-				<Link href="/dashboard">
-					<Button size="lg" variant="cta">
-						Go to dashboard
-					</Button>
+				<Link
+					className={buttonVariants({ size: "lg", variant: "cta" })}
+					href="/dashboard"
+				>
+					Go to dashboard
 				</Link>
 			</div>
 			<div className="moco-slash" />
