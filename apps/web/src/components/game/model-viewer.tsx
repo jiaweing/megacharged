@@ -5,6 +5,7 @@ import { Rotate3dIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { MountedScene } from "./model-scene";
+import { canShow3d, prefersReducedMotion } from "./model-support";
 
 /**
  * The 3D model of a monster or boss in the page hero. The picture passed as
@@ -13,30 +14,9 @@ import type { MountedScene } from "./model-scene";
  * three.js and the model are fetched only once the tile is near the screen.
  */
 
-/** navigator.deviceMemory in GB; below this the picture stays. */
-const MIN_DEVICE_MEMORY = 2;
 const NEAR_SCREEN = "200px";
 
 type Status = "picture" | "loading" | "ready";
-
-function canShow3d(): boolean {
-	const nav = navigator as Navigator & {
-		connection?: { saveData?: boolean };
-		deviceMemory?: number;
-	};
-	if (nav.connection?.saveData) {
-		return false;
-	}
-	if (nav.deviceMemory !== undefined && nav.deviceMemory < MIN_DEVICE_MEMORY) {
-		return false;
-	}
-	try {
-		const canvas = document.createElement("canvas");
-		return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
-	} catch {
-		return false;
-	}
-}
 
 export function ModelViewer({
 	children,
@@ -63,8 +43,7 @@ export function ModelViewer({
 		let mounted: MountedScene | undefined;
 		let cancelled = false;
 		let started = false;
-		const motion = !window.matchMedia("(prefers-reduced-motion: reduce)")
-			.matches;
+		const motion = !prefersReducedMotion();
 		const start = async () => {
 			started = true;
 			setStatus("loading");

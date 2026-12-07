@@ -63,7 +63,7 @@ export function PageBand({
 }
 
 /** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
-const PLATE_INK = {
+export const PLATE_INK = {
 	amber: "text-moco-gold",
 	blue: "text-moco-lavender",
 	mint: "text-moco-cyan",

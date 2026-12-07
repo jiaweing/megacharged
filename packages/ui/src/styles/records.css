@@ -1,0 +1,68 @@
+/*
+ * Record rows and grid cards for the map's panels (apps/web
+ * components/records). They reuse the look of the database cards; nothing
+ * here sets a colour of its own.
+ *
+ * Hooks for the design:
+ * - Elements: .moco-record-list (the list; data-layout="row" or "grid"),
+ *   .moco-record-row and .moco-record-card (each a button), .moco-record-media
+ *   (the square picture), .moco-record-still (the 3D still image),
+ *   .moco-record-live (where the live model's canvas goes), .moco-record-art
+ *   (2D art of a record without a model), .moco-record-sign (kind sign of a
+ *   record without any art), .moco-record-text, .moco-record-name,
+ *   .moco-record-variant, .moco-record-stat.
+ * - On the row and card: data-kind (boss, monster, ...), data-record
+ *   ("kind:slug"), data-selected and aria-current="true" on the selected one.
+ * - On .moco-record-media: data-media (still, art, sign), data-live (off,
+ *   loading, on; stills only), data-loaded (the still has loaded).
+ * - Variables: --record-card-min (narrowest grid card), --record-swap
+ *   (duration of the still to live fade), --record-blur-radius and
+ *   --record-blur-opacity (the loading blur), and per card, set inline,
+ *   --record-still-color (main colour of the model, "#rrggbb") and
+ *   --record-still-blur (the tiny blurred still as url()).
+ */
+
+:root {
+	--record-card-min: 10rem;
+	--record-swap: 280ms;
+	--record-blur-radius: 6px;
+	--record-blur-opacity: 0.9;
+}
+
+@layer components {
+	/* The blurred still under the still while it loads; space is reserved by aspect-ratio. */
+	.moco-record-media[data-media="still"]::before {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		content: "";
+		background: var(--record-still-blur) center / cover no-repeat;
+		opacity: var(--record-blur-opacity);
+		filter: blur(var(--record-blur-radius));
+		transition: opacity var(--record-swap) ease-out;
+	}
+	.moco-record-media[data-loaded]::before {
+		opacity: 0;
+	}
+	.moco-record-still,
+	.moco-record-live {
+		transition: opacity var(--record-swap) ease-out;
+	}
+	.moco-record-live {
+		opacity: 0;
+	}
+	/* The live model shows only once drawn; until then the still stays. */
+	.moco-record-media[data-live="on"] .moco-record-live {
+		opacity: 1;
+	}
+	.moco-record-media[data-live="on"] .moco-record-still {
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.moco-record-media::before,
+		.moco-record-still,
+		.moco-record-live {
+			transition: none;
+		}
+	}
+}

@@ -18,7 +18,7 @@ export const STILL_MANIFEST = "stills.json";
  * and every still is drawn again; otherwise a model whose file (content hash)
  * is unchanged keeps its still.
  */
-export const STILL_RULE = "1";
+export const STILL_RULE = "2";
 
 export interface StillManifest {
 	createdAt: string;
