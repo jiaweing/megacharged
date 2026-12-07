@@ -1,5 +1,6 @@
 import type { FieldChange } from "@mocodb/game-data/field-diff";
 import { ArrowRightIcon } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { MoreDetails } from "@/components/game/more-details";
@@ -24,7 +25,7 @@ function Value({ value, old }: { value?: ShownValue; old: boolean }) {
 		return (
 			<Link
 				className={`${className} underline underline-offset-4 hover:text-heading-accent`}
-				href={value.href}
+				href={value.href as Route}
 			>
 				{value.text}
 			</Link>
