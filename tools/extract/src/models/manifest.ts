@@ -8,6 +8,10 @@ export const MODEL_MANIFEST = "models.json";
 /** Name of every model file: content hash plus ".glb". */
 export const MODEL_FILE_NAME = /^[0-9a-f]{20}\.glb$/;
 
+/** Whether a value is the name of a model file (text, and nothing but the name). */
+export const isModelFileName = (name: unknown): name is string =>
+	typeof name === "string" && MODEL_FILE_NAME.test(name);
+
 export interface ModelEntry {
 	animated: boolean;
 	bytes: number;

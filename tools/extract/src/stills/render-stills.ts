@@ -10,15 +10,20 @@ import { join } from "node:path";
 import type { StoredStill } from "@mocodb/game-data/art";
 import { STILL_SIZES } from "@mocodb/game-data/art";
 
-import { ART_DIR, ART_FILES_DIR } from "../art/art-files";
+import { ART_DIR, ART_FILES_DIR, shownName } from "../art/art-files";
 import { imageTools } from "../art/encode";
-import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
+import {
+	isModelFileName,
+	MODEL_MANIFEST,
+	type ModelManifest,
+} from "../models/manifest";
 import { encodeStill } from "./encode-still";
 import {
 	readStillManifest,
 	STILL_MANIFEST,
 	STILL_RULE,
 	type StillManifest,
+	stillFor,
 } from "./manifest";
 import type { StillRenderer } from "./still-page";
 
@@ -61,7 +66,7 @@ const usable = (
 	filesDir: string
 ): StoredStill | undefined => {
 	const still =
-		manifest?.rule === STILL_RULE ? manifest.stills[model] : undefined;
+		manifest?.rule === STILL_RULE ? stillFor(manifest, model) : undefined;
 	const complete = STILL_SIZES.every((size) => {
 		const file = still?.files[size];
 		return file !== undefined && existsSync(join(filesDir, file));
@@ -88,6 +93,24 @@ function readModels(dataDir: string): ModelManifest {
 		);
 	}
 	return JSON.parse(readFileSync(path, "utf8")) as ModelManifest;
+}
+
+/**
+ * The model files to draw, sorted. models.json is only a cast, and each name
+ * is joined to the files folder and becomes a key of stills.json, so a name
+ * that is not a model file name fails the step before anything is read.
+ */
+function modelFiles(models: ModelManifest): string[] {
+	const files = [
+		...new Set(Object.values(models.models).map((model) => model.file)),
+	];
+	const bad = files.filter((file) => !isModelFileName(file));
+	if (bad.length > 0) {
+		throw new Error(
+			`${ART_DIR}/${MODEL_MANIFEST} names a model file that is not one: ${shownName(bad[0])}`
+		);
+	}
+	return files.sort();
 }
 
 /** Writes the cache's manifest: its earlier stills plus this run's. */
@@ -125,9 +148,7 @@ export async function renderStills(options: StillOptions): Promise<StillRun> {
 		stills: {},
 		tools: { ...imageTools() },
 	};
-	const files = [
-		...new Set(Object.values(models.models).map((m) => m.file)),
-	].sort();
+	const files = modelFiles(models);
 	let renderer: StillRenderer | undefined;
 	let drawn = 0;
 	let reused = 0;

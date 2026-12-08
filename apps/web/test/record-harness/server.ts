@@ -125,8 +125,10 @@ serve({
 		}
 		return new Response("not found", { status: 404 });
 	},
+	// Loopback only: the harness passes requests on to the dev API and next dev.
+	hostname: "127.0.0.1",
 	port: PORT,
 });
 process.stdout.write(
-	`record harness on http://localhost:${PORT} (web ${WEB}, api ${API})\n`
+	`record harness on http://127.0.0.1:${PORT} (web ${WEB}, api ${API})\n`
 );

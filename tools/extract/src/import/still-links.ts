@@ -1,7 +1,8 @@
 import { GameEntityModel } from "@mocodb/db/models/game.model";
 import { STILL_SIZES, type StoredArt } from "@mocodb/game-data/art";
 
-import type { StillManifest } from "../stills/manifest";
+import { isArtFileName, shownName } from "../art/art-files";
+import { type StillManifest, stillFor } from "../stills/manifest";
 import type { DraftEntity } from "./entity-factory";
 
 /**
@@ -16,6 +17,9 @@ import type { DraftEntity } from "./entity-factory";
  * files of releasedStillFiles to the files it copies into ART_DIR and
  * keeps, and the files of otherVersionStillFiles to the files the prune
  * keeps.
+ *
+ * The manifest comes through its one strict reader (readStillManifest), and
+ * a still is looked up through stillFor, by the manifest's own keys only.
  */
 
 /** Sets `art.still` on every record whose model has a still. */
@@ -25,8 +29,7 @@ export function linkStills(
 ): number {
 	let linked = 0;
 	for (const entity of entities) {
-		const model = entity.art?.model?.file;
-		const still = model ? stills?.stills[model] : undefined;
+		const still = stillFor(stills, entity.art?.model?.file);
 		if (entity.art && still) {
 			entity.art = { ...entity.art, still };
 			linked += 1;
@@ -35,16 +38,32 @@ export function linkStills(
 	return linked;
 }
 
-/** Adds the files of a record's still to a set. */
+/**
+ * Adds the files of a record's still to a set. A name that is not an art
+ * file name is refused with an error, whether the still comes from this
+ * import or was read back from a record of another version: the set names
+ * files to copy and to keep, so a bad name is never passed on and never
+ * dropped silently.
+ */
 export function addStillFiles(
 	files: Set<string>,
 	art: Pick<StoredArt, "still"> | undefined | null
 ): void {
+	const sizes: Record<string, unknown> | undefined = art?.still?.files;
+	if (!sizes) {
+		return;
+	}
 	for (const size of STILL_SIZES) {
-		const file = art?.still?.files[size];
-		if (file) {
-			files.add(file);
+		const file = Object.hasOwn(sizes, size) ? sizes[size] : undefined;
+		if (file === undefined || file === null) {
+			continue;
 		}
+		if (!isArtFileName(file)) {
+			throw new Error(
+				`still file name refused: ${shownName(file)} (size ${size})`
+			);
+		}
+		files.add(file);
 	}
 }
 

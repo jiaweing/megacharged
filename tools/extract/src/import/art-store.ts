@@ -9,8 +9,13 @@ import { join } from "node:path";
 
 import { GameEntityModel, UiArtModel } from "@mocodb/db/models/game.model";
 
-import { ART_DIR, ART_FILE_NAME, ART_FILES_DIR } from "../art/art-files";
-import { MODEL_FILE_NAME } from "../models/manifest";
+import {
+	ART_DIR,
+	ART_FILES_DIR,
+	isArtFileName,
+	shownName,
+} from "../art/art-files";
+import { isModelFileName } from "../models/manifest";
 import { addArtFiles } from "./art-links";
 
 /**
@@ -36,15 +41,52 @@ export async function otherVersionFiles(
 }
 
 /**
+ * Whether a name is one the served art folder holds: a picture or still
+ * (ART_FILE_NAME) or a model (MODEL_FILE_NAME), nothing else.
+ */
+const isServedFileName = (name: unknown): name is string =>
+	isArtFileName(name) || isModelFileName(name);
+
+/** Refused names an error lists; a crafted manifest can hold any number. */
+const NAMES_SHOWN = 5;
+
+/**
+ * Throws unless every name of a set is a served file name. The names come
+ * from art/manifest.json (sprite and map files), art/models.json (model
+ * files) and art/stills.json (still files) of a data folder, which can be a
+ * hand-over; none of the three is trusted here, whatever its reader checked.
+ */
+function assertArtFileNames(files: Iterable<unknown>): void {
+	const refused = [...files].filter((name) => !isServedFileName(name));
+	if (refused.length === 0) {
+		return;
+	}
+	const shown = refused.slice(0, NAMES_SHOWN).map(shownName).join(", ");
+	const more =
+		refused.length > NAMES_SHOWN
+			? ` and ${refused.length - NAMES_SHOWN} more`
+			: "";
+	throw new Error(
+		`art file name refused: ${shown}${more} (a file is copied only under a content hash plus .webp or .glb)`
+	);
+}
+
+/**
  * Copies the art files that released records and UI items use from the art
  * step's output into the folder the server serves (ART_DIR). Files of hidden
  * records are not copied, so they never reach the server.
+ *
+ * The whole set is checked before the first copy (assertArtFileNames), so a
+ * refused set copies nothing and does not even create the target folder: a
+ * name such as "../../x" would otherwise read outside art/files and write
+ * outside the served folder.
  */
 export function copyArtFiles(
 	dataDir: string,
 	target: string,
 	files: Set<string>
 ): { copied: number; present: number } {
+	assertArtFileNames(files);
 	const source = join(dataDir, ART_DIR, ART_FILES_DIR);
 	mkdirSync(target, { recursive: true });
 	let copied = 0;
@@ -69,8 +111,7 @@ export function copyArtFiles(
 export function pruneArtFiles(target: string, keep: Set<string>): number {
 	let removed = 0;
 	for (const file of readdirSync(target)) {
-		const ours = ART_FILE_NAME.test(file) || MODEL_FILE_NAME.test(file);
-		if (ours && !keep.has(file)) {
+		if (isServedFileName(file) && !keep.has(file)) {
 			rmSync(join(target, file));
 			removed += 1;
 		}
