@@ -99,7 +99,7 @@ export function buildCreatures(
 			released.length > 0
 				? {
 						released: true,
-						rule: "spawned by a zone on a released area, rift or dojo map",
+						rule: "spawned by a zone on a released area or rift map",
 					}
 				: { released: false, rule: "hidden: only spawned on unreleased maps" };
 		const shown = released.length > 0 ? released : records;

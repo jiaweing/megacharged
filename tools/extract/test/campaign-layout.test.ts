@@ -155,13 +155,6 @@ describe("campaign layout", () => {
 			{
 				area: { key: "c01_m01_Field", kind: "area" },
 				code: 1,
-				// Its ground, traced from the layout image: the whole 3x5 field.
-				ground: {
-					label: { x: 1.5, y: 2.5 },
-					rings: [[0, 0, 3, 0, 3, 5, 0, 5]],
-					room: 1.5,
-					tiles: 15,
-				},
 				height: 5,
 				width: 3,
 				worldX: -4,

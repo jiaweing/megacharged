@@ -3,8 +3,7 @@ import { basename, extname, join } from "node:path";
 
 import { ZipFile } from "./zip";
 
-/** Archives that hold several split APKs. */
-export const BUNDLE_EXTENSIONS = new Set([".apkm", ".xapk", ".apks"]);
+const BUNDLE_EXTENSIONS = new Set([".apkm", ".xapk", ".apks"]);
 const ASSET_PREFIX = "assets/";
 
 export interface ApkFile {

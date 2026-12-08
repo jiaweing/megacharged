@@ -22,11 +22,6 @@ const GEAR_KINDS: Record<string, EntityKind> = {
 	Weapon: "weapon",
 };
 
-/** The kinds of gear records, for imports that link to gear by key. */
-export const GEAR_RECORD_KINDS: ReadonlySet<EntityKind> = new Set(
-	Object.values(GEAR_KINDS)
-);
-
 /** Kinds that must carry EstimatedXpLevel, the data's mark of the normal player progression. */
 const NEEDS_PROGRESSION_LEVEL = new Set<EntityKind>([
 	"weapon",

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type { ApkSource } from "../apk-source";
 import type { ExtractedData } from "../import/load";
 import { parseMapBin } from "../map-bin";
-import { ART_DIR, ART_FILES_DIR } from "./art-files";
 import { astcencVersion } from "./astc";
 import {
 	type ArtVariants,
@@ -33,6 +32,8 @@ import {
 	wantedArt,
 } from "./wanted";
 
+export const ART_DIR = "art";
+export const ART_FILES_DIR = "files";
 const SC_DIR = "sc/";
 const SCENE_DIR = "server_scene/";
 const MAP_EXT = ".map_bin";

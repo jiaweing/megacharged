@@ -1,4 +1,4 @@
-import type { CharacterLink, EntityRef } from "@mocodb/game-data/entity";
+import type { EntityRef } from "@mocodb/game-data/entity";
 import { displayName } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
@@ -86,28 +86,3 @@ export const zoneCharacter = (
 	data: ExtractedData,
 	zone: string
 ): string | undefined => str(data.table(ZONES).row(zone)?.NPC);
-
-/**
- * A character that another table names (a random event, a quest's monster
- * condition, a chat character), with its English name: the map event name
- * first, then its own. It links its record only when the build has one;
- * `records` holds the "kind:key" of the build's monster, boss and event
- * records.
- */
-export function characterLink(
-	data: ExtractedData,
-	character: string,
-	records: Set<string>
-): CharacterLink {
-	const row = data.table(CHARACTERS).row(character);
-	const text = data.text(row?.EventTID) ?? data.text(row?.TID);
-	const group = characterGroup(data, character);
-	const link: CharacterLink = { character };
-	if (text) {
-		link.name = displayName(text);
-	}
-	if (group && records.has(`${group.kind}:${group.key}`)) {
-		link.ref = group;
-	}
-	return link;
-}

@@ -45,7 +45,7 @@ export interface ExtractManifest {
 	worlds: string[];
 }
 
-export const sha256File = async (path: string): Promise<string> => {
+const sha256File = async (path: string): Promise<string> => {
 	const hash = createHash("sha256");
 	for await (const chunk of createReadStream(path)) {
 		hash.update(chunk as Buffer);
@@ -149,14 +149,7 @@ function extractMaps({ source, out, manifest }: Context): void {
 	}
 }
 
-/** App version: the first three parts of the content version (14.4.0.1 is 14.4.0). */
-export const gameVersionOf = (contentVersion: string): string =>
-	contentVersion.split(".").slice(0, 3).join(".");
-
-export function readFingerprint(source: ApkSource): {
-	version: string;
-	sha: string;
-} {
+function readFingerprint(source: ApkSource): { version: string; sha: string } {
 	const fingerprint = JSON.parse(
 		text(source.readAsset("fingerprint.json"))
 	) as {
@@ -186,7 +179,7 @@ export async function extractRelease(
 			events: [],
 			extractedAt: new Date().toISOString(),
 			failures: [],
-			gameVersion: gameVersionOf(fingerprint.version),
+			gameVersion: fingerprint.version.split(".").slice(0, 3).join("."),
 			input: {
 				file: basename(input),
 				sha256: inputStat.isDirectory() ? "" : await sha256File(input),

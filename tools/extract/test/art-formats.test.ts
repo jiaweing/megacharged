@@ -12,7 +12,6 @@ import { parseSc2 } from "../src/art/sc2";
 import { parseSctx } from "../src/art/sctx";
 import { SpriteSheet } from "../src/art/sheet";
 import { decodeScTexture } from "../src/art/texture";
-import { takeChildPeak } from "../src/child-usage";
 import { buildKtx, buildSc2, buildSctx, QUAD_PIXELS } from "./art-fixtures";
 
 /* Made-up files built in memory (test/art-fixtures.ts); no game files. */
@@ -236,9 +235,6 @@ describe("astc", () => {
 			expect(first[3]).toBe(255);
 			expect(new Set(image.data).size).toBeLessThanOrEqual(4);
 			expect(astcencVersion(astcenc)).toContain("astcenc");
-			/* The run reports its memory peak for the update job's step record. */
-			expect(takeChildPeak()).toBeGreaterThan(0);
-			expect(takeChildPeak()).toBe(0);
 		}
 	);
 });

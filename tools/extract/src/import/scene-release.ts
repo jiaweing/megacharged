@@ -9,11 +9,6 @@ import {
 import type { CsvRow } from "../csv";
 import type { Release } from "./entity-factory";
 import { type ExtractedData, num, str, type WorldFile } from "./load";
-import {
-	MAIN_QUEST_STEP_QUESTS,
-	MAIN_QUEST_STEPS,
-	MAIN_QUESTS,
-} from "./story-quests";
 
 export const BATTLE_SCENES = "csv_logic/battle_scenes";
 
@@ -31,9 +26,9 @@ const PLACEHOLDER_PICTURE = /placeholder/i;
  * tutorial. A scene they name is part of the game a player goes through.
  */
 const PROGRESSION_TABLES = [
-	MAIN_QUESTS,
-	MAIN_QUEST_STEPS,
-	MAIN_QUEST_STEP_QUESTS,
+	"csv_logic/main_quests",
+	"csv_logic/main_quest_steps",
+	"csv_logic/main_quest_step_quests",
 	"csv_logic/tutorial_steps",
 ] as const;
 

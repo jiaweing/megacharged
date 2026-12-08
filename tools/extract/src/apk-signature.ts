@@ -16,64 +16,6 @@ export interface SignerCertificate {
 	subject: string;
 }
 
-/** The certificate every APK of a release must be signed with. */
-export interface SignerPin {
-	country: string;
-	organization: string;
-	/** SHA-256 fingerprint of the DER certificate, colon separated. */
-	sha256: string;
-}
-
-/** Supercell's mo.co signing certificate (subject C=FI, O=Supercell). */
-export const SUPERCELL_SIGNER: SignerPin = {
-	country: "FI",
-	organization: "Supercell",
-	sha256:
-		"E0:BD:90:B0:7F:E7:92:98:32:CF:D9:74:0C:13:97:9A:D1:39:7E:DC:65:3A:53:14:C9:E8:05:4F:16:28:31:51",
-};
-
-const subjectField = (subject: string, name: string): string | undefined =>
-	subject
-		.split(", ")
-		.find((part) => part.startsWith(`${name}=`))
-		?.slice(name.length + 1);
-
-/**
- * Why a set of APKs is not a genuine release: every APK must carry a v2 or
- * v3 signature, and every signer certificate must be the pinned one with
- * the pinned subject. An empty list means all APKs pass.
- */
-export function signerProblems(
-	apks: { certificates: SignerCertificate[]; label: string }[],
-	pin: SignerPin = SUPERCELL_SIGNER
-): string[] {
-	if (apks.length === 0) {
-		return ["no APK found"];
-	}
-	const problems: string[] = [];
-	for (const { label, certificates } of apks) {
-		if (certificates.length === 0) {
-			problems.push(`${label}: no v2 or v3 signature`);
-		}
-		for (const { sha256, subject } of certificates) {
-			if (sha256 !== pin.sha256) {
-				problems.push(
-					`${label}: signer certificate ${sha256} is not the pinned one`
-				);
-			}
-			if (
-				subjectField(subject, "C") !== pin.country ||
-				subjectField(subject, "O") !== pin.organization
-			) {
-				problems.push(
-					`${label}: signer ${subject} is not C=${pin.country}, O=${pin.organization}`
-				);
-			}
-		}
-	}
-	return problems;
-}
-
 /** Length-prefixed (u32 LE) items laid end to end inside `bytes`. */
 function* lengthPrefixed(bytes: Uint8Array): Generator<Uint8Array> {
 	let p = 0;
