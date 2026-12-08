@@ -193,6 +193,7 @@ export function useMapScreen({
 		focusIds: () => (focus ? idsOf(focus) : undefined),
 		keepFirstView: Boolean(link.view),
 		recordId,
+		revealPicked: (id) => stageRef.current?.reveal(id, cardRoom()),
 		selectedId,
 		sheetStop: stopOf(
 			phoneSheetOf(wideScreen === false, Boolean(recordRef), phonePanel),
@@ -201,6 +202,10 @@ export function useMapScreen({
 		),
 		stageRef,
 	});
+	// Phone: the pin card rests on top of a record's sheet at its lowest stop.
+	// Under a taller sheet it stays out of the way, behind it.
+	const cardLift =
+		phoneSheet === "record" && recordStop === "peek" ? insets.bottom : 0;
 
 	/** Changes what is open beside the map: a new history entry, no page load. */
 	const show = (next: PanelRoute) => {
@@ -215,6 +220,23 @@ export function useMapScreen({
 		if (id) {
 			setLegendSheet(false);
 			requestAnimationFrame(() => stageRef.current?.reveal(id, cardRoom()));
+		}
+	};
+
+	/**
+	 * A pin pressed on the map. On a phone the sheet that is up makes room for
+	 * the pin's card: a record steps down to its lowest stop and the card
+	 * rests on it, a list closes.
+	 */
+	const pressPin = (id: string | undefined) => {
+		select(id);
+		if (!(id && phone)) {
+			return;
+		}
+		if (recordRef) {
+			setRecordStop("peek");
+		} else if (isBrowseRoute(route)) {
+			show({ view: "map" });
 		}
 	};
 
@@ -341,6 +363,7 @@ export function useMapScreen({
 		atlasOpen,
 		browseKind,
 		browsing,
+		cardLift,
 		closeRecord,
 		copyLink,
 		desktop,
@@ -362,12 +385,12 @@ export function useMapScreen({
 		pickGroup,
 		pickTab,
 		pins,
+		pressPin,
 		record,
 		recordId,
 		recordRef,
 		recordStop,
 		route,
-		select,
 		selected,
 		selectedGroup,
 		selectedId,

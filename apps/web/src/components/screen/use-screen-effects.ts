@@ -76,12 +76,15 @@ export function useScreenTitle(route: PanelRoute, recordName?: string) {
  * Phone: the part of the map a sheet covers, as insets for the map, so a fit
  * lands above the sheet. A sheet that comes up or changes size brings what
  * is picked back into the part of the map still in view; with nothing
- * picked, a record's sheet shows its whole map above it.
+ * picked, a record's sheet shows its whole map above it. A sheet that steps
+ * down to its lowest stop under a picked pin shows that pin clear of its
+ * card, which sits on top of the sheet there.
  */
 export function useSheetFit({
 	focusIds,
 	keepFirstView,
 	recordId,
+	revealPicked,
 	selectedId,
 	sheetStop,
 	stageRef,
@@ -91,6 +94,8 @@ export function useSheetFit({
 	/** The link carried its own view: it holds when the screen first opens. */
 	keepFirstView: boolean;
 	recordId?: string;
+	/** Brings the picked pin into view with room for its card. */
+	revealPicked: (id: string) => void;
 	selectedId?: string;
 	/** The height the sheet rests at; undefined with no sheet up. */
 	sheetStop?: SheetStop;
@@ -111,14 +116,17 @@ export function useSheetFit({
 	useEffect(() => {
 		const ids = focusIds();
 		const wholeMap = Boolean(recordId) && !selectedId;
-		if (!(sheetStop && (ids || wholeMap))) {
+		const pinId = sheetStop === "peek" ? selectedId : undefined;
+		if (!(sheetStop && (ids || wholeMap || pinId))) {
 			return;
 		}
 		if (keepView.current) {
 			keepView.current = false;
 			return;
 		}
-		const frame = requestAnimationFrame(() => stageRef.current?.fit(ids));
+		const frame = requestAnimationFrame(() =>
+			pinId ? revealPicked(pinId) : stageRef.current?.fit(ids)
+		);
 		return () => cancelAnimationFrame(frame);
 	}, [recordId, sheetStop]);
 

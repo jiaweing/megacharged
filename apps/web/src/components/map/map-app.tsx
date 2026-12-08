@@ -86,6 +86,7 @@ export function MapApp({
 		atlasOpen,
 		browseKind,
 		browsing,
+		cardLift,
 		closeRecord,
 		copyLink,
 		desktop,
@@ -107,12 +108,12 @@ export function MapApp({
 		pickGroup,
 		pickTab,
 		pins,
+		pressPin,
 		record,
 		recordId,
 		recordRef,
 		recordStop,
 		route,
-		select,
 		selected,
 		selectedGroup,
 		selectedId,
@@ -409,7 +410,7 @@ export function MapApp({
 						markers={pins}
 						names={settings.names}
 						onOpenPlace={(area) => go({ area })}
-						onSelect={select}
+						onSelect={pressPin}
 						onViewChange={setView}
 						places={stage.places}
 						popup={card()}
@@ -433,6 +434,7 @@ export function MapApp({
 
 					<PhoneBar
 						card={card("w-full")}
+						lift={cardLift}
 						onBrowse={() => pickTab("browse")}
 						onLegend={() => {
 							setPanelStop("half");

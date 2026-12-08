@@ -33,7 +33,9 @@ export function QuestSteps({
 				</Section>
 			) : null}
 			{steps.length > 0 ? (
-				<Section title={`Step by step, ${steps.length} steps`}>
+				<Section
+					title={`Step by step, ${steps.length} ${steps.length === 1 ? "step" : "steps"}`}
+				>
 					<ol className="flex flex-col gap-1.5">
 						{steps.map((step, index) => (
 							<li
@@ -121,7 +123,9 @@ export function StoryChat({
 				</Section>
 			) : null}
 			{steps.length > 0 ? (
-				<Section title={`The chat, ${steps.length} messages`}>
+				<Section
+					title={`The chat, ${steps.length} ${steps.length === 1 ? "message" : "messages"}`}
+				>
 					<ol className="flex flex-col gap-1.5">
 						{steps.map((step, index) => {
 							const jobs = stepJobs(step);

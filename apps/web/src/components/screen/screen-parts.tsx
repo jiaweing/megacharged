@@ -396,12 +396,15 @@ const PHONE_BUTTON =
  */
 export function PhoneBar({
 	card,
+	lift = 0,
 	onBrowse,
 	onLegend,
 	visible,
 }: {
 	/** The picked marker's card; without one the two buttons show. */
 	card: ReactNode;
+	/** Height in pixels of the sheet the card rests on, so the sheet does not cover it. */
+	lift?: number;
 	onBrowse: () => void;
 	onLegend: () => void;
 	/** How many categories of the legend are on. */
@@ -412,6 +415,7 @@ export function PhoneBar({
 			className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 px-3 pb-2 *:pointer-events-auto lg:hidden"
 			// The whole-area fit keeps the map clear of this row (FIT_CLEAR in components/map/stage-fit.ts).
 			data-map-fit-clear=""
+			style={card && lift > 0 ? { bottom: lift } : undefined}
 		>
 			{card ?? (
 				<div className="flex gap-2">
