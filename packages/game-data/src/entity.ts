@@ -2,6 +2,7 @@ import type { Point, Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { StoryQuestData } from "./story-quest";
+import type { Target } from "./targets";
 import type { MapZone } from "./zone";
 
 /** One labelled number or value, always copied from a named column of the game data. */
@@ -89,6 +90,11 @@ export interface AreaData {
 	map?: AreaMap;
 	scene: string;
 	sceneType: string;
+	/**
+	 * Score and time goals of a run in this scene (targets.ts). In 14.4.0
+	 * only rifts and dojos have them; absent when the data sets none.
+	 */
+	targets?: Target[];
 	worldType?: string;
 }
 
