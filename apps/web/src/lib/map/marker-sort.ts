@@ -78,8 +78,9 @@ export function landmark(
 			: { label: "Fast travel point", type: "fastTravel" };
 	}
 	if (label.startsWith("teleport gate")) {
+		// the game names a gate it has not opened yet "coming soon"; on the map it is locked
 		return label.endsWith("coming soon")
-			? { label: "Teleport gate (coming soon)", type: "teleportGateLocked" }
+			? { label: "Teleport gate (locked)", type: "teleportGateLocked" }
 			: { label: "Teleport gate", type: "teleportGate" };
 	}
 	if (label === "moco station") {

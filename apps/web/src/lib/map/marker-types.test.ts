@@ -131,6 +131,13 @@ describe("landmark props of the 14.4.0 map scripts", () => {
 		expect(landmark("test chest")).toBeUndefined();
 	});
 
+	test("a gate the game has not opened reads as locked, never as coming soon", () => {
+		expect(landmark("teleport gate coming soon")?.label).toBe(
+			"Teleport gate (locked)"
+		);
+		expect(landmark("teleport gate")?.label).toBe("Teleport gate");
+	});
+
 	test("props whose name runs words together read as the game words them", () => {
 		expect(landmark("generic interactionpoint sacredsite")?.label).toBe(
 			"Sacred site"
