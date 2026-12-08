@@ -21,10 +21,9 @@ import {
 	AREA,
 	craft,
 	GAME_FILES,
-	glb,
 	ICON_FILES,
-	MAP_FILE,
 	MAP_FILES,
+	MAP_PICTURE,
 	type ManifestName,
 	MODEL_ENTRY,
 	MODEL_FILE,
@@ -34,16 +33,17 @@ import {
 	STILL_ENTRY,
 	STILL_ENTRY_FILES,
 	WEAPON,
-	webp,
 	writeArtGame,
 } from "./art-game-fixtures";
-import { tempDir } from "./helpers";
+import { artFile, modelFile, tempDir } from "./helpers";
 
 /*
  * The whole import against a throwaway database, with a data folder whose
  * manifests were crafted: a bad file name from each of the three manifests
  * (art/manifest.json, art/models.json, art/stills.json) refuses the import
- * before anything is copied or stored.
+ * before anything is copied or stored. The tests run in order on one
+ * database: the first import is the live version that every refused import
+ * has to leave in place.
  */
 
 let database: TestDatabase | undefined;
@@ -51,6 +51,7 @@ let database: TestDatabase | undefined;
 const artDir = join(tempDir(), "served");
 const FIRST = "1.0.0";
 const NEXT = "1.1.0";
+const LATER = "1.2.0";
 
 const options = (): ImportStepOptions => ({
 	accept: [],
@@ -115,7 +116,7 @@ describe("art file names in the import", () => {
 			icon: { files: ICON_FILES },
 		});
 		expect(await artOf(FIRST, "area", AREA)).toMatchObject({
-			map: { files: { full: MAP_FILE } },
+			map: { files: { full: MAP_PICTURE } },
 		});
 		const grub = await artOf(FIRST, "monster", MONSTER);
 		expect(grub?.model?.file).toBe(MODEL_FILE);
@@ -129,9 +130,9 @@ describe("art file names in the import", () => {
 		key: string,
 		name: string,
 	][] = [
-		["a sprite file", "art", SPRITE_FILES, "256", webp("escaped icon")],
-		["a map file", "art", MAP_FILES, "full", webp("escaped map")],
-		["a model file", "models", MODEL_ENTRY, "file", glb("escaped model")],
+		["a sprite file", "art", SPRITE_FILES, "256", artFile("escaped icon")],
+		["a map file", "art", MAP_FILES, "full", artFile("escaped map")],
+		["a model file", "models", MODEL_ENTRY, "file", modelFile("escaped model")],
 	];
 	for (const [what, manifest, path, key, name] of fromTheCopy) {
 		test(`a bad name of ${what} is refused by the copy`, async () => {
@@ -146,7 +147,7 @@ describe("art file names in the import", () => {
 	test("a refused import copies none of its good new files", async () => {
 		/* The area's new map picture comes before the weapon's bad icon in the set. */
 		const dir = writeArtGame(NEXT);
-		const newMap = webp("meadow map, drawn again");
+		const newMap = artFile("meadow map, drawn again");
 		writeFileSync(join(dir, "art", "files", newMap), "a new map picture");
 		craft(dir, "art", MAP_FILES, "full", newMap);
 		craft(dir, "art", SPRITE_FILES, "256", "C:/x.webp");
@@ -156,7 +157,7 @@ describe("art file names in the import", () => {
 
 	test("a bad name of a still file is refused by the stills reader", async () => {
 		const dir = writeArtGame(NEXT);
-		const bad = escaping(dir, webp("escaped still"));
+		const bad = escaping(dir, artFile("escaped still"));
 		craft(dir, "stills", STILL_ENTRY_FILES, "2x", bad);
 		await expectRefused(
 			dir,
@@ -193,7 +194,7 @@ describe("art file names in the import", () => {
 		/* As if a later change let a name through: the set is still checked. */
 		const dir = writeArtGame(NEXT);
 		const prepared = prepareImport(new ExtractedData(dir));
-		const bad = escaping(dir, webp("escaped past the readers"));
+		const bad = escaping(dir, artFile("escaped past the readers"));
 		prepared.needed.add(bad);
 		const before = served();
 		await expect(publishImport(prepared, { artDir })).rejects.toThrow(
@@ -222,16 +223,26 @@ describe("art file names in the import", () => {
 		expect(served()).toEqual(GAME_FILES);
 	});
 
-	test("a bad still name on a record of another version is refused when read back", async () => {
+	test("a bad still name on a record of another version is refused when read back, before the import writes anything", async () => {
 		expect([...(await otherVersionStillFiles(NEXT))].sort()).toEqual(
 			Object.values(STILL.files).sort()
 		);
+		/* As a record written before the names were checked could hold it. */
 		await GameEntityModel.updateOne(
 			{ gameVersion: FIRST, key: MONSTER, kind: "monster" },
 			{ $set: { "art.still.files.1x": "../x.webp" } }
 		);
-		await expect(otherVersionStillFiles(NEXT)).rejects.toThrow(
-			'still file name refused: "../x.webp" (size 1x)'
-		);
+		const says = 'still file name refused: "../x.webp" (size 1x)';
+		await expect(otherVersionStillFiles(NEXT)).rejects.toThrow(says);
+
+		const dir = writeArtGame(LATER);
+		const newMap = artFile("meadow map of a later version");
+		writeFileSync(join(dir, "art", "files", newMap), "a new map picture");
+		craft(dir, "art", MAP_FILES, "full", newMap);
+		const before = served();
+		await expect(importStep(dir, options())).rejects.toThrow(says);
+		expect(served()).toEqual(before);
+		expect(await stored(LATER)).toEqual(NOTHING);
+		expect(await latestVersion()).toBe(NEXT);
 	});
 });

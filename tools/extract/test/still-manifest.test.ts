@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { DraftEntity } from "../src/import/entity-factory";
@@ -24,10 +24,9 @@ import {
 	STILL_ENTRY,
 	STILL_ENTRY_FILES,
 	STILL_FILES,
-	webp,
 	writeArtGame,
 } from "./art-game-fixtures";
-import { messageOf, tempDir } from "./helpers";
+import { artFile, messageOf, tempDir } from "./helpers";
 import { dataFolder, FILE_A, FILE_B, stubRenderer } from "./still-fixtures";
 
 /*
@@ -85,7 +84,7 @@ describe("the stills manifest reader", () => {
 		...badNames(MODEL_FILE),
 		["a key every object has", "__proto__"],
 		["another key every object has", "constructor"],
-		["a picture name", webp("not a model")],
+		["a picture name", artFile("not a model")],
 	];
 	for (const [what, bad] of badKeys) {
 		test(`refuses a model key: ${what} (${JSON.stringify(bad)})`, () => {
@@ -333,6 +332,36 @@ describe("the still step and a crafted folder", () => {
 		expect(existsSync(stillsOf(dir))).toBe(false);
 	});
 
+	test("a models.json without a game version or without models fails the step and leaves the cache usable", async () => {
+		const cache = tempDir();
+		await run(dataFolder({ grub: [FILE_A, 10] }), cache).result;
+		const cached = readFileSync(join(cache, STILL_MANIFEST), "utf8");
+		const cases: [key: string, value: unknown, says: string][] = [
+			["gameVersion", 7, "art/models.json has no game version"],
+			["gameVersion", null, "art/models.json has no game version"],
+			["models", null, "art/models.json has no models"],
+			["models", "grub", "art/models.json has no models"],
+			[
+				"models",
+				{ grub: null },
+				"art/models.json names a model file that is not one: undefined",
+			],
+		];
+		for (const [key, value, says] of cases) {
+			const dir = dataFolder({ grub: [FILE_A, 10], warden: [FILE_B, 200] });
+			craftFile(join(dir, "art", "models.json"), [], key, value);
+			const { result, stub } = run(dir, cache);
+			// biome-ignore lint/performance/noAwaitInLoops: one run at a time on one cache folder
+			await expect(result).rejects.toThrow(says);
+			expect(stub.counts).toEqual({ drawn: 0, opened: 0 });
+			expect(existsSync(stillsOf(dir))).toBe(false);
+			expect(readFileSync(join(cache, STILL_MANIFEST), "utf8")).toBe(cached);
+		}
+		/* The cache still reads: the next good folder takes the grub's still from it. */
+		const next = run(dataFolder({ grub: [FILE_A, 10] }), cache);
+		expect(await next.result).toMatchObject({ drawn: 0, reused: 1 });
+	});
+
 	test("a crafted stills.json in the data folder fails the step", async () => {
 		const dir = dataFolder({ grub: [FILE_A, 10] });
 		await run(dir).result;
@@ -346,7 +375,7 @@ describe("the still step and a crafted folder", () => {
 		const cache = tempDir();
 		await run(dataFolder({ grub: [FILE_A, 10] }), cache).result;
 		/* The next version's folder would take the grub's still from the cache. */
-		const outside = webp("outside the cache files");
+		const outside = artFile("outside the cache files");
 		writeFileSync(join(cache, outside), "not a still");
 		craftFile(
 			join(cache, STILL_MANIFEST),

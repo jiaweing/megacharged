@@ -39,11 +39,12 @@ export function linkStills(
 }
 
 /**
- * Adds the files of a record's still to a set. A name that is not an art
+ * Adds the files of a record's still to a set, for the sizes of STILL_SIZES
+ * (a size the still does not have adds nothing). A name that is not an art
  * file name is refused with an error, whether the still comes from this
  * import or was read back from a record of another version: the set names
- * files to copy and to keep, so a bad name is never passed on and never
- * dropped silently.
+ * files to copy and to keep, so a bad name is neither passed on nor left
+ * out without a word.
  */
 export function addStillFiles(
 	files: Set<string>,

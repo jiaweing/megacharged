@@ -191,7 +191,8 @@ function checkedManifest(parsed: unknown, refusal: Refusal): StillManifest {
  * folder has none. A manifest with a bad key, name, size, number or field
  * is refused as a whole with an error that names it; nothing is skipped
  * silently. A size that STILL_SIZES no longer has is refused as well, so a
- * change that removes a size also empties the stills cache folder.
+ * change that removes a size has to empty the stills cache folder too: the
+ * still step fails on a cache that still names the size.
  */
 export function readStillManifest(dir: string): StillManifest | undefined {
 	const path = join(dir, STILL_MANIFEST);

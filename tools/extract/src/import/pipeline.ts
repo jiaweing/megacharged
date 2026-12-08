@@ -115,6 +115,16 @@ export async function publishImport(
 		throw new Error("the data has art but no art folder is set (ART_DIR)");
 	}
 	const artDir = options.artDir ? resolve(options.artDir) : undefined;
+	if (art && artDir) {
+		/*
+		 * Read back before anything is written: a still name on a record of
+		 * another version that is not an art file name (addStillFiles) refuses
+		 * the import here, not after the version is live. The files to keep
+		 * are read again after the store, which first drops what a run that
+		 * died left behind.
+		 */
+		await otherVersionStillFiles(gameVersion);
+	}
 	const files =
 		art && artDir ? copyArtFiles(data.dir, artDir, needed) : undefined;
 	const store = await storeVersion(

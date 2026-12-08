@@ -1,12 +1,10 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ART_HASH_LENGTH } from "../src/art/art-files";
 import type { ArtManifest } from "../src/art/extract-art";
 import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
 import { ExtractedData } from "../src/import/load";
-import { tempDir } from "./helpers";
+import { artFile, tempDir } from "./helpers";
 
 /* Made-up tables, sprites and records in the shape run.ts writes. */
 
@@ -99,13 +97,6 @@ export function writeData(): ExtractedData {
 	write("maps/w01_meadow.json", { height: 2, name: "w01_meadow", width: 2 });
 	return new ExtractedData(dir);
 }
-
-/**
- * A file name as the art step writes it (a content hash plus ".webp"), made
- * from a label so a test can name the file it means.
- */
-export const artFile = (label: string): string =>
-	`${createHash("sha256").update(label).digest("hex").slice(0, ART_HASH_LENGTH)}.webp`;
 
 /** The fixture map's file. */
 export const MAP_FILE = artFile("map");

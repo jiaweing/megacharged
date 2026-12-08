@@ -10,8 +10,8 @@ import { dirname, join } from "node:path";
 
 import { ART_DIR, ART_FILES_DIR } from "../src/art/art-files";
 import { copyArtFiles } from "../src/import/art-store";
-import { badNames, glb, webp } from "./art-game-fixtures";
-import { messageOf, tempDir } from "./helpers";
+import { badNames } from "./art-game-fixtures";
+import { artFile, messageOf, modelFile, tempDir } from "./helpers";
 
 /*
  * copyArtFiles is the check that covers all three manifests of a data
@@ -20,9 +20,9 @@ import { messageOf, tempDir } from "./helpers";
  * the whole set is checked before the first copy.
  */
 
-const PICTURE = webp("a good picture");
-const MODEL = glb("a good model");
-const OTHER = webp("another good picture");
+const PICTURE = artFile("a good picture");
+const MODEL = modelFile("a good model");
+const OTHER = artFile("another good picture");
 
 /**
  * A data folder whose art/files holds the given files, and the path of a
@@ -83,7 +83,7 @@ describe("a refused set of art files", () => {
 	test("reads and writes nothing outside the two folders", () => {
 		/* The file the bad name points at is there, so an unchecked copy would work. */
 		const { dataDir, source, target } = folders([PICTURE]);
-		const outside = webp("outside the folder");
+		const outside = artFile("outside the folder");
 		writeFileSync(join(dirname(source), outside), "not art");
 		expect(() =>
 			copyArtFiles(dataDir, target, names(PICTURE, `../${outside}`))

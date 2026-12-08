@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ART_DIR, ART_FILES_DIR } from "../src/art/art-files";
+import { artFile } from "./helpers";
 import { entry, writeExtract } from "./import-fixtures";
 
 /*
@@ -22,7 +22,7 @@ export interface GameOptions {
 }
 
 const fileName = (name: string, size: number): string =>
-	`${createHash("sha256").update(`${name}-${size}`).digest("hex").slice(0, 20)}.webp`;
+	artFile(`${name}-${size}`);
 
 /** Writes the extracted data of one made-up version; returns its folder. */
 export function writeGame(

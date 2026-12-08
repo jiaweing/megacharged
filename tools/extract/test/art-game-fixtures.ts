@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ART_DIR, ART_FILES_DIR, ART_HASH_LENGTH } from "../src/art/art-files";
+import { ART_DIR, ART_FILES_DIR } from "../src/art/art-files";
 import { MODEL_MANIFEST } from "../src/models/manifest";
 import { STILL_MANIFEST, STILL_RULE } from "../src/stills/manifest";
+import { artFile, modelFile } from "./helpers";
 import { area, entry, writeExtract } from "./import-fixtures";
 
 /*
@@ -15,18 +15,16 @@ import { area, entry, writeExtract } from "./import-fixtures";
  * here comes from the real game.
  */
 
-const hash = (label: string): string =>
-	createHash("sha256").update(label).digest("hex").slice(0, ART_HASH_LENGTH);
-
-/** A file name as the art step writes it, made from a label. */
-export const webp = (label: string): string => `${hash(label)}.webp`;
-/** A file name as the models step writes it, made from a label. */
-export const glb = (label: string): string => `${hash(label)}.glb`;
-
-export const ICON_FILES = { "96": webp("sword 96"), "256": webp("sword 256") };
-export const MAP_FILE = webp("meadow map");
-export const MODEL_FILE = glb("grub");
-export const STILL_FILES = { "1x": webp("grub 1x"), "2x": webp("grub 2x") };
+export const ICON_FILES = {
+	"96": artFile("sword 96"),
+	"256": artFile("sword 256"),
+};
+export const MAP_PICTURE = artFile("meadow map");
+export const MODEL_FILE = modelFile("grub");
+export const STILL_FILES = {
+	"1x": artFile("grub 1x"),
+	"2x": artFile("grub 2x"),
+};
 
 /** The grub's still as the still step writes it. */
 export const STILL = {
@@ -40,7 +38,7 @@ export const STILL = {
 /** Every art file the released records of the made-up game use. */
 export const GAME_FILES = [
 	...Object.values(ICON_FILES),
-	MAP_FILE,
+	MAP_PICTURE,
 	MODEL_FILE,
 	...Object.values(STILL_FILES),
 ].sort();
@@ -217,7 +215,7 @@ export function writeArtGame(gameVersion = "1.0.0"): string {
 		gameVersion,
 		maps: {
 			w01_meadow: {
-				files: { full: MAP_FILE },
+				files: { full: MAP_PICTURE },
 				height: 32,
 				map: "w01_meadow",
 				palette: {

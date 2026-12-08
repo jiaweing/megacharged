@@ -85,32 +85,48 @@ function copyStill(still: StoredStill, from: string, to: string): void {
 	}
 }
 
-function readModels(dataDir: string): ModelManifest {
-	const path = join(dataDir, ART_DIR, MODEL_MANIFEST);
-	if (!existsSync(path)) {
-		throw new Error(
-			`no ${ART_DIR}/${MODEL_MANIFEST}: run the models step before the still step`
-		);
-	}
-	return JSON.parse(readFileSync(path, "utf8")) as ModelManifest;
+/** What the still step takes from art/models.json. */
+interface ModelsToDraw {
+	/** The model files, each once, sorted. */
+	files: string[];
+	gameVersion: string;
 }
 
 /**
- * The model files to draw, sorted. models.json is only a cast, and each name
- * is joined to the files folder and becomes a key of stills.json, so a name
- * that is not a model file name fails the step before anything is read.
+ * Reads art/models.json for the still step. The file is not trusted here
+ * (elsewhere it is only a cast), and both things the step takes from it go
+ * into stills.json: the game version as it is, and each model file name as
+ * a key, after it was joined to the files folder. So a game version that is
+ * not text or a name that is not a model file name fails the step here,
+ * before any other file is read, and the step never writes a stills.json
+ * that readStillManifest refuses.
  */
-function modelFiles(models: ModelManifest): string[] {
-	const files = [
-		...new Set(Object.values(models.models).map((model) => model.file)),
-	];
-	const bad = files.filter((file) => !isModelFileName(file));
-	if (bad.length > 0) {
+function readModels(dataDir: string): ModelsToDraw {
+	const name = `${ART_DIR}/${MODEL_MANIFEST}`;
+	const path = join(dataDir, ART_DIR, MODEL_MANIFEST);
+	if (!existsSync(path)) {
+		throw new Error(`no ${name}: run the models step before the still step`);
+	}
+	const parsed = JSON.parse(
+		readFileSync(path, "utf8")
+	) as Partial<ModelManifest> | null;
+	const gameVersion = parsed?.gameVersion;
+	const models = parsed?.models;
+	if (typeof gameVersion !== "string") {
+		throw new Error(`${name} has no game version`);
+	}
+	if (typeof models !== "object" || models === null) {
+		throw new Error(`${name} has no models`);
+	}
+	const named: unknown[] = Object.values(models).map((model) => model?.file);
+	const files = named.filter(isModelFileName);
+	if (files.length < named.length) {
+		const bad = named.find((file) => !isModelFileName(file));
 		throw new Error(
-			`${ART_DIR}/${MODEL_MANIFEST} names a model file that is not one: ${shownName(bad[0])}`
+			`${name} names a model file that is not one: ${shownName(bad)}`
 		);
 	}
-	return files.sort();
+	return { files: [...new Set(files)].sort(), gameVersion };
 }
 
 /** Writes the cache's manifest: its earlier stills plus this run's. */
@@ -134,7 +150,7 @@ function updateCache(
 
 export async function renderStills(options: StillOptions): Promise<StillRun> {
 	const { cacheDir, dataDir, log } = options;
-	const models = readModels(dataDir);
+	const { files, gameVersion } = readModels(dataDir);
 	const artDir = join(dataDir, ART_DIR);
 	const filesDir = join(artDir, ART_FILES_DIR);
 	const cacheFiles = cacheDir ? join(cacheDir, ART_FILES_DIR) : undefined;
@@ -143,12 +159,11 @@ export async function renderStills(options: StillOptions): Promise<StillRun> {
 	const manifest: StillManifest = {
 		createdAt: new Date().toISOString(),
 		failures: [],
-		gameVersion: models.gameVersion,
+		gameVersion,
 		rule: STILL_RULE,
 		stills: {},
 		tools: { ...imageTools() },
 	};
-	const files = modelFiles(models);
 	let renderer: StillRenderer | undefined;
 	let drawn = 0;
 	let reused = 0;

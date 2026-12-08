@@ -19,14 +19,13 @@ import {
 import { copyArtFiles, pruneArtFiles } from "../src/import/art-store";
 import type { DraftEntity } from "../src/import/entity-factory";
 import {
-	artFile,
 	draftRecords,
 	MAP_FILE,
 	manifestFor,
 	picture,
 	writeData,
 } from "./art-link-fixtures";
-import { tempDir } from "./helpers";
+import { artFile, tempDir } from "./helpers";
 
 /* Made-up tables, sprites and records (art-link-fixtures.ts). */
 

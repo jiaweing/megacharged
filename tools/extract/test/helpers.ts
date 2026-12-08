@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
+import { ART_HASH_LENGTH } from "../src/art/art-files";
 import { crc32 } from "../src/png";
 
 export const fixture = (name: string): string =>
@@ -10,6 +12,18 @@ export const fixture = (name: string): string =>
 
 export const tempDir = (): string =>
 	mkdtempSync(join(tmpdir(), "mocodb-extract-"));
+
+const contentHash = (label: string): string =>
+	createHash("sha256").update(label).digest("hex").slice(0, ART_HASH_LENGTH);
+
+/**
+ * A picture file name as the art step writes it (a content hash plus
+ * ".webp"), made from a label so a test can name the file it means.
+ */
+export const artFile = (label: string): string => `${contentHash(label)}.webp`;
+
+/** A model file name as the models step writes it, made from a label. */
+export const modelFile = (label: string): string => `${contentHash(label)}.glb`;
 
 /** The message of the error a call throws, or an empty text when it does not. */
 export const messageOf = (call: () => unknown): string => {
