@@ -118,19 +118,20 @@
 		white-space: nowrap;
 		cursor: pointer;
 		outline: none;
-		background: rgb(29 5 42 / 86%);
+		/* Solid: a count under a plate must not show through it. */
+		background: var(--story-plate-fill);
 		border: 0;
 		border-radius: 999px;
-		box-shadow: 0 3px 0 rgb(29 5 42 / 45%);
+		box-shadow: 0 3px 0 rgb(0 0 0 / 45%);
 		transition: background-color 120ms ease-out;
 	}
 	.moco-story-plate:hover,
 	.moco-story-plate:focus-visible {
-		background: var(--moco-purple);
+		background: var(--story-plate-fill-hover);
 	}
 	.moco-story-plate:focus-visible {
 		box-shadow:
-			0 3px 0 rgb(29 5 42 / 45%),
+			0 3px 0 rgb(0 0 0 / 45%),
 			0 0 0 3px var(--ring);
 	}
 	.moco-story-code {
@@ -160,7 +161,7 @@
 	.moco-story-route [data-role="between"] .moco-story-code,
 	.moco-story-plate[data-role="between"] .moco-story-code {
 		color: var(--moco-yellow);
-		background: color-mix(in srgb, var(--moco-yellow) 22%, rgb(29 5 42));
+		background: color-mix(in srgb, var(--moco-yellow) 22%, var(--moco-night));
 	}
 	.moco-story-route [data-role="final"] .moco-story-code,
 	.moco-story-plate[data-role="final"] .moco-story-code {
@@ -223,7 +224,7 @@
 		/* The marker card's shadow (components/map/marker-card.tsx): both are cards over the map. */
 		box-shadow:
 			0 4px 0 var(--surface-lip),
-			0 14px 28px rgb(29 5 42 / 30%);
+			0 14px 28px rgb(0 0 0 / 30%);
 		transform: translate(-50%, calc(-100% - 34px));
 		transform-origin: 0 0;
 		scale: var(--inv);

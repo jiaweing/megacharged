@@ -12,7 +12,9 @@
  * existing token):
  * - On :root: --story-area-stroke, --story-area-fill, --story-area-edge (edge
  *   width on screen; twice a zone's edge, --zone-edge in map-zones.css, so
- *   the area's outline is the widest line on the story map).
+ *   the area's outline is the widest line on the story map);
+ *   --story-plate-fill and --story-plate-fill-hover (the name plate's ground,
+ *   solid so a count under a plate does not show through).
  * - Elements: .moco-story-areas (the SVG), .moco-story-area (one path per
  *   area).
  * - Attributes on each area and on its plate: data-code (the game's number of
@@ -26,6 +28,9 @@
 	--story-area-stroke: var(--moco-yellow);
 	--story-area-fill: color-mix(in srgb, var(--moco-yellow) 6%, transparent);
 	--story-area-edge: calc(var(--zone-edge) * 2);
+	/* The area's name plate (map-labels.css). Solid, the same in light and dark. */
+	--story-plate-fill: var(--moco-tab-off);
+	--story-plate-fill-hover: var(--moco-frame);
 }
 
 @layer components {
