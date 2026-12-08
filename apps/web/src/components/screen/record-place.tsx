@@ -10,7 +10,12 @@ import { KIND_INFO } from "@mocodb/game-data/kinds";
 
 import { CategoryBadge } from "@/components/map/category-style";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
-import type { EntryLink, Stage } from "@/lib/map/model";
+import {
+	type AtlasCampaign,
+	type EntryLink,
+	type Stage,
+	stopNumber,
+} from "@/lib/map/model";
 
 import { number } from "./panel-styles";
 import { Fact, type RecordActions, RecordLink, Section } from "./record-bits";
@@ -80,24 +85,49 @@ export function Residents({
 	);
 }
 
+/**
+ * The areas of a campaign, each with the number it has on the story map: in
+ * story order as "Step N" when the atlas has every area's step (the numbers
+ * of the plates and the route list), else by the game's area code as "Area N".
+ */
+function campaignStops(
+	entity: EntityDetail,
+	campaigns: readonly AtlasCampaign[]
+): { link: EntryLink; n: number; tag: string }[] {
+	const links = toLinks(entity);
+	const known = campaigns.find((campaign) => campaign.slug === entity.slug);
+	const stepOf = new Map(
+		(known?.stops ?? []).map((stop) => [stop.area.slug, stop.order])
+	);
+	const placed = (dataOf<CampaignData>(entity).areas ?? []).flatMap((stop) => {
+		const link = links[refId(stop.area)];
+		return link
+			? [{ code: stop.code, link, order: stepOf.get(link.slug) }]
+			: [];
+	});
+	const stepped = placed.every((stop) => stop.order !== undefined);
+	return placed
+		.map(({ code, link, order }) => {
+			const n = stepped ? stopNumber({ code, order }) : code;
+			return { link, n, tag: `${stepped ? "Step" : "Area"} ${n}` };
+		})
+		.sort((a, b) => a.n - b.n);
+}
+
 /** The areas of a campaign in story order, or the places of a world by kind. */
 export function PlaceLists({
 	actions,
+	campaigns = [],
 	entity,
 }: {
 	actions: RecordActions;
+	/** The atlas's campaigns, which know each area's step in the story. */
+	campaigns?: readonly AtlasCampaign[];
 	entity: EntityDetail;
 }) {
 	const links = toLinks(entity);
 	if (entity.kind === "campaign") {
-		const stops = [...(dataOf<CampaignData>(entity).areas ?? [])].sort(
-			(a, b) => a.code - b.code
-		);
-		const placed = stops
-			.map((stop) => ({ code: stop.code, link: links[refId(stop.area)] }))
-			.filter((stop): stop is { code: number; link: EntryLink } =>
-				Boolean(stop.link)
-			);
+		const placed = campaignStops(entity, campaigns);
 		return placed.length > 0 ? (
 			<Section title={`Its areas, ${placed.length}`}>
 				<ol className="flex flex-col gap-1">
@@ -106,7 +136,7 @@ export function PlaceLists({
 							<RecordLink
 								link={stop.link}
 								onOpen={actions.onOpen}
-								tag={`Area ${stop.code}`}
+								tag={stop.tag}
 							/>
 						</li>
 					))}

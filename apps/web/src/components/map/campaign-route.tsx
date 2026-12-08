@@ -3,7 +3,11 @@
 import { cn } from "@mocodb/ui/lib/utils";
 import type { CSSProperties } from "react";
 
-import type { AtlasCampaign, AtlasCampaignStop } from "@/lib/map/model";
+import {
+	type AtlasCampaign,
+	type AtlasCampaignStop,
+	stopNumber,
+} from "@/lib/map/model";
 
 const ROUTE_PAD = 24;
 
@@ -144,7 +148,7 @@ export function RouteDrawing({
 										: "bg-white text-moco-plum"
 								)}
 							>
-								{stop.code}
+								{stopNumber(stop)}
 							</span>
 							{labels ? (
 								<span className="rounded-md bg-moco-night/80 px-1.5 py-0.5 font-black font-heading text-white text-xs uppercase leading-tight tracking-wide">
@@ -157,7 +161,7 @@ export function RouteDrawing({
 				return onPick ? (
 					<button
 						aria-current={active ? "true" : undefined}
-						aria-label={`${stop.code}. ${stop.area.name}`}
+						aria-label={`${stopNumber(stop)}. ${stop.area.name}`}
 						className="group absolute outline-none"
 						key={stop.area.slug}
 						onClick={() => onPick(stop.area.slug)}

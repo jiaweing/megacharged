@@ -10,6 +10,12 @@ import { runToEnd } from "./slice";
  * at this zoom. The picked thing's name is always shown: on its first clear
  * spot, else on its first spot.
  *
+ * A name that may lie over counts (a story map's area plate, `over`) is then
+ * moved off them where it can be: once every name has its spot, each such
+ * name on a count goes to the first of its spots, showing as much of the
+ * name, that is clear of everything. Second, so that it costs no other name
+ * its spot: taking the clear spots first would.
+ *
  * A placement holds for a whole zoom level (./zoom-level.ts): names and pins
  * keep their size on screen while the distances between them grow with the
  * zoom, so two boxes are tested over every zoom of the level, not just one.
@@ -32,6 +38,11 @@ export interface Box {
 
 /** One place a name can go, with its box; `side` names it for the design hooks. */
 export interface LabelSpot extends Box {
+	/**
+	 * How much of the name the spot shows, 0 (or unset) the most: a story
+	 * map's whole plate is 0, its number alone 1. Spots come best grade first.
+	 */
+	grade?: number;
 	side: string;
 }
 
@@ -109,6 +120,28 @@ function coverSpot(
 			if (clear(spot, tier)) {
 				return { ...spot, side: "cover" };
 			}
+		}
+	}
+}
+
+/**
+ * A spot for a name that lies over a count: the first of the item's spots of
+ * the grade it has now that is clear of everything, counts too.
+ */
+function spotOffCounts(
+	item: LabelItem,
+	now: LabelSpot,
+	clear: (spot: LabelSpot, soft: number) => boolean
+): LabelSpot | undefined {
+	const spots = typeof item.spots === "function" ? item.spots() : item.spots;
+	const grade = now.grade ?? 0;
+	for (const spot of spots) {
+		const g = spot.grade ?? 0;
+		if (g > grade) {
+			return;
+		}
+		if (g === grade && clear(spot, 0)) {
+			return spot;
 		}
 	}
 }
@@ -194,6 +227,16 @@ class BoxGrid<T extends Box> {
 		return keys;
 	}
 
+	remove(box: T): void {
+		for (const key of this.keys(box)) {
+			const list = this.cells.get(key);
+			const at = list?.indexOf(box) ?? -1;
+			if (list && at >= 0) {
+				list.splice(at, 1);
+			}
+		}
+	}
+
 	add(box: T): void {
 		for (const key of this.keys(box)) {
 			const list = this.cells.get(key);
@@ -246,10 +289,10 @@ export function* placeLabelsSteps(
 	}
 	yield;
 	const names = new BoxGrid<LabelSpot>(range);
-	let done = 0;
-	for (const item of [...items].sort(byImportance)) {
-		/** No name in the way, and no mark but those of cover tier `soft` or lower. */
-		const clear = (spot: LabelSpot, soft: number) =>
+	/** For an item: no name in the way, and no mark but those of cover tier `soft` or lower. */
+	const clearFor =
+		(item: LabelItem) =>
+		(spot: LabelSpot, soft: number): boolean =>
 			!(
 				names.any(spot, (other) =>
 					boxesMeet(spot, other, range, LABEL_GAP_PX)
@@ -262,13 +305,32 @@ export function* placeLabelsSteps(
 						boxesMeet(spot, mark, range)
 				)
 			);
-		const chosen = chooseSpot(item, clear);
+	const sorted = [...items].sort(byImportance);
+	let done = 0;
+	for (const item of sorted) {
+		const chosen = chooseSpot(item, clearFor(item));
 		if (chosen) {
 			names.add(chosen);
 			placed.set(item.id, chosen);
 		}
 		done += 1;
 		if (done % NAMES_PER_STEP === 0) {
+			yield;
+		}
+	}
+	// Names over a count move off it where a spot as good is clear of everything.
+	for (const item of sorted) {
+		const now = placed.get(item.id);
+		if (!(now && item.over) || now.side === "cover") {
+			continue;
+		}
+		const clear = clearFor(item);
+		names.remove(now);
+		const onCount = !clear(now, 0);
+		const better = onCount ? spotOffCounts(item, now, clear) : undefined;
+		names.add(better ?? now);
+		if (better) {
+			placed.set(item.id, better);
 			yield;
 		}
 	}

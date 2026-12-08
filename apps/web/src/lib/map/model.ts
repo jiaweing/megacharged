@@ -243,10 +243,21 @@ export interface AtlasCampaignStop {
 	artUrl: string;
 	code: number;
 	height: number;
+	/**
+	 * Its step in the story (1 for the first area), when the data has it: the
+	 * number the area carries wherever it is numbered, as on its plate of the
+	 * story map (./plate-spots.ts, plateNumber); else the game's `code`.
+	 */
+	order?: number;
 	width: number;
 	x: number;
 	y: number;
 }
+
+/** The number a campaign's area is shown with: its story step, else the game's area code. */
+export const stopNumber = (
+	stop: Pick<AtlasCampaignStop, "code" | "order">
+): number => stop.order ?? stop.code;
 
 export interface AtlasCampaign {
 	/** Pairs of area slugs joined by a path. */

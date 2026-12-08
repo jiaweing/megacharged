@@ -26,6 +26,7 @@ import {
 	type StoryLink,
 	type StoryPart,
 } from "./story";
+import { fillStoryLayout, storyLayout } from "./story-layout";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
@@ -104,8 +105,15 @@ function toWorld(world: EntityDetail): AtlasWorld {
 	};
 }
 
+/** A campaign's data, with what an older import left out of its layout filled in (./story-layout.ts). */
+const campaignData = (campaign: EntityDetail): CampaignData =>
+	fillStoryLayout(
+		campaign.data as CampaignData,
+		storyLayout(campaign.gameVersion, campaign.slug)
+	);
+
 function toCampaign(campaign: EntityDetail): AtlasCampaign {
-	const data = campaign.data as CampaignData;
+	const data = campaignData(campaign);
 	const stops: AtlasCampaign["stops"] = [];
 	for (const placed of data.areas) {
 		const resolved = campaign.linked[refId(placed.area)];
@@ -115,6 +123,7 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 				artUrl: apiAsset(`/api/art/map/area/${resolved.slug}.webp`),
 				code: placed.code,
 				height: placed.height,
+				order: placed.story?.order,
 				width: placed.width,
 				x: placed.worldX,
 				y: placed.worldY,
@@ -285,7 +294,9 @@ async function storyStage(slug: string): Promise<Stage | null | undefined> {
 	if (!campaign) {
 		return campaign;
 	}
-	const data = campaign.data as CampaignData;
+	// A record imported before the import traced the areas has boxes only: the
+	// kept layout of its game version fills the ground, name spots and story.
+	const data = campaignData(campaign);
 	const placed = data.areas.flatMap((placement) => {
 		const ref = campaign.linked[refId(placement.area)];
 		return ref?.kind === "area" ? [{ placement, ref }] : [];

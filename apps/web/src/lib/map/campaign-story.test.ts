@@ -222,6 +222,36 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
+	test("a plate lies over a count only where it has no clear spot: none from 3.37 px a tile up, one whole plate at the 1440 wide fit", () => {
+		/** Plates over a count at a level, by form. */
+		const onCounts = (level: number) => {
+			const range = levelRange(level);
+			const marks = layoutMarks(points, { grouped: true, level });
+			const obstacles = markObstacles(marks, level);
+			const placed = placeMapLabels({
+				labelOf: () => "",
+				level,
+				marks,
+				measure: estimateWidth,
+				names: false,
+				places,
+				zones: [],
+			}).places;
+			const over = [...placed.values()].filter((spot) =>
+				obstacles.some((mark) => boxesMeet(spot, mark, range))
+			);
+			return {
+				code: over.filter((spot) => spot.form === "code").length,
+				full: over.filter((spot) => spot.form === "full").length,
+			};
+		};
+		for (let level = zoomLevel(3.37); level <= MAX_ZOOM_LEVEL; level += 1) {
+			expect(onCounts(level)).toEqual({ code: 0, full: 0 });
+		}
+		// The fit at 1440 by 900: the two in-between numbers sit on their own small areas' counts.
+		expect(onCounts(zoomLevel(1.3))).toEqual({ code: 2, full: 1 });
+	});
+
 	test("at every zoom, every area is named or numbered on its ground, in-between and final ones too", () => {
 		for (const level of [...LEVELS, MAX_ZOOM_LEVEL]) {
 			const placed = placeMapLabels({

@@ -8,7 +8,7 @@ import { cn } from "@mocodb/ui/lib/utils";
 import { ModelViewer } from "@/components/game/model-viewer";
 import { artOf, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { CREATURES, GEAR, PLACES } from "@/lib/map/entry-links";
-import type { Stage } from "@/lib/map/model";
+import type { AtlasCampaign, Stage } from "@/lib/map/model";
 import type { EntityStatus } from "@/lib/screen/use-entity";
 
 import { PLAIN_NOTE } from "./panel-styles";
@@ -161,10 +161,12 @@ function RecordNotice({
 /** The sections only some kinds of record have. */
 function KindSections({
 	actions,
+	campaigns,
 	entity,
 	stage,
 }: {
 	actions: RecordActions;
+	campaigns?: readonly AtlasCampaign[];
 	entity: EntityDetail;
 	stage: Stage;
 }) {
@@ -188,7 +190,7 @@ function KindSections({
 				<StoryChat actions={actions} entity={entity} />
 			) : null}
 			{kind === "campaign" || kind === "world" ? (
-				<PlaceLists actions={actions} entity={entity} />
+				<PlaceLists actions={actions} campaigns={campaigns} entity={entity} />
 			) : null}
 		</>
 	);
@@ -196,6 +198,7 @@ function KindSections({
 
 export function RecordPanel({
 	actions,
+	campaigns,
 	entity,
 	fallbackName,
 	history = false,
@@ -210,6 +213,8 @@ export function RecordPanel({
 	/** Two or more game versions are in the data, so a record has a history to show. */
 	history?: boolean;
 	actions: RecordActions;
+	/** The atlas's campaigns: a campaign's record numbers its areas as the story map does. */
+	campaigns?: readonly AtlasCampaign[];
 	entity?: EntityDetail;
 	/** The name the list or search already knew, shown until the record is here. */
 	fallbackName?: string;
@@ -240,7 +245,12 @@ export function RecordPanel({
 						</p>
 					) : null}
 					<Numbers stats={showStats(entity.kind, entity.stats)} />
-					<KindSections actions={actions} entity={entity} stage={stage} />
+					<KindSections
+						actions={actions}
+						campaigns={campaigns}
+						entity={entity}
+						stage={stage}
+					/>
 					{history ? <RecordHistory entity={entity} /> : null}
 					<VersionLine entity={entity} />
 				</>

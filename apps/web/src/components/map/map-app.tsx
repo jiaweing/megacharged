@@ -288,6 +288,7 @@ export function MapApp({
 	const recordBody = (kind: EntityKind, showHeader: boolean) => (
 		<RecordPanel
 			actions={actions}
+			campaigns={atlas.campaigns}
 			entity={record.entity}
 			fallbackName={nameHint}
 			history={hasPatchHistory(versions)}

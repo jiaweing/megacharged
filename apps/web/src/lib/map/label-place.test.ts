@@ -9,7 +9,15 @@ import {
 	placeMapLabels,
 } from "./label-items";
 import { estimateWidth, PIN_NAME, ZONE_NAME } from "./label-measure";
-import { type Box, boxesMeet, LABEL_GAP_PX } from "./label-place";
+import {
+	type Box,
+	boxesMeet,
+	LABEL_GAP_PX,
+	type LabelItem,
+	type LabelObstacle,
+	type LabelSpot,
+	placeLabels,
+} from "./label-place";
 import { rankOf } from "./marker-types";
 import { layoutMarks, type Mark, type MarkPoint } from "./marks";
 import type { StagePlace } from "./model";
@@ -249,6 +257,76 @@ describe("zones and pins share one space", () => {
 			expect(overlaps(on, level)).toEqual([]);
 		}
 		expect(moved).toBeGreaterThan(0);
+	});
+});
+
+describe("a name that may lie over counts", () => {
+	const range = { hi: 1.19, lo: 1 };
+	const spot = (x: number, grade?: number): LabelSpot => ({
+		dx: 0,
+		dy: 0,
+		grade,
+		hh: 10,
+		hw: 20,
+		side: "ground",
+		x,
+		y: 0,
+	});
+	const count: LabelObstacle = {
+		dx: 0,
+		dy: 0,
+		hh: 8,
+		hw: 8,
+		owner: "count",
+		soft: 1,
+		x: 0,
+		y: 0,
+	};
+	const plate = (id: string, spots: LabelSpot[], rank = 0): LabelItem => ({
+		id,
+		over: 1,
+		rank,
+		spots,
+	});
+
+	test("moves off the count when another of its spots is clear of everything", () => {
+		const placed = placeLabels(
+			[plate("place:a", [spot(0), spot(100)])],
+			[count],
+			range
+		);
+		expect(placed.get("place:a")?.x).toBe(100);
+	});
+
+	test("stays on the count rather than cost another name its only spot", () => {
+		const placed = placeLabels(
+			[
+				plate("place:a", [spot(0), spot(100)]),
+				plate("place:b", [spot(100)], 1),
+			],
+			[count],
+			range
+		);
+		expect(placed.get("place:a")?.x).toBe(0);
+		expect(placed.get("place:b")?.x).toBe(100);
+	});
+
+	test("stays on the count rather than show less of its name", () => {
+		const placed = placeLabels(
+			[plate("place:a", [spot(0), spot(100, 1)])],
+			[count],
+			range
+		);
+		expect(placed.get("place:a")?.x).toBe(0);
+	});
+
+	test("a name that may not lie over counts is never put on one", () => {
+		const placed = placeLabels(
+			[{ id: "pin:a", rank: 0, spots: [spot(0)] }],
+			[count],
+			range
+		);
+		expect(placed.has("pin:a")).toBe(false);
 	});
 });
 

@@ -15,6 +15,11 @@ import type { StagePlace } from "./model";
 
 /** A plate's spot, with its form: number and name ("full"), or the number alone ("code"). */
 export type PlateSpot = LabelSpot & { form: "code" | "full" };
+/**
+ * Grade of the number alone (LabelSpot.grade; the whole plate is 0): a whole
+ * plate over a count is better than a number clear of everything.
+ */
+const CODE_GRADE = 1;
 
 /** A plate is a pill: 4 px padding round a 24 px number disc, then the name (map-labels.css). */
 const PLATE_PAD_PX = 4;
@@ -368,7 +373,17 @@ export function* plateSpots(
 	}
 	for (const { x, y } of inside) {
 		if (fits(field, x, y, code / tilePx, hh / tilePx)) {
-			yield { dx: 0, dy: 0, form: "code", hh, hw: code, side: "ground", x, y };
+			yield {
+				dx: 0,
+				dy: 0,
+				form: "code",
+				grade: CODE_GRADE,
+				hh,
+				hw: code,
+				side: "ground",
+				x,
+				y,
+			};
 		}
 	}
 	yield* plateNumberSpots(place, measure, tilePx);
@@ -403,6 +418,16 @@ export function* plateNumberSpots(
 		? [...spots.filter(deep), ...spots.filter((spot) => !deep(spot))]
 		: spots.filter(deep);
 	for (const { x, y } of order) {
-		yield { dx: 0, dy: 0, form: "code", hh, hw, side: "centre", x, y };
+		yield {
+			dx: 0,
+			dy: 0,
+			form: "code",
+			grade: CODE_GRADE,
+			hh,
+			hw,
+			side: "centre",
+			x,
+			y,
+		};
 	}
 }
