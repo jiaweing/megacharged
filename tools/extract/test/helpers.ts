@@ -11,6 +11,16 @@ export const fixture = (name: string): string =>
 export const tempDir = (): string =>
 	mkdtempSync(join(tmpdir(), "mocodb-extract-"));
 
+/** The message of the error a call throws, or an empty text when it does not. */
+export const messageOf = (call: () => unknown): string => {
+	try {
+		call();
+	} catch (error) {
+		return error instanceof Error ? error.message : String(error);
+	}
+	return "";
+};
+
 interface ZipInput {
 	data: Uint8Array;
 	deflate?: boolean;
