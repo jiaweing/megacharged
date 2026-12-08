@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { latestVersion, resolveVersion } from "@mocodb/db/game-queries";
 import {
 	GameEntityModel,
 	GameVersionModel,
@@ -8,10 +9,10 @@ import {
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
-import { otherVersionFiles, storeUiArt } from "../src/import/art-store";
+import { otherVersionFiles } from "../src/import/art-store";
 import type { ImportBuild } from "../src/import/build";
 import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
-import { storeVersion } from "../src/import/store";
+import { recomputeSeenVersions, storeVersion } from "../src/import/store";
 
 /* Made-up records; the store is tested against a throwaway database. */
 
@@ -133,20 +134,116 @@ test("art files of the other versions are known, so an import keeps them", async
 			images: new Map(),
 		},
 		FIRST,
-		`${FIRST}.3`
-	);
-	await storeUiArt(FIRST, [
+		`${FIRST}.3`,
 		{
-			art: picture("glyph.webp"),
-			group: "glyph",
-			label: "Boss",
-			name: "glyph-boss",
-		},
-	]);
+			ui: [
+				{
+					art: picture("glyph.webp"),
+					group: "glyph",
+					label: "Boss",
+					name: "glyph-boss",
+				},
+			],
+		}
+	);
 	/* Released records and UI art count; the hidden record's file does not. */
 	expect([...(await otherVersionFiles(SECOND))].sort()).toEqual([
 		"glyph.webp",
 		"sword.webp",
 	]);
 	expect((await otherVersionFiles(FIRST)).size).toBe(0);
+});
+
+describe("staged import", () => {
+	const THIRD = "1.11.0";
+	const FOURTH = "1.12.0";
+	const crash = () => {
+		throw new Error("killed by the test");
+	};
+
+	test("a version whose import dies stays hidden, and the next run completes", async () => {
+		await expect(
+			storeVersion(build(THIRD, ["steady_bow"]), THIRD, `${THIRD}.1`, {
+				hooks: { afterBatch: crash },
+			})
+		).rejects.toThrow("killed by the test");
+		const staged = await GameVersionModel.findOne({
+			gameVersion: THIRD,
+		}).lean();
+		expect(staged?.live).toBe(false);
+		expect(await latestVersion()).toBe(SECOND);
+		expect(await resolveVersion(THIRD)).toBeUndefined();
+		/* Seen versions of the live records do not mention the hidden version. */
+		expect(await seen("new_staff")).toEqual([
+			`${SECOND}: ${SECOND} to ${SECOND}`,
+		]);
+
+		await storeVersion(build(THIRD, ["new_staff"]), THIRD, `${THIRD}.1`);
+		expect(await latestVersion()).toBe(THIRD);
+		expect(await GameEntityModel.countDocuments({ gameVersion: THIRD })).toBe(
+			2
+		);
+		expect(await seen("new_staff")).toEqual([
+			`${SECOND}: ${SECOND} to ${THIRD}`,
+			`${THIRD}: ${SECOND} to ${THIRD}`,
+		]);
+	});
+
+	test("a later run removes what an abandoned version left behind", async () => {
+		await expect(
+			storeVersion(build(FOURTH, ["late_lance"]), FOURTH, `${FOURTH}.1`, {
+				hooks: { afterBatch: crash },
+			})
+		).rejects.toThrow();
+		expect(await GameEntityModel.countDocuments({ gameVersion: FOURTH })).toBe(
+			2
+		);
+		await storeVersion(build(THIRD, ["new_staff"]), THIRD, `${THIRD}.1`);
+		expect(await GameEntityModel.countDocuments({ gameVersion: FOURTH })).toBe(
+			0
+		);
+		expect(await GameVersionModel.exists({ gameVersion: FOURTH })).toBeNull();
+	});
+
+	test("a re-import of a live version keeps it live and replaces by key", async () => {
+		const before = await GameEntityModel.findOne({
+			gameVersion: THIRD,
+			key: "new_staff",
+		}).lean();
+		await storeVersion(
+			build(THIRD, ["new_staff", "fresh_axe"]),
+			THIRD,
+			`${THIRD}.2`
+		);
+		const after = await GameEntityModel.findOne({
+			gameVersion: THIRD,
+			key: "new_staff",
+		}).lean();
+		/* Replaced in place: the same document, never deleted and inserted. */
+		expect(String(after?._id)).toBe(String(before?._id));
+		expect(await GameEntityModel.countDocuments({ gameVersion: THIRD })).toBe(
+			3
+		);
+		const version = await GameVersionModel.findOne({
+			gameVersion: THIRD,
+		}).lean();
+		expect(version?.live).toBe(true);
+		expect(version?.contentVersion).toBe(`${THIRD}.2`);
+		expect(await recomputeSeenVersions()).toBe(0);
+	});
+});
+
+test("a scene that moved from rift to dojo keeps its first seen version", async () => {
+	const BEFORE = "1.20.0";
+	const AFTER = "1.21.0";
+	const scene = (gameVersion: string, kind: EntityKind): ImportBuild => ({
+		entities: [draft(gameVersion, kind, "W00_SOLO_DG01", true)],
+		images: new Map(),
+	});
+	await storeVersion(scene(BEFORE, "rift"), BEFORE, `${BEFORE}.1`);
+	await storeVersion(scene(AFTER, "dojo"), AFTER, `${AFTER}.1`);
+	expect(await seen("W00_SOLO_DG01")).toEqual([
+		`${BEFORE}: ${BEFORE} to ${AFTER}`,
+		`${AFTER}: ${BEFORE} to ${AFTER}`,
+	]);
 });
