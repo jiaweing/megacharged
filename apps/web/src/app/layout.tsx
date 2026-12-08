@@ -10,6 +10,7 @@ import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
 import { SiteFoot } from "@/components/screen/site-foot";
 import { apiBase } from "@/lib/asset";
+import { BAR_COLOR } from "@/lib/bar-color";
 
 export const metadata: Metadata = {
 	description:
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-	themeColor: "#0d0e10",
+	themeColor: BAR_COLOR,
 };
 
 export default function RootLayout({

@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { BAR_COLOR } from "@/lib/bar-color";
+
 /** Changes with the icon drawing, so an installed app or a returning visitor gets the new files. */
 const ICONS = "claw-bw-1";
 
@@ -25,6 +27,7 @@ export default function manifest(): MetadataRoute.Manifest {
 		name: "mocodb",
 		short_name: "mocodb",
 		start_url: "/",
-		theme_color: "#1d052a",
+		// The browser bar of the installed app sits on the top bar: same colour.
+		theme_color: BAR_COLOR,
 	};
 }
