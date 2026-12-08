@@ -142,6 +142,14 @@ export async function publishImport(
 	const artDir = options.artDir ? resolve(options.artDir) : undefined;
 	let prune: ArtPrunePlan | undefined;
 	if (art && artDir) {
+		/*
+		 * Read back before anything is written: a still name on a record of
+		 * another version that is not an art file name (addStillFiles in
+		 * otherVersionStillFiles) refuses the import here, not after the
+		 * version is live, and so does a prune past its limit
+		 * (assertPruneSafe). The prune after the store removes only the
+		 * files of this checked plan.
+		 */
 		const keep = new Set([
 			...needed,
 			...(await otherVersionFiles(gameVersion)),

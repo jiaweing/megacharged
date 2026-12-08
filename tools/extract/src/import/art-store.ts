@@ -9,8 +9,13 @@ import { join } from "node:path";
 
 import { GameEntityModel, UiArtModel } from "@mocodb/db/models/game.model";
 
-import { ART_DIR, ART_FILE_NAME, ART_FILES_DIR } from "../art/art-files";
-import { MODEL_FILE_NAME } from "../models/manifest";
+import {
+	ART_DIR,
+	ART_FILES_DIR,
+	isArtFileName,
+	shownName,
+} from "../art/art-files";
+import { isModelFileName } from "../models/manifest";
 import { addArtFiles } from "./art-links";
 
 /**
@@ -36,15 +41,56 @@ export async function otherVersionFiles(
 }
 
 /**
+ * Whether a name is one the served art folder holds: a picture or still
+ * (ART_FILE_NAME) or a model (MODEL_FILE_NAME), nothing else.
+ */
+const isServedFileName = (name: unknown): name is string =>
+	isArtFileName(name) || isModelFileName(name);
+
+/** Refused names an error lists; a crafted manifest can hold any number. */
+const NAMES_SHOWN = 5;
+
+/**
+ * Throws unless every name of a set is a served file name. The names come
+ * from art/manifest.json (sprite and map files), art/models.json (model
+ * files) and art/stills.json (still files) of a data folder, which can be a
+ * hand-over; none of the three is trusted here, whatever its reader checked.
+ * The prune checks the names it would remove the same way ("removed").
+ */
+function assertArtFileNames(
+	files: Iterable<unknown>,
+	doing: "copied" | "removed" = "copied"
+): void {
+	const refused = [...files].filter((name) => !isServedFileName(name));
+	if (refused.length === 0) {
+		return;
+	}
+	const shown = refused.slice(0, NAMES_SHOWN).map(shownName).join(", ");
+	const more =
+		refused.length > NAMES_SHOWN
+			? ` and ${refused.length - NAMES_SHOWN} more`
+			: "";
+	throw new Error(
+		`art file name refused: ${shown}${more} (a file is ${doing} only under a content hash plus .webp or .glb)`
+	);
+}
+
+/**
  * Copies the art files that released records and UI items use from the art
  * step's output into the folder the server serves (ART_DIR). Files of hidden
  * records are not copied, so they never reach the server.
+ *
+ * The whole set is checked before the first copy (assertArtFileNames), so a
+ * refused set copies nothing and does not even create the target folder: a
+ * name such as "../../x" would otherwise read outside art/files and write
+ * outside the served folder.
  */
 export function copyArtFiles(
 	dataDir: string,
 	target: string,
 	files: Set<string>
 ): { copied: number; present: number } {
+	assertArtFileNames(files);
 	const source = join(dataDir, ART_DIR, ART_FILES_DIR);
 	mkdirSync(target, { recursive: true });
 	let copied = 0;
@@ -76,11 +122,18 @@ export interface ArtPrunePlan {
 	pictures: KindPrune;
 }
 
-/** The kinds of served art files, by the name the art and models steps give. */
+/**
+ * The kinds of served art files, by the name the art and models steps give
+ * (MODEL_FILE_NAME and ART_FILE_NAME, through the same name checks the copy
+ * uses).
+ */
 const PRUNE_KINDS = {
-	models: MODEL_FILE_NAME,
-	pictures: ART_FILE_NAME,
-} as const satisfies Record<keyof ArtPrunePlan, RegExp>;
+	models: isModelFileName,
+	pictures: isArtFileName,
+} as const satisfies Record<
+	keyof ArtPrunePlan,
+	(name: unknown) => name is string
+>;
 
 type PruneKind = keyof typeof PRUNE_KINDS;
 const KIND_NAMES = Object.keys(PRUNE_KINDS) as PruneKind[];
@@ -102,8 +155,8 @@ export const ALLOW_LARGE_PRUNE = "--allow-large-prune";
  */
 export function planArtPrune(target: string, keep: Set<string>): ArtPrunePlan {
 	const files = existsSync(target) ? readdirSync(target) : [];
-	const plan = (pattern: RegExp): KindPrune => {
-		const ours = files.filter((file) => pattern.test(file));
+	const plan = (isKind: (name: unknown) => name is string): KindPrune => {
+		const ours = files.filter((file) => isKind(file));
 		return {
 			ours: ours.length,
 			remove: ours.filter((file) => !keep.has(file)),
@@ -143,14 +196,18 @@ export function assertPruneSafe(plan: ArtPrunePlan, allowLarge: boolean) {
 	}
 }
 
-/** Removes the files of a checked plan. Returns how many were removed. */
+/**
+ * Removes the files of a checked plan. Returns how many were removed. Every
+ * name of the plan is checked before the first removal (assertArtFileNames),
+ * so a plan that names anything but a served file name removes nothing.
+ */
 export function removeArtFiles(target: string, plan: ArtPrunePlan): number {
+	const files = KIND_NAMES.flatMap((kind) => plan[kind].remove);
+	assertArtFileNames(files, "removed");
 	let removed = 0;
-	for (const kind of KIND_NAMES) {
-		for (const file of plan[kind].remove) {
-			rmSync(join(target, file));
-			removed += 1;
-		}
+	for (const file of files) {
+		rmSync(join(target, file));
+		removed += 1;
 	}
 	return removed;
 }

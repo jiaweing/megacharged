@@ -51,9 +51,22 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   `art/models.json` by prefab, with the characters that use each one, the
   sizes, and every character whose model could not be found or converted.
   `--only <names>` limits the run to some characters, for tests.
-- The rig is found by the game's file naming (`src/models/resolve.ts`), the
-  idle clip next to it is copied onto the rig, and the prefab's texture graph
-  supplies its tinted colours. Textures are written as WebP at 512 px and the
+- The prefab (`sc3d/pf_*.scene_bin`, `src/models/prefab.ts`) names its rig
+  and, per material, the texture graph outputs that fill the material's
+  texture slots (base colour, glow, metal and roughness, opacity), all by
+  asset id; `assets.scdb` in the APK turns ids into files
+  (`src/models/asset-ids.ts`). Only a prefab that names no rig falls back to
+  the game's file naming (`src/models/resolve.ts`). The idle clip next to the
+  rig is copied onto it. Every texture slot a prefab fills takes that graph
+  output (the tinted colours); the others keep the rig's own texture. A
+  prefab that does not read is listed in `failures` and its model keeps the
+  rig's own textures. Materials follow the game's "uber" shader
+  (`src/models/materials.ts`, `src/models/emission.ts`): a glow is added
+  light at the material's `emissionScale` (0 switches it off; above 1 it is
+  kept as `KHR_materials_emissive_strength`). A material the game draws with
+  another shader (the chaos variants' "shardboss", a screen space pattern
+  that changes over time) keeps only its plain values and is listed in
+  `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site
   needs the meshopt decoder and nothing else.
 - The game's GLB files use Supercell's own layout (a FlatBuffer chunk, packed
