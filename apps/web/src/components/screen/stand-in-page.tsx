@@ -15,7 +15,11 @@ export function StandInPage({ children }: { children: ReactNode }) {
 	return (
 		<div className="flex flex-1 flex-col">
 			<Header standIn />
-			<div className="flex-1">{children}</div>
+			{/* The band's colour runs on down to the footer (its slash takes the
+			    same colour), so a short page leaves no empty strip of page ground. */}
+			<div className="flex-1 bg-band [&_.moco-slash]:[--slash:var(--band)]">
+				{children}
+			</div>
 			<SiteFoot standIn>
 				<FanNotice />
 			</SiteFoot>

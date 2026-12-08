@@ -77,7 +77,7 @@ export function StoryQuestSections({
 				accent="chat"
 				tag="Story quest"
 				title="Read the"
-				tone="violet"
+				tone="chaos"
 			>
 				<p className="max-w-2xl font-medium text-base/relaxed text-muted-foreground">
 					Every message of this quest in order, with the places and rewards the

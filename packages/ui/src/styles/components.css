@@ -27,10 +27,11 @@
 		letter-spacing: 0;
 	}
 
-	/* Tag: the game's slanted label, like the pink "new" tag on its tiles. */
+	/* Tag: the game's slanted label, like the "new" tag on its tiles. The
+	   default is chaos aqua, the brightest colour of mo.co's key art. */
 	.moco-tag {
-		--tag-bg: var(--moco-purple);
-		--tag-fg: #ffffff;
+		--tag-bg: var(--moco-chaos);
+		--tag-fg: var(--moco-chaos-ink);
 		display: inline-flex;
 		gap: 0.4em;
 		align-items: center;
@@ -47,6 +48,7 @@
 	}
 	.moco-tag[data-tone="orange"] {
 		--tag-bg: var(--moco-orange);
+		--tag-fg: #ffffff;
 	}
 	.moco-tag[data-tone="mint"] {
 		--tag-bg: var(--moco-cyan);
@@ -61,7 +63,8 @@
 		--tag-fg: var(--moco-plum);
 	}
 	.moco-tag[data-tone="blue"] {
-		--tag-bg: var(--moco-indigo);
+		--tag-bg: var(--moco-blue);
+		--tag-fg: #ffffff;
 	}
 
 	/* Small numbered chip with a pointer, like the question numbers in the game's forms. */
@@ -77,7 +80,7 @@
 		font-weight: 900;
 		line-height: 1;
 		color: #ffffff;
-		background: var(--moco-purple);
+		background: var(--moco-blue);
 		border-radius: 0.4em;
 	}
 	.moco-chip::after {
@@ -94,7 +97,7 @@
 
 	/* Speech bubble panel with a sharp tail. */
 	.moco-bubble {
-		--bubble-bg: var(--moco-indigo);
+		--bubble-bg: var(--moco-blue);
 		--bubble-fg: #ffffff;
 		position: relative;
 		padding: 1.1rem 1.35rem;
@@ -126,8 +129,9 @@
 		--bubble-bg: var(--moco-gold);
 		--bubble-fg: var(--moco-plum);
 	}
-	.moco-bubble[data-tone="violet"] {
-		--bubble-bg: var(--moco-purple);
+	.moco-bubble[data-tone="chaos"] {
+		--bubble-bg: var(--moco-chaos);
+		--bubble-fg: var(--moco-chaos-ink);
 	}
 	.moco-bubble[data-tone="mint"] {
 		--bubble-bg: var(--moco-cyan);
@@ -290,7 +294,7 @@
 		background: var(--moco-action-shine);
 	}
 
-	/* Panel: the game's popup body, deep purple with a soft glow. */
+	/* Panel: the game's popup body, graphite with a soft drop. */
 	.moco-panel {
 		color: #ffffff;
 		background: var(--moco-panel-deep);

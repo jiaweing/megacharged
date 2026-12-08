@@ -117,7 +117,7 @@ export function CampaignMap({
 								/>
 								<span
 									aria-hidden="true"
-									className="absolute inset-0 bg-[#757575]/80 transition-colors group-hover:bg-moco-purple group-focus-visible:bg-moco-purple"
+									className="absolute inset-0 bg-[#757575]/80 transition-colors group-hover:bg-moco-blue group-focus-visible:bg-moco-blue"
 									style={mask}
 								/>
 								<span className="pointer-events-none absolute inset-x-[-50vw] top-1/2 flex -translate-y-1/2 flex-col items-center gap-1 text-center [scale:var(--inv,1)]">

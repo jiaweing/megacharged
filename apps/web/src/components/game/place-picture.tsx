@@ -55,7 +55,7 @@ export function PlacePicture({
 						style={cutOut(maskUrl)}
 					/>
 					<span
-						className="absolute inset-2 bg-moco-purple transition-colors group-hover:bg-moco-cyan"
+						className="absolute inset-2 bg-moco-blue transition-colors group-hover:bg-moco-cyan"
 						style={cutOut(maskUrl)}
 					/>
 				</>

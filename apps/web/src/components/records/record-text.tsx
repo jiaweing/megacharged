@@ -31,7 +31,7 @@ export function RecordText({
 				{record.name}
 			</span>
 			{record.variant ? (
-				<span className="moco-record-variant mt-1 block w-fit max-w-full truncate rounded-md bg-moco-purple/12 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
+				<span className="moco-record-variant mt-1 block w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
 					{record.variant}
 				</span>
 			) : null}

@@ -55,7 +55,7 @@ function StopGround({
 			<span
 				aria-hidden="true"
 				className={cn(
-					"absolute inset-0 transition-colors group-hover:bg-moco-purple group-focus-visible:bg-moco-purple motion-reduce:transition-none",
+					"absolute inset-0 transition-colors group-hover:bg-moco-blue group-focus-visible:bg-moco-blue motion-reduce:transition-none",
 					active ? "bg-moco-cyan" : "bg-[#757575]/80"
 				)}
 				style={shape}

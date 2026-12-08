@@ -143,7 +143,7 @@
 	/* A pin is the game's own icon and nothing else: no disc and no ring. */
 	.moco-pin {
 		--pin: 36px;
-		--pin-fill: var(--moco-purple);
+		--pin-fill: var(--moco-blue);
 		position: absolute;
 		z-index: 2;
 		display: flex;
@@ -261,7 +261,7 @@
 				var(--moco-plum) calc(100% - 5px),
 				transparent calc(100% - 4.5px)
 			),
-			var(--ring, var(--moco-purple));
+			var(--ring, var(--moco-blue));
 		border: 0;
 		border-radius: 999px;
 		box-shadow:
@@ -284,7 +284,7 @@
 				var(--moco-plum) calc(100% - 3.5px),
 				transparent calc(100% - 3px)
 			),
-			var(--ring, var(--moco-purple));
+			var(--ring, var(--moco-blue));
 		box-shadow:
 			0 0 0 1.5px #ffffff,
 			0 2px 0 1.5px rgb(0 0 0 / 55%);

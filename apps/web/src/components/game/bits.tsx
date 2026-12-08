@@ -189,7 +189,7 @@ export function EntityCard({
 					{item.name}
 				</p>
 				{item.variant ? (
-					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-purple/12 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
+					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
 						{item.variant}
 					</p>
 				) : null}
@@ -247,7 +247,7 @@ export function SearchBox({
 			/>
 			<button
 				className={cn(
-					"moco-slab shrink-0 px-5 font-black font-heading text-white uppercase tracking-wide outline-none transition-[translate] duration-100 [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] hover:brightness-110 focus-visible:ring-3 focus-visible:ring-moco-purple/50 active:translate-y-[2px] active:[--slab-depth:1px]",
+					"moco-slab shrink-0 px-5 font-black font-heading text-white uppercase tracking-wide outline-none transition-[translate] duration-100 [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-[2px] active:[--slab-depth:1px]",
 					size === "lg" ? "h-11 text-base" : "h-9 text-sm"
 				)}
 				type="submit"

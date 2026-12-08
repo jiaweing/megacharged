@@ -22,7 +22,7 @@ import {
 	SwordsIcon,
 } from "lucide-react";
 
-export type Tone = "violet" | "orange" | "mint" | "navy" | "amber" | "blue";
+export type Tone = "chaos" | "orange" | "mint" | "navy" | "amber" | "blue";
 
 export interface KindStyle {
 	/** One line on what the shelf holds. */
@@ -35,21 +35,21 @@ export interface KindStyle {
 
 const TILE: Record<Tone, string> = {
 	amber: "bg-moco-gold text-moco-plum",
-	blue: "bg-moco-indigo text-white",
+	blue: "bg-moco-blue text-white",
+	chaos: "bg-moco-chaos text-moco-chaos-ink",
 	mint: "bg-moco-cyan text-moco-plum",
 	navy: "bg-moco-plum text-moco-cyan dark:bg-moco-cyan dark:text-moco-plum",
 	orange: "bg-moco-orange text-white",
-	violet: "bg-moco-purple text-white",
 };
 
 /** The sign of a kind drawn on the dark picture plate, in the kind's colour. */
 export const PLATE_INK: Record<Tone, string> = {
 	amber: "text-moco-gold",
-	blue: "text-moco-lavender",
+	blue: "text-moco-blue",
+	chaos: "text-moco-chaos",
 	mint: "text-moco-cyan",
 	navy: "text-moco-cyan",
 	orange: "text-moco-orange",
-	violet: "text-moco-pink",
 };
 
 const style = (tone: Tone, icon: LucideIcon, blurb: string): KindStyle => ({
@@ -74,12 +74,12 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
-	monster: style("violet", PawPrintIcon, "Every chaos monster and its stats."),
+	monster: style("chaos", PawPrintIcon, "Every chaos monster and its stats."),
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
-	questline: style("violet", ScrollTextIcon, "Questlines step by step."),
+	questline: style("chaos", ScrollTextIcon, "Questlines step by step."),
 	rift: style("blue", OrbitIcon, "Rifts and arenas with their time limits."),
 	storyQuest: style(
-		"violet",
+		"chaos",
 		BookOpenIcon,
 		"Story quests step by step, with their places."
 	),

@@ -1,10 +1,10 @@
 /*
  * mocodb theme tokens, imported by globals.css.
  *
- * Colours come from the game's own 14.4.0 UI textures (ui_0 to ui_3.sctx in
- * the APK, decoded with tools/extract): plum night panels, a purple and
- * lavender button family, and the cyan, yellow and pink of its burst art.
- * NOTES.md in the screenshots folder lists where each value was sampled.
+ * Chrome colours come from the game's own 14.4.0 UI textures (ui_0 to
+ * ui_3.sctx in the APK, decoded with tools/extract): graphite panels, the
+ * orange confirm button and the cyan plates. Brand accents come from mo.co's
+ * key art and store screenshots (see the note on the game colours below).
  * The shapes follow the game's menu art (ui.sc, 14.4.0): slanted blocks,
  * small corners, flat fills with a thin darker lip, heavy slanted labels.
  * Everything drawn here is our own. No Supercell artwork or logo is used.
@@ -63,20 +63,31 @@
 }
 
 :root {
-	/* Game colours, the same in light and dark. */
+	/* Game colours, the same in light and dark.
+	   The brand colours are mo.co's own art, not purple: sampled on 8 Dec 2026
+	   from the key art on mo.co (images/hero/key-art-laptop.webp) and the App
+	   Store screenshots (Join, Playstyle, Bosses). Their most used bright hues
+	   are the aqua of chaos energy, the lightning cyan, the sky's lime, the
+	   hunters' yellow, the monster orange and a clear blue. Purple stays only
+	   where the game's own map legend uses it (bosses, chaos fog). */
 	--moco-night: #0d0e10;
 	--moco-plum: #16171a;
-	--moco-purple: #883cb9;
-	--moco-electric: #b828f8;
-	--moco-lavender: #896beb;
-	--moco-indigo: #383898;
+	--moco-chaos: #04f7d3;
+	--moco-chaos-lip: #00b89d;
+	--moco-chaos-ink: #03302a;
+	--moco-chaos-text: #00806d;
+	--moco-lime: #b5f97e;
+	--moco-blue: #238ceb;
+	--moco-blue-lip: #1866b8;
 	--moco-cyan: #00bcfe;
 	--moco-yellow: #ffe100;
 	--moco-gold: #ffc600;
-	--moco-pink: #f96dfa;
-	--moco-magenta: #ff29a5;
 	--moco-orange: #ff5331;
 	--moco-green: #0bd38c;
+	/* Map legend only: the game's own boss and chaos fog colours. */
+	--moco-purple: #b840fa;
+	--moco-magenta: #ff29a5;
+	--moco-pink: #f96dfa;
 
 	/* The game's menu chrome, read from ui.sc of 14.4.0 (colour transforms of
      button_confirm, generic_popup, shop_tab, settings_toggle and the filter
@@ -218,12 +229,14 @@
 	--color-moco-night: var(--moco-night);
 	--color-moco-plum: var(--moco-plum);
 	--color-moco-purple: var(--moco-purple);
-	--color-moco-indigo: var(--moco-indigo);
+	--color-moco-chaos: var(--moco-chaos);
+	--color-moco-chaos-ink: var(--moco-chaos-ink);
+	--color-moco-chaos-text: var(--moco-chaos-text);
+	--color-moco-lime: var(--moco-lime);
+	--color-moco-blue: var(--moco-blue);
 	--color-moco-cyan: var(--moco-cyan);
 	--color-moco-orange: var(--moco-orange);
 	--color-moco-gold: var(--moco-gold);
-	--color-moco-electric: var(--moco-electric);
-	--color-moco-lavender: var(--moco-lavender);
 	--color-moco-yellow: var(--moco-yellow);
 	--color-moco-pink: var(--moco-pink);
 	--color-moco-magenta: var(--moco-magenta);

@@ -1,12 +1,12 @@
 import { cn } from "@mocodb/ui/lib/utils";
 import type * as React from "react";
 
-type Tone = "violet" | "orange" | "mint" | "navy" | "amber" | "blue";
+type Tone = "chaos" | "orange" | "mint" | "navy" | "amber" | "blue";
 
 /** Label bar with a spike on its corner, like the section labels in the game. */
 function Tag({
 	className,
-	tone = "violet",
+	tone = "chaos",
 	...props
 }: React.ComponentProps<"span"> & { tone?: Tone }) {
 	return (

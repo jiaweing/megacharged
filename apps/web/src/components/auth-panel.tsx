@@ -38,7 +38,7 @@ export function AuthError({ message }: { message: string | null }) {
 export function AuthTitle({ children }: { children: React.ReactNode }) {
 	return (
 		<div className="mb-7 flex flex-col items-center gap-3 text-center">
-			<Tag tone="violet">Hunter login</Tag>
+			<Tag tone="chaos">Hunter login</Tag>
 			<h1 className="text-4xl md:text-5xl">{children}</h1>
 		</div>
 	);

@@ -32,7 +32,7 @@ export default function Dashboard({
 function PlanCard({ hasProSubscription }: { hasProSubscription: boolean }) {
 	return (
 		<div className="flex flex-col items-start gap-5 rounded-3xl bg-card p-6 text-card-foreground shadow-[0_4px_0_var(--surface-lip)] md:p-8">
-			<Tag tone={hasProSubscription ? "orange" : "violet"}>Your plan</Tag>
+			<Tag tone={hasProSubscription ? "orange" : "chaos"}>Your plan</Tag>
 			<p className="moco-display text-6xl text-heading md:text-7xl">
 				{hasProSubscription ? "Pro" : "Free"}
 			</p>

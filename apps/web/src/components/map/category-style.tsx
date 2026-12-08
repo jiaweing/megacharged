@@ -60,7 +60,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 	campaignBoss: {
 		color: "#ffc600",
 		glyph: CrownIcon,
-		ink: "#2d0443",
+		ink: "#0d0e10",
 		plural: "Campaign bosses",
 	},
 	chaosFog: {
@@ -72,13 +72,13 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 	chest: {
 		color: "#f2b407",
 		glyph: GiftIcon,
-		ink: "#2d0443",
+		ink: "#0d0e10",
 		plural: "Chests",
 	},
 	event: {
 		color: "#f96dfa",
 		glyph: SirenIcon,
-		ink: "#2d0443",
+		ink: "#0d0e10",
 		plural: "Events",
 	},
 	// Zones take their colours from the zone stylesheet (packages/ui map-zones.css), so the legend, the
@@ -90,7 +90,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		plural: "Chaos fog areas",
 	},
 	landmark: {
-		color: "#896beb",
+		color: "#238ceb",
 		glyph: MapPinIcon,
 		ink: "#ffffff",
 		plural: "Landmarks",
@@ -104,7 +104,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 	quest: {
 		color: "#14d000",
 		glyph: ScrollTextIcon,
-		ink: "#2d0443",
+		ink: "#0d0e10",
 		plural: "Quests",
 	},
 	questArea: {
@@ -113,7 +113,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		ink: "var(--zone-quest-ink)",
 		plural: "Quest areas",
 	},
-	rift: { color: "#00e5c8", glyph: OrbitIcon, ink: "#1d052a", plural: "Rifts" },
+	rift: { color: "#00e5c8", glyph: OrbitIcon, ink: "#0d0e10", plural: "Rifts" },
 	safeArea: {
 		color: "var(--zone-safe-stroke)",
 		glyph: ShieldIcon,
@@ -123,7 +123,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 	travel: {
 		color: "#ffffff",
 		glyph: ZapIcon,
-		ink: "#2d0443",
+		ink: "#0d0e10",
 		plural: "Travel",
 	},
 };

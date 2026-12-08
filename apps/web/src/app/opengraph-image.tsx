@@ -4,7 +4,8 @@ import { ImageResponse } from "next/og";
 
 /*
  * The share card, in the site's game look: our own mark and name, what the
- * site holds, and the fan site notice. No Supercell or mo.co art. The label,
+ * site holds, and the fan site notice. Night ground with blue, aqua and
+ * yellow shards, the chaos lightning colours of mo.co's key art. No Supercell or mo.co art. The label,
  * headline and notice are set in mocoSans like the site's titles; the wordmark
  * stays in Golos Text. Drawn once at build time.
  */
@@ -44,7 +45,7 @@ export default async function OpenGraphImage() {
 	return new ImageResponse(
 		<div
 			style={{
-				background: "#2d0443",
+				background: "#0d0e10",
 				color: "#ffffff",
 				display: "flex",
 				flexDirection: "column",
@@ -64,15 +65,15 @@ export default async function OpenGraphImage() {
 			>
 				<path
 					d="M700 -20 1240 -20 1240 360 980 500 1030 360 820 430 960 190 760 250Z"
-					fill="#883cb9"
+					fill="#238ceb"
 				/>
 				<path
 					d="M905 60 1010 120 975 30 1090 130 1065 40 1180 190 1060 150 1085 230 985 150 1005 220Z"
-					fill="#383898"
+					fill="#04f7d3"
 				/>
 				<path
 					d="M1010 470 1075 440 1058 485 1130 458 1050 560 1066 505Z"
-					fill="#00bcfe"
+					fill="#ffe100"
 				/>
 			</svg>
 
@@ -106,7 +107,7 @@ export default async function OpenGraphImage() {
 			>
 				<div
 					style={{
-						background: "#fc6900",
+						background: "#ff5331",
 						color: "#ffffff",
 						display: "flex",
 						fontFamily: "mocoSans",
@@ -141,7 +142,7 @@ export default async function OpenGraphImage() {
 
 			<div
 				style={{
-					color: "#dcc9f5",
+					color: "#b9c0cc",
 					display: "flex",
 					fontFamily: "mocoSans",
 					fontSize: 22,

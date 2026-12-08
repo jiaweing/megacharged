@@ -4,7 +4,7 @@ import { ChevronDownIcon, RouteIcon } from "lucide-react";
 import { PlacePicture } from "@/components/game/place-picture";
 import type { Stage } from "@/lib/map/model";
 
-/** The shape of the map's ground, white on violet. */
+/** The shape of the map's ground, white on blue. */
 function ShapeTile({
 	className,
 	story = false,
@@ -20,7 +20,7 @@ function ShapeTile({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-moco-purple",
+				"relative flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-moco-blue",
 				className
 			)}
 		>

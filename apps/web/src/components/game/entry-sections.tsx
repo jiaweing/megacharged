@@ -180,7 +180,7 @@ export async function CreatureSections({
 						accent="new tricks"
 						tag="Variants"
 						title="Same name,"
-						tone="violet"
+						tone="chaos"
 					/>
 					<ul className="grid gap-4 *:min-w-0 md:grid-cols-2">
 						{variants.map((variant) => (
@@ -302,7 +302,7 @@ export function GearSections({ entity }: { entity: EntityDetail }) {
 						accent="by level"
 						tag="Levels"
 						title="Level"
-						tone="violet"
+						tone="chaos"
 					/>
 					<div className="overflow-x-auto rounded-3xl bg-card p-2 shadow-[0_4px_0_var(--surface-lip)]">
 						<table className="w-full min-w-[32rem] border-separate border-spacing-y-1 text-left">
@@ -358,7 +358,7 @@ export function QuestSections({
 	const area = data.area ? links[refId(data.area)] : undefined;
 	return (
 		<section className="flex flex-col gap-8">
-			<SectionHead accent="step" tag="Questline" title="Step by" tone="violet">
+			<SectionHead accent="step" tag="Questline" title="Step by" tone="chaos">
 				{area ? (
 					<p className="font-medium text-base text-muted-foreground">
 						Starts in{" "}
