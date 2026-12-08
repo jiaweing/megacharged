@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Stage, StageGroup } from "./model";
-import { mergeStory } from "./story";
+import type { Stage, StageGroup, StagePlace } from "./model";
+import { mergeStory, routePlaces } from "./story";
 
 const group = (id: string, count: number): StageGroup => ({
 	cat: "monster",
@@ -210,5 +210,30 @@ describe("mergeStory", () => {
 
 	test("an empty campaign has no map", () => {
 		expect(mergeStory({ name: "x", slug: "x" }, [], [])).toBeNull();
+	});
+});
+
+describe("routePlaces", () => {
+	const place = (code: number, order?: number): StagePlace => ({
+		code,
+		ground: {},
+		h: 10,
+		name: `Area ${code}`,
+		order,
+		param: `a${code}`,
+		w: 10,
+		x: 0,
+		y: 0,
+	});
+
+	test("areas with story steps come in the order of the steps", () => {
+		const route = routePlaces([place(7, 3), place(1, 1), place(2, 2)]);
+		expect(route.map((p) => p.code)).toEqual([1, 2, 7]);
+	});
+
+	test("data without the story steps has no route", () => {
+		expect(routePlaces([place(1), place(2), place(7)])).toEqual([]);
+		expect(routePlaces([place(1, 1), place(2)])).toEqual([]);
+		expect(routePlaces([])).toEqual([]);
 	});
 });

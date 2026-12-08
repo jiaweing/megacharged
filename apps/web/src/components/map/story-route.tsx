@@ -1,14 +1,16 @@
 import { HEAD } from "@/components/screen/panel-styles";
 import type { StagePlace } from "@/lib/map/model";
 import { FINAL_TAG, plateNumber } from "@/lib/map/plate-spots";
+import { routePlaces } from "@/lib/map/story";
 
 /**
  * Every area of a story map in the order a player travels them, with the
  * same numbered disc as its plate on the map. Where an area is too small for
  * its name at the current zoom (a part map such as Temple Interior), the map
  * shows its number alone, and this list says which name that number is.
- * A row opens the area's own map, as its plate does. Look: map-labels.css
- * (.moco-story-route; `data-role` main, between or final).
+ * A row opens the area's own map, as its plate does. Data without the story
+ * steps has no route list (lib/map/story.ts, routePlaces). Look:
+ * map-labels.css (.moco-story-route; `data-role` main, between or final).
  */
 
 const ROLE_TAG: Partial<Record<NonNullable<StagePlace["role"]>, string>> = {
@@ -23,7 +25,7 @@ export function StoryRoute({
 	onOpen: (param: string) => void;
 	places: readonly StagePlace[];
 }) {
-	const route = [...places].sort((a, b) => plateNumber(a) - plateNumber(b));
+	const route = routePlaces(places);
 	if (route.length === 0) {
 		return null;
 	}

@@ -73,6 +73,20 @@ function placeOf(part: StoryPart, shift: Shift): StagePlace {
 }
 
 /**
+ * The areas of a story map in the order a player travels them, for the route
+ * list of the legend. Empty unless every area has its story step from the
+ * import: the game's own area codes count the main maps first and their part
+ * maps after, which is not a route, so data without the steps shows no route
+ * list instead of a wrong one.
+ */
+export function routePlaces(places: readonly StagePlace[]): StagePlace[] {
+	if (places.some((place) => place.order === undefined)) {
+		return [];
+	}
+	return [...places].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+/**
  * The paths of a story map: each link from gate to gate, or, when a map has
  * no gate, between the two areas' label points; a link with neither is left
  * out (nothing to draw it from that is on the ground).
