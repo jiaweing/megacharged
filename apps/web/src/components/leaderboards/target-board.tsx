@@ -84,7 +84,7 @@ export function TargetBoard({ places }: { places: TargetPlace[] }) {
 						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 stroke-[2.75] text-muted-foreground"
 					/>
 					<Input
-						className="pr-10 pl-9"
+						className="pr-10 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
 						id={searchId}
 						onChange={(event) => setQuery(event.target.value)}
 						placeholder="Search rifts, dojos, worlds and weapons"
