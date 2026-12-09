@@ -1,10 +1,15 @@
+import { cn } from "@mocodb/ui/lib/utils";
 import type { CSSProperties } from "react";
 
 import type { StagePlace, StoryRoute } from "@/lib/map/model";
 
 import { UNIT } from "@/lib/map/zoom-level";
 
-/** One area's ground at its place on the story map, drawn like an area's own map. */
+/**
+ * One area's ground at its place on the story map, drawn like an area's own
+ * map. Turned with the story map (lib/map/story-shift.ts), its pictures are
+ * drawn a half turn round in their box.
+ */
 function PlaceGround({ place }: { place: StagePlace }) {
 	const box = {
 		height: place.h * UNIT,
@@ -12,10 +17,11 @@ function PlaceGround({ place }: { place: StagePlace }) {
 		top: place.y * UNIT,
 		width: place.w * UNIT,
 	};
+	const className = cn("absolute", place.turned && "moco-ground-turned");
 	const { artUrl, maskUrl } = place.ground;
 	if (artUrl) {
 		return (
-			<div aria-hidden="true" className="absolute" style={box}>
+			<div aria-hidden="true" className={className} style={box}>
 				{/* biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size */}
 				<img
 					alt=""
@@ -35,7 +41,7 @@ function PlaceGround({ place }: { place: StagePlace }) {
 	return (
 		<div
 			aria-hidden="true"
-			className="absolute"
+			className={className}
 			style={{ ...box, "--mask": `url("${maskUrl}")` } as CSSProperties}
 		>
 			<div className="moco-ground-lip" />

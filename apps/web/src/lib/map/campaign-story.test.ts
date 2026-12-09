@@ -105,11 +105,28 @@ describe("Dragonling World story map, 14.4.0", () => {
 			expect(field.x0 + field.w).toBeLessThanOrEqual(place.x + place.w);
 			expect(field.y0 + field.h).toBeLessThanOrEqual(place.y + place.h);
 		}
-		// Worlds json y counts up: Landing Zone (top left) is above Cave of Spirits.
-		expect(byCode(1)).toMatchObject({ x: 18, y: 23 });
-		expect(byCode(11)).toMatchObject({ x: 294, y: 401 });
+		// The story map lies a half turn round from the worlds json's frame, as in the game
+		// (./story-shift.ts): Landing Zone at the bottom right, Cave of Spirits at the top left.
+		expect(byCode(1)).toMatchObject({ h: 128, w: 184, x: 300, y: 428 });
+		expect(byCode(11)).toMatchObject({ h: 160, w: 140, x: 68, y: 18 });
 		expect(stage.width).toBe(502);
 		expect(stage.height).toBe(579);
+	});
+
+	test("Landing Zone, where the story starts, lies below Cave of Spirits, every area inside the map", () => {
+		const start = byCode(1);
+		const cave = byCode(11);
+		expect(start.y).toBeGreaterThan(cave.y + cave.h);
+		const startField = fieldOf(start);
+		const caveField = fieldOf(cave);
+		expect(startField.y0).toBeGreaterThan(caveField.y0 + caveField.h);
+		for (const place of places) {
+			expect(place.x).toBeGreaterThanOrEqual(0);
+			expect(place.y).toBeGreaterThanOrEqual(0);
+			expect(place.x + place.w).toBeLessThanOrEqual(stage.width);
+			expect(place.y + place.h).toBeLessThanOrEqual(stage.height);
+			expect(place.turned).toBe(true);
+		}
 	});
 
 	test("each label point is on its own area's ground and on no other area's", () => {
@@ -222,7 +239,7 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
-	test("a plate lies over a count only where it has no clear spot: none from 3.37 px a tile up, one whole plate at the 1440 wide fit", () => {
+	test("a plate lies over a count only where it has no clear spot: none from 4 px a tile up, one whole plate at the 1440 wide fit", () => {
 		/** Plates over a count at a level, by form. */
 		const onCounts = (level: number) => {
 			const range = levelRange(level);
@@ -245,11 +262,16 @@ describe("Dragonling World story map, 14.4.0", () => {
 				full: over.filter((spot) => spot.form === "full").length,
 			};
 		};
-		for (let level = zoomLevel(3.37); level <= MAX_ZOOM_LEVEL; level += 1) {
+		for (let level = zoomLevel(4); level <= MAX_ZOOM_LEVEL; level += 1) {
 			expect(onCounts(level)).toEqual({ code: 0, full: 0 });
 		}
-		// The fit at 1440 by 900: the two in-between numbers sit on their own small areas' counts.
-		expect(onCounts(zoomLevel(1.3))).toEqual({ code: 2, full: 1 });
+		// From 2.83 to 4 px a tile Ancestral Flame's whole plate lies over a count of its
+		// own ground: a whole plate there ranks above its number alone in the clear.
+		expect(onCounts(zoomLevel(2.83))).toEqual({ code: 0, full: 1 });
+		expect(onCounts(zoomLevel(3.37))).toEqual({ code: 0, full: 1 });
+		// The fit at 1440 by 900: the in-between numbers and the final one sit on their own
+		// small areas' counts, Tangled Tunnels' whole plate on one.
+		expect(onCounts(zoomLevel(1.3))).toEqual({ code: 3, full: 1 });
 	});
 
 	test("at every zoom, every area is named or numbered on its ground, in-between and final ones too", () => {
@@ -271,7 +293,7 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
-	test("names: at the 1440 wide fit 9 of the 11 areas show their name, all 11 from 2.83 px a tile up", () => {
+	test("names: at the 1440 wide fit 8 of the 11 areas show their name, all 11 from 2.83 px a tile up", () => {
 		const named = (tilePx: number) => {
 			const level = zoomLevel(tilePx);
 			const placed = placeMapLabels({
@@ -288,8 +310,8 @@ describe("Dragonling World story map, 14.4.0", () => {
 				.map((place) => place.code);
 		};
 		// 1.3 px a tile: the fit of the whole map at 1440 by 900, and one zoom step in on a 390 phone.
-		// 7 and 9 are hardly bigger than their own boss there, between other areas' pins: numbers only.
-		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 6, 8, 10, 11]);
+		// 7, 9 and 10 are hardly bigger than their own boss there, between other areas' pins: numbers only.
+		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 6, 8, 11]);
 		// 0.77 px a tile: the fit on a 390 phone, where a plate keeps on the map's box: 4 named.
 		expect(named(0.77)).toEqual([2, 3, 6, 11]);
 		for (const level of [

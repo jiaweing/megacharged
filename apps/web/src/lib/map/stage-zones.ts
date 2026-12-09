@@ -99,27 +99,3 @@ export function zoneEntries(
 		};
 	});
 }
-
-/** A zone's shape moved and scaled onto a story map, like its area's markers. */
-export function placeZone(
-	zone: StageZone,
-	ox: number,
-	oy: number,
-	sx: number,
-	sy: number
-): StageZone {
-	return {
-		circle: zone.circle
-			? {
-					r: (zone.circle.r * (sx + sy)) / 2,
-					x: ox + zone.circle.x * sx,
-					y: oy + zone.circle.y * sy,
-				}
-			: undefined,
-		kind: zone.kind,
-		rings: zone.rings.map((ring) =>
-			ring.map((value, i) => (i % 2 === 0 ? ox + value * sx : oy + value * sy))
-		),
-		room: zone.room * Math.min(sx, sy),
-	};
-}

@@ -1,5 +1,5 @@
 import type { CampaignAreaPlacement } from "@mocodb/game-data/entity";
-import type { Point, Ring } from "@mocodb/game-data/geometry/ring";
+import type { Point } from "@mocodb/game-data/geometry/ring";
 
 import { factSheets } from "./fact-sheets";
 import { groupIdFor } from "./marker-sort";
@@ -11,7 +11,15 @@ import type {
 	StageZone,
 	StoryRoute,
 } from "./model";
-import { placeZone } from "./stage-zones";
+import {
+	frameOf,
+	partShift,
+	type Shift,
+	shiftBounds,
+	shiftPoint,
+	shiftRing,
+	shiftZone,
+} from "./story-shift";
 
 /** Address value prefix of a story map. */
 export const CAMPAIGN_PARAM = "campaign:";
@@ -35,30 +43,20 @@ export interface StoryLink {
 	to: number;
 }
 
-/** Moves and scales a point of an area map onto the story map. */
-interface Shift {
-	ox: number;
-	oy: number;
-	sx: number;
-	sy: number;
-}
-
-const shiftPoint = ({ ox, oy, sx, sy }: Shift, p: Point): Point => ({
-	x: ox + p.x * sx,
-	y: oy + p.y * sy,
-});
-
-const shiftRing = ({ ox, oy, sx, sy }: Shift, ring: Ring): Ring =>
-	ring.map((value, i) => (i % 2 === 0 ? ox + value * sx : oy + value * sy));
-
 /** The place of one part on the story map: its box, ground outline, name spot and story. */
 function placeOf(part: StoryPart, shift: Shift): StagePlace {
-	const { area, code, place, stage } = part;
+	const { area, code, stage } = part;
 	const ground = area?.ground;
+	const [x0, y0, x1, y1] = shiftBounds(shift, [
+		0,
+		0,
+		stage.width,
+		stage.height,
+	]);
 	return {
 		code,
 		ground: stage.ground,
-		h: place.height,
+		h: y1 - y0,
 		label: ground ? shiftPoint(shift, ground.label) : undefined,
 		name: stage.name,
 		nameSpot: area?.nameSpot ? shiftPoint(shift, area.nameSpot) : undefined,
@@ -66,9 +64,11 @@ function placeOf(part: StoryPart, shift: Shift): StagePlace {
 		outline: ground?.rings.map((ring) => shiftRing(shift, ring)),
 		param: stage.param,
 		role: area?.story?.role,
-		w: place.width,
-		x: shift.ox,
-		y: shift.oy,
+		// A turned shift has negative scales: its pictures are drawn turned.
+		turned: shift.sx < 0 || undefined,
+		w: x1 - x0,
+		x: x0,
+		y: y0,
 	};
 }
 
@@ -115,8 +115,9 @@ function storyRoutes(
 /**
  * Lays the maps of a campaign's areas out on one map: each marker moves by
  * its area's place on the campaign layout, so every spawn of the story shows
- * at once. An area drawn at another size than its own grid is scaled to fit.
- * Groups of the same thing add up across areas.
+ * at once. An area drawn at another size than its own grid is scaled to fit,
+ * and the whole map is turned half round to face the way the game shows it
+ * (./story-shift.ts). Groups of the same thing add up across areas.
  */
 export function mergeStory(
 	campaign: { name: string; slug: string },
@@ -127,12 +128,16 @@ export function mergeStory(
 	if (!lead) {
 		return null;
 	}
-	const minX = Math.min(...parts.map((p) => p.place.x)) - STORY_PAD;
-	const minY = Math.min(...parts.map((p) => p.place.y)) - STORY_PAD;
-	const maxX =
-		Math.max(...parts.map((p) => p.place.x + p.place.width)) + STORY_PAD;
-	const maxY =
-		Math.max(...parts.map((p) => p.place.y + p.place.height)) + STORY_PAD;
+	const layout = frameOf(parts.map((part) => part.place));
+	const minX = layout.x0 - STORY_PAD;
+	const minY = layout.y0 - STORY_PAD;
+	// The story map's box, in its own tiles: the frame the half turn goes round.
+	const frame = {
+		x0: 0,
+		x1: layout.x1 + STORY_PAD - minX,
+		y0: 0,
+		y1: layout.y1 + STORY_PAD - minY,
+	};
 
 	const markers: StageMarker[] = [];
 	const zones: StageZone[] = [];
@@ -150,33 +155,26 @@ export function mergeStory(
 		return id;
 	};
 	const { sheetOf, sheets } = factSheets();
-	const shifts: Shift[] = parts.map(({ place, stage }) => ({
-		ox: place.x - minX,
-		oy: place.y - minY,
-		sx: place.width / stage.width,
-		sy: place.height / stage.height,
-	}));
+	const shifts: Shift[] = parts.map(({ place, stage }) =>
+		partShift({ ...place, x: place.x - minX, y: place.y - minY }, stage, frame)
+	);
 
 	parts.forEach(({ code, stage }, p) => {
-		const { ox, oy, sx, sy } = shifts[p] as Shift;
+		const shift = shifts[p] as Shift;
 		const storyId = new Map(
 			stage.groups.map((group) => [group.id, add(groups, group)])
 		);
 		for (const marker of stage.markers) {
-			const b = marker.bounds;
 			const shape = marker.z === undefined ? undefined : stage.zones[marker.z];
 			markers.push({
 				...marker,
-				bounds: b
-					? [ox + b[0] * sx, oy + b[1] * sy, ox + b[2] * sx, oy + b[3] * sy]
-					: undefined,
+				...shiftPoint(shift, marker),
+				bounds: marker.bounds ? shiftBounds(shift, marker.bounds) : undefined,
 				f: sheetOf(stage.facts[marker.f] ?? []),
 				g: storyId.get(marker.g) ?? marker.g,
 				id: `${code}-${marker.id}`,
 				p,
-				x: ox + marker.x * sx,
-				y: oy + marker.y * sy,
-				z: shape ? zones.push(placeZone(shape, ox, oy, sx, sy)) - 1 : undefined,
+				z: shape ? zones.push(shiftZone(shift, shape)) - 1 : undefined,
 			});
 		}
 		for (const group of stage.unplaced) {
@@ -194,7 +192,7 @@ export function mergeStory(
 		glyphs: lead.stage.glyphs,
 		ground: {},
 		groups: [...groups.values()].sort(byCountThenName),
-		height: maxY - minY,
+		height: frame.y1,
 		legend: lead.stage.legend,
 		markers,
 		name: campaign.name,
@@ -205,7 +203,7 @@ export function mergeStory(
 			.filter((group) => !groups.has(group.id))
 			.sort(byCountThenName),
 		variant: "Story map",
-		width: maxX - minX,
+		width: frame.x1,
 		world: lead.stage.world,
 		zones,
 	};

@@ -27,6 +27,7 @@ import {
 	type StoryPart,
 } from "./story";
 import { fillStoryLayout, storyLayout } from "./story-layout";
+import { turnBoxes } from "./story-shift";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
@@ -138,7 +139,13 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 			links.push([a.slug, b.slug]);
 		}
 	}
-	return { links, name: campaign.name, slug: campaign.slug, stops };
+	return {
+		links,
+		name: campaign.name,
+		slug: campaign.slug,
+		// Turned half round with its story map (./story-shift.ts), so its drawing faces the same way.
+		stops: turnBoxes(stops),
+	};
 }
 
 const ATLAS_TTL_MS = 300_000;

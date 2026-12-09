@@ -89,7 +89,16 @@
 		   shows every area in one grey. brightness(0) then invert(0.46) turns
 		   each drawn pixel into exactly rgb 117 117 117 and keeps its edges. */
 		opacity: var(--map-ground-alpha);
-		filter: brightness(0) invert(0.46) drop-shadow(0 7px 0 var(--map-art-shade));
+		filter: brightness(0) invert(0.46)
+			drop-shadow(0 var(--ground-drop, 7px) 0 var(--map-art-shade));
+	}
+	/* An area turned half round with its story map (lib/map/story-shift.ts):
+	   its pictures turn in their box and their lip still falls down the screen.
+	   The lip's translate moves the turned picture, so it keeps 7px down; the
+	   art's drop shadow is drawn before the turn, so it is set 7px up. */
+	.moco-ground-turned > * {
+		--ground-drop: -7px;
+		rotate: 180deg;
 	}
 
 	/* Story map: the paths between areas. The name plate on each area is in

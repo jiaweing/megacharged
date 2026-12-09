@@ -60,6 +60,22 @@ export const turnBox = <T extends Box>(frame: Frame, box: T): T => ({
 });
 
 /**
+ * Boxes laid out as one story map (a campaign's stops on the atlas), turned
+ * half round their own frame when the story map is, each marked `turned` so
+ * its pictures are drawn turned in it.
+ */
+export function turnBoxes<T extends Box>(
+	boxes: readonly T[],
+	turned = STORY_TURNED
+): (T & { turned?: true })[] {
+	if (!turned || boxes.length === 0) {
+		return [...boxes];
+	}
+	const frame = frameOf(boxes);
+	return boxes.map((box) => ({ ...turnBox(frame, box), turned: true }));
+}
+
+/**
  * Moves, scales and turns a point of an area map onto the story map:
  * `x' = ox + x * sx`, `y' = oy + y * sy`. The scales are negative on a
  * turned map, so one formula serves both.
