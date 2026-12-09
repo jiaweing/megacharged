@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-
+import { localStore } from "@/lib/local-store";
 import {
 	DEFAULT_SETTINGS,
 	foundKey,
@@ -11,64 +11,21 @@ import {
 } from "@/lib/map/found";
 import type { Stage, StageMarker } from "@/lib/map/model";
 
-/** A value the browser keeps for every map, shared by every open tab. */
-function stored<T>(key: string, parse: (text: string | null) => T) {
-	const listeners = new Set<() => void>();
-	let cachedText: string | null | undefined;
-	let cached = parse(null);
+const sameAsUsual = (settings: MapSettings) =>
+	(Object.keys(DEFAULT_SETTINGS) as (keyof MapSettings)[]).every(
+		(name) => settings[name] === DEFAULT_SETTINGS[name]
+	);
 
-	const read = (): T => {
-		let text: string | null = null;
-		try {
-			text = window.localStorage.getItem(key);
-		} catch {
-			// Storage is switched off; the choice lasts for this page only.
-			return cached;
-		}
-		if (text !== cachedText) {
-			cachedText = text;
-			cached = parse(text);
-		}
-		return cached;
-	};
-
-	const write = (value: T, keep: boolean) => {
-		cached = value;
-		cachedText = keep ? JSON.stringify(value) : null;
-		try {
-			if (cachedText) {
-				window.localStorage.setItem(key, cachedText);
-			} else {
-				window.localStorage.removeItem(key);
-			}
-		} catch {
-			// Storage is switched off; the choice lasts for this page only.
-		}
-		for (const listener of listeners) {
-			listener();
-		}
-	};
-
-	const subscribe = (listener: () => void) => {
-		listeners.add(listener);
-		// Another tab changed it.
-		const onStorage = (event: StorageEvent) => {
-			if (event.key === key || event.key === null) {
-				listener();
-			}
-		};
-		window.addEventListener("storage", onStorage);
-		return () => {
-			listeners.delete(listener);
-			window.removeEventListener("storage", onStorage);
-		};
-	};
-
-	return { read, subscribe, write };
-}
-
-const settingsStore = stored("megacharged.map.settings", parseSettings);
-const foundStore = stored("megacharged.map.found", parseFound);
+const settingsStore = localStore({
+	keep: (settings: MapSettings) => !sameAsUsual(settings),
+	key: "megacharged.map.settings",
+	parse: parseSettings,
+});
+const foundStore = localStore({
+	keep: (marks: string[]) => marks.length > 0,
+	key: "megacharged.map.found",
+	parse: parseFound,
+});
 const NOTHING_FOUND: string[] = [];
 
 export interface MapOptions {
@@ -113,16 +70,11 @@ export function useMapSettings(stage: Stage): MapOptions {
 	}, [marks, stage]);
 
 	return {
-		clearFound: () => foundStore.write([], false),
+		clearFound: () => foundStore.write([]),
 		found,
 		foundEverywhere: marks.length,
-		set: (key, on) => {
-			const next = { ...settingsStore.read(), [key]: on };
-			const usual = (
-				Object.keys(DEFAULT_SETTINGS) as (keyof MapSettings)[]
-			).every((name) => next[name] === DEFAULT_SETTINGS[name]);
-			settingsStore.write(next, !usual);
-		},
+		set: (key, on) =>
+			settingsStore.write({ ...settingsStore.read(), [key]: on }),
 		settings,
 		toggleFound: (marker) => {
 			const key = foundKey(stage, marker);
@@ -130,7 +82,7 @@ export function useMapSettings(stage: Stage): MapOptions {
 			const next = all.includes(key)
 				? all.filter((item) => item !== key)
 				: [...all, key];
-			foundStore.write(next, next.length > 0);
+			foundStore.write(next);
 		},
 	};
 }

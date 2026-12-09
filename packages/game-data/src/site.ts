@@ -40,13 +40,12 @@ export const hasPatchHistory = (
 	versions: readonly unknown[] | undefined
 ): boolean => (versions?.length ?? 0) >= 2;
 
-/** Pages that are not for search engines: sign in, account and checkout. */
-export const PRIVATE_PATHS = [
-	"/api/",
-	"/dashboard",
-	"/login",
-	"/success",
-] as const;
+/**
+ * Addresses that are never for search engines: the API calls under the
+ * site's own origin. The account pages are added by the web app while
+ * accounts are on (apps/web/src/lib/account-routes.ts).
+ */
+export const PRIVATE_PATHS = ["/api/"] as const;
 
 export interface SitePage {
 	/** ISO time of the game data import the page shows. */
