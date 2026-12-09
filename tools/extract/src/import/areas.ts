@@ -1,7 +1,7 @@
 import type { AreaData, EntityData, EntityRef } from "@mocodb/game-data/entity";
 import { SCENE_KINDS, type SceneKind } from "@mocodb/game-data/kinds";
 import type { Target } from "@mocodb/game-data/targets";
-import { displayName, slugify } from "@mocodb/game-data/text";
+import { displayName, slugify, timeLimitLabel } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
 import type { MapSize } from "./campaign-layout";
@@ -20,7 +20,7 @@ import {
 import { type ExtractedData, num, str, type WorldFile } from "./load";
 import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
 import { riftDetails } from "./rift-details";
-import { type NamedItem, resolveSameNames, timeLabel } from "./same-names";
+import { type NamedItem, resolveSameNames } from "./same-names";
 import { sceneKind } from "./scene-kind";
 import {
 	BATTLE_SCENES,
@@ -130,7 +130,9 @@ function sceneLabels(
 	return group.map((scene) =>
 		[
 			scene.campaignName ? campaignLabel(scene.campaignName) : undefined,
-			limits.size > 1 ? timeLabel(num(scene.row.TimeInSeconds)) : undefined,
+			limits.size > 1
+				? timeLimitLabel(num(scene.row.TimeInSeconds))
+				: undefined,
 			tierLabel(scene.row),
 		]
 			.filter((part) => part !== undefined)

@@ -53,6 +53,39 @@ export const MEASURE_INFO: Record<
 	time: { label: "Time goal", unit: "seconds" },
 };
 
+const isMeasure = (value: unknown): value is TargetMeasure =>
+	(TARGET_MEASURES as readonly unknown[]).includes(value);
+
+/** True for a value in the shape of a stored target (a goal of a measure with its number). */
+export function isTarget(value: unknown): value is Target {
+	if (typeof value !== "object" || value === null) {
+		return false;
+	}
+	const { goal, measure, value: number } = value as Record<string, unknown>;
+	return (
+		isMeasure(measure) && typeof goal === "number" && typeof number === "number"
+	);
+}
+
+/**
+ * What tells one target of a record from the others across versions: its
+ * measure and goal number ("score:3"). The version history matches targets by
+ * it, so "Score goal 3" stays itself when the list order changes.
+ */
+export const targetIdentity = (target: Pick<Target, "goal" | "measure">) =>
+	`${target.measure}:${target.goal}`;
+
+const IDENTITY = /^(score|time):(\d+)$/;
+
+/** The measure and goal of a target identity, or undefined for any other text. */
+export function parseTargetIdentity(
+	id: string
+): Pick<Target, "goal" | "measure"> | undefined {
+	const match = IDENTITY.exec(id);
+	const measure = match?.[1];
+	return isMeasure(measure) ? { goal: Number(match?.[2]), measure } : undefined;
+}
+
 /** The targets of one measure, goal 1 first. */
 export const targetsOf = (
 	targets: readonly Target[],

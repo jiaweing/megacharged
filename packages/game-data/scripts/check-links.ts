@@ -1,7 +1,7 @@
 /**
  * Checks the hand-written speedrun.com links (src/speedrun.ts) against
- * speedrun.com's own API, on demand only: `bun run check-links` from the repo
- * root. Each category must still exist, belong to mo.co and give the same
+ * speedrun.com's own API, on demand only: `bun run check-links` in
+ * packages/game-data, whose package.json has the script. Each category must still exist, belong to mo.co and give the same
  * page address and name. Nothing is saved; the run data itself is never read.
  * Exits 1 when a link is wrong, so it can gate a change to the table.
  */

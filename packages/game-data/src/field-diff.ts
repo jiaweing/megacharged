@@ -1,4 +1,5 @@
 import { asRef, type PublicView, refId } from "./public-view";
+import { isTarget, targetIdentity } from "./targets";
 
 /**
  * The field changes between two public views of one record. Pure: no
@@ -11,6 +12,8 @@ import { asRef, type PublicView, refId } from "./public-view";
  *   that are a reference, or carry an identity (`id`, `key`, `ref`, `area` with
  *   its `zone`, or `character`), are matched by it, so a reorder alone is not a
  *   change. Two items with the same identity get `#2`, `#3` in list order.
+ * - A score or time goal is matched by its measure and goal number, as in
+ *   `data.targets[score:3].value`.
  * - `data.steps[0].text`: any other list is matched by index.
  *
  * A value that exists on one side only, or whose type differs, is one change
@@ -74,6 +77,9 @@ function identityOf(item: unknown): string | undefined {
 	if (area) {
 		const zone = typeof item.zone === "string" ? `/${item.zone}` : "";
 		return `${refId(area.kind, area.key)}${zone}`;
+	}
+	if (isTarget(item)) {
+		return targetIdentity(item);
 	}
 	return typeof item.character === "string" ? item.character : undefined;
 }

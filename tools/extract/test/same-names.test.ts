@@ -1,10 +1,6 @@
 import { expect, test } from "bun:test";
 
-import {
-	type NamedItem,
-	resolveSameNames,
-	timeLabel,
-} from "../src/import/same-names";
+import { type NamedItem, resolveSameNames } from "../src/import/same-names";
 
 /* Made-up items. */
 
@@ -68,11 +64,4 @@ test("hidden items take no part", () => {
 		"hidden: Disabled",
 		"fixture",
 	]);
-});
-
-test("time limits read as minutes or seconds", () => {
-	expect(timeLabel(180)).toBe("3 min");
-	expect(timeLabel(45)).toBe("45 s");
-	expect(timeLabel(0)).toBeUndefined();
-	expect(timeLabel(undefined)).toBeUndefined();
 });

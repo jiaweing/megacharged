@@ -29,6 +29,12 @@ const KIND_FILTERS: readonly { label: string; value: KindFilter }[] = [
 	{ label: KIND_INFO.dojo.plural, value: "dojo" },
 ];
 
+/**
+ * Short enough to stay whole at 390 px between the search icon and the clear
+ * button; the hidden label says the rest to screen readers.
+ */
+const SEARCH_PLACEHOLDER = "Name, world or weapon";
+
 const PILL =
 	"flex h-9 items-center gap-1.5 rounded-lg px-3 font-bold font-label text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
 
@@ -87,7 +93,7 @@ export function TargetBoard({ places }: { places: TargetPlace[] }) {
 						className="pr-10 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
 						id={searchId}
 						onChange={(event) => setQuery(event.target.value)}
-						placeholder="Search rifts, dojos, worlds and weapons"
+						placeholder={SEARCH_PLACEHOLDER}
 						type="search"
 						value={query}
 					/>

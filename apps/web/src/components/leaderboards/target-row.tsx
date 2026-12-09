@@ -1,7 +1,8 @@
-import { clockTime, type TargetPlace } from "@mocodb/game-data/targets";
+import type { TargetPlace } from "@mocodb/game-data/targets";
 import Link from "next/link";
 
 import { TargetGoals } from "@/components/game/target-goals";
+import { placeSubline } from "@/lib/game/leaderboards";
 import { entityHref, KIND_STYLE } from "@/lib/kind-style";
 
 /**
@@ -10,6 +11,7 @@ import { entityHref, KIND_STYLE } from "@/lib/kind-style";
  */
 export function TargetRow({ place }: { place: TargetPlace }) {
 	const Icon = KIND_STYLE[place.kind].icon;
+	const subline = placeSubline(place);
 	return (
 		<li className="flex flex-col gap-2 rounded-xl bg-card p-3 text-card-foreground md:flex-row md:items-center md:gap-4">
 			<div className="flex min-w-0 items-start gap-2.5 md:w-72 md:shrink-0">
@@ -24,16 +26,9 @@ export function TargetRow({ place }: { place: TargetPlace }) {
 					>
 						{place.name}
 					</Link>
-					{place.variant || place.timeLimit !== undefined ? (
+					{subline ? (
 						<p className="mt-0.5 font-label font-medium text-muted-foreground text-xs">
-							{[
-								place.variant,
-								place.timeLimit === undefined
-									? undefined
-									: `Time limit ${clockTime(place.timeLimit)}`,
-							]
-								.filter(Boolean)
-								.join(", ")}
+							{subline}
 						</p>
 					) : null}
 				</div>

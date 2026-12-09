@@ -1,31 +1,24 @@
 import { expect, test } from "bun:test";
 
+import { diffFields } from "../src/field-diff";
 import { SPEEDRUN_CREDIT, speedrunCategory } from "../src/speedrun";
+import {
+	scoreTarget as score,
+	timeTarget as time,
+} from "../src/target-fixtures";
 import {
 	clockTime,
 	hardestTarget,
+	isTarget,
 	isTargetKind,
-	type Target,
+	parseTargetIdentity,
+	targetIdentity,
 	targetLabel,
 	targetsOf,
 	targetValue,
 	targetWeapons,
 } from "../src/targets";
-
-const score = (goal: number, value: number): Target => ({
-	goal,
-	measure: "score",
-	source: `battle_scenes.ScoreTreshold${goal}`,
-	value,
-});
-
-const time = (goal: number, value: number, weapon?: string): Target => ({
-	goal,
-	measure: "time",
-	source: "achievements.TargetTime",
-	value,
-	...(weapon ? { weapon } : {}),
-});
+import { timeLimitLabel } from "../src/text";
 
 const list = [
 	score(2, 700),
@@ -74,4 +67,27 @@ test("only rifts and dojos have targets and a speedrun.com category", () => {
 	expect(speedrunCategory("dojo")?.name).toBe("Dojos");
 	expect(speedrunCategory("area")).toBeUndefined();
 	expect(SPEEDRUN_CREDIT).toBe("Run data: speedrun.com, CC BY-NC");
+});
+
+test("a target is told apart by its measure and goal number", () => {
+	expect(isTarget(score(3, 900))).toBe(true);
+	expect(isTarget({ goal: 1, measure: "speed", value: 3 })).toBe(false);
+	expect(isTarget({ label: "Damage", value: 3 })).toBe(false);
+	expect(targetIdentity(score(3, 900))).toBe("score:3");
+	expect(parseTargetIdentity("time:2")).toEqual({ goal: 2, measure: "time" });
+	expect(parseTargetIdentity("weapon:Old")).toBeUndefined();
+	expect(
+		diffFields(
+			[score(1, 500), score(3, 900)],
+			[score(3, 950), score(1, 500)],
+			"data.targets"
+		)
+	).toEqual([{ after: 950, before: 900, path: "data.targets[score:3].value" }]);
+});
+
+test("a time limit reads in minutes when it is whole minutes", () => {
+	expect(timeLimitLabel(180)).toBe("3 min");
+	expect(timeLimitLabel(45)).toBe("45 s");
+	expect(timeLimitLabel(0)).toBeUndefined();
+	expect(timeLimitLabel(undefined)).toBeUndefined();
 });

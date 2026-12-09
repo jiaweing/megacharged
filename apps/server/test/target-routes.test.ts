@@ -7,6 +7,10 @@ import {
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { EntityHistory, VersionDiff } from "@mocodb/game-data/api";
 import type { RiftData } from "@mocodb/game-data/entity";
+import {
+	scoreTarget as score,
+	timeTarget,
+} from "@mocodb/game-data/target-fixtures";
 import type { Target, TargetList } from "@mocodb/game-data/targets";
 import { Hono } from "hono";
 
@@ -22,20 +26,8 @@ import { HIDDEN_WORD, seedChanges, shown, versionRow } from "./game-fixtures";
 const OLD = "4.0.0";
 const NEW = "4.1.0";
 
-const score = (goal: number, value: number): Target => ({
-	goal,
-	measure: "score",
-	source: `battle_scenes.ScoreTreshold${goal}`,
-	value,
-});
-
-const time = (goal: number, value: number): Target => ({
-	goal,
-	measure: "time",
-	source: "achievements.TargetTime",
-	value,
-	weapon: "Techno Fists",
-});
+/** The weapon whose mastery the made-up dojo's time goals count for. */
+const WEAPON = "Techno Fists";
 
 const scene = (
 	worldType: string,
@@ -82,7 +74,11 @@ const NEW_RECORDS = [
 	}),
 	shown(NEW, "rift", "W01_DG_CAVE", "Dark Cave", { data: scene("Dragonling") }),
 	shown(NEW, "dojo", "W00_DG_DOJO_JAX", "Jax Beat", {
-		data: scene("MocoGym", [time(1, 80), time(2, 60)], 120),
+		data: scene(
+			"MocoGym",
+			[timeTarget(1, 80, WEAPON), timeTarget(2, 60, WEAPON)],
+			120
+		),
 		hash: "jax-2",
 	}),
 	{
@@ -140,7 +136,7 @@ test("released rifts and dojos with targets, by kind, then world, then name", as
 		kind: "dojo",
 		name: "Jax Beat",
 		slug: "jax-beat",
-		targets: [time(1, 80), time(2, 60)],
+		targets: [timeTarget(1, 80, WEAPON), timeTarget(2, 60, WEAPON)],
 		timeLimit: 120,
 		world: { key: "MocoGym", kind: "world", name: "MocoGym", slug: "mocogym" },
 	});
@@ -176,12 +172,12 @@ test("a changed target shows in the record's history and in the version's change
 		history.entries.map((entry) => [entry.gameVersion, entry.type])
 	).toEqual([[NEW, "changed"]]);
 	expect(history.entries[0]?.fields).toEqual([
-		{ after: 950, before: 900, path: "data.targets[2].value" },
+		{ after: 950, before: 900, path: "data.targets[score:3].value" },
 	]);
 	const { diff } = await getJson<{ diff: VersionDiff }>(`/diff/${NEW}`);
 	const square = diff.changed.find((change) => change.key === "W01_SH_SQUARE");
 	expect(square?.fields).toEqual([
-		{ after: 950, before: 900, path: "data.targets[2].value" },
+		{ after: 950, before: 900, path: "data.targets[score:3].value" },
 	]);
 	const jax = diff.changed.find((change) => change.key === "W00_DG_DOJO_JAX");
 	expect(jax?.fields?.map((field) => field.path)).toEqual(["data.targets"]);

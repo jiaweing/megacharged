@@ -1,30 +1,21 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
-import type { Target, TargetPlace } from "@mocodb/game-data/targets";
+import {
+	scoreTarget as score,
+	timeTarget as time,
+} from "@mocodb/game-data/target-fixtures";
+import type { TargetPlace } from "@mocodb/game-data/targets";
 
 import {
 	boardSections,
 	filterPlaces,
 	kindCounts,
+	placeSubline,
+	placesSummary,
 	sortPlaces,
 } from "./leaderboards";
 
 /* Made-up places in the shape of GET /api/targets. */
-
-const score = (goal: number, value: number): Target => ({
-	goal,
-	measure: "score",
-	source: `battle_scenes.ScoreTreshold${goal}`,
-	value,
-});
-
-const time = (goal: number, value: number, weapon: string): Target => ({
-	goal,
-	measure: "time",
-	source: "achievements.TargetTime",
-	value,
-	weapon,
-});
 
 const world = (name: string) => ({
 	key: name,
@@ -155,4 +146,28 @@ test("rifts group by world and dojos by weapon, rifts first", () => {
 	]);
 	expect(sections[0]?.groups[0]?.worldSlug).toBe("cat");
 	expect(boardSections([], "name")).toEqual([]);
+});
+
+test("the line under a name says the time limit once", () => {
+	const [square, , scavengers, jax] = PLACES;
+	expect(square && placeSubline(square)).toBe("Time limit 3:00");
+	expect(scavengers && placeSubline(scavengers)).toBe(
+		"Tier 2, Time limit 3:00"
+	);
+	expect(jax && placeSubline({ ...jax, variant: "2 min" })).toBe(
+		"Time limit 2:00"
+	);
+	expect(
+		jax && placeSubline({ ...jax, variant: "Campaign 2, 2 min, Tier 3" })
+	).toBe("Campaign 2, Tier 3, Time limit 2:00");
+	expect(
+		jax && placeSubline({ ...jax, timeLimit: undefined, variant: "2 min" })
+	).toBe("2 min");
+	expect(jax && placeSubline({ ...jax, timeLimit: undefined })).toBeUndefined();
+});
+
+test("the hero counts only the places that have goals", () => {
+	expect(placesSummary(PLACES)).toBe("3 rifts and 2 dojos");
+	expect(placesSummary(PLACES.slice(3, 4))).toBe("1 dojo");
+	expect(placesSummary([])).toBe("");
 });

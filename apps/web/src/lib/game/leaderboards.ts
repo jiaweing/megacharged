@@ -1,4 +1,6 @@
+import { KIND_INFO } from "@mocodb/game-data/kinds";
 import {
+	clockTime,
 	hardestTarget,
 	TARGET_KINDS,
 	TARGET_MEASURES,
@@ -6,6 +8,7 @@ import {
 	type TargetPlace,
 	targetWeapons,
 } from "@mocodb/game-data/targets";
+import { timeLimitLabel } from "@mocodb/game-data/text";
 
 /**
  * What the /leaderboards board does with the places of GET /api/targets:
@@ -77,6 +80,39 @@ export const kindCounts = (
 	dojo: places.filter((place) => place.kind === "dojo").length,
 	rift: places.filter((place) => place.kind === "rift").length,
 });
+
+const LABEL_PARTS = ", ";
+
+/**
+ * The line under a place's name: its variant and its run's time limit. The
+ * importer labels same-name scenes whose limits differ with the limit ("2
+ * min"); that part is left out here, where the limit is written in full.
+ */
+export function placeSubline(place: TargetPlace): string | undefined {
+	const limit =
+		place.timeLimit === undefined ? undefined : timeLimitLabel(place.timeLimit);
+	const parts = [
+		...(place.variant ?? "")
+			.split(LABEL_PARTS)
+			.filter((part) => part !== "" && part !== limit),
+		...(place.timeLimit === undefined
+			? []
+			: [`Time limit ${clockTime(place.timeLimit)}`]),
+	];
+	return parts.length > 0 ? parts.join(LABEL_PARTS) : undefined;
+}
+
+/** "7 rifts and 44 dojos": how many places of each kind have goals, kinds without any left out. */
+export function placesSummary(places: readonly TargetPlace[]): string {
+	const counts = kindCounts(places);
+	return TARGET_KINDS.filter((kind) => counts[kind] > 0)
+		.map((kind) => {
+			const info = KIND_INFO[kind];
+			const word = counts[kind] === 1 ? info.label : info.plural;
+			return `${counts[kind]} ${word.toLowerCase()}`;
+		})
+		.join(" and ");
+}
 
 const byName = (a: TargetPlace, b: TargetPlace): number =>
 	a.name.localeCompare(b.name) ||

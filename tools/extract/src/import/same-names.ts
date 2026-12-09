@@ -65,15 +65,3 @@ export function resolveSameNames<T extends NamedItem>(
 		}
 	}
 }
-
-const SECONDS_PER_MINUTE = 60;
-
-/** "3 min" or "45 s" for a time limit in seconds. */
-export const timeLabel = (seconds: number | undefined): string | undefined => {
-	if (seconds === undefined || seconds <= 0) {
-		return;
-	}
-	return seconds % SECONDS_PER_MINUTE === 0
-		? `${seconds / SECONDS_PER_MINUTE} min`
-		: `${seconds} s`;
-};
