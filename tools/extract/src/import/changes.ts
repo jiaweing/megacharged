@@ -1,3 +1,4 @@
+import { LIVE_VERSION } from "@mocodb/db/game-queries";
 import {
 	GameChangeModel,
 	GameEntityModel,
@@ -80,7 +81,10 @@ async function rewriteChanges(
  * Returns the number of change records written for `gameVersion`.
  */
 export async function recomputeChanges(gameVersion: string): Promise<number> {
-	const versions: string[] = await GameVersionModel.distinct("gameVersion");
+	const versions: string[] = await GameVersionModel.distinct(
+		"gameVersion",
+		LIVE_VERSION
+	);
 	const written = await rewriteChanges(versions, gameVersion);
 	const next = versionAfter(versions, gameVersion);
 	if (next) {

@@ -15,7 +15,8 @@ import type {
 } from "@mocodb/game-data/entity";
 import { displayName } from "@mocodb/game-data/text";
 
-import { ART_DIR, type ArtManifest } from "../art/extract-art";
+import { ART_DIR } from "../art/art-files";
+import type { ArtManifest } from "../art/extract-art";
 import {
 	currencyEntries,
 	isCurrency,

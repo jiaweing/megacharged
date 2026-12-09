@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import type { ArtManifest } from "../src/art/extract-art";
 import {
 	currencyEntries,
 	isCurrency,
@@ -18,81 +17,17 @@ import {
 	uiArt,
 } from "../src/import/art-links";
 import { copyArtFiles, pruneArtFiles } from "../src/import/art-store";
-import { type DraftEntity, draftEntity } from "../src/import/entity-factory";
-import { ExtractedData } from "../src/import/load";
-import { tempDir } from "./helpers";
+import type { DraftEntity } from "../src/import/entity-factory";
+import {
+	draftRecords,
+	MAP_FILE,
+	manifestFor,
+	picture,
+	writeData,
+} from "./art-link-fixtures";
+import { artFile, tempDir } from "./helpers";
 
-/* Made-up tables, sprites and records in the shape run.ts writes. */
-
-const TABLES: Record<
-	string,
-	{ name: string; rows: Record<string, unknown>[] }[]
-> = {
-	battle_scenes: [
-		{
-			name: "w01_meadow",
-			rows: [
-				{
-					IconAsset: "sc/maps.sc#mapbg_meadow",
-					SceneJSON: "scene/W01_Meadow.json",
-				},
-			],
-		},
-		{
-			name: "w01_meadow_night",
-			rows: [{ IconAsset: "", SceneJSON: "scene/W01_Meadow.json" }],
-		},
-		{ name: "w09_nomap", rows: [{ SceneJSON: "scene/w09_nomap.json" }] },
-	],
-	characters: [
-		{ name: "Grub", rows: [{ LootProfile: "GrubLoot" }] },
-		{ name: "GrubElite", rows: [{ LootProfile: "GrubLoot" }] },
-		{ name: "Ghost", rows: [{ LootProfile: "Nothing" }] },
-	],
-	gear: [
-		{ name: "Sword", rows: [{ IconAsset: "sc/ui.sc#icon_weapon_sword" }] },
-		{ name: "Shield", rows: [{ IconAsset: "" }] },
-	],
-	loot_profiles: [
-		{
-			name: "GrubLoot",
-			rows: [{ Resources: "Coin" }, { Resources: "GrubHorn" }],
-		},
-	],
-	resources: [
-		{
-			name: "Coin",
-			rows: [
-				{ IconAsset: "sc/ui.sc#icon_coin", TID: "TID_COIN", Type: "Resource" },
-			],
-		},
-		{
-			name: "GrubHorn",
-			rows: [
-				{
-					IconAsset: "sc/ui.sc#icon_grub_horn",
-					TID: "TID_GRUB_HORN",
-					Type: "Resource",
-				},
-			],
-		},
-		{
-			/* An internal counter that borrows the drop's text and icon. */
-			name: "ChestPoint",
-			rows: [
-				{
-					IconAsset: "sc/ui.sc#icon_grub_horn",
-					TID: "TID_GRUB_HORN",
-					Type: "Meta",
-				},
-			],
-		},
-		{
-			name: "Gems",
-			rows: [{ IconAsset: "sc/ui.sc#icon_gem", TID: "TID_GEMS", Type: "Meta" }],
-		},
-	],
-};
+/* Made-up tables, sprites and records (art-link-fixtures.ts). */
 
 const UI_EXPORTS = [
 	"battle_map_icon_teleport_locked",
@@ -108,85 +43,6 @@ const LOADING_EXPORTS = [
 	"loading_screen_bottom",
 	"loading_screen_debug_x",
 ];
-
-function writeData(): ExtractedData {
-	const dir = tempDir();
-	const write = (path: string, value: unknown) => {
-		mkdirSync(dirname(join(dir, path)), { recursive: true });
-		writeFileSync(join(dir, path), JSON.stringify(value));
-	};
-	write("manifest.json", { gameVersion: "1.0.0", worlds: [] });
-	write("localization/en.json", {
-		TID_COIN: "<c1>COINS</c>",
-		TID_GEMS: "Gems",
-		TID_GRUB_HORN: "Grub Horn",
-	});
-	for (const [name, entries] of Object.entries(TABLES)) {
-		write(`tables/csv_logic/${name}.json`, entries);
-	}
-	write("maps/w01_meadow.json", { height: 2, name: "w01_meadow", width: 2 });
-	return new ExtractedData(dir);
-}
-
-const picture = (name: string) => ({
-	files: { "96": `${name}96.webp`, "256": `${name}256.webp` },
-	height: 50,
-	width: 50,
-});
-
-function manifestFor(): ArtManifest {
-	const sprite = (role: "cover" | "icon" | "ui", id: string, name: string) => ({
-		[`${role}:${id}`]: { ...picture(name), id, role },
-	});
-	return {
-		createdAt: "",
-		failures: [],
-		gameVersion: "1.0.0",
-		maps: {
-			w01_meadow: {
-				files: { full: "map.webp" },
-				height: 32,
-				map: "w01_meadow",
-				palette: {
-					edge: "#000000",
-					ground: "#111111",
-					passage: "#222222",
-					shade: "#333333",
-				},
-				pixelsPerTile: 16,
-				width: 32,
-			},
-		},
-		sprites: {
-			...sprite("icon", "ui.sc#icon_weapon_sword", "sword"),
-			...sprite("icon", "ui.sc#icon_grub_horn", "horn"),
-			...sprite("cover", "maps.sc#mapbg_meadow", "meadow"),
-			...sprite("icon", "ui.sc#icon_world_bug", "bug"),
-			...sprite("cover", "ui.sc#world_image_bug", "bugcover"),
-			...sprite("ui", "ui.sc#icon_coin", "coin"),
-			...sprite("ui", "ui.sc#icon_grub_horn", "horn"),
-			...sprite("ui", "ui.sc#battle_map_icon_teleport_locked", "teleport"),
-		},
-		spritesWithoutPixels: [],
-		tools: {},
-	};
-}
-
-const RELEASED = { released: true, rule: "fixture" };
-const draft = (
-	kind: DraftEntity["kind"],
-	key: string,
-	data: unknown,
-	released = true
-) =>
-	draftEntity({
-		data: data as DraftEntity["data"],
-		gameVersion: "1.0.0",
-		key,
-		kind,
-		name: key,
-		release: released ? RELEASED : { released: false, rule: "fixture" },
-	});
 
 describe("wanted art", () => {
 	const data = writeData();
@@ -241,41 +97,21 @@ describe("wanted art", () => {
 describe("linking art to records", () => {
 	const data = writeData();
 	const manifest = manifestFor();
-	const entities = [
-		draft("weapon", "Sword", { gearType: "Weapon", levels: [] }),
-		draft("gadget", "Shield", { gearType: "Gadget", levels: [] }),
-		draft("area", "w01_meadow", {
-			scene: "w01_meadow",
-			sceneType: "OpenWorld",
-		}),
-		draft("monster", "Grub", {
-			spawns: [],
-			variants: [{ character: "Ghost" }, { character: "GrubElite" }],
-		}),
-		draft("event", "GhostEvent", { character: "Ghost", spawns: [] }),
-		draft("world", "Beetle", { areas: [] }),
-		draft("world", "MocoGym", { areas: [] }),
-		draft(
-			"monster",
-			"Hidden",
-			{ spawns: [], variants: [{ character: "Grub" }] },
-			false
-		),
-	];
+	const entities = draftRecords();
 	linkEntityArt(data, manifest, entities);
 	const art = (key: string) => entities.find((e) => e.key === key)?.art;
 
 	test("monsters get the icon of the item they drop", () => {
 		expect(dropIcon(data, "Grub")).toBe("ui.sc#icon_grub_horn");
 		expect(dropIcon(data, "Ghost")).toBeUndefined();
-		expect(art("Grub")?.icon?.files["256"]).toBe("horn256.webp");
+		expect(art("Grub")?.icon?.files["256"]).toBe(artFile("horn256"));
 	});
 
 	test("gear, areas and worlds link by their own keys", () => {
 		expect(art("Sword")).toEqual({ icon: picture("sword") });
-		expect(art("w01_meadow")?.cover?.files["96"]).toBe("meadow96.webp");
+		expect(art("w01_meadow")?.cover?.files["96"]).toBe(artFile("meadow96"));
 		expect(art("w01_meadow")?.map).toMatchObject({
-			files: { full: "map.webp" },
+			files: { full: MAP_FILE },
 			pixelsPerTile: 16,
 			width: 32,
 		});
@@ -310,11 +146,11 @@ describe("linking art to records", () => {
 
 	test("only files of released records and UI items are copied", () => {
 		const files = neededFiles(entities, uiArt(data, manifest));
-		expect(files.has("horn256.webp")).toBe(true);
-		expect(files.has("map.webp")).toBe(true);
-		expect(files.has("coin96.webp")).toBe(true);
+		expect(files.has(artFile("horn256"))).toBe(true);
+		expect(files.has(MAP_FILE)).toBe(true);
+		expect(files.has(artFile("coin96"))).toBe(true);
 		const hidden = entities.find((e) => e.key === "Hidden");
-		expect(hidden?.art?.icon?.files["256"]).toBe("horn256.webp");
+		expect(hidden?.art?.icon?.files["256"]).toBe(artFile("horn256"));
 		/* The hidden record's file is only needed because Grub shares it. */
 		expect(neededFiles([hidden as DraftEntity], []).size).toBe(0);
 

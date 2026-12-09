@@ -1,3 +1,6 @@
+import { TileShape } from "@mocodb/game-data/geometry/outline";
+import type { Ring } from "@mocodb/game-data/geometry/ring";
+
 import { type MapBin, tileZone } from "./map-bin";
 
 /** One painted area of a single spawn zone on the tile grid. */
@@ -7,6 +10,11 @@ export interface ZonePlacement {
 	/** Bounding box in tiles. */
 	minX: number;
 	minY: number;
+	/**
+	 * Outline of the painted tiles in tiles (outer rings and holes, even-odd).
+	 * Absent in maps extracted before outlines were traced.
+	 */
+	outline?: Ring[];
 	tiles: number;
 	/** Centre of the area in tiles. */
 	x: number;
@@ -60,10 +68,12 @@ function fillArea(
 	let minY = grid.height;
 	let maxX = 0;
 	let maxY = 0;
+	const shape = new TileShape();
 	while (stack.length > 0) {
 		const index = stack.pop() as number;
 		const x = index % grid.width;
 		const y = Math.floor(index / grid.width);
+		shape.addTile(x, y);
 		tiles += 1;
 		sumX += x;
 		sumY += y;
@@ -81,6 +91,7 @@ function fillArea(
 		maxY,
 		minX,
 		minY,
+		outline: shape.outline(),
 		tiles,
 		x: sumX / tiles + 0.5,
 		y: sumY / tiles + 0.5,
