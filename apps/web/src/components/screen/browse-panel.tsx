@@ -2,14 +2,18 @@
 
 import type { EntitySummary } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
+import { LEADERBOARDS_PATH } from "@mocodb/game-data/site";
 import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	HistoryIcon,
+	type LucideIcon,
 	RotateCwIcon,
+	TrophyIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { type RefObject, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
@@ -20,7 +24,7 @@ import type { KindGlyphs } from "@/lib/map/glyphs";
 import { useRecords } from "@/lib/records/use-records";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
-import { HEAD, number } from "./panel-styles";
+import { HEAD, number, ROW } from "./panel-styles";
 
 const PAGE = 48;
 
@@ -32,6 +36,47 @@ const leadNumber = (item: EntitySummary): number => {
 	const value = item.stats.find((stat) => stat.source === source)?.value;
 	return typeof value === "number" ? value : Number.NEGATIVE_INFINITY;
 };
+
+/** The inside of a row of the browse index that opens a page of game data. */
+function IndexRowBody({
+	count,
+	icon: Icon,
+	note,
+	title,
+}: {
+	count?: number;
+	icon: LucideIcon;
+	note: string;
+	title: string;
+}) {
+	return (
+		<>
+			<span
+				aria-hidden="true"
+				className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-moco-night text-white"
+			>
+				<Icon className="size-5 stroke-[2.5]" />
+			</span>
+			<span className="min-w-0 flex-1">
+				<span className="block text-balance font-black font-heading text-[0.95rem] text-heading uppercase leading-none tracking-tight">
+					{title}
+				</span>
+				<span className="mt-1 block font-label font-medium text-muted-foreground text-xs leading-none">
+					{note}
+				</span>
+			</span>
+			{count === undefined ? null : (
+				<span className="font-bold font-label text-count text-xs tabular-nums">
+					{number.format(count)}
+				</span>
+			)}
+			<ChevronRightIcon
+				aria-hidden="true"
+				className="size-4 shrink-0 stroke-3 text-muted-foreground"
+			/>
+		</>
+	);
+}
 
 /** Every kind of record in its four groups, each with its count. */
 export function BrowseIndex({
@@ -91,38 +136,26 @@ export function BrowseIndex({
 					</section>
 				);
 			})}
-			{versionCount > 1 ? (
-				<section className="flex flex-col gap-2">
-					<h3 className={cn(HEAD, "px-1")}>Game data</h3>
-					<button
-						className="flex w-full items-center gap-2.5 rounded-xl bg-muted p-2 text-left text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none"
-						onClick={onOpenVersions}
-						type="button"
-					>
-						<span
-							aria-hidden="true"
-							className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-moco-night text-white"
-						>
-							<HistoryIcon className="size-5 stroke-[2.5]" />
-						</span>
-						<span className="min-w-0 flex-1">
-							<span className="block text-balance font-black font-heading text-[0.95rem] text-heading uppercase leading-none tracking-tight">
-								Game versions
-							</span>
-							<span className="mt-1 block font-label font-medium text-muted-foreground text-xs leading-none">
-								{latest ? `Latest ${latest}` : "What changed in each one"}
-							</span>
-						</span>
-						<span className="font-bold font-label text-count text-xs tabular-nums">
-							{number.format(versionCount)}
-						</span>
-						<ChevronRightIcon
-							aria-hidden="true"
-							className="size-4 shrink-0 stroke-3 text-muted-foreground"
+			<section className="flex flex-col gap-2">
+				<h3 className={cn(HEAD, "px-1")}>Game data</h3>
+				<Link className={ROW} href={LEADERBOARDS_PATH}>
+					<IndexRowBody
+						icon={TrophyIcon}
+						note="Score and time goals of rifts and dojos"
+						title="Leaderboards"
+					/>
+				</Link>
+				{versionCount > 1 ? (
+					<button className={ROW} onClick={onOpenVersions} type="button">
+						<IndexRowBody
+							count={versionCount}
+							icon={HistoryIcon}
+							note={latest ? `Latest ${latest}` : "What changed in each one"}
+							title="Game versions"
 						/>
 					</button>
-				</section>
-			) : null}
+				) : null}
+			</section>
 		</div>
 	);
 }

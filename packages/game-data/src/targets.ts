@@ -89,6 +89,25 @@ export const clockTime = (seconds: number): string => {
 	return `${minutes}:${String(rest).padStart(2, "0")}`;
 };
 
+const points = new Intl.NumberFormat("en");
+
+/** A goal's value as a player reads it: "1,200 points", or "1:10" for a time. */
+export const targetValue = (target: Target): string =>
+	target.measure === "score"
+		? `${points.format(target.value)} ${MEASURE_INFO.score.unit}`
+		: clockTime(target.value);
+
+/** A goal's name: "Score goal 2", "Time goal 1". */
+export const targetLabel = (target: Target): string =>
+	`${MEASURE_INFO[target.measure].label} ${target.goal}`;
+
+/** The weapons whose mastery a place's time goals count for, in order, once each. */
+export const targetWeapons = (targets: readonly Target[]): string[] => [
+	...new Set(
+		targets.flatMap((target) => (target.weapon ? [target.weapon] : []))
+	),
+];
+
 /** One place with targets in GET /api/targets. Released records only. */
 export interface TargetPlace {
 	key: string;

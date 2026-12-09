@@ -18,6 +18,7 @@ import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
 import { PlaceLists, Residents } from "./record-place";
 import { QuestSteps, StoryChat } from "./record-story";
+import { RecordTargets } from "./record-targets";
 
 export type { RecordActions } from "./record-bits";
 
@@ -179,6 +180,7 @@ function KindSections({
 					<Variants entity={entity} />
 				</>
 			) : null}
+			<RecordTargets entity={entity} />
 			{PLACES.includes(kind) ? (
 				<Residents actions={actions} entity={entity} stage={stage} />
 			) : null}

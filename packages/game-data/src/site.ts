@@ -20,6 +20,9 @@ export const kindHref = (kind: EntityKind) =>
 export const entityHref = (kind: EntityKind, slug: string) =>
 	`/db/${KIND_INFO[kind].path}/${slug}` as const;
 
+/** The score and time goals of rifts and dojos, with the links to the community's runs. */
+export const LEADERBOARDS_PATH = "/leaderboards";
+
 export const patchHref = (version: string) =>
 	`/patches/${encodeURIComponent(version)}` as const;
 
@@ -58,8 +61,8 @@ export interface SitemapInput {
 }
 
 /**
- * Every public page: home, the database and each kind list that has a
- * released record, every released record (a world's record page is its map;
+ * Every public page: home, the database, the leaderboards and each kind
+ * list that has a released record, every released record (a world's record page is its map;
  * the old /map/<world> address redirects there), and, once there are two
  * versions to compare, the patch list with each version. Records come only from `entries`, the
  * API's released list, so an unreleased record can never be named. A page
@@ -86,6 +89,7 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 	return [
 		page("/"),
 		page("/db"),
+		page(LEADERBOARDS_PATH),
 		...ENTITY_KINDS.filter((kind) => kinds.has(kind)).map((kind) =>
 			page(kindHref(kind))
 		),
