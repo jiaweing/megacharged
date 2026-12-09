@@ -26,7 +26,7 @@ export default function GlobalError({
 						<div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-5 px-5 py-16">
 							<Tag tone="orange">Something broke</Tag>
 							<h1 className="moco-display text-[clamp(2.4rem,8vw,4.75rem)] text-white">
-								mocodb <span className="text-moco-cyan">tripped</span>
+								Megacharged <span className="text-moco-cyan">tripped</span>
 							</h1>
 							<p className="max-w-xl font-medium text-lg/relaxed text-white/85">
 								The site hit an error while loading. Try again in a moment.

@@ -16,7 +16,7 @@ import { NOTE, PLAIN_NOTE } from "./panel-styles";
 import { Section } from "./record-bits";
 
 /**
- * A record's place in the game versions mocodb has read: the note on a
+ * A record's place in the game versions Megacharged has read: the note on a
  * record that left the game, its history once there are two versions to
  * compare, and the version line at the foot of the panel.
  */

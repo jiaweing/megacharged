@@ -242,7 +242,7 @@ export function SearchBox({
 				defaultValue={defaultValue}
 				id="db-search"
 				name="q"
-				placeholder="Search mocodb"
+				placeholder="Search Megacharged"
 				type="search"
 			/>
 			<button
@@ -359,8 +359,8 @@ export function Offline({ what = "this page" }: { what?: string }) {
 					The database is napping
 				</p>
 				<p className="mt-3 font-semibold text-base/snug text-white/90">
-					The mocodb API did not answer, so {what} could not load. Try again in
-					a minute.
+					The Megacharged API did not answer, so {what} could not load. Try
+					again in a minute.
 				</p>
 			</div>
 		</div>

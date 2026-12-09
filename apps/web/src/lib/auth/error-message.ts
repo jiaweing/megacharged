@@ -17,7 +17,7 @@ const BY_CODE: Record<string, string> = {
 
 /** The line for a call that got no answer at all: offline, or the connection dropped. */
 export const NO_ANSWER_MESSAGE =
-	"Could not reach mocodb. Check your connection and try again.";
+	"Could not reach Megacharged. Check your connection and try again.";
 
 const TOO_MANY_REQUESTS = 429;
 const SERVER_ERROR = 500;

@@ -67,8 +67,8 @@ function stored<T>(key: string, parse: (text: string | null) => T) {
 	return { read, subscribe, write };
 }
 
-const settingsStore = stored("mocodb.map.settings", parseSettings);
-const foundStore = stored("mocodb.map.found", parseFound);
+const settingsStore = stored("megacharged.map.settings", parseSettings);
+const foundStore = stored("megacharged.map.found", parseFound);
 const NOTHING_FOUND: string[] = [];
 
 export interface MapOptions {

@@ -1,6 +1,8 @@
-<img src="apps/web/public/favicon/favicon.svg" width="72" height="72" alt="mocodb mark">
+<img src="apps/web/public/favicon/favicon.svg" width="72" height="72" alt="Megacharged mark">
 
-# mocodb
+# Megacharged
+
+The unofficial mo.co field guide, live at [mc.jiaweing.com](https://mc.jiaweing.com).
 
 This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Hono, and more.
 

@@ -25,7 +25,7 @@ import {
 export type Shown = "on" | "off" | "some";
 
 /** Where the browser keeps the reader's filters, one set for every map. */
-const FILTERS_KEY = "mocodb.map.filters";
+const FILTERS_KEY = "megacharged.map.filters";
 
 const listeners = new Set<() => void>();
 let cachedText: string | null | undefined;

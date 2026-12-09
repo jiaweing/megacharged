@@ -7,7 +7,7 @@
  * loaded and stayed free of chunk failures for a while.
  */
 
-export const CHUNK_RELOAD_KEY = "mocodb:chunk-reload";
+export const CHUNK_RELOAD_KEY = "megacharged:chunk-reload";
 /** How long a loaded page must stay free of chunk failures to count as fine. */
 export const CHUNK_SETTLE_MS = 10_000;
 

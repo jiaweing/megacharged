@@ -197,8 +197,8 @@ function VersionFacts({
 					</dd>
 					<dt className="font-label font-semibold text-muted-foreground text-xs">
 						{info.releasedAt
-							? `Released in the store, read by mocodb ${importedOn(info)}`
-							: `Read by mocodb, content ${info.contentVersion}`}
+							? `Released in the store, read by Megacharged ${importedOn(info)}`
+							: `Read by Megacharged, content ${info.contentVersion}`}
 					</dt>
 				</div>
 			</dl>
@@ -239,8 +239,8 @@ function VersionChanges({
 	if (!diff.previousVersion) {
 		return (
 			<p className={PLAIN_NOTE}>
-				This is the first version mocodb read, so it is the one later versions
-				are compared with.
+				This is the first version Megacharged read, so it is the one later
+				versions are compared with.
 			</p>
 		);
 	}
@@ -290,7 +290,9 @@ function DiffNotice({
 	}
 	if (status === "missing") {
 		return (
-			<p className={PLAIN_NOTE}>mocodb has not read a version {version}.</p>
+			<p className={PLAIN_NOTE}>
+				Megacharged has not read a version {version}.
+			</p>
 		);
 	}
 	return null;

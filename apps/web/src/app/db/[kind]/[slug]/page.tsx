@@ -15,6 +15,12 @@ import { withQuery } from "@/lib/screen/panel-path";
 
 type Params = Promise<{ kind: string; slug: string }>;
 
+const VOWEL_START = /^[aeiou]/i;
+
+/** "a boss", "an area": a kind label in lower case after its article. */
+const withArticle = (label: string) =>
+	`${VOWEL_START.test(label) ? "an" : "a"} ${label.toLowerCase()}`;
+
 export async function generateMetadata({
 	params,
 }: {
@@ -30,9 +36,10 @@ export async function generateMetadata({
 		return { title: KIND_INFO[kind].label };
 	}
 	return {
+		alternates: { canonical: entityHref(kind, entity.slug) },
 		description:
 			entity.description ??
-			`${entity.name}, a ${KIND_INFO[kind].label.toLowerCase()} in mo.co.`,
+			`${entity.name}, ${withArticle(KIND_INFO[kind].label)} in mo.co.`,
 		// A record that left the game keeps its page for the patch notes, out of search.
 		...(entity.removedInVersion ? { robots: { index: false } } : {}),
 		title: `${entity.name} (${KIND_INFO[kind].label})`,

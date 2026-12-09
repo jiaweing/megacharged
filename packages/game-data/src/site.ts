@@ -7,12 +7,13 @@ import {
 } from "./kinds";
 
 /**
- * Public addresses of the mocodb web app and the page list its sitemap gives.
- * Pure, so the web app and the API's release gate test build the same list.
+ * Public addresses of the Megacharged web app and the page list its sitemap
+ * gives. Pure, so the web app and the API's release gate test build the
+ * same list.
  */
 
 /** Public origin of the web app. */
-export const SITE_ORIGIN = "https://mocodb.titan.tf";
+export const SITE_ORIGIN = "https://mc.jiaweing.com";
 
 export const kindHref = (kind: EntityKind) =>
 	`/db/${KIND_INFO[kind].path}` as const;

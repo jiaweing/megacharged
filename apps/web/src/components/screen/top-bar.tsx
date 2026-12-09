@@ -26,7 +26,7 @@ export function TopBar({
 		>
 			<div className="flex h-12 w-full items-center gap-2 px-2.5 md:gap-3 md:px-4">
 				<Link
-					aria-label="mocodb, the map"
+					aria-label="Megacharged, the map"
 					className="shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-moco-cyan/60"
 					href="/"
 				>

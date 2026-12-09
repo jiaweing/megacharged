@@ -29,7 +29,7 @@ export interface ScreenData {
 	glyphs: KindGlyphs;
 	link: LinkState;
 	stage: Stage;
-	/** Every game version mocodb has read, newest first. */
+	/** Every game version Megacharged has read, newest first. */
 	versions: VersionInfo[];
 }
 

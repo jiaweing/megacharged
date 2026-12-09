@@ -6,8 +6,9 @@ import { patchesClosed } from "@/lib/game/patch-gate";
 import { getVersions } from "@/lib/game-api";
 
 export const metadata: Metadata = {
+	alternates: { canonical: "/patches" },
 	description:
-		"Every mo.co game version in mocodb and what changed in its released content.",
+		"Every mo.co game version in Megacharged and what changed in its released content.",
 	title: "Game versions",
 };
 

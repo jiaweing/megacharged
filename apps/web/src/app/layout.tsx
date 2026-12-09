@@ -18,8 +18,8 @@ export const metadata: Metadata = {
 	// Share cards need a full address for their picture.
 	metadataBase: new URL(SITE_ORIGIN),
 	title: {
-		default: "mocodb, the unofficial mo.co field guide",
-		template: "%s | mocodb",
+		default: "Megacharged, the unofficial mo.co field guide",
+		template: "%s | Megacharged",
 	},
 	twitter: { card: "summary_large_image" },
 };
