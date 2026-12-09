@@ -73,6 +73,8 @@ export const placement = (
 
 export interface Fixture {
 	english: Record<string, string>;
+	/** Event files by name, as run.ts copies them to events/<name>.json. */
+	events?: Record<string, unknown>;
 	/** Files the extractor could not read, for the unreadable-files brake. */
 	failures?: { error: string; file: string }[];
 	/** Game version of the manifest; 1.0.0 when not given. */
@@ -121,9 +123,11 @@ export function writeExtract(fixture: Fixture): ExtractedData {
 	};
 	const maps = fixture.maps ?? {};
 	const worlds = fixture.worlds ?? {};
+	const events = fixture.events ?? {};
 	const gameVersion = fixture.gameVersion ?? "1.0.0";
 	write("manifest.json", {
 		contentVersion: `${gameVersion}.1`,
+		events: Object.keys(events),
 		failures: fixture.failures ?? [],
 		gameVersion,
 		maps: Object.keys(maps),
@@ -136,6 +140,9 @@ export function writeExtract(fixture: Fixture): ExtractedData {
 	}
 	for (const [name, entries] of Object.entries(fixture.tables)) {
 		write(`tables/csv_logic/${name}.json`, entries);
+	}
+	for (const [name, event] of Object.entries(events)) {
+		write(`events/${name}.json`, event);
 	}
 	for (const [name, world] of Object.entries(worlds)) {
 		write(`worlds/${name}.json`, world);

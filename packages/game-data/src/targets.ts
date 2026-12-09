@@ -22,7 +22,8 @@ export interface Target {
 	value: number;
 	/**
 	 * A dojo time goal counts for one weapon's mastery (the game's
-	 * MASTERY - WEAPON DOJO events): the English name of that weapon.
+	 * MASTERY - WEAPON DOJO events): the English name of that weapon
+	 * (battle_kits.TID).
 	 */
 	weapon?: string;
 }
@@ -72,7 +73,9 @@ export function hardestTarget(
 	}
 	return list.reduce((best, target) => {
 		const harder =
-			measure === "score" ? target.value > best.value : target.value < best.value;
+			measure === "score"
+				? target.value > best.value
+				: target.value < best.value;
 		return harder ? target : best;
 	});
 }

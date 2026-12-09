@@ -38,19 +38,20 @@ export const SPEEDRUN_GAME = {
  * the game's third category, Hunter Program, has no kind of place here.
  * A kind missing from this table gets no link.
  */
-export const SPEEDRUN_CATEGORIES: Partial<Record<TargetKind, SpeedrunCategory>> =
-	{
-		dojo: {
-			id: "xk9zzl62",
-			name: "Dojos",
-			url: "https://www.speedrun.com/moco?h=dojos&x=xk9zzl62",
-		},
-		rift: {
-			id: "n2yyll72",
-			name: "Rifts",
-			url: "https://www.speedrun.com/moco?h=rifts&x=n2yyll72",
-		},
-	};
+export const SPEEDRUN_CATEGORIES: Partial<
+	Record<TargetKind, SpeedrunCategory>
+> = {
+	dojo: {
+		id: "xk9zzl62",
+		name: "Dojos",
+		url: "https://www.speedrun.com/moco?h=dojos&x=xk9zzl62",
+	},
+	rift: {
+		id: "n2yyll72",
+		name: "Rifts",
+		url: "https://www.speedrun.com/moco?h=rifts&x=n2yyll72",
+	},
+};
 
 /** The speedrun.com category of a kind of place, when there is one. */
 export const speedrunCategory = (kind: string): SpeedrunCategory | undefined =>

@@ -1,5 +1,6 @@
 import type { AreaData, EntityData, EntityRef } from "@mocodb/game-data/entity";
 import { SCENE_KINDS, type SceneKind } from "@mocodb/game-data/kinds";
+import type { Target } from "@mocodb/game-data/targets";
 import { displayName, slugify } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
@@ -27,6 +28,7 @@ import {
 	sceneMapName,
 	sceneRelease,
 } from "./scene-release";
+import { sceneTargets } from "./targets";
 
 const SCENE_STAT_COLUMNS = [
 	"XpLevelReg",
@@ -219,19 +221,26 @@ function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 
 /**
  * The record of one mapped scene. `creatures` holds the "kind:key" of every
- * monster, boss and event record of the build, for the random event links.
+ * monster, boss and event record of the build, for the random event links;
+ * `targets` the score and time goals of every scene that has any (targets.ts).
  */
 function sceneEntity(
 	data: ExtractedData,
 	{ areaData, scene, spawns }: MappedScene,
-	creatures: Set<string>
+	creatures: Set<string>,
+	targets: Map<string, Target[]>
 ): DraftEntity {
 	const { kind, mapName, release, row } = scene;
 	const { sceneType, worldType } = areaData;
+	const goals = targets.get(scene.key);
 	const sceneData: EntityData =
 		kind === "area"
 			? areaData
-			: { ...areaData, ...riftDetails(data, row, spawns, creatures) };
+			: {
+					...areaData,
+					...riftDetails(data, row, spawns, creatures),
+					...(goals ? { targets: goals } : {}),
+				};
 	return draftEntity({
 		data: sceneData,
 		gameVersion: data.manifest.gameVersion,
@@ -279,7 +288,10 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 		ctx.build.spawns.map((spawn) => refKey(spawn.group))
 	);
 	const { entities } = ctx.build;
-	entities.push(...mapped.map((item) => sceneEntity(data, item, creatures)));
+	const targets = sceneTargets(data);
+	entities.push(
+		...mapped.map((item) => sceneEntity(data, item, creatures, targets))
+	);
 	for (const [worldType, areas] of ctx.worldAreas) {
 		entities.push(
 			draftEntity({

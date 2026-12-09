@@ -37,7 +37,9 @@ async function checkCategory(
 		problems.push(`${kind}: category ${category.id} is not mo.co's (${game})`);
 	}
 	if (data?.weblink !== category.url) {
-		problems.push(`${kind}: page is ${data?.weblink}, table has ${category.url}`);
+		problems.push(
+			`${kind}: page is ${data?.weblink}, table has ${category.url}`
+		);
 	}
 	if (data?.name !== category.name) {
 		problems.push(`${kind}: name is ${data?.name}, table has ${category.name}`);
@@ -45,15 +47,26 @@ async function checkCategory(
 	return problems;
 }
 
+/* Two categories: asked together, each answer printed in table order. */
+const checked = await Promise.all(
+	Object.entries(SPEEDRUN_CATEGORIES).flatMap(([kind, category]) =>
+		category
+			? [
+					checkCategory(kind, category).then((found) => ({
+						category,
+						found,
+						kind,
+					})),
+				]
+			: []
+	)
+);
 const problems: string[] = [];
-for (const [kind, category] of Object.entries(SPEEDRUN_CATEGORIES)) {
-	if (category) {
-		const found = await checkCategory(kind, category);
-		problems.push(...found);
-		process.stdout.write(
-			`${found.length === 0 ? "ok" : "WRONG"} ${kind} ${category.url}\n`
-		);
-	}
+for (const { category, found, kind } of checked) {
+	problems.push(...found);
+	process.stdout.write(
+		`${found.length === 0 ? "ok" : "WRONG"} ${kind} ${category.url}\n`
+	);
 }
 if (problems.length > 0) {
 	process.stderr.write(`${problems.join("\n")}\n`);
