@@ -23,7 +23,7 @@ export default async function SuccessPage({
 				<Tag tone="orange">Payment</Tag>
 				<h1 className="text-4xl md:text-5xl">Payment successful!</h1>
 				<p className="font-medium text-base/snug text-muted-foreground">
-					Thank you for backing mocodb. Your plan is active.
+					Thank you for backing Megacharged. Your plan is active.
 				</p>
 				{checkout_id ? (
 					<p className="w-full break-all rounded-xl bg-muted px-4 py-3 font-semibold text-sm">

@@ -38,8 +38,8 @@ function PlanCard({ hasProSubscription }: { hasProSubscription: boolean }) {
 			</p>
 			<p className="font-medium text-base/snug text-muted-foreground">
 				{hasProSubscription
-					? "You are on the Pro plan. Thank you for backing mocodb."
-					: "You are on the Free plan. Pro helps keep mocodb running."}
+					? "You are on the Pro plan. Thank you for backing Megacharged."
+					: "You are on the Free plan. Pro helps keep Megacharged running."}
 			</p>
 			{hasProSubscription ? (
 				<Button

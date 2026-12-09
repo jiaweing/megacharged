@@ -78,7 +78,7 @@ export function MapApp({
 	/** The record or list the address names, already fetched. */
 	seed?: ScreenSeed;
 	stage: Stage;
-	/** Every game version mocodb has read, newest first. */
+	/** Every game version Megacharged has read, newest first. */
 	versions: VersionInfo[];
 }) {
 	const {

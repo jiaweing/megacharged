@@ -10,12 +10,12 @@ import { ImageResponse } from "next/og";
  * stays in Golos Text. Drawn once at build time.
  */
 
-export const alt = "mocodb, the unofficial mo.co field guide";
+export const alt = "Megacharged, the unofficial mo.co field guide";
 export const size = { height: 630, width: 1200 };
 export const contentType = "image/png";
 
 /**
- * The mocodb mark, the same drawing as Mark in @mocodb/ui/components/wordmark:
+ * The Megacharged mark, the same drawing as Mark in @mocodb/ui/components/wordmark:
  * three claw slashes, black on a white tile here, since the card is dark.
  * Black and white only. Our own drawing.
  */
@@ -92,8 +92,8 @@ export default async function OpenGraphImage() {
 						letterSpacing: -1.5,
 					}}
 				>
-					<span>moco</span>
-					<span style={{ opacity: 0.6 }}>db</span>
+					<span>Mega</span>
+					<span style={{ opacity: 0.6 }}>charged</span>
 				</div>
 			</div>
 

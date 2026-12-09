@@ -2,7 +2,7 @@ import { cors } from "hono/cors";
 
 /**
  * Reads CORS_ORIGIN, a comma-separated list of web origins such as
- * "https://mocodb.example,http://localhost:3001". Each entry must be a bare
+ * "https://mc.jiaweing.com,http://localhost:3001". Each entry must be a bare
  * http or https origin (no path, no trailing slash), so a typo fails at startup
  * instead of silently blocking the site in the browser.
  */

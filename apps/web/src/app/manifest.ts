@@ -24,8 +24,8 @@ export default function manifest(): MetadataRoute.Manifest {
 				type: "image/png",
 			},
 		],
-		name: "mocodb",
-		short_name: "mocodb",
+		name: "Megacharged",
+		short_name: "Megacharged",
 		start_url: "/",
 		// The browser bar of the installed app sits on the top bar: same colour.
 		theme_color: BAR_COLOR,

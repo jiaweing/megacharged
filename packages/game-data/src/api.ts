@@ -161,7 +161,7 @@ export interface EntityHistory {
 	/** Set when the record is not released in the latest version. */
 	removedInVersion?: string;
 	/**
-	 * True when `firstVersion` is the oldest version mocodb has read, so the
+	 * True when `firstVersion` is the oldest version Megacharged has read, so the
 	 * record may well be older than that.
 	 */
 	sinceOrEarlier: boolean;

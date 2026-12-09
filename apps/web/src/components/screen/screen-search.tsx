@@ -163,7 +163,7 @@ export function ScreenSearch({
 	return (
 		<div className={cn("relative min-w-0", className)} ref={box}>
 			<button
-				aria-label="Search mocodb"
+				aria-label="Search Megacharged"
 				className={cn(
 					"flex size-9 items-center justify-center rounded-lg bg-white/10 text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 md:hidden",
 					open && "hidden"
@@ -186,7 +186,7 @@ export function ScreenSearch({
 				)}
 			>
 				<label className="sr-only" htmlFor={id}>
-					Search mocodb
+					Search Megacharged
 				</label>
 				<SearchIcon
 					aria-hidden="true"

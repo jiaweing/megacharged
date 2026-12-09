@@ -48,7 +48,7 @@ export function BrowseIndex({
 	latest?: string;
 	onOpenKind: (kind: EntityKind) => void;
 	onOpenVersions: () => void;
-	/** How many game versions mocodb has read; the row shows from two up. */
+	/** How many game versions Megacharged has read; the row shows from two up. */
 	versionCount: number;
 }) {
 	return (

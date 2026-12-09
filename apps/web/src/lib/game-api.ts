@@ -13,7 +13,7 @@ import { cache } from "react";
 import { ENV } from "@/env";
 
 /**
- * Read-only client for the mocodb game API. Server components only. Every call
+ * Read-only client for the Megacharged game API. Server components only. Every call
  * renders the page at request time, and a failed call returns undefined so a
  * page can show its offline state instead of crashing.
  */

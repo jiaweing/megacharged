@@ -2,7 +2,7 @@ import { cn } from "@mocodb/ui/lib/utils";
 import type * as React from "react";
 
 /**
- * The mocodb mark: three claw slashes cut into a tile, in black and white
+ * The Megacharged mark: three claw slashes cut into a tile, in black and white
  * only. The tile takes the ink of the ground it stands on (black on a light
  * ground, white on a dark one) and the claws take the other. The hunt in one
  * bold stroke set, so it reads at favicon size. It is our own drawing:
@@ -52,7 +52,7 @@ function Wordmark({
 			className={cn(
 				// Our own type, never the game's font: the wordmark must not read as
 				// a Supercell logo.
-				"inline-flex items-center gap-2 font-black font-wordmark text-xl lowercase not-italic leading-none tracking-tight",
+				"inline-flex items-center gap-2 font-black font-wordmark text-xl not-italic leading-none tracking-tight",
 				onDark ? "text-white" : "text-black dark:text-white",
 				className
 			)}
@@ -60,9 +60,9 @@ function Wordmark({
 		>
 			<Mark onDark={onDark} />
 			<span>
-				moco
+				Mega
 				{/* The second half is the same ink, only lighter: no colour. */}
-				<span className="opacity-60">db</span>
+				<span className="opacity-60">charged</span>
 			</span>
 		</span>
 	);

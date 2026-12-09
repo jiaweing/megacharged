@@ -15,7 +15,7 @@ import {
 
 import { BACK, LATEST_TAG, NOTE, number, ROW } from "./panel-styles";
 
-/** The list of every game version mocodb has read, in the versions panel. */
+/** The list of every game version Megacharged has read, in the versions panel. */
 
 /** One line on what a version changed, from the counts the version list carries. */
 function changeLine(
@@ -23,7 +23,7 @@ function changeLine(
 	previousVersion: string | undefined
 ): string {
 	if (!(previousVersion && changes)) {
-		return "First version in mocodb, the one later versions are compared with.";
+		return "First version in Megacharged, the one later versions are compared with.";
 	}
 	if (countTotal(changes) === 0) {
 		return `No released content changed since ${previousVersion}.`;
@@ -81,7 +81,7 @@ function VersionRow({
 	);
 }
 
-/** Every game version mocodb has read, newest first. */
+/** Every game version Megacharged has read, newest first. */
 export function VersionList({
 	latest,
 	onBack,
@@ -110,8 +110,8 @@ export function VersionList({
 				</span>
 			</div>
 			<p className={NOTE}>
-				Each game version mocodb has read, compared with the one before it. Only
-				content that is live in the game counts.
+				Each game version Megacharged has read, compared with the one before it.
+				Only content that is live in the game counts.
 			</p>
 			<ol className="flex flex-col gap-2">
 				{versions.map((info) => (

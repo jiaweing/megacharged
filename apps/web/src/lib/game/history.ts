@@ -299,7 +299,7 @@ export const moreChanges = (count: number): string =>
 /**
  * The "In the data since <version>" line under the version a record page
  * shows, or null when it would only repeat that version: with one game
- * version in mocodb, and for a record that is new in the version shown.
+ * version in Megacharged, and for a record that is new in the version shown.
  */
 export function firstSeenNote(entity: {
 	firstSeenVersion?: string | null;

@@ -95,18 +95,18 @@ export function titleOf(
 	switch (route.view) {
 		case "record":
 			return recordName
-				? `${recordName} (${KIND_INFO[route.kind].label}) | mocodb`
+				? `${recordName} (${KIND_INFO[route.kind].label}) | Megacharged`
 				: undefined;
 		case "kind":
-			return `${KIND_INFO[route.kind].plural} | mocodb`;
+			return `${KIND_INFO[route.kind].plural} | Megacharged`;
 		case "browse":
-			return "Browse | mocodb";
+			return "Browse | Megacharged";
 		case "versions":
-			return "Game versions | mocodb";
+			return "Game versions | Megacharged";
 		case "version":
-			return `Version ${route.version} | mocodb`;
+			return `Version ${route.version} | Megacharged`;
 		default:
-			return "mocodb, the unofficial mo.co field guide";
+			return "Megacharged, the unofficial mo.co field guide";
 	}
 }
 

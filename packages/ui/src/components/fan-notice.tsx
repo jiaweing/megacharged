@@ -17,9 +17,9 @@ function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
 			<div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-8 md:flex-row md:items-center md:gap-10 md:px-8">
 				<Wordmark className="text-lg" onDark />
 				<p className="max-w-3xl font-medium text-sm/relaxed text-white/80">
-					mocodb is a fan site. This material is unofficial and is not endorsed
-					by Supercell. For more information see Supercell&apos;s Fan Content
-					Policy:{" "}
+					Megacharged is a fan site. This material is unofficial and is not
+					endorsed by Supercell. For more information see Supercell&apos;s Fan
+					Content Policy:{" "}
 					<a
 						className="font-bold text-moco-cyan underline underline-offset-4 hover:text-white"
 						href="https://www.supercell.com/fan-content-policy"
