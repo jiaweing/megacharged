@@ -1,7 +1,7 @@
 import type { AreaData, EntityData, EntityRef } from "@mocodb/game-data/entity";
 import { SCENE_KINDS, type SceneKind } from "@mocodb/game-data/kinds";
 import type { Target } from "@mocodb/game-data/targets";
-import { displayName, slugify, timeLimitLabel } from "@mocodb/game-data/text";
+import { slugify, timeLimitLabel } from "@mocodb/game-data/text";
 
 import type { CsvRow } from "../csv";
 import type { MapSize } from "./campaign-layout";
@@ -22,13 +22,14 @@ import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
 import { riftDetails } from "./rift-details";
 import { type NamedItem, resolveSameNames } from "./same-names";
 import { sceneKind } from "./scene-kind";
+import { objectiveLines, type SceneNaming, sceneName } from "./scene-names";
 import {
 	BATTLE_SCENES,
 	sceneFacts,
 	sceneMapName,
 	sceneRelease,
 } from "./scene-release";
-import { sceneTargets } from "./targets";
+import { masteryDojos, sceneTargets } from "./targets";
 
 const SCENE_STAT_COLUMNS = [
 	"XpLevelReg",
@@ -79,7 +80,11 @@ function campaignScenes(worlds: WorldFile[]): Map<string, WorldFile> {
 }
 
 /** Every area, rift and dojo row with the release decision of its own flags. */
-function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
+function readScenes(
+	data: ExtractedData,
+	worlds: WorldFile[],
+	naming: SceneNaming
+): Scene[] {
 	const facts = sceneFacts(data, worlds);
 	const campaignOf = campaignScenes(worlds);
 	const names = new Map(
@@ -103,7 +108,7 @@ function readScenes(data: ExtractedData, worlds: WorldFile[]): Scene[] {
 			key: entry.name,
 			kind,
 			mapName,
-			name: displayName(data.text(row.TID) ?? entry.name),
+			name: sceneName(naming, entry.name, row, mapName),
 			rank: facts.progression.has(entry.name) ? 1 : 0,
 			release: sceneRelease(data, facts, kind, entry.name, row),
 			row,
@@ -273,7 +278,12 @@ function sceneEntity(
 /** Builds areas, rifts, dojos, worlds and campaigns, with their maps and the spawns on them. */
 export function buildAreas(data: ExtractedData): AreaBuild {
 	const worlds = data.worlds();
-	const scenes = readScenes(data, worlds);
+	const dojos = masteryDojos(data);
+	const scenes = readScenes(data, worlds, {
+		data,
+		dojos,
+		objectives: objectiveLines(data),
+	});
 	for (const kind of SCENE_KINDS) {
 		labelSameNames(scenes.filter((scene) => scene.kind === kind));
 	}
@@ -290,7 +300,7 @@ export function buildAreas(data: ExtractedData): AreaBuild {
 		ctx.build.spawns.map((spawn) => refKey(spawn.group))
 	);
 	const { entities } = ctx.build;
-	const targets = sceneTargets(data);
+	const targets = sceneTargets(data, dojos);
 	entities.push(
 		...mapped.map((item) => sceneEntity(data, item, creatures, targets))
 	);

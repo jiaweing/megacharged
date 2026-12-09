@@ -18,8 +18,26 @@ entry of `parameters.dungeons` in the "MASTERY - WEAPON DOJO" event file
 (`events/<name>.json`) whose `parameters.battleKit` is that kit. Both are game
 ids: the table number times 100000 plus the row's `_instanceId` (67 is
 `battle_kits`, 109 `battle_scenes`). Goals are numbered in `OrderNumber`
-order; the weapon's name is the kit's `TID`. The run's time limit stays the
+order. The weapon's name is the kit's `TID`, shown only when the kit is
+released: an English name, not `Disabled`, a row name that is not a test or
+`Temp` kit, and an attack (`gear` row of its `Weapon`) that is `ForPlayer` and
+not `Disabled`. A hidden weapon gives no name. The run's time limit stays the
 scene's `TimeInSeconds`.
+
+Names (`src/import/scene-names.ts`): most scenes name themselves with
+`battle_scenes.TID`. Two kinds do not, and take the game's own name from
+elsewhere in the data:
+
+- The five scavenger hunts OBD_SCAVENGER_1 to 5 carry TID_COLLECT_X_OF_Y,
+  the objective line shown during the run (`objectives.InfoTID`), not a
+  name. They take the name of their map: TID_W01_OA08_JUNGLE_LOST_TEMPLE,
+  "JUNGLE LOST TEMPLE", for map w01_oa08_jungle_lost_temple, which their map
+  w01_oa08_jungle_lost_temple_collect extends. Their slugs are
+  `jungle-lost-temple-tier-1` to `-tier-5`.
+- Dojos still under a working name ("FLAMER DOJO 0", "MEDICINE BALL DOJO 1")
+  take what their mastery event shows: the released weapon's name and the
+  dungeon's own English name in the event (`nameTxt`), so "Pyro Basic" and
+  "Medicine Ball Intermediate".
 
 Checked by hand in the 14.4.0 tables:
 

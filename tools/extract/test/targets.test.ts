@@ -5,31 +5,13 @@ import type { RiftData } from "@mocodb/game-data/entity";
 import { buildImport } from "../src/import/build";
 import type { DraftEntity } from "../src/import/entity-factory";
 import { area, entry, rift, writeExtract } from "./import-fixtures";
+import { at, masteryEvent } from "./mastery-fixtures";
 
 /*
  * Score and time goals of rifts and dojos (src/import/targets.ts). A made-up
  * game: one score hunt rift, two dojos of one weapon's mastery event and the
  * achievements that set their time goals.
  */
-
-/** A row of a table at a fixed index, as a game id points at it. */
-const at = <T extends { rows: Record<string, unknown>[] }>(
-	index: number,
-	item: T
-): T => ({
-	...item,
-	rows: item.rows.map((row) => ({ ...row, _instanceId: index })),
-});
-
-const masteryEvent = (battleKit: string, maps: string[]) => ({
-	name: "MASTERY - WEAPON DOJO - S1 - HAMMER",
-	parameters: {
-		battleKit,
-		dungeons: maps.map((map, index) => ({ __id: index, map })),
-		nameTid: "TID_HAMMER",
-	},
-	type: "DUNGEON_PACK_EVENT",
-});
 
 const english = {
 	TID_FIELD: "Field",
@@ -68,8 +50,8 @@ const tables = {
 		}),
 	],
 	battle_kits: [
-		entry("Zapper", { TID: "TID_ZAPPER" }),
-		at(1, entry("Hammer", { TID: "TID_HAMMER" })),
+		entry("Zapper", { TID: "TID_ZAPPER", Weapon: "ZapperWeapon" }),
+		at(1, entry("Hammer", { TID: "TID_HAMMER", Weapon: "HammerWeapon" })),
 	],
 	battle_scenes: [
 		area("W01_FIELD", { ScoreTreshold1: 100, TID: "TID_FIELD" }),
@@ -100,6 +82,11 @@ const tables = {
 				WorldType: "MocoGym",
 			})
 		),
+	],
+	/* The kits' main attacks: the attack of a released kit is a player row. */
+	gear: [
+		entry("ZapperWeapon", { ForPlayer: true, Type: "Weapon" }),
+		entry("HammerWeapon", { ForPlayer: true, Type: "Weapon" }),
 	],
 };
 
