@@ -17,20 +17,13 @@ import { displayName } from "@mocodb/game-data/text";
 
 import { ART_DIR } from "../art/art-files";
 import type { ArtManifest } from "../art/extract-art";
-import {
-	currencyEntries,
-	isCurrency,
-	LOOT_PROFILES,
-	RESOURCES,
-	spriteKey,
-	spriteRef,
-	uiName,
-} from "../art/wanted";
+import { currencyEntries, spriteKey, spriteRef, uiName } from "../art/wanted";
 import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
-import { CHARACTERS } from "./characters";
+import { CHAOS_BADGE, chaosIcon } from "./chaos";
 import { GEAR } from "./creatures";
+import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
-import { type ExtractedData, str } from "./load";
+import type { ExtractedData } from "./load";
 import { BATTLE_SCENES } from "./scene-release";
 
 /**
@@ -41,6 +34,8 @@ import { BATTLE_SCENES } from "./scene-release";
  *   cover) and the map base of their map;
  * - monsters, bosses, events: the icon of the item their character drops
  *   (characters.LootProfile, loot_profiles.Resources, resources.IconAsset);
+ *   chaos monsters drop nothing with a picture and take their base
+ *   monster's icon with the chaos sign instead (chaos.ts);
  * - worlds: the world icon and art named after the world (WORLD_ART).
  */
 
@@ -84,21 +79,21 @@ const image = (
 };
 
 /**
- * Icon of the first item with a picture that a character's loot profile
- * drops; currencies such as coins are skipped, every monster drops those.
+ * The chaos icon of a chaos monster's first character that has one drawn
+ * (its base's icon with the chaos sign, else the sign alone), or undefined
+ * for any other record.
  */
-export function dropIcon(
+function chaosIconOf(
 	data: ExtractedData,
-	character: string | undefined
-): string | undefined {
-	const profile = str(data.table(CHARACTERS).row(character)?.LootProfile);
-	for (const row of data.table(LOOT_PROFILES).get(profile)?.rows ?? []) {
-		const name = str(row.Resources);
-		const resource = data.table(RESOURCES).row(name);
-		const icon = spriteRef(resource?.IconAsset);
-		const type = str(resource?.Type);
-		if (icon && type === "Resource" && !isCurrency(name ?? "", type)) {
-			return icon;
+	manifest: ArtManifest,
+	characters: string[]
+): StoredArtImage | undefined {
+	for (const character of characters) {
+		const id = chaosIcon(data, character);
+		if (id) {
+			return (
+				image(manifest, "icon", id) ?? image(manifest, "icon", CHAOS_BADGE)
+			);
 		}
 	}
 }
@@ -151,10 +146,15 @@ function artOf(
 		case "monster":
 		case "boss":
 		case "event": {
-			const icon = creatureCharacters(entity)
+			const characters = creatureCharacters(entity);
+			const icon = characters
 				.map((character) => dropIcon(data, character))
 				.find(Boolean);
-			return { icon: image(manifest, "icon", icon) };
+			return {
+				icon:
+					chaosIconOf(data, manifest, characters) ??
+					image(manifest, "icon", icon),
+			};
 		}
 		case "world": {
 			const named = WORLD_ART[entity.key];

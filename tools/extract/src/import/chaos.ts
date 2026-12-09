@@ -132,7 +132,9 @@ function baseIconOf(
 	const name = englishName(data, table.row(best.name) ?? {});
 	return candidates.find(
 		(other) =>
-			other.icon && name && englishName(data, table.row(other.name) ?? {}) === name
+			other.icon &&
+			name &&
+			englishName(data, table.row(other.name) ?? {}) === name
 	)?.icon;
 }
 
@@ -144,11 +146,11 @@ export function chaosBases(data: ExtractedData): Map<string, ChaosBase> {
 	if (known) {
 		return known;
 	}
-	const entries = data.table(CHARACTERS).entries;
+	const { entries } = data.table(CHARACTERS);
 	const plain = entries.filter((entry) => !isChaosRow(entry.rows[0]));
 	const bases = new Map<string, ChaosBase>();
 	for (const entry of entries) {
-		const chaos = entry.rows[0];
+		const [chaos] = entry.rows;
 		if (!(chaos && isChaosRow(chaos))) {
 			continue;
 		}
@@ -161,7 +163,7 @@ export function chaosBases(data: ExtractedData): Map<string, ChaosBase> {
 				candidates.push({ icon, name: other.name, order, score: points });
 			}
 		}
-		const best = candidates.sort(better)[0];
+		const [best] = candidates.sort(better);
 		const baseIcon = best ? baseIconOf(data, best, candidates) : undefined;
 		bases.set(entry.name, {
 			base: best?.name,

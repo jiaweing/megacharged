@@ -2,11 +2,7 @@ import { join } from "node:path";
 
 import sharp from "sharp";
 
-import {
-	CHAOS_BADGE,
-	chaosIconBase,
-	chaosIconIds,
-} from "../import/chaos";
+import { CHAOS_BADGE, chaosIconBase, chaosIconIds } from "../import/chaos";
 import type { ExtractedData } from "../import/load";
 import {
 	ICON_SIZES,

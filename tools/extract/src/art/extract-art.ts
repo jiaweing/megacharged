@@ -6,6 +6,7 @@ import type { ExtractedData } from "../import/load";
 import { parseMapBin } from "../map-bin";
 import { ART_DIR, ART_FILES_DIR } from "./art-files";
 import { astcencVersion } from "./astc";
+import { writeChaosIcons } from "./chaos-icons";
 import {
 	type ArtVariants,
 	COVER_SIZES,
@@ -210,6 +211,8 @@ export async function extractArt(
 		filesDir
 	);
 	log(`${Object.keys(manifest.sprites).length} sprites written`);
+	const chaos = await writeChaosIcons(data, manifest, filesDir);
+	log(`${chaos} chaos monster icons drawn`);
 	await writeMaps(manifest, source, wanted.maps, coverSamples, filesDir);
 	log(`${Object.keys(manifest.maps).length} map bases written`);
 	writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 1));
