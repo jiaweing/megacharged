@@ -3,10 +3,13 @@ import {
 	type KeyValueStorage,
 	type LocalStoreOptions,
 	localStore,
+	storageKey,
 } from "./local-store";
 import { DEFAULT_SETTINGS, parseFound, parseSettings } from "./map/found";
 
-const KEY = "megacharged.test";
+const NAME = "test.found";
+const KEY = "megacharged.test.found.v1";
+const FORMER = "megacharged.test.found";
 
 /** A browser storage in memory; `broken` makes every call throw, like a switched off one. */
 const memoryStorage = () => {
@@ -50,13 +53,50 @@ const foundStore = (
 ) =>
 	localStore({
 		events: () => events,
+		formerKeys: [FORMER],
 		keep: (marks: string[]) => marks.length > 0,
-		key: KEY,
+		name: NAME,
 		parse: parseFound,
 		storage: () => memory.storage,
+		version: 1,
 	});
 
 describe("localStore", () => {
+	test("a value lives under the site prefix, its name and its version", () => {
+		expect(storageKey("map.found", 1)).toBe("megacharged.map.found.v1");
+		expect(foundStore(memoryStorage()).key).toBe(KEY);
+	});
+
+	test("what an earlier build kept under the old key is moved to the versioned one", () => {
+		const memory = memoryStorage();
+		memory.items.set(FORMER, '["shroom|chest-1"]');
+		expect(foundStore(memory).read()).toEqual(["shroom|chest-1"]);
+		expect(memory.items.get(KEY)).toBe('["shroom|chest-1"]');
+		expect(memory.items.has(FORMER)).toBe(false);
+	});
+
+	test("the versioned key wins over an old key, which is then left alone", () => {
+		const memory = memoryStorage();
+		memory.items.set(KEY, '["new"]');
+		memory.items.set(FORMER, '["old"]');
+		expect(foundStore(memory).read()).toEqual(["new"]);
+		expect(memory.items.get(FORMER)).toBe('["old"]');
+	});
+
+	test("a write before any read drops the old key, so it never comes back", () => {
+		const memory = memoryStorage();
+		memory.items.set(FORMER, '["old"]');
+		foundStore(memory).write([]);
+		expect(memory.items.has(FORMER)).toBe(false);
+		expect(foundStore(memory).read()).toEqual([]);
+	});
+
+	test("another version's text is not read as this one", () => {
+		const memory = memoryStorage();
+		memory.items.set(storageKey(NAME, 2), '["from a later build"]');
+		expect(foundStore(memory).read()).toEqual([]);
+	});
+
 	test("nothing stored reads as the parsed empty value", () => {
 		const memory = memoryStorage();
 		expect(foundStore(memory).read()).toEqual([]);
@@ -95,9 +135,10 @@ describe("localStore", () => {
 		memory.items.set(KEY, "{not json");
 		const settings = localStore({
 			keep: () => true,
-			key: KEY,
+			name: NAME,
 			parse: parseSettings,
 			storage: () => memory.storage,
+			version: 1,
 		});
 		expect(settings.read()).toEqual(DEFAULT_SETTINGS);
 	});
@@ -138,9 +179,10 @@ describe("localStore", () => {
 		memory.breakIt();
 		const options: LocalStoreOptions<typeof DEFAULT_SETTINGS> = {
 			keep: () => true,
-			key: KEY,
+			name: NAME,
 			parse: parseSettings,
 			storage: () => memory.storage,
+			version: 1,
 		};
 		const store = localStore(options);
 		expect(store.read()).toEqual(DEFAULT_SETTINGS);

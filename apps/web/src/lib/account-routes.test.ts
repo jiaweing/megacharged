@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import robots from "../app/robots";
 import {
 	ACCOUNT_PAGES,
 	ACCOUNT_ROUTES,
@@ -20,6 +21,8 @@ describe("account addresses", () => {
 			"/login",
 			"/dashboard",
 			"/success",
+			"/pricing",
+			"/billing",
 			"/api/auth/:path*",
 		]);
 		for (const redirect of redirects) {
@@ -40,6 +43,15 @@ describe("account addresses", () => {
 
 	test("while off, robots.txt names no account page, so crawlers follow the redirect", () => {
 		expect(accountPagesToSkip(false)).toEqual([]);
+	});
+
+	test("robots.txt as served names no removed page", () => {
+		const { rules } = robots();
+		const disallow = [rules].flat().flatMap((rule) => rule.disallow ?? []);
+		for (const { source } of accountRedirects()) {
+			expect(disallow).not.toContain(source);
+		}
+		expect(disallow).toContain("/api/");
 	});
 
 	test("every account page still exists behind the switch, and the map is a real page", () => {

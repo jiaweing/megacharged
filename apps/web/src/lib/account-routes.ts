@@ -7,10 +7,20 @@ import { ACCOUNTS_ENABLED } from "./features";
 export const ACCOUNT_PAGES = ["/login", "/dashboard", "/success"] as const;
 
 /**
- * Every account address: the pages and the sign-in calls behind them, which
- * the web app passes on to the auth API.
+ * Plan addresses a link elsewhere may still use, though the site never had a
+ * page there: they land on the map too instead of on "not found".
  */
-export const ACCOUNT_ROUTES = [...ACCOUNT_PAGES, "/api/auth/:path*"] as const;
+export const PLAN_ADDRESSES = ["/pricing", "/billing"] as const;
+
+/**
+ * Every account address: the pages, the plan addresses and the sign-in calls
+ * behind them, which the web app passes on to the auth API.
+ */
+export const ACCOUNT_ROUTES = [
+	...ACCOUNT_PAGES,
+	...PLAN_ADDRESSES,
+	"/api/auth/:path*",
+] as const;
 
 /** Where an account address goes while accounts are off: the map, the site's front page. */
 export const RETIRED_DESTINATION = "/";

@@ -10,29 +10,69 @@ export type StorageEvents = Pick<
 	"addEventListener" | "removeEventListener"
 >;
 
+/**
+ * The storage key of a value: the site's prefix, the value's name and the
+ * version of its stored shape, as in `megacharged.map.found.v1`.
+ */
+export const storageKey = (name: string, version: number) =>
+	`megacharged.${name}.v${version}`;
+
 export interface LocalStoreOptions<T> {
 	/** The tab's storage events. The page's window by default. */
 	events?: () => StorageEvents;
+	/**
+	 * Keys an earlier build kept this value under, in the same shape. When the
+	 * current key holds nothing, the first of them that does is moved to it,
+	 * so a reader keeps what they saved before.
+	 */
+	formerKeys?: readonly string[];
 	/**
 	 * Whether a value is worth keeping. One that is not, such as the usual
 	 * settings or an empty list, is taken out of storage instead.
 	 */
 	keep: (value: T) => boolean;
-	/** The storage key. One key holds one value, as JSON. */
-	key: string;
+	/** What the value is, such as "map.found". One key holds one value, as JSON. */
+	name: string;
 	/** Turns the stored text, or null when there is none, into a value. */
 	parse: (text: string | null) => T;
 	/** The storage to keep the value in. The browser's localStorage by default. */
 	storage?: () => KeyValueStorage;
+	/**
+	 * The version of the stored shape. A new shape takes the next number, so
+	 * text an older build wrote is never read as the new shape; list the old
+	 * key in `formerKeys` only when its text still parses.
+	 */
+	version: number;
 }
 
 export interface LocalStore<T> {
+	/** The storage key the value lives under. */
+	key: string;
 	/** The kept value. The same object until the stored text changes. */
 	read: () => T;
 	/** Calls the listener on every change, in this tab or another one. */
 	subscribe: (listener: () => void) => () => void;
 	write: (value: T) => void;
 }
+
+/** Moves the first former key that holds text to `key`, when `key` is empty. */
+const moveFormer = (
+	store: KeyValueStorage,
+	key: string,
+	formerKeys: readonly string[]
+) => {
+	if (store.getItem(key) !== null) {
+		return;
+	}
+	for (const former of formerKeys) {
+		const text = store.getItem(former);
+		if (text !== null) {
+			store.setItem(key, text);
+			store.removeItem(former);
+			return;
+		}
+	}
+};
 
 /**
  * A value the browser keeps for the reader, shared by every open tab: map
@@ -42,19 +82,28 @@ export interface LocalStore<T> {
  */
 export function localStore<T>({
 	events = () => window,
+	formerKeys = [],
 	keep,
-	key,
+	name,
 	parse,
 	storage = () => window.localStorage,
+	version,
 }: LocalStoreOptions<T>): LocalStore<T> {
+	const key = storageKey(name, version);
 	const listeners = new Set<() => void>();
 	let cachedText: string | null | undefined;
 	let cached = parse(null);
+	let moved = formerKeys.length === 0;
 
 	const read = (): T => {
 		let text: string | null;
 		try {
-			text = storage().getItem(key);
+			const store = storage();
+			if (!moved) {
+				moved = true;
+				moveFormer(store, key, formerKeys);
+			}
+			text = store.getItem(key);
 		} catch {
 			return cached;
 		}
@@ -69,6 +118,13 @@ export function localStore<T>({
 		cached = value;
 		cachedText = keep(value) ? JSON.stringify(value) : null;
 		try {
+			if (!moved) {
+				// Written before ever read: the former text is out of date.
+				moved = true;
+				for (const former of formerKeys) {
+					storage().removeItem(former);
+				}
+			}
 			if (cachedText === null) {
 				storage().removeItem(key);
 			} else {
@@ -99,5 +155,5 @@ export function localStore<T>({
 		};
 	};
 
-	return { read, subscribe, write };
+	return { key, read, subscribe, write };
 }

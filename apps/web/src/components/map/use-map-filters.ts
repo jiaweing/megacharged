@@ -27,9 +27,11 @@ export type Shown = "on" | "off" | "some";
 
 /** The reader's filters, kept in the browser: one set for every map. */
 const filtersStore = localStore({
+	formerKeys: ["megacharged.map.filters"],
 	keep: hasFilters,
-	key: "megacharged.map.filters",
+	name: "map.filters",
 	parse: parseFilters,
+	version: 1,
 });
 
 export interface MapFilters {

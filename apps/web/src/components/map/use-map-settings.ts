@@ -17,14 +17,18 @@ const sameAsUsual = (settings: MapSettings) =>
 	);
 
 const settingsStore = localStore({
+	formerKeys: ["megacharged.map.settings"],
 	keep: (settings: MapSettings) => !sameAsUsual(settings),
-	key: "megacharged.map.settings",
+	name: "map.settings",
 	parse: parseSettings,
+	version: 1,
 });
 const foundStore = localStore({
+	formerKeys: ["megacharged.map.found"],
 	keep: (marks: string[]) => marks.length > 0,
-	key: "megacharged.map.found",
+	name: "map.found",
 	parse: parseFound,
+	version: 1,
 });
 const NOTHING_FOUND: string[] = [];
 
