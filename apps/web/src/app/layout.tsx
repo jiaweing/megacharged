@@ -10,6 +10,7 @@ import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
 import { FootLinks } from "@/components/screen/foot-links";
 import { SiteFoot } from "@/components/screen/site-foot";
+import VersionWatch from "@/components/version-watch";
 import { apiBase } from "@/lib/asset";
 import { BAR_COLOR } from "@/lib/bar-color";
 
@@ -50,6 +51,7 @@ export default function RootLayout({
 			</head>
 			<body className="antialiased">
 				<PwaRegistration />
+				<VersionWatch />
 
 				<Providers>
 					<div className="flex min-h-svh flex-col">
