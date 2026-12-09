@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 import { getEntities } from "@/lib/game-api";
-import { KIND_STYLE } from "@/lib/kind-style";
+import { KIND_STYLE, kindHref } from "@/lib/kind-style";
 
 type Params = Promise<{ kind: string }>;
 
@@ -18,6 +18,7 @@ export async function generateMetadata({
 		return {};
 	}
 	return {
+		alternates: { canonical: kindHref(kind) },
 		description: `Every released ${KIND_INFO[kind].label.toLowerCase()} in mo.co. ${KIND_STYLE[kind].blurb}`,
 		title: KIND_INFO[kind].plural,
 	};

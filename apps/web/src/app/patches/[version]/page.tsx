@@ -15,6 +15,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
 	const { version } = await params;
 	return {
+		alternates: { canonical: `/patches/${version}` },
 		description: `What changed in mo.co ${version}: added, changed and removed released content.`,
 		title: `Version ${version}`,
 	};

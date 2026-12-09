@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 
 export const metadata: Metadata = {
+	alternates: { canonical: "/db" },
 	description: "Search every boss, monster, area and piece of gear in mo.co.",
 	title: "Browse",
 };
