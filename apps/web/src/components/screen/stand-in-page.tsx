@@ -15,9 +15,11 @@ export function StandInPage({ children }: { children: ReactNode }) {
 	return (
 		<div className="flex flex-1 flex-col">
 			<Header standIn />
-			{/* The band's colour runs on down to the footer (its slash takes the
-			    same colour), so a short page leaves no empty strip of page ground. */}
-			<div className="flex-1 bg-band [&_.moco-slash]:[--slash:var(--band)]">
+			{/* The band itself grows down to the footer, with its message held a
+			    little above the middle, so the shards spread over the whole space
+			    and a tall screen keeps no empty slab under them. Its slash takes
+			    the band's colour, as nothing of the page ground shows here. */}
+			<div className="flex flex-1 flex-col bg-band [&>section]:flex [&>section]:flex-1 [&>section]:flex-col [&>section]:justify-center [&_.moco-slash]:[--slash:var(--band)]">
 				{children}
 			</div>
 			<SiteFoot standIn>
