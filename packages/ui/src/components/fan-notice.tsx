@@ -5,9 +5,14 @@ import { Wordmark } from "./wordmark";
 
 /**
  * Site footer with the notice that Supercell's Fan Content Policy asks for.
- * Keep it on every page of the web app.
+ * Keep it on every page of the web app. Its children are the footer's own
+ * links (the brand kit), set after the notice.
  */
-function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
+function FanNotice({
+	children,
+	className,
+	...props
+}: React.ComponentProps<"footer">) {
 	return (
 		<footer
 			className={cn("bg-moco-plum text-white", className)}
@@ -30,6 +35,11 @@ function FanNotice({ className, ...props }: React.ComponentProps<"footer">) {
 					</a>
 					.
 				</p>
+				{children ? (
+					<nav aria-label="About this site" className="md:ml-auto">
+						{children}
+					</nav>
+				) : null}
 			</div>
 		</footer>
 	);

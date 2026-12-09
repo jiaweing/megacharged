@@ -8,6 +8,7 @@ import ChunkReload from "@/components/chunk-reload";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
+import { FootLinks } from "@/components/screen/foot-links";
 import { SiteFoot } from "@/components/screen/site-foot";
 import { apiBase } from "@/lib/asset";
 import { BAR_COLOR } from "@/lib/bar-color";
@@ -55,7 +56,9 @@ export default function RootLayout({
 						<Header />
 						<main className="flex min-h-0 flex-1 flex-col">{children}</main>
 						<SiteFoot>
-							<FanNotice />
+							<FanNotice>
+								<FootLinks />
+							</FanNotice>
 						</SiteFoot>
 					</div>
 				</Providers>

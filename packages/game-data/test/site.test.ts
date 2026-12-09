@@ -33,7 +33,7 @@ test("builds the page addresses the site links to", () => {
 	expect(patchHref("1.0 beta")).toBe("/patches/1.0%20beta");
 });
 
-test("lists home, database, leaderboards, kind lists with records, records and patches, no old /map address", () => {
+test("lists home, database, leaderboards, brand kit, kind lists with records, records and patches, no old /map address", () => {
 	const pages = pagesOf([
 		{ kind: "world", slug: "first-world" },
 		{ kind: "boss", slug: "big-one" },
@@ -43,6 +43,7 @@ test("lists home, database, leaderboards, kind lists with records, records and p
 		"/",
 		"/db",
 		"/leaderboards",
+		"/brand",
 		"/db/worlds",
 		"/db/bosses",
 		"/db/worlds/first-world",
@@ -61,6 +62,8 @@ test("dates latest pages with the latest import and each patch with its own", ()
 		])
 	);
 	expect(dates["/"]).toBe("2026-03-01T10:00:00.000Z");
+	// The brand kit shows no game data, so no import dates it.
+	expect(dates["/brand"]).toBeUndefined();
 	expect(dates["/db/bosses/big-one"]).toBe("2026-03-01T10:00:00.000Z");
 	expect(dates["/patches/1.0.0"]).toBe("2026-01-01T10:00:00.000Z");
 });
@@ -71,6 +74,7 @@ test("names no record the API did not list and no docs page", () => {
 		"/",
 		"/db",
 		"/leaderboards",
+		"/brand",
 		"/patches",
 		"/patches/2.0.0",
 		"/patches/1.0.0",
@@ -93,6 +97,7 @@ test("leaves the date out before the first import", () => {
 		{ path: "/" },
 		{ path: "/db" },
 		{ path: "/leaderboards" },
+		{ path: "/brand" },
 	]);
 });
 
@@ -113,6 +118,7 @@ test("names no patch page while there is one version, nothing to compare", () =>
 		"/",
 		"/db",
 		"/leaderboards",
+		"/brand",
 		"/db/bosses",
 		"/db/bosses/big-one",
 	]);

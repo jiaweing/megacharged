@@ -24,6 +24,9 @@ export const entityHref = (kind: EntityKind, slug: string) =>
 /** The score and time goals of rifts and dojos, with the links to the community's runs. */
 export const LEADERBOARDS_PATH = "/leaderboards";
 
+/** The brand kit: our logo files, colours, fonts and how to use them. */
+export const BRAND_PATH = "/brand";
+
 export const patchHref = (version: string) =>
 	`/patches/${encodeURIComponent(version)}` as const;
 
@@ -62,13 +65,13 @@ export interface SitemapInput {
 }
 
 /**
- * Every public page: home, the database, the leaderboards and each kind
- * list that has a released record, every released record (a world's record page is its map;
+ * Every public page: home, the database, the leaderboards, the brand kit and
+ * each kind list that has a released record, every released record (a world's record page is its map;
  * the old /map/<world> address redirects there), and, once there are two
  * versions to compare, the patch list with each version. Records come only from `entries`, the
  * API's released list, so an unreleased record can never be named. A page
  * showing the latest data has the latest import time; a patch page has the
- * import time of its version.
+ * import time of its version; the brand kit shows no game data and has no date.
  */
 export function sitemapPages(input: SitemapInput): SitePage[] {
 	const latestImport = input.versions.find(
@@ -91,6 +94,7 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 		page("/"),
 		page("/db"),
 		page(LEADERBOARDS_PATH),
+		{ path: BRAND_PATH },
 		...ENTITY_KINDS.filter((kind) => kinds.has(kind)).map((kind) =>
 			page(kindHref(kind))
 		),

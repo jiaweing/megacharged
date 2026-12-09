@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import Header from "@/components/header";
 
+import { FootLinks } from "./foot-links";
 import { SiteFoot } from "./site-foot";
 
 /**
@@ -23,7 +24,9 @@ export function StandInPage({ children }: { children: ReactNode }) {
 				{children}
 			</div>
 			<SiteFoot standIn>
-				<FanNotice />
+				<FanNotice>
+					<FootLinks />
+				</FanNotice>
 			</SiteFoot>
 		</div>
 	);

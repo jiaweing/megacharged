@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND_PATH } from "@mocodb/game-data/site";
 import { Button } from "@mocodb/ui/components/button";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
@@ -16,6 +17,7 @@ import {
 	Settings2Icon,
 	XIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 
 import { SettingSwitch } from "@/components/map/filter-rows";
@@ -245,7 +247,13 @@ export function PanelAside({
 						{NOTICE}
 						{gameVersion
 							? `. Spawn spots and timers are the game's released data, version ${gameVersion}; live events can differ.`
-							: "."}
+							: "."}{" "}
+						<Link
+							className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
+							href={BRAND_PATH}
+						>
+							Brand kit
+						</Link>
 					</p>
 				</>
 			) : (
