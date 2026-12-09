@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./tokens.css";
+@import "./springs.css";
+@import "./fold-outs.css";
 @import "./components.css";
 @import "./map.css";
 @import "./map-zones.css";
