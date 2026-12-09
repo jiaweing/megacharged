@@ -54,6 +54,18 @@ export class FbTable {
 		return at === undefined ? fallback : this.view.getInt32(at, true);
 	}
 
+	/** The `size` bytes of an inline struct field, or undefined when absent. */
+	struct(index: number, size: number): Uint8Array | undefined {
+		const at = this.field(index);
+		if (at === undefined) {
+			return;
+		}
+		if (at + size > this.bytes.length) {
+			throw new RangeError(`struct field ${index} runs past the buffer`);
+		}
+		return this.bytes.subarray(at, at + size);
+	}
+
 	private target(index: number): number | undefined {
 		const at = this.field(index);
 		return at === undefined ? undefined : at + this.view.getUint32(at, true);

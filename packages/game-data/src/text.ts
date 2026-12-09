@@ -77,3 +77,20 @@ export const displayName = (text: string): string => {
 			(_, lead: string, letter: string) => lead + letter.toUpperCase()
 		);
 };
+
+const SECONDS_PER_MINUTE = 60;
+
+/**
+ * "3 min" or "45 s" for a scene's time limit in seconds (the importer's
+ * variant label for same-name scenes whose limits differ).
+ */
+export const timeLimitLabel = (
+	seconds: number | undefined
+): string | undefined => {
+	if (seconds === undefined || seconds <= 0) {
+		return;
+	}
+	return seconds % SECONDS_PER_MINUTE === 0
+		? `${seconds / SECONDS_PER_MINUTE} min`
+		: `${seconds} s`;
+};

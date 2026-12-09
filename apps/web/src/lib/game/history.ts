@@ -5,9 +5,19 @@ import {
 	pathSegments,
 } from "@mocodb/game-data/field-diff";
 import { asRef, refId } from "@mocodb/game-data/public-view";
+import type { TargetMeasure } from "@mocodb/game-data/targets";
 
 import { entityHref, showStat } from "@/lib/kind-style";
 import { spaceWords } from "@/lib/variants";
+
+import {
+	TARGET_LIST,
+	targetFieldMeasure,
+	targetItemWords,
+	targetListText,
+	targetNumberText,
+	targetText,
+} from "./history-targets";
 
 /**
  * Field changes of the version history in the words the record pages use. A
@@ -73,6 +83,10 @@ const wordsFor = (name: string): string =>
 
 /** Words for a list item: a record's name, a spawn zone, a variant or its number. */
 function itemWords(listName: string, id: string, linked: LinkedRefs): string {
+	const goal = listName === TARGET_LIST ? targetItemWords(id) : undefined;
+	if (goal) {
+		return goal;
+	}
 	if (DIGITS.test(id)) {
 		const position = Number(id) + 1;
 		return listName === "levels" ? `level ${position}` : `${position}`;
@@ -104,11 +118,15 @@ const LIST_WORDS: Record<string, string> = {
 	objectives: "objective",
 	spawns: "spawns in",
 	steps: "step",
+	/* A goal names itself ("Score goal 3"), see history-targets.ts. */
+	targets: "",
 	variants: "variant",
 };
 
 interface Labelled {
 	label: string;
+	/** The measure when the path ends in a goal's number, for value formatting. */
+	measure?: TargetMeasure;
 	/** The stat label when the path ends in a stat, for value formatting. */
 	stat?: string;
 }
@@ -139,12 +157,22 @@ export function labelOf(path: string, linked: LinkedRefs = {}): Labelled {
 	const groups: string[][] = [[]];
 	const current = (): string[] => groups.at(-1) ?? [];
 	let stat: string | undefined;
+	let measure: TargetMeasure | undefined;
 	let listName = "";
 	parts.forEach((segment, index) => {
 		const previous = parts[index - 1];
 		if (segment.kind === "item") {
 			current().push(itemWords(listName, segment.id, linked));
 			groups.push([]);
+			return;
+		}
+		const goalMeasure =
+			listName === TARGET_LIST && previous?.kind === "item"
+				? targetFieldMeasure(previous.id, segment.name)
+				: undefined;
+		if (goalMeasure) {
+			/* "Score goal 3" already says what the number is. */
+			measure = goalMeasure;
 			return;
 		}
 		if (isStatLabel(previous, listName)) {
@@ -168,7 +196,7 @@ export function labelOf(path: string, linked: LinkedRefs = {}): Labelled {
 		.filter((group) => group !== "")
 		.map((group, index) => (index === 0 ? group : decapitalise(group)))
 		.join(", ");
-	return { label: capitalise(label || wordsFor(head.name)), stat };
+	return { label: capitalise(label || wordsFor(head.name)), measure, stat };
 }
 
 type Plain = Record<string, unknown>;
@@ -202,6 +230,10 @@ const plainWords = (value: unknown): string => {
 
 /** A summary of an object: the record it is about, its own name, or its few values. */
 function showObject(value: Plain, linked: LinkedRefs): ShownValue {
+	const goal = targetText(value);
+	if (goal) {
+		return { text: goal };
+	}
 	const self = asRef(value);
 	if (self) {
 		return showRef(refId(self.kind, self.key), linked);
@@ -241,12 +273,19 @@ function showObject(value: Plain, linked: LinkedRefs): ShownValue {
 	return { text: `${size} ${size === 1 ? "value" : "values"}` };
 }
 
-/** One side of a change in words; `stat` formats it as that stat on the page. */
+/**
+ * One side of a change in words. `stat` formats it as that stat on the page,
+ * `measure` as a goal's points or time.
+ */
 export function showValue(
 	value: unknown,
 	linked: LinkedRefs = {},
-	stat?: string
+	stat?: string,
+	measure?: TargetMeasure
 ): ShownValue {
+	if (measure !== undefined && typeof value === "number") {
+		return { text: targetNumberText(value, measure) };
+	}
 	if (stat !== undefined && !(isPlain(value) || Array.isArray(value))) {
 		return {
 			text: showStat({ label: stat, source: "", value: value as never }).value,
@@ -255,6 +294,10 @@ export function showValue(
 	if (Array.isArray(value)) {
 		if (value.length === 0) {
 			return { text: "none" };
+		}
+		const goals = targetListText(value, SHORT_LIST);
+		if (goals) {
+			return { text: goals };
 		}
 		if (value.length > SHORT_LIST) {
 			return { text: `${value.length} items` };
@@ -277,16 +320,16 @@ export function showChange(
 	change: FieldChange,
 	linked: LinkedRefs = {}
 ): ShownChange {
-	const { label, stat } = labelOf(change.path, linked);
+	const { label, measure, stat } = labelOf(change.path, linked);
 	return {
 		after:
 			change.after === undefined
 				? undefined
-				: showValue(change.after, linked, stat),
+				: showValue(change.after, linked, stat, measure),
 		before:
 			change.before === undefined
 				? undefined
-				: showValue(change.before, linked, stat),
+				: showValue(change.before, linked, stat, measure),
 		label,
 		path: change.path,
 	};

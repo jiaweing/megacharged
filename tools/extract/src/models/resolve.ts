@@ -2,19 +2,24 @@
  * Finds the 3D files of a character in the APK's sc3d folder.
  *
  * characters.csv names a prefab (`GraphicsAsset`, for example
- * "sc3d/pf_dragonling_bossmage_hard"). Prefabs are binary scenes that point
- * at their files by hash, so the rig is found by the game's file naming:
- * `<model>_rig_highres.glb` or `<model>_rig.glb`, where `<model>` is the
- * prefab name without "pf_", or a shorter run of its words (the "_hard" and
- * "_base" prefabs of one boss share the base rig, "dragonling_vinemortar_hard"
- * uses "vinemortar_rig"). Idle clips are `<model>_idle_a.glb` or
- * `<model>_idle.glb` next to the rig.
+ * "sc3d/pf_dragonling_bossmage_hard"). The prefab names its rig by id
+ * (prefab.ts, variant.ts); its high resolution form `<rig>_highres.glb` is
+ * taken when the APK has one. Only when the prefab names no rig is the rig
+ * found by the game's file naming: `<model>_rig_highres.glb` or
+ * `<model>_rig.glb`, where `<model>` is the prefab name without "pf_", or a
+ * shorter run of its words (the "_hard" and "_base" prefabs of one boss share
+ * the base rig, "dragonling_vinemortar_hard" uses "vinemortar_rig"). Idle
+ * clips are `<model>_idle_a.glb` or `<model>_idle.glb` next to the rig,
+ * else next to the rig the naming finds (a variant rig such as
+ * "beetle_spiritboss_chaos_rig" plays the clips of "dragonling_spiritboss").
  */
 
 const SC3D = "sc3d/";
 const PREFAB_PREFIX = "pf_";
 const RIG_SUFFIXES = ["_rig_highres.glb", "_rig.glb"] as const;
 const IDLE_SUFFIXES = ["_idle_a.glb", "_idle.glb", "_idle_b.glb"] as const;
+const GLB_END = /\.glb$/;
+const RIG_END = /(_rig)?(_highres)?\.glb$/;
 const BOSS_WORD = /^boss(?=[a-z]{3,})/;
 const WORLD_WORDS = ["beetle", "dragonling", "cat", "mechaflora"] as const;
 
@@ -39,8 +44,6 @@ const GENERIC_WORDS = new Set([
 ]);
 
 export interface ModelFiles {
-	/** Asset path of the prefab's texture graph, when there is one. */
-	graph?: string;
 	/** Asset path of the idle clip, when there is one. */
 	idle?: string;
 	/** Model name the files were found under (the rig without its suffix). */
@@ -93,12 +96,17 @@ export function modelCandidates(graphicsAsset: string): string[] {
 	return out;
 }
 
-/** The rig and idle clip of a prefab, or undefined when no rig is found. */
-export function modelFiles(
+const idleOf = (
+	model: string,
+	hasAsset: (path: string) => boolean
+): string | undefined =>
+	IDLE_SUFFIXES.map((suffix) => `${SC3D}${model}${suffix}`).find(hasAsset);
+
+/** The rig the naming finds, with its model name. */
+function namedRig(
 	graphicsAsset: string,
-	hasAsset: (path: string) => boolean,
-	graphs?: Map<string, string>
-): ModelFiles | undefined {
+	hasAsset: (path: string) => boolean
+): { model: string; rig: string } | undefined {
 	const candidates = modelCandidates(graphicsAsset);
 	// Some prefabs leave out the world word the rig carries ("pf_prisongate",
 	// "beetle_prisongate_rig").
@@ -110,18 +118,48 @@ export function modelFiles(
 			hasAsset
 		);
 		if (rig) {
-			const idle = IDLE_SUFFIXES.map(
-				(suffix) => `${SC3D}${model}${suffix}`
-			).find(hasAsset);
-			return {
-				graph: graphs ? graphFor(prefabStem(graphicsAsset), graphs) : undefined,
-				idle,
-				model,
-				prefab: prefabStem(graphicsAsset),
-				rig,
-			};
+			return { model, rig };
 		}
 	}
+}
+
+/** "sc3d/x_rig.glb" to its high resolution form when the APK has it. */
+function highRes(rig: string, hasAsset: (path: string) => boolean): string {
+	const high = rig.replace(GLB_END, "_highres.glb");
+	return high !== rig && hasAsset(high) ? high : rig;
+}
+
+/** "sc3d/x_rig_highres.glb" to "x". */
+const rigModel = (rig: string): string =>
+	(rig.split("/").at(-1) ?? rig).replace(RIG_END, "");
+
+/**
+ * The rig and idle clip of a prefab, or undefined when no rig is found.
+ * `prefabRig` is the asset path of the rig the prefab names, when it names
+ * one.
+ */
+export function modelFiles(
+	graphicsAsset: string,
+	hasAsset: (path: string) => boolean,
+	prefabRig?: string
+): ModelFiles | undefined {
+	const named = namedRig(graphicsAsset, hasAsset);
+	const rig =
+		prefabRig && hasAsset(prefabRig)
+			? highRes(prefabRig, hasAsset)
+			: named?.rig;
+	if (!rig) {
+		return;
+	}
+	const model = prefabRig ? rigModel(rig) : (named?.model as string);
+	return {
+		idle:
+			idleOf(model, hasAsset) ??
+			(named ? idleOf(named.model, hasAsset) : undefined),
+		model,
+		prefab: prefabStem(graphicsAsset),
+		rig,
+	};
 }
 
 /** "sc3d/pf_dragonling_bossmage_hard" to "dragonling_bossmage_hard". */
@@ -131,40 +169,6 @@ export const prefabStem = (graphicsAsset: string): string => {
 		? name.slice(PREFAB_PREFIX.length)
 		: name;
 };
-
-/** The prefab's graph, else that of a shorter name ("base_tiny" uses "base"). */
-function graphFor(
-	stem: string,
-	graphs: Map<string, string>
-): string | undefined {
-	const words = stem.split("_");
-	const { length: count } = words;
-	for (let length = count; length >= 2; length -= 1) {
-		const graph = graphs.get(`tg_${words.slice(0, length).join("_")}`);
-		if (graph) {
-			return graph;
-		}
-	}
-}
-
-const GRAPH_DIR = "target_texture_graph/";
-const GRAPH_EXT = ".tgbin";
-
-/**
- * Texture graphs by file name without extension ("tg_<prefab>"). A prefab's
- * graph holds its finished textures: the rig's own base colour is a grey
- * shading map that the game tints per variant, and the graph carries the
- * tinted result (see graph.ts).
- */
-export function textureGraphs(paths: string[]): Map<string, string> {
-	const out = new Map<string, string>();
-	for (const path of paths) {
-		if (path.startsWith(GRAPH_DIR) && path.endsWith(GRAPH_EXT)) {
-			out.set(path.split("/").at(-1)?.slice(0, -GRAPH_EXT.length) ?? "", path);
-		}
-	}
-	return out;
-}
 
 /** Asset path of a material texture reference ("sc3d/x.sctx#repeat"). */
 export const textureAsset = (reference: string): string =>

@@ -122,4 +122,14 @@ describe("art prune guard", () => {
 		expect(removeArtFiles(target, plan)).toBe(3);
 		expect(count(target)).toBe(38);
 	});
+
+	test("a plan naming anything but a served file name removes nothing", () => {
+		const { pictures, target } = servedFolder(4);
+		const plan = planArtPrune(target, new Set(pictures.slice(1)));
+		plan.models.remove.push("notes.txt", "../outside.webp");
+		expect(() => removeArtFiles(target, plan)).toThrow(
+			'art file name refused: "notes.txt", "../outside.webp" (a file is removed only under a content hash plus .webp or .glb)'
+		);
+		expect(count(target)).toBe(5);
+	});
 });

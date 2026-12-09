@@ -67,6 +67,7 @@ describe("sitemap.xml over the API", () => {
 				"/db/areas/open-meadow",
 				"/db/gadgets",
 				"/db/gadgets/late-gadget",
+				"/leaderboards",
 				"/db/monsters",
 				"/db/monsters/meadow-grub",
 				"/db/weapons",

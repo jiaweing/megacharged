@@ -15,7 +15,9 @@ import {
 import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
 import { listStoryQuests } from "@mocodb/db/quest-queries";
 import { liveStatus } from "@mocodb/db/status-queries";
+import { listTargets } from "@mocodb/db/target-queries";
 import { isEntityKind, SCENE_KINDS } from "@mocodb/game-data/kinds";
+import { isTargetKind } from "@mocodb/game-data/targets";
 import { Hono } from "hono";
 
 import { memoize } from "../memo";
@@ -158,6 +160,24 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 			campaign: c.req.query("campaign"),
 			place: places[0],
 			version: c.req.query("version"),
+		});
+		if (!list) {
+			return c.json({ error: "not found" }, 404);
+		}
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json(list);
+	});
+
+	/* Score and time goals of released rifts and dojos; ?kind=rift or dojo, ?world=<slug>. */
+	routes.get("/targets", async (c) => {
+		const kind = c.req.query("kind");
+		if (kind !== undefined && !isTargetKind(kind)) {
+			return c.json({ error: "kind is rift or dojo" }, 400);
+		}
+		const list = await listTargets({
+			kind,
+			version: c.req.query("version"),
+			world: c.req.query("world"),
 		});
 		if (!list) {
 			return c.json({ error: "not found" }, 404);
