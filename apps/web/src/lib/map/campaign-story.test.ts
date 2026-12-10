@@ -248,6 +248,34 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
+	test("on every zoom level, from a 390 phone zoomed all the way out to the closest, no two plates meet", () => {
+		// A phone's fit is about 0.55 px a tile and the map zooms out to 0.55 of its fit, so the
+		// farthest a phone gets is about 0.3 px a tile: below the first of LEVELS. Every level from
+		// 0.25 px a tile in, none skipped, so Temple's Edge and Temple Interior (and every other
+		// pair) never share a spot at a level the list above steps over.
+		for (let level = zoomLevel(0.25); level <= MAX_ZOOM_LEVEL; level += 1) {
+			const range = levelRange(level);
+			const spots = [
+				...placeMapLabels({
+					labelOf: () => "",
+					level,
+					marks: layoutMarks(points, { grouped: true, level }),
+					measure: estimateWidth,
+					names: false,
+					places,
+					zones: [],
+				}).places.entries(),
+			];
+			spots.forEach(([pa, a], i) => {
+				for (const [pb, b] of spots.slice(i + 1)) {
+					expect(
+						boxesMeet(a, b, range) ? `${pa} meets ${pb} at level ${level}` : ""
+					).toBe("");
+				}
+			});
+		}
+	});
+
 	test("a plate lies over a count only where it has no clear spot: none from 4 px a tile up, one whole plate at the 1440 wide fit", () => {
 		/** Plates over a count at a level, by form. */
 		const onCounts = (level: number) => {
