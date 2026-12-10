@@ -10,7 +10,7 @@ import {
 	ZoomInIcon,
 	ZoomOutIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 /** One picture the viewer can show full screen. */
 export interface ViewerImage {
@@ -71,21 +71,7 @@ export function ImageViewer({
 									itemId={image.id}
 								>
 									<Lightbox.Zoom>
-										<Lightbox.Media
-											className="moco-viewer-media"
-											height={image.height}
-											width={image.width}
-										>
-											{/* biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size */}
-											<img
-												alt={image.alt}
-												decoding="async"
-												draggable={false}
-												height={image.height}
-												src={image.src}
-												width={image.width}
-											/>
-										</Lightbox.Media>
+										<ViewerMedia image={image} />
 									</Lightbox.Zoom>
 								</Lightbox.Item>
 							</Lightbox.Slide>
@@ -163,6 +149,59 @@ export function ImageViewer({
 				</Lightbox.Content>
 			</Lightbox.Portal>
 		</Lightbox.Root>
+	);
+}
+
+interface Size {
+	height: number;
+	width: number;
+}
+
+const NO_SIZE: Partial<Size> = {};
+
+/** The stored size when it is a real one, else nothing. */
+const storedSize = ({ height, width }: ViewerImage): Size | undefined =>
+	width > 0 && height > 0 ? { height, width } : undefined;
+
+/**
+ * The full picture in its slide. The viewer lays the picture out from its
+ * size, so a missing or zero stored size is read from the loaded file
+ * instead of guessing a shape. A cached file fires no load event, so the ref
+ * also reads a picture that is already complete.
+ */
+function ViewerMedia({ image }: { image: ViewerImage }) {
+	const [natural, setNatural] = useState<Size | undefined>(undefined);
+	const { height, width }: Partial<Size> =
+		storedSize(image) ?? natural ?? NO_SIZE;
+	const measure = (node: HTMLImageElement | null) => {
+		if (!node || storedSize(image)) {
+			return;
+		}
+		const read = () => {
+			if (node.naturalWidth > 0) {
+				setNatural({ height: node.naturalHeight, width: node.naturalWidth });
+			}
+		};
+		if (node.complete) {
+			read();
+			return;
+		}
+		node.addEventListener("load", read, { once: true });
+		return () => node.removeEventListener("load", read);
+	};
+	return (
+		<Lightbox.Media className="moco-viewer-media" height={height} width={width}>
+			{/* biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size */}
+			<img
+				alt={image.alt}
+				decoding="async"
+				draggable={false}
+				height={height}
+				ref={measure}
+				src={image.src}
+				width={width}
+			/>
+		</Lightbox.Media>
 	);
 }
 

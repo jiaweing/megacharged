@@ -35,8 +35,9 @@
 	.moco-viewer-backdrop {
 		position: fixed;
 		inset: 0;
-		/* The site's darkest surface at 93%, no blur. */
-		background: color-mix(in srgb, var(--moco-night) 93%, transparent);
+		/* The site's darkest surface, fully solid at rest and no blur: the
+		   page must not show through behind the caption and counter. */
+		background: var(--moco-night);
 		opacity: 0;
 		transition: opacity
 			var(--lightbox-pull-snap-duration, var(--lightbox-vt-duration, 340ms))
@@ -114,6 +115,8 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		/* A wrong size can only letterbox the picture, never stretch it. */
+		object-fit: contain;
 		user-select: none;
 		-webkit-user-drag: none;
 	}
