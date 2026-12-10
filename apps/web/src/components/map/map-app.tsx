@@ -38,7 +38,6 @@ import { FilterPanel } from "./filter-panel";
 import { MapStage } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
-import { StoryRoute } from "./story-route";
 import { useMapScreen } from "./use-map-screen";
 
 /** How many cards across the desktop panel shows, for its width. */
@@ -440,15 +439,6 @@ export function MapApp({
 				</PanelAside>
 
 				<div className="relative min-w-0 flex-1">
-					{/* Before the tools: their settings open over the route. */}
-					{stage.places?.length ? (
-						<StoryRoute
-							onOpen={(area) => go({ area })}
-							picked={Boolean(selected)}
-							places={stage.places}
-						/>
-					) : null}
-
 					<MapTools
 						onCopy={copyLink}
 						onFit={() => stageRef.current?.fit()}

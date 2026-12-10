@@ -7,7 +7,6 @@ import type {
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
-import type { TargetList } from "@mocodb/game-data/targets";
 import { connection } from "next/server";
 import { cache } from "react";
 
@@ -99,11 +98,6 @@ export async function getHistory(
 		`/entities/${kind}/${encodeURIComponent(slug)}/history`
 	);
 	return body?.history;
-}
-
-/** Score and time goals of every released rift and dojo (the /leaderboards board). */
-export function getTargets(): Promise<TargetList | undefined> {
-	return get<TargetList>("/targets");
 }
 
 /** A map legend glyph, currency or world icon of the game's own interface. */

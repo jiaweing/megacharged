@@ -2,7 +2,6 @@
 
 import type { EntitySummary } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
-import { LEADERBOARDS_PATH } from "@mocodb/game-data/site";
 import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
@@ -11,9 +10,7 @@ import {
 	HistoryIcon,
 	type LucideIcon,
 	RotateCwIcon,
-	TrophyIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { type RefObject, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
@@ -136,16 +133,9 @@ export function BrowseIndex({
 					</section>
 				);
 			})}
-			<section className="flex flex-col gap-2">
-				<h3 className={cn(HEAD, "px-1")}>Game data</h3>
-				<Link className={ROW} href={LEADERBOARDS_PATH}>
-					<IndexRowBody
-						icon={TrophyIcon}
-						note="Score and time goals of rifts and dojos"
-						title="Leaderboards"
-					/>
-				</Link>
-				{versionCount > 1 ? (
+			{versionCount > 1 ? (
+				<section className="flex flex-col gap-2">
+					<h3 className={cn(HEAD, "px-1")}>Game data</h3>
 					<button className={ROW} onClick={onOpenVersions} type="button">
 						<IndexRowBody
 							count={versionCount}
@@ -154,8 +144,8 @@ export function BrowseIndex({
 							title="Game versions"
 						/>
 					</button>
-				) : null}
-			</section>
+				</section>
+			) : null}
 		</div>
 	);
 }

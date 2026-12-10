@@ -33,7 +33,7 @@ test("builds the page addresses the site links to", () => {
 	expect(patchHref("1.0 beta")).toBe("/patches/1.0%20beta");
 });
 
-test("lists home, database, leaderboards, brand kit, kind lists with records, records and patches, no old /map address", () => {
+test("lists home, database, brand kit, kind lists with records, records and patches, no old /map address", () => {
 	const pages = pagesOf([
 		{ kind: "world", slug: "first-world" },
 		{ kind: "boss", slug: "big-one" },
@@ -42,7 +42,6 @@ test("lists home, database, leaderboards, brand kit, kind lists with records, re
 	expect(pages.map((page) => page.path)).toEqual([
 		"/",
 		"/db",
-		"/leaderboards",
 		"/brand",
 		"/db/worlds",
 		"/db/bosses",
@@ -73,7 +72,6 @@ test("names no record the API did not list and no docs page", () => {
 	expect(paths).toEqual([
 		"/",
 		"/db",
-		"/leaderboards",
 		"/brand",
 		"/patches",
 		"/patches/2.0.0",
@@ -96,7 +94,6 @@ test("leaves the date out before the first import", () => {
 	expect(sitemapPages({ entries: [], versions: [] })).toEqual([
 		{ path: "/" },
 		{ path: "/db" },
-		{ path: "/leaderboards" },
 		{ path: "/brand" },
 	]);
 });
@@ -117,7 +114,6 @@ test("names no patch page while there is one version, nothing to compare", () =>
 	expect(paths).toEqual([
 		"/",
 		"/db",
-		"/leaderboards",
 		"/brand",
 		"/db/bosses",
 		"/db/bosses/big-one",

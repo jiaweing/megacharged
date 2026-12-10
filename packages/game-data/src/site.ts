@@ -21,9 +21,6 @@ export const kindHref = (kind: EntityKind) =>
 export const entityHref = (kind: EntityKind, slug: string) =>
 	`/db/${KIND_INFO[kind].path}/${slug}` as const;
 
-/** The score and time goals of rifts and dojos, with the links to the community's runs. */
-export const LEADERBOARDS_PATH = "/leaderboards";
-
 /** The brand kit: our logo files, colours, fonts and how to use them. */
 export const BRAND_PATH = "/brand";
 
@@ -64,7 +61,7 @@ export interface SitemapInput {
 }
 
 /**
- * Every public page: home, the database, the leaderboards, the brand kit and
+ * Every public page: home, the database, the brand kit and
  * each kind list that has a released record, every released record (a world's record page is its map;
  * the old /map/<world> address redirects there), and, once there are two
  * versions to compare, the patch list with each version. Records come only from `entries`, the
@@ -92,7 +89,6 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 	return [
 		page("/"),
 		page("/db"),
-		page(LEADERBOARDS_PATH),
 		{ path: BRAND_PATH },
 		...ENTITY_KINDS.filter((kind) => kinds.has(kind)).map((kind) =>
 			page(kindHref(kind))

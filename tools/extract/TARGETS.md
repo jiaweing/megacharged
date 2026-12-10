@@ -57,10 +57,10 @@ Checked by hand in the 14.4.0 tables:
 In 14.4.0: 20 `battle_scenes` rows have score goals (7 released rifts), and
 96 achievement rows give two time goals to each of the 48 dojos of the 16
 mastery events (44 released dojos). Areas, worlds, campaigns, monsters and
-quests have no target in the data, so they get no board.
+quests have no target in the data, so they get no Targets section.
 
-Community runs: the rift and dojo pages and `/leaderboards` link out to the
-mo.co categories on speedrun.com (`packages/game-data/src/speedrun.ts`), in a
-new tab, with the credit "Run data: speedrun.com, CC BY-NC". Their run data is
-never fetched, copied, stored or cached; the links are checked on demand only
-with `bun run check-links` in `packages/game-data`.
+Community runs: the rift and dojo pages link out to the mo.co categories on
+speedrun.com (`packages/game-data/src/speedrun.ts`), in a new tab, with the
+credit "Run data: speedrun.com, CC BY-NC". Their run data is never fetched,
+copied, stored or cached; the links are checked on demand only with
+`bun run check-links` in `packages/game-data`.

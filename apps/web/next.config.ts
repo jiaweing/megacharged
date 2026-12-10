@@ -6,10 +6,11 @@ import type { NextConfig } from "next";
 
 import { withPwa } from "./pwa.config";
 import { accountRedirects } from "./src/lib/account-routes";
+import { retiredPageRedirects } from "./src/lib/retired-pages";
 
 const nextConfig: NextConfig = {
 	reactCompiler: true,
-	redirects: async () => accountRedirects(),
+	redirects: async () => [...accountRedirects(), ...retiredPageRedirects()],
 	transpilePackages: ["shiki"],
 	typedRoutes: true,
 };
