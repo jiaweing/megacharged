@@ -11,6 +11,13 @@ const MAX_SCRIPT_LENGTH = 4_000_000;
  * prefab section; later formats dropped the table and added named prefabs.
  */
 const LAST_ASSET_ID_FORMAT = 0x0a;
+/**
+ * Formats up to this one (game 2.x beta, 2023) name their assets instead: a
+ * table of tile asset names and a table of object asset names come before the
+ * zone names. What follows the zones (object placements by guid) is not read,
+ * so these maps have no marker layers.
+ */
+const LAST_NAMED_ASSET_FORMAT = 0x07;
 const ASSET_ID_BYTES = 16;
 /** The asset id table has one extra byte before entry 4, 12, 20 and so on. */
 const ASSET_ID_GROUP = 8;
@@ -169,7 +176,24 @@ export function parseMapBin(bytes: Uint8Array): MapBin {
 		tileHi[i] = view.getUint32(at + 4, true);
 	}
 	reader.offset += tileCount * TILE_RECORD_BYTES;
-	const oldFormat = (bytes[1] as number) <= LAST_ASSET_ID_FORMAT;
+	const format = bytes[1] as number;
+	if (format <= LAST_NAMED_ASSET_FORMAT) {
+		readStrings(reader, reader.vint());
+		readStrings(reader, reader.vint());
+		const zoneNames = readStrings(reader, reader.vint());
+		return {
+			headerFlags,
+			height,
+			markerLayers: [],
+			prefabs: [],
+			scripts: scanScripts(bytes, reader.offset),
+			tileHi,
+			tileLo,
+			width,
+			zoneNames,
+		};
+	}
+	const oldFormat = format <= LAST_ASSET_ID_FORMAT;
 	if (oldFormat) {
 		skipAssetIds(reader);
 	}

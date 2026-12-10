@@ -56,6 +56,12 @@ export interface ScMovieClip {
 }
 
 export interface ScTexture {
+	/**
+	 * Set for a texture of a classic .sc file (version 1 to 4, see sc1.ts):
+	 * `ktx` when `data` is a KTX 1 file, else raw pixels of the classic pixel
+	 * type, stored in 32 x 32 blocks when `blocks` is set.
+	 */
+	classic?: { blocks: boolean; ktx: boolean };
 	/** Inline pixel data when the texture is not in an external file. */
 	data: Uint8Array;
 	external?: string;

@@ -1,10 +1,12 @@
 import type { RgbaImage } from "./image";
 import { collectTriangles, nativeScale, rasterize } from "./render";
+import { parseSc1, scVersion } from "./sc1";
 import { parseSc2, type ScFile } from "./sc2";
 import { decodeScTexture } from "./texture";
 
 /** Decoded atlases kept per sheet (a 4096 px atlas is 64 MB as RGBA). */
 const MAX_TEXTURES = 8;
+const SC_EXTENSION = /\.sc$/;
 
 /**
  * One .sc file with its textures, decoded on first use. `readAsset` reads a
@@ -25,7 +27,13 @@ export class SpriteSheet {
 		this.file = file;
 		this.readAsset = readAsset;
 		this.astcenc = astcenc;
-		this.sc = parseSc2(readAsset(file));
+		const bytes = readAsset(file);
+		this.sc =
+			scVersion(bytes) <= 4
+				? parseSc1(bytes, () =>
+						readAsset(file.replace(SC_EXTENSION, "_tex.sc"))
+					)
+				: parseSc2(bytes);
 	}
 
 	has(name: string): boolean {

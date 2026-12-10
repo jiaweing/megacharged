@@ -114,13 +114,12 @@ export function zonePlacements(map: MapBin): ZonePlacement[] {
 	const placements: ZonePlacement[] = [];
 	for (let start = 0; start < zoneOf.length; start += 1) {
 		const zone = zoneOf[start] as number;
-		if (zone === 0 || grid.seen[start]) {
+		const name = map.zoneNames[zone];
+		/* Zone 0 is no zone; an index past the names (other flag bits of 2.x maps) is none either. */
+		if (zone === 0 || name === undefined || grid.seen[start]) {
 			continue;
 		}
-		placements.push({
-			...fillArea(grid, start, zone),
-			zone: map.zoneNames[zone] ?? "",
-		});
+		placements.push({ ...fillArea(grid, start, zone), zone: name });
 	}
 	return placements;
 }

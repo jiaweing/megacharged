@@ -175,6 +175,12 @@ describe("map_bin", () => {
 		expect(placements.find((p) => p.zone === "zone_far")?.tiles).toBe(1);
 	});
 
+	test("skips zone indexes past the zone names", () => {
+		const short = parseMapBin(buildMap(["", "zone_a"], his));
+		const zones = zonePlacements(short).map((p) => p.zone);
+		expect(new Set(zones)).toEqual(new Set(["zone_a"]));
+	});
+
 	test("renders one image pixel block per tile", () => {
 		const png = renderMapLayout(map);
 		const view = new DataView(png.buffer);
@@ -199,4 +205,32 @@ describe("map_bin", () => {
 			expect(tileZone(old, 6)).toBe(18);
 		}
 	);
+
+	test("reads a 2.x map with named asset tables and no marker layers", () => {
+		const current = buildMap(names, his);
+		const tilesEnd = 6 + WIDTH * HEIGHT * 8;
+		const strings = (values: string[]): number[] => [
+			...encodeVint(values.length),
+			...values.flatMap(encodeString),
+		];
+		const bytes = new Uint8Array([
+			...current.subarray(0, tilesEnd),
+			...strings(["", "w01_dc Sand Cliff Dark"]),
+			...strings(["", "dc Pillar2", "dc Tree06"]),
+			...strings(names),
+			...encodeVint(2),
+			0,
+			5,
+			...encodeVint(1),
+			...encodeString("47763c38-2751-4a27-a7a4-beda9813ff06"),
+			...encodeString('[{"type":"quest","msg":"TID_X"}]'),
+		]);
+		bytes[1] = 0x07;
+		const beta = parseMapBin(bytes);
+		expect(beta.zoneNames).toEqual(names);
+		expect(beta.markerLayers).toEqual([]);
+		expect(beta.prefabs).toEqual([]);
+		expect(beta.scripts).toEqual(map.scripts);
+		expect(tileZone(beta, 6)).toBe(18);
+	});
 });
