@@ -40,7 +40,7 @@ function Picture({ entity }: { entity: EntityDetail }) {
 		// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
 		<img
 			alt=""
-			className="size-[72%] object-contain"
+			className="moco-record-picture size-[72%] object-contain"
 			decoding="async"
 			height={256}
 			src={icon}
