@@ -130,6 +130,12 @@ export interface StagePlace {
 	param: string;
 	/** In the story: a main area, an in-between part map, or the final area. */
 	role?: CampaignAreaRole;
+	/**
+	 * The area lies a half turn round on the story map, with the whole map
+	 * (./story-shift.ts): its points are turned already, its ground pictures
+	 * are drawn turned in their box.
+	 */
+	turned?: boolean;
 	w: number;
 	/** Top left corner in tiles on the story map. */
 	x: number;
@@ -249,6 +255,8 @@ export interface AtlasCampaignStop {
 	 * story map (./plate-spots.ts, plateNumber); else the game's `code`.
 	 */
 	order?: number;
+	/** Turned half round with its campaign's map (./story-shift.ts): its pictures are drawn turned. */
+	turned?: boolean;
 	width: number;
 	x: number;
 	y: number;

@@ -36,6 +36,8 @@ export function routeBox(campaign: AtlasCampaign) {
 /**
  * One area on the route, grey like the game's own map: the ground shape, and
  * over it the area's map art turned grey. The area on screen glows cyan.
+ * Turned with the campaign's map (lib/map/story-shift.ts), each picture turns
+ * in the box; the shadow's offset is a translate, so it still falls down.
  */
 function StopGround({
 	active,
@@ -45,18 +47,23 @@ function StopGround({
 	stop: AtlasCampaignStop;
 }) {
 	const shape = shapeOf(stop.area.thumbUrl);
+	const turn = stop.turned && "rotate-180";
 	return (
 		<>
 			<span
 				aria-hidden="true"
-				className="absolute inset-0 translate-y-[3%] bg-moco-night/40"
+				className={cn(
+					"absolute inset-0 translate-y-[3%] bg-moco-night/40",
+					turn
+				)}
 				style={shape}
 			/>
 			<span
 				aria-hidden="true"
 				className={cn(
 					"absolute inset-0 transition-colors group-hover:bg-moco-blue group-focus-visible:bg-moco-blue motion-reduce:transition-none",
-					active ? "bg-moco-cyan" : "bg-[#757575]/80"
+					active ? "bg-moco-cyan" : "bg-[#757575]/80",
+					turn
 				)}
 				style={shape}
 			/>
@@ -65,7 +72,8 @@ function StopGround({
 				alt=""
 				className={cn(
 					"absolute inset-0 size-full opacity-80 brightness-0 invert-[0.46] transition-opacity group-hover:opacity-40 group-focus-visible:opacity-40 motion-reduce:transition-none",
-					active && "opacity-20"
+					active && "opacity-20",
+					turn
 				)}
 				decoding="async"
 				draggable={false}
