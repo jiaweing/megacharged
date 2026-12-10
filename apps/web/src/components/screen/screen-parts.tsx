@@ -89,19 +89,34 @@ export function Tabs({
 	onPick: (tab: PanelTab) => void;
 	tab: PanelTab;
 }) {
+	const at = Math.max(
+		0,
+		TABS.findIndex(([value]) => value === tab)
+	);
 	return (
 		<div
 			aria-label="Panel"
-			className={cn("flex gap-1 rounded-full bg-muted p-1", className)}
+			className={cn(
+				"group/tabs relative flex gap-1 rounded-full bg-muted p-1",
+				className
+			)}
 			role="tablist"
 		>
+			{/* One capsule that springs from tab to tab, like a Liquid Glass
+			    segmented control; it swells to clear glass while pressed. */}
+			<span
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.75rem)/2)] rounded-full bg-card shadow-[0_1px_0_rgb(0_0_0/25%)] transition-[translate,scale,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.34,1.35,0.64,1)] group-has-[button:active]/tabs:scale-x-[1.06] group-has-[button:active]/tabs:scale-y-[1.12] group-has-[button:active]/tabs:bg-card/55 group-has-[button:active]/tabs:shadow-[inset_0_0_0_1px_rgb(255_255_255/60%),inset_0_2px_2px_rgb(255_255_255/45%),0_3px_10px_rgb(0_0_0/22%)] group-has-[button:active]/tabs:backdrop-blur-[2px] motion-reduce:transition-none"
+				style={{ translate: `calc(${at} * (100% + 0.25rem)) 0` }}
+			/>
 			{TABS.map(([value, label, Icon]) => (
 				<button
 					aria-selected={tab === value}
 					className={cn(
 						TAB_BUTTON,
+						"relative",
 						tab === value
-							? "bg-card text-foreground shadow-[0_1px_0_rgb(0_0_0/25%)]"
+							? "text-foreground"
 							: "text-muted-foreground hover:text-foreground"
 					)}
 					key={value}
