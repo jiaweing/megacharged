@@ -16,10 +16,10 @@
 
 /** Filter ids, as chaos.css names them. */
 export const CHAOS_OUTLINE_IDS = {
-	/** Icons up to about 64 px: pins, legend rows, search rows. */
-	small: "moco-chaos-outline",
 	/** Large pictures: record panels and record tiles. */
 	large: "moco-chaos-outline-lg",
+	/** Icons up to about 64 px: pins, legend rows, search rows. */
+	small: "moco-chaos-outline",
 } as const;
 
 /** Outline width in CSS pixels per filter. */
