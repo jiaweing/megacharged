@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { ModeToggle } from "@/components/mode-toggle";
 import UserMenu from "@/components/user-menu";
+import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 /**
  * The one row on top of every screen: our mark, then whatever the screen
@@ -45,7 +46,7 @@ export function TopBar({
 					<span className={cn(children && "max-md:hidden")}>
 						<ModeToggle />
 					</span>
-					<UserMenu />
+					{ACCOUNTS_ENABLED ? <UserMenu /> : null}
 				</div>
 			</div>
 		</header>

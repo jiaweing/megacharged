@@ -2,6 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
+import { localStore } from "@/lib/local-store";
 import {
 	type Filters,
 	hasFilters,
@@ -24,60 +25,14 @@ import {
 /** How a category's switch reads: all of it on, none, or only some things. */
 export type Shown = "on" | "off" | "some";
 
-/** Where the browser keeps the reader's filters, one set for every map. */
-const FILTERS_KEY = "megacharged.map.filters";
-
-const listeners = new Set<() => void>();
-let cachedText: string | null | undefined;
-let cached: Filters = NO_FILTERS;
-
-const readStored = (): Filters => {
-	let text: string | null = null;
-	try {
-		text = window.localStorage.getItem(FILTERS_KEY);
-	} catch {
-		// Storage is switched off; the filters last for this page only.
-		return cached;
-	}
-	if (text !== cachedText) {
-		cachedText = text;
-		cached = parseFilters(text);
-	}
-	return cached;
-};
-
-const save = (filters: Filters) => {
-	cached = filters;
-	const text = hasFilters(filters) ? JSON.stringify(filters) : null;
-	cachedText = text;
-	try {
-		if (text) {
-			window.localStorage.setItem(FILTERS_KEY, text);
-		} else {
-			window.localStorage.removeItem(FILTERS_KEY);
-		}
-	} catch {
-		// Storage is switched off; the filters last for this page only.
-	}
-	for (const listener of listeners) {
-		listener();
-	}
-};
-
-const subscribe = (listener: () => void) => {
-	listeners.add(listener);
-	// Another tab changed the filters.
-	const onStorage = (event: StorageEvent) => {
-		if (event.key === FILTERS_KEY || event.key === null) {
-			listener();
-		}
-	};
-	window.addEventListener("storage", onStorage);
-	return () => {
-		listeners.delete(listener);
-		window.removeEventListener("storage", onStorage);
-	};
-};
+/** The reader's filters, kept in the browser: one set for every map. */
+const filtersStore = localStore({
+	formerKeys: ["megacharged.map.filters"],
+	keep: hasFilters,
+	name: "map.filters",
+	parse: parseFilters,
+	version: 1,
+});
 
 export interface MapFilters {
 	/** Everything on this map is on. */
@@ -107,7 +62,11 @@ export interface MapFilters {
  * after a reload. Things that are not on this map keep their saved state.
  */
 export function useMapFilters(stage: Stage): MapFilters {
-	const filters = useSyncExternalStore(subscribe, readStored, () => NO_FILTERS);
+	const filters = useSyncExternalStore(
+		filtersStore.subscribe,
+		filtersStore.read,
+		() => NO_FILTERS
+	);
 
 	const view = useMemo(() => {
 		const things = [...stage.groups, ...stage.unplaced];
@@ -143,7 +102,7 @@ export function useMapFilters(stage: Stage): MapFilters {
 		(group: string) => {
 			const cat = catOf.get(group);
 			if (cat) {
-				save(change(readStored(), cat, group));
+				filtersStore.write(change(filtersStore.read(), cat, group));
 			}
 		};
 
@@ -152,13 +111,15 @@ export function useMapFilters(stage: Stage): MapFilters {
 		anyFilters: hasFilters(filters),
 		hidden,
 		offItems,
-		reset: () => save(NO_FILTERS),
+		reset: () => filtersStore.write(NO_FILTERS),
 		reveal: withThing(revealThing),
-		setAll: (on) => save(setEverything(on)),
+		setAll: (on) => filtersStore.write(setEverything(on)),
 		shownMarkers,
 		stateOf,
 		toggleCategory: (cat) =>
-			save(setCategory(readStored(), cat, stateOf(cat) !== "on")),
+			filtersStore.write(
+				setCategory(filtersStore.read(), cat, stateOf(cat) !== "on")
+			),
 		toggleItem: withThing(toggleThing),
 	};
 }
