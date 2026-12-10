@@ -31,7 +31,7 @@ interface QuestlineSteps {
 }
 
 /** Area, rift and dojo refs of every map scene, in battle_scenes.csv order. */
-function areasByMap(data: ExtractedData): Map<string, EntityRef[]> {
+export function areasByMap(data: ExtractedData): Map<string, EntityRef[]> {
 	const byMap = new Map<string, EntityRef[]>();
 	for (const entry of data.table(BATTLE_SCENES).entries) {
 		const row = entry.rows[0] ?? {};

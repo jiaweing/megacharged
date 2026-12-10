@@ -83,6 +83,25 @@ export const hashContent = (value: unknown): string =>
 		.update(JSON.stringify(canonical(value)))
 		.digest("hex");
 
+type HashedFields = Pick<
+	DraftEntity,
+	"data" | "description" | "name" | "stats" | "variant"
+>;
+
+const entityHash = (entity: HashedFields): string =>
+	hashContent({
+		data: entity.data,
+		description: entity.description,
+		name: entity.name,
+		stats: entity.stats,
+		variant: entity.variant,
+	});
+
+/** Hashes a record again after a later build step added to its data. */
+export function rehash(entity: DraftEntity): void {
+	entity.contentHash = entityHash(entity);
+}
+
 export function draftEntity(input: DraftInput): DraftEntity {
 	const name = displayName(input.name);
 	const description = input.description
@@ -92,7 +111,7 @@ export function draftEntity(input: DraftInput): DraftEntity {
 	const refs = input.refs ?? [];
 	const { variant } = input;
 	return {
-		contentHash: hashContent({
+		contentHash: entityHash({
 			data: input.data,
 			description,
 			name,

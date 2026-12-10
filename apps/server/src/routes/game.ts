@@ -1,3 +1,4 @@
+import { listDailyJobs } from "@mocodb/db/daily-job-queries";
 import {
 	getEntity,
 	latestVersion,
@@ -166,6 +167,12 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 		}
 		c.header("Cache-Control", CACHE_SHORT);
 		return c.json(list);
+	});
+
+	/* Daily job pools of the released campaign areas, for the campaign map checklist. */
+	routes.get("/daily-jobs", async (c) => {
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json(await listDailyJobs(c.req.query("version")));
 	});
 
 	/* Score and time goals of released rifts and dojos; ?kind=rift or dojo, ?world=<slug>. */

@@ -1,5 +1,6 @@
 import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
+import { addDailyJobs } from "./daily-jobs";
 import { type DraftEntity, refKey } from "./entity-factory";
 import { buildGear } from "./gear";
 import { holdNewRecords } from "./hold";
@@ -51,6 +52,7 @@ export function buildImport(
 		...buildCreatures(data, areas.spawns),
 		...buildGear(data),
 	];
+	addDailyJobs(data, entities);
 	entities.push(...buildQuestlines(data, entities));
 	entities.push(...buildStoryQuests(data, entities));
 	const seen = new Set<string>();

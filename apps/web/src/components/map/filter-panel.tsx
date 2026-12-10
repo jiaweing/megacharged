@@ -21,6 +21,7 @@ import {
 } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import { DailyJobs } from "./daily-jobs";
 import { CategoryToggle, GroupRow, SettingSwitch } from "./filter-rows";
 import type { Shown } from "./use-map-filters";
 
@@ -403,6 +404,7 @@ export function FilterPanel({
 			</ul>
 
 			{unplaced.length > 0 ? <Unplaced groups={unplaced} /> : null}
+			<DailyJobs stage={stage} />
 		</div>
 	);
 }

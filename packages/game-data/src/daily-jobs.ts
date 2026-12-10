@@ -8,6 +8,14 @@ import type { CharacterLink, EntityRef } from "./entity";
  * in tools/extract/API.md, "Daily jobs".
  */
 
+/**
+ * A monster, boss or event that drops a job's item. The import stores the
+ * link; GET /api/daily-jobs adds the record's `slug`.
+ */
+export interface DailyJobSource extends CharacterLink {
+	slug?: string;
+}
+
 /** One thing a job asks for: an amount of a quest item that monsters drop. */
 export interface DailyJobTarget {
 	amount: number;
@@ -16,11 +24,11 @@ export interface DailyJobTarget {
 	/** English name of the item (resources.TID), else its key. */
 	name: string;
 	/**
-	 * The characters whose loot profile drops the item, once per monster,
-	 * boss or event record (characters.LootProfile, loot_profiles.Resources).
-	 * A link has `ref` only when the import has that record.
+	 * The released monster, boss and event records whose loot profile drops
+	 * the item (characters.LootProfile, loot_profiles.Resources), once each.
+	 * Empty when no released record drops it (a gathered item).
 	 */
-	sources: CharacterLink[];
+	sources: DailyJobSource[];
 }
 
 /** One job of a pool. */
