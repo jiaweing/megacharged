@@ -99,7 +99,10 @@ export function ImageViewer({
 						>
 							<ZoomOutIcon aria-hidden />
 						</Lightbox.ZoomOut>
-						<Lightbox.ZoomIn aria-label="Zoom in" className="moco-viewer-button">
+						<Lightbox.ZoomIn
+							aria-label="Zoom in"
+							className="moco-viewer-button"
+						>
 							<ZoomInIcon aria-hidden />
 						</Lightbox.ZoomIn>
 						<Lightbox.Close aria-label="Close" className="moco-viewer-button">

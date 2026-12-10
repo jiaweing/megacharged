@@ -62,9 +62,9 @@
 		display: flex;
 		flex-direction: column;
 		overscroll-behavior: contain;
-		outline: none;
-		color: #fff;
 		font-family: var(--font-moco-body);
+		color: #fff;
+		outline: none;
 		opacity: 0;
 		transition: opacity var(--lightbox-vt-duration, 340ms) var(--viewer-ease);
 	}
@@ -140,11 +140,11 @@
 		place-items: center;
 		width: var(--viewer-control);
 		height: var(--viewer-control);
-		border: 0;
-		border-radius: 9999px;
-		background: rgb(255 255 255 / 12%);
 		color: #fff;
 		cursor: pointer;
+		background: rgb(255 255 255 / 12%);
+		border: 0;
+		border-radius: 9999px;
 		transition: background-color 150ms ease-out;
 	}
 
@@ -152,8 +152,8 @@
 	.moco-viewer-button::before {
 		position: absolute;
 		inset: -2px;
-		border-radius: inherit;
 		content: "";
+		border-radius: inherit;
 	}
 
 	.moco-viewer-button svg {
@@ -174,8 +174,8 @@
 	}
 
 	.moco-viewer-button[data-disabled] {
-		opacity: 0.4;
 		cursor: default;
+		opacity: 0.4;
 	}
 
 	.moco-viewer-step {
@@ -215,8 +215,8 @@
 		bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 		display: flex;
 		flex-direction: column;
-		align-items: center;
 		gap: 0.25rem;
+		align-items: center;
 		padding-inline: 1rem;
 		pointer-events: none;
 	}
@@ -224,9 +224,9 @@
 	.moco-viewer-caption,
 	.moco-viewer-counter {
 		max-width: 40rem;
-		color: rgb(255 255 255 / 80%);
 		font-size: 0.875rem;
 		line-height: 1.25rem;
+		color: rgb(255 255 255 / 80%);
 		text-align: center;
 		pointer-events: auto;
 	}
@@ -248,11 +248,11 @@
 			display: flex;
 			gap: 0.5rem;
 			max-width: 100%;
+			padding-bottom: 0.25rem;
 			margin-top: 0.75rem;
 			overflow-x: auto;
-			padding-bottom: 0.25rem;
-			scrollbar-width: none;
 			pointer-events: auto;
+			scrollbar-width: none;
 		}
 	}
 
@@ -260,9 +260,9 @@
 		position: relative;
 		flex: none;
 		padding: 0;
-		border: 0;
-		background: none;
 		cursor: pointer;
+		background: none;
+		border: 0;
 		opacity: 0.55;
 		transition: opacity 150ms ease-out;
 	}
@@ -276,23 +276,23 @@
 		inset-inline: 0;
 		bottom: -0.25rem;
 		height: 2px;
-		border-radius: 1px;
-		background: var(--moco-cyan);
 		content: "";
+		background: var(--moco-cyan);
+		border-radius: 1px;
 	}
 
 	.moco-viewer-thumb img {
 		display: block;
 		width: auto;
 		height: var(--viewer-thumb);
-		border-radius: calc(var(--radius) - 4px);
 		object-fit: cover;
+		border-radius: calc(var(--radius) - 4px);
 	}
 
 	/* The chrome steps aside while a pull to close is under way. */
 	.moco-viewer-chrome {
-		opacity: 1;
 		visibility: visible;
+		opacity: 1;
 		transition:
 			opacity 200ms,
 			visibility 0s linear 0s;
@@ -300,8 +300,8 @@
 
 	.moco-viewer-content:is([data-pulling], [data-pull-dismissing])
 		.moco-viewer-chrome {
-		opacity: 0;
 		visibility: hidden;
+		opacity: 0;
 		transition:
 			opacity 200ms,
 			visibility 0s linear 200ms;
@@ -317,9 +317,9 @@
 		width: 100%;
 		padding: 0;
 		overflow: hidden;
-		border: 0;
-		background: none;
 		cursor: zoom-in;
+		background: none;
+		border: 0;
 	}
 
 	.moco-viewer-trigger img {
@@ -341,8 +341,8 @@
 		/* A plain, short fade; ramka drops the morph and zoom motion itself. */
 		.moco-viewer-backdrop,
 		.moco-viewer-content {
-			transition-duration: 120ms;
 			transition-timing-function: linear;
+			transition-duration: 120ms;
 		}
 
 		.moco-viewer-trigger img {
