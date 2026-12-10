@@ -46,10 +46,11 @@ const hasWebgl = (): boolean => {
 	if (webgl === undefined) {
 		try {
 			const canvas = document.createElement("canvas");
-			const attributes = { failIfMajorPerformanceCaveat: true };
-			const gl =
-				canvas.getContext("webgl2", attributes) ??
-				canvas.getContext("webgl", attributes);
+			const attributes: WebGLContextAttributes = {
+				failIfMajorPerformanceCaveat: true,
+			};
+			const gl = (canvas.getContext("webgl2", attributes) ??
+				canvas.getContext("webgl", attributes)) as WebGLRenderingContext | null;
 			webgl = drawsOnGpu(gl);
 			// The probe's context is not needed again; browsers cap live ones.
 			gl?.getExtension("WEBGL_lose_context")?.loseContext();
