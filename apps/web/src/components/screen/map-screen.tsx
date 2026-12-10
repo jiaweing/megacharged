@@ -1,5 +1,6 @@
 import { Offline } from "@/components/game/bits";
 import { MapApp } from "@/components/map/map-app";
+import { seedMarkers, stageSig } from "@/lib/map/seed-markers";
 import { loadScreen, type ScreenSeed } from "@/lib/screen/load";
 
 import { TopBar } from "./top-bar";
@@ -32,6 +33,12 @@ export async function MapScreen({
 		);
 	}
 	const asked = Array.isArray(query.q) ? query.q[0] : query.q;
+	// Only the first view's markers ride in the page; the map loads the rest.
+	const stage = {
+		...data.stage,
+		markerSig: stageSig(data.stage),
+		markers: seedMarkers(data.stage, data.link),
+	};
 	return (
 		<MapApp
 			atlas={data.atlas}
@@ -42,7 +49,7 @@ export async function MapScreen({
 			latest={data.gameVersion}
 			link={data.link}
 			seed={seed}
-			stage={data.stage}
+			stage={stage}
 			versions={data.versions}
 		/>
 	);

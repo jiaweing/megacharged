@@ -39,6 +39,7 @@ import { MapStage } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
 import { useMapScreen } from "./use-map-screen";
+import { useStageMarkers } from "./use-stage-markers";
 
 /** How many cards across the desktop panel shows, for its width. */
 const gridOf = (wide: boolean): string =>
@@ -60,7 +61,7 @@ export function MapApp({
 	latest,
 	link,
 	seed,
-	stage,
+	stage: seedStage,
 	versions,
 }: {
 	atlas: Atlas;
@@ -76,10 +77,12 @@ export function MapApp({
 	link: LinkState;
 	/** The record or list the address names, already fetched. */
 	seed?: ScreenSeed;
+	/** The map, with only its first view's markers; the rest load here. */
 	stage: Stage;
 	/** Every game version Megacharged has read, newest first. */
 	versions: VersionInfo[];
 }) {
+	const stage = useStageMarkers(seedStage);
 	const {
 		actions,
 		atlasOpen,

@@ -199,6 +199,12 @@ export interface Stage {
 	height: number;
 	/** Category names; the first five come from the game's own map legend. */
 	legend: Record<Category, string>;
+	/**
+	 * Set when `markers` holds only the first view's markers: the fingerprint
+	 * (lib/map/seed-markers.ts stageSig) of the full stage, which the rest of
+	 * the markers must match when they load.
+	 */
+	markerSig?: string;
 	markers: StageMarker[];
 	name: string;
 	/** Value of the map in the address: an area slug, "rift:" or "dojo:" and that record's slug, or "campaign:" and a campaign slug. */
@@ -247,6 +253,8 @@ export interface AtlasCampaignStop {
 	/** The area's top-down map base in its own colours, from the art API. */
 	artUrl: string;
 	code: number;
+	/** Flipped with its campaign's map (./story-shift.ts): its pictures are drawn flipped. */
+	flipped?: boolean;
 	height: number;
 	/**
 	 * Its step in the story (1 for the first area), when the data has it: the
@@ -254,8 +262,6 @@ export interface AtlasCampaignStop {
 	 * story map (./plate-spots.ts, plateNumber); else the game's `code`.
 	 */
 	order?: number;
-	/** Flipped with its campaign's map (./story-shift.ts): its pictures are drawn flipped. */
-	flipped?: boolean;
 	width: number;
 	x: number;
 	y: number;
