@@ -13,7 +13,7 @@ import type { Shown } from "./use-map-filters";
 
 /**
  * The on and off switch of a row, drawn like the game's (settings_toggle in
- * ui.sc): a straight track, teal when on, with a square purple knob that
+ * ui.sc) but rounded: a pill track, teal when on, with a round knob that
  * stands a little taller than the track. `some`: only part of the category is
  * on; the knob rests in the middle on a half strength track. The category
  * colour lives on the row's icon, not here.
@@ -29,9 +29,9 @@ function Light({
 }) {
 	let knob: string | false = false;
 	if (some) {
-		knob = small ? "translate-x-[0.45rem]" : "translate-x-[0.6rem]";
+		knob = small ? "translate-x-[0.3125rem]" : "translate-x-[0.4375rem]";
 	} else if (on) {
-		knob = small ? "translate-x-[0.9rem]" : "translate-x-[1.2rem]";
+		knob = small ? "translate-x-[0.625rem]" : "translate-x-[0.875rem]";
 	}
 	let track = "bg-black/45";
 	if (some) {
@@ -43,15 +43,15 @@ function Light({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative shrink-0 rounded-[0.3rem] transition-colors motion-reduce:transition-none",
+				"relative shrink-0 rounded-full transition-colors motion-reduce:transition-none",
 				small ? "h-3.5 w-7" : "h-4.5 w-9",
 				track
 			)}
 		>
 			<span
 				className={cn(
-					"absolute -top-[0.2rem] left-0 rounded-[0.25rem] bg-moco-knob shadow-[0_2px_0_rgb(0_0_0/35%)] transition-transform motion-reduce:transition-none",
-					small ? "h-[1.15rem] w-[0.85rem]" : "h-[1.4rem] w-[1.05rem]",
+					"absolute -top-[0.125rem] left-0 rounded-full bg-moco-knob shadow-[0_2px_0_rgb(0_0_0/35%)] transition-transform motion-reduce:transition-none",
+					small ? "size-[1.125rem]" : "size-[1.375rem]",
 					!(on || some) && "saturate-50",
 					knob
 				)}
