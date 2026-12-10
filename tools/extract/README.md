@@ -24,6 +24,14 @@ bun tools/extract/import.ts --data <folder written by run.ts> --version <game ve
   WebP in web sizes, plus one top-down map base per map, drawn from its tile
   grid. Files are named by content hash. `art/manifest.json` lists them, with
   the tool versions and every sprite that could not be drawn.
+- Chaos monsters drop nothing with a picture, so `art.ts` also draws their
+  icons (`src/import/chaos.ts`): the icon of the base monster the game builds
+  each one on (the same model with `_chaos` in its name, the same map event
+  type or the same English name without "Chaos ") with the game's chaos
+  monster map sign (`ui.sc#icon_map_event_chaos_monsters`) in the corner, or
+  the sign alone when the base has no icon. For a data folder drawn before
+  this, `bun tools/extract/chaos-icons.ts --data <folder>` adds them from the
+  art already there (no APK needed); then run `import.ts` again.
 - `import.ts` links the art to the records by the game's keys and copies the
   files of released records only into `--art-dir` (or `ART_DIR`), the folder
   the server serves. Without `<data>/art` the import runs without art.

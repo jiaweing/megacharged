@@ -10,13 +10,13 @@ import {
 	wantedArt,
 } from "../src/art/wanted";
 import {
-	dropIcon,
 	linkEntityArt,
 	loadArtManifest,
 	neededFiles,
 	uiArt,
 } from "../src/import/art-links";
 import { copyArtFiles, pruneArtFiles } from "../src/import/art-store";
+import { dropIcon } from "../src/import/drop-icon";
 import type { DraftEntity } from "../src/import/entity-factory";
 import {
 	draftRecords,
