@@ -56,3 +56,28 @@ coverage
 .cache
 tmp
 temp
+
+# Agent tooling and residue: third-party skills, editor agent configs and
+# scratch notes stay out of the repo (.mcp.json is the one shared MCP config)
+.agents/
+.claude/skills/
+.claude/commands/
+.claude/agents/
+.claude/settings.local.json
+.codex/
+.cursor/
+.windsurf/
+skills-lock.json
+/TRAIN*.md
+/WAVE*.md
+/PLAN*.md
+/HANDOFF*.md
+/NOTES*.md
+/STATUS*.md
+/*-report.md
+*.bak
+*.orig
+*.rej
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
