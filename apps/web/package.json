@@ -15,6 +15,7 @@
     "@mocodb/ui": "workspace:*",
     "@polar-sh/better-auth": "catalog:",
     "@polar-sh/sdk": "catalog:",
+    "@ramka/react": "0.1.1",
     "@swc/helpers": "^0.5.24",
     "@tanstack/react-form": "catalog:",
     "@varlock/nextjs-integration": "2.0.1",

@@ -116,3 +116,16 @@ export const bandCoverOf = (entity: object | undefined): string | undefined => {
 		? artUrl(cover, "1280")
 		: undefined;
 };
+
+/**
+ * The size of a record's scenic picture when it is big enough to open full
+ * screen. Small pictures, like the world art, would only blur.
+ */
+export const viewerSizeOf = (
+	entity: object | undefined
+): { height: number; width: number } | undefined => {
+	const { cover } = artOf(entity);
+	return cover && cover.width >= BAND_MIN_WIDTH
+		? { height: cover.height, width: cover.width }
+		: undefined;
+};

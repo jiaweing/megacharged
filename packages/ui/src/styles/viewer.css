@@ -1,0 +1,363 @@
+/*
+ * The full screen image viewer (apps/web components/game/image-viewer.tsx),
+ * built on ramka's lightbox parts. ramka styles nothing but the mechanics;
+ * everything here is the look. It is the same in light and dark: white
+ * controls over the site's darkest surface.
+ *
+ * Hooks for the design:
+ * - Elements: .moco-viewer (the portal host), .moco-viewer-backdrop,
+ *   .moco-viewer-content (the dialog), .moco-viewer-slides, .moco-viewer-slide,
+ *   .moco-viewer-media, .moco-viewer-bar (Zoom out, Zoom in, Close),
+ *   .moco-viewer-button, .moco-viewer-step (Previous and Next),
+ *   .moco-viewer-foot (caption, counter and thumbnails), .moco-viewer-caption,
+ *   .moco-viewer-counter, .moco-viewer-thumbs, .moco-viewer-thumb, and
+ *   .moco-viewer-trigger (the picture on the page that opens it).
+ * - On the content: data-many (more than one image), data-thumbs (four or
+ *   more images), and ramka's data-open, data-pulling, data-pull-dismissing
+ *   and data-zoomed.
+ * - Variables: --viewer-fade (open and close fade when no morph runs),
+ *   --viewer-control (control size), --viewer-thumb (thumbnail height).
+ */
+
+:root {
+	--viewer-control: 2.5rem;
+	--viewer-thumb: 3.5rem;
+	--viewer-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer components {
+	.moco-viewer {
+		position: relative;
+		z-index: 100;
+		isolation: isolate;
+	}
+
+	.moco-viewer-backdrop {
+		position: fixed;
+		inset: 0;
+		/* The site's darkest surface at 93%, no blur. */
+		background: color-mix(in srgb, var(--moco-night) 93%, transparent);
+		opacity: 0;
+		transition: opacity
+			var(--lightbox-pull-snap-duration, var(--lightbox-vt-duration, 340ms))
+			var(--lightbox-pull-snap-easing, var(--viewer-ease));
+	}
+
+	.moco-viewer-backdrop[data-open] {
+		opacity: calc(1 - var(--lightbox-pull-progress, 0) * 0.6);
+	}
+
+	.moco-viewer-backdrop[data-pulling] {
+		transition: none;
+	}
+
+	.moco-viewer-content {
+		/* Room around the picture: the control row on top, caption and
+		   counter below, Previous and Next at the sides. */
+		--viewer-top: calc(4rem + env(safe-area-inset-top, 0px));
+		--viewer-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+		--viewer-inline: 0px;
+		position: fixed;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		overscroll-behavior: contain;
+		outline: none;
+		color: #fff;
+		font-family: var(--font-moco-body);
+		opacity: 0;
+		transition: opacity var(--lightbox-vt-duration, 340ms) var(--viewer-ease);
+	}
+
+	.moco-viewer-content[data-open] {
+		opacity: 1;
+	}
+
+	@media (min-width: 768px) {
+		.moco-viewer-content {
+			--viewer-top: 4.5rem;
+			--viewer-bottom: 4.5rem;
+			--viewer-inline: 1.5rem;
+		}
+
+		.moco-viewer-content[data-many] {
+			--viewer-inline: 5rem;
+		}
+
+		.moco-viewer-content[data-thumbs] {
+			--viewer-bottom: calc(4.5rem + var(--viewer-thumb) + 1rem);
+		}
+	}
+
+	.moco-viewer-slides {
+		flex: 1;
+		min-height: 0;
+		scrollbar-width: none;
+	}
+
+	.moco-viewer-slides::-webkit-scrollbar {
+		display: none;
+	}
+
+	.moco-viewer-slide {
+		flex: 0 0 100%;
+		min-width: 100%;
+		height: 100%;
+		padding: var(--viewer-top) var(--viewer-inline) var(--viewer-bottom);
+	}
+
+	.moco-viewer-media {
+		overflow: hidden;
+	}
+
+	.moco-viewer-media img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+
+	@media (min-width: 768px) {
+		/* The same corner as the picture on the page. */
+		.moco-viewer-media {
+			border-radius: var(--radius);
+		}
+	}
+
+	/* Controls: round, filled, no border. */
+	.moco-viewer-bar {
+		position: absolute;
+		top: calc(0.75rem + env(safe-area-inset-top, 0px));
+		right: 0.75rem;
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.moco-viewer-button {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: var(--viewer-control);
+		height: var(--viewer-control);
+		border: 0;
+		border-radius: 9999px;
+		background: rgb(255 255 255 / 12%);
+		color: #fff;
+		cursor: pointer;
+		transition: background-color 150ms ease-out;
+	}
+
+	/* A 44 pixel tap area around the 40 pixel button. */
+	.moco-viewer-button::before {
+		position: absolute;
+		inset: -2px;
+		border-radius: inherit;
+		content: "";
+	}
+
+	.moco-viewer-button svg {
+		width: 1.125rem;
+		height: 1.125rem;
+	}
+
+	@media (hover: hover) {
+		.moco-viewer-button:not([data-disabled]):hover {
+			background: rgb(255 255 255 / 20%);
+		}
+	}
+
+	.moco-viewer-button:focus-visible,
+	.moco-viewer-thumb:focus-visible {
+		outline: 2px solid var(--moco-cyan);
+		outline-offset: 2px;
+	}
+
+	.moco-viewer-button[data-disabled] {
+		opacity: 0.4;
+		cursor: default;
+	}
+
+	.moco-viewer-step {
+		position: absolute;
+		top: 50%;
+		display: none;
+		translate: 0 -50%;
+	}
+
+	.moco-viewer-step[data-ramka-previous] {
+		left: 1.25rem;
+	}
+
+	.moco-viewer-step[data-ramka-next] {
+		right: 1.25rem;
+	}
+
+	@media (min-width: 768px) {
+		.moco-viewer-bar {
+			top: 1rem;
+			right: 1rem;
+		}
+
+		.moco-viewer-button::before {
+			display: none;
+		}
+
+		.moco-viewer-step {
+			display: grid;
+		}
+	}
+
+	/* Caption, counter and thumbnails, centred at the bottom. */
+	.moco-viewer-foot {
+		position: absolute;
+		inset-inline: 0;
+		bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.25rem;
+		padding-inline: 1rem;
+		pointer-events: none;
+	}
+
+	.moco-viewer-caption,
+	.moco-viewer-counter {
+		max-width: 40rem;
+		color: rgb(255 255 255 / 80%);
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+		text-align: center;
+		pointer-events: auto;
+	}
+
+	.moco-viewer-caption:not([data-has-caption]) {
+		display: none;
+	}
+
+	.moco-viewer-counter {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.moco-viewer-thumbs {
+		display: none;
+	}
+
+	@media (min-width: 768px) {
+		.moco-viewer-thumbs {
+			display: flex;
+			gap: 0.5rem;
+			max-width: 100%;
+			margin-top: 0.75rem;
+			overflow-x: auto;
+			padding-bottom: 0.25rem;
+			scrollbar-width: none;
+			pointer-events: auto;
+		}
+	}
+
+	.moco-viewer-thumb {
+		position: relative;
+		flex: none;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		opacity: 0.55;
+		transition: opacity 150ms ease-out;
+	}
+
+	.moco-viewer-thumb[data-active] {
+		opacity: 1;
+	}
+
+	.moco-viewer-thumb[data-active]::after {
+		position: absolute;
+		inset-inline: 0;
+		bottom: -0.25rem;
+		height: 2px;
+		border-radius: 1px;
+		background: var(--moco-cyan);
+		content: "";
+	}
+
+	.moco-viewer-thumb img {
+		display: block;
+		width: auto;
+		height: var(--viewer-thumb);
+		border-radius: calc(var(--radius) - 4px);
+		object-fit: cover;
+	}
+
+	/* The chrome steps aside while a pull to close is under way. */
+	.moco-viewer-chrome {
+		opacity: 1;
+		visibility: visible;
+		transition:
+			opacity 200ms,
+			visibility 0s linear 0s;
+	}
+
+	.moco-viewer-content:is([data-pulling], [data-pull-dismissing])
+		.moco-viewer-chrome {
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			opacity 200ms,
+			visibility 0s linear 200ms;
+	}
+
+	.moco-viewer-content[data-pull-dismissing] .moco-viewer-chrome {
+		transition: none;
+	}
+
+	/* The picture on the page that opens the viewer. */
+	.moco-viewer-trigger {
+		display: block;
+		width: 100%;
+		padding: 0;
+		overflow: hidden;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+
+	.moco-viewer-trigger img {
+		transition: scale 200ms var(--viewer-ease);
+	}
+
+	@media (hover: hover) {
+		.moco-viewer-trigger:hover img {
+			scale: 1.02;
+		}
+	}
+
+	.moco-viewer-trigger:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		/* A plain, short fade; ramka drops the morph and zoom motion itself. */
+		.moco-viewer-backdrop,
+		.moco-viewer-content {
+			transition-duration: 120ms;
+			transition-timing-function: linear;
+		}
+
+		.moco-viewer-trigger img {
+			transition: none;
+		}
+
+		.moco-viewer-trigger:hover img {
+			scale: none;
+		}
+	}
+}
+
+@starting-style {
+	.moco-viewer-backdrop[data-open],
+	.moco-viewer-content[data-open] {
+		opacity: 0;
+	}
+}

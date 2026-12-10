@@ -5,8 +5,15 @@ import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { showStats } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 
+import { ImageViewer, ViewerTrigger } from "@/components/game/image-viewer";
 import { ModelViewer } from "@/components/game/model-viewer";
-import { artOf, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
+import {
+	artOf,
+	assetUrl,
+	coverUrlOf,
+	iconUrlOf,
+	viewerSizeOf,
+} from "@/lib/asset";
 import { CREATURES, GEAR, PLACES } from "@/lib/map/entry-links";
 import type { AtlasCampaign, Stage } from "@/lib/map/model";
 import type { EntityStatus } from "@/lib/screen/use-entity";
@@ -59,16 +66,44 @@ function Picture({ entity }: { entity: EntityDetail }) {
 		);
 	}
 	if (cover) {
-		return (
+		const picture = (imageRef?: (node: HTMLImageElement | null) => void) => (
 			// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
 			<img
 				alt=""
 				className="aspect-[5/2] w-full rounded-xl bg-moco-night object-cover"
 				decoding="async"
 				height={562}
+				ref={imageRef}
 				src={cover}
 				width={1215}
 			/>
+		);
+		const full = viewerSizeOf(entity);
+		if (!full) {
+			return picture();
+		}
+		return (
+			<ImageViewer
+				images={[
+					{
+						alt: entity.name,
+						caption: entity.name,
+						height: full.height,
+						id: "cover",
+						src: cover,
+						width: full.width,
+					},
+				]}
+				key={cover}
+			>
+				<ViewerTrigger
+					className="rounded-xl"
+					imageId="cover"
+					label={`Open the picture of ${entity.name}`}
+				>
+					{picture}
+				</ViewerTrigger>
+			</ImageViewer>
 		);
 	}
 	return flat ? (
