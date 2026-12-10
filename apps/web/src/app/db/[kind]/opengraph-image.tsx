@@ -21,7 +21,7 @@ export default async function KindImage({
 	}
 	return shareCard({
 		chip: "THE UNOFFICIAL FIELD GUIDE",
-		lines: ["EVERY", KIND_INFO[kind].plural.toUpperCase()],
+		lines: ["EVERY", KIND_INFO[kind].label.toUpperCase()],
 		note: clipNote(kindDescription(kind)),
 	});
 }
