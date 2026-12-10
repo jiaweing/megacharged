@@ -21,8 +21,8 @@ function NoTargets({ gameVersion }: { gameVersion?: string }) {
 		<div className="flex flex-col gap-5">
 			<p className="max-w-2xl rounded-xl bg-muted p-4 font-label font-medium text-foreground text-sm/snug">
 				{gameVersion
-					? `mocodb has no score or time goals for game version ${gameVersion}: no released rift or dojo in its import carries one.`
-					: "mocodb has no game version to read score or time goals from."}
+					? `Megacharged has no score or time goals for game version ${gameVersion}: none of its released rifts and dojos carries one.`
+					: "Megacharged has no game version to read score or time goals from."}
 			</p>
 			{TARGET_KINDS.map((kind) => (
 				<div className="flex flex-col gap-1" key={kind}>
@@ -49,7 +49,7 @@ function heroLine(list: TargetList | undefined): string {
 }
 
 /**
- * /leaderboards: mocodb's own data, the goals the game files set for the
+ * /leaderboards: Megacharged's own data, the goals the game files set for the
  * rifts and dojos that have any, and for each kind a link out to the
  * community's runs on speedrun.com (never copied here).
  */
