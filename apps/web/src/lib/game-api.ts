@@ -11,18 +11,39 @@ import { connection } from "next/server";
 import { cache } from "react";
 
 import { ENV } from "@/env";
+import { upstreamOrigin } from "@/lib/auth/upstream";
 
 /**
- * Read-only client for the Megacharged game API. Server components only. Every call
- * renders the page at request time, and a failed call returns undefined so a
- * page can show its offline state instead of crashing.
+ * Read-only client for the Megacharged game API. Server components only. Pages
+ * still render at request time, but each answer is kept for as long as the API
+ * itself says it may be (five minutes), so a page does not wait on a chain of
+ * API round trips. A failed call returns undefined so a page can show its
+ * offline state instead of crashing.
  */
 
 const TIMEOUT_MS = 8000;
 const TRAILING_SLASH = /\/$/;
 
+/** How long an API answer is reused: the API's own max-age. */
+export const API_REVALIDATE_S = 300;
+
+/** Options of every game API read: kept for a while, and never waited on forever. */
+export const apiFetchInit = (): RequestInit => ({
+	next: { revalidate: API_REVALIDATE_S },
+	signal: AbortSignal.timeout(TIMEOUT_MS),
+});
+
 export const serverUrl = (): string =>
 	ENV.NEXT_PUBLIC_SERVER_URL.replace(TRAILING_SLASH, "");
+
+/**
+ * Where server code reads the game API: the direct address inside the
+ * deployment when there is one, so a page render does not go out through the
+ * public proxy and back; the public address otherwise. Links and pictures on
+ * the page keep the public address (serverUrl).
+ */
+export const apiOrigin = (): string =>
+	upstreamOrigin(ENV.API_INTERNAL_URL, serverUrl());
 
 /** Absolute URL of an image path the API hands out, such as a map layout. */
 export const apiAsset = (path: string): string => `${serverUrl()}${path}`;
@@ -30,10 +51,7 @@ export const apiAsset = (path: string): string => `${serverUrl()}${path}`;
 async function get<T>(path: string): Promise<T | undefined> {
 	await connection();
 	try {
-		const response = await fetch(`${serverUrl()}/api${path}`, {
-			cache: "no-store",
-			signal: AbortSignal.timeout(TIMEOUT_MS),
-		});
+		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
 		if (!response.ok) {
 			return;
 		}
@@ -77,8 +95,8 @@ export const getEntity = cache(async function fetchEntity(
 	await connection();
 	try {
 		const response = await fetch(
-			`${serverUrl()}/api/entities/${kind}/${encodeURIComponent(slug)}`,
-			{ cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) }
+			`${apiOrigin()}/api/entities/${kind}/${encodeURIComponent(slug)}`,
+			apiFetchInit()
 		);
 		if (response.status === 404) {
 			return null;

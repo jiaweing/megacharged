@@ -1,9 +1,7 @@
 import type { VersionDiff } from "@mocodb/game-data/api";
 import { connection } from "next/server";
 
-import { serverUrl } from "@/lib/game-api";
-
-const TIMEOUT_MS = 8000;
+import { apiFetchInit, apiOrigin } from "@/lib/game-api";
 
 /**
  * The patch diff of one game version, from the read-only game API. Null when
@@ -15,8 +13,8 @@ export async function getDiff(
 	await connection();
 	try {
 		const response = await fetch(
-			`${serverUrl()}/api/diff/${encodeURIComponent(version)}`,
-			{ cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) }
+			`${apiOrigin()}/api/diff/${encodeURIComponent(version)}`,
+			apiFetchInit()
 		);
 		if (response.status === 404) {
 			return null;
