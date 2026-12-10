@@ -19,7 +19,7 @@ import { ART_DIR } from "../art/art-files";
 import type { ArtManifest } from "../art/extract-art";
 import { currencyEntries, spriteKey, spriteRef, uiName } from "../art/wanted";
 import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
-import { CHAOS_BADGE, chaosIcon } from "./chaos";
+import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
 import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
@@ -79,23 +79,25 @@ const image = (
 };
 
 /**
- * The chaos icon of a chaos monster's first character that has one drawn
- * (its base's icon with the chaos sign, else the sign alone), or undefined
- * for any other record.
+ * The icon of a chaos monster, from its first chaos character: the chaos
+ * icon when it was drawn (its base's icon with the chaos sign, or the sign
+ * alone for a base without an icon), else the plain icon of its base, so a
+ * missing sign never leaves a broken or empty picture. Undefined for any
+ * other record.
  */
 function chaosIconOf(
 	data: ExtractedData,
 	manifest: ArtManifest,
 	characters: string[]
 ): StoredArtImage | undefined {
-	for (const character of characters) {
-		const id = chaosIcon(data, character);
-		if (id) {
-			return (
-				image(manifest, "icon", id) ?? image(manifest, "icon", CHAOS_BADGE)
-			);
-		}
-	}
+	const bases = chaosBases(data);
+	const chaos = characters
+		.map((character) => bases.get(character))
+		.find(Boolean);
+	return chaos
+		? (image(manifest, "icon", chaos.icon) ??
+				image(manifest, "icon", chaos.baseIcon))
+		: undefined;
 }
 
 const creatureCharacters = (entity: DraftEntity): string[] => {

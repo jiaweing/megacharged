@@ -149,7 +149,7 @@ describe("chaos icons", () => {
 		expect(plain?.art?.icon?.files).toEqual(files(BRUTE_ICON));
 	});
 
-	test("a base icon that was not drawn falls back to the sign alone", async () => {
+	test("a chaos icon that was not drawn falls back to the plain base icon", async () => {
 		const data = writeChaosData();
 		writeManifest(data);
 		const manifest = await writeArtFiles(data);
@@ -157,7 +157,7 @@ describe("chaos icons", () => {
 		const records = chaosRecords().slice(0, 1);
 		linkEntityArt(data, manifest, records);
 		expect(records[0]?.art?.icon?.files).toEqual(
-			manifest.sprites[spriteKey("icon", CHAOS_BADGE)]?.files
+			manifest.sprites[spriteKey("icon", BRUTE_ICON)]?.files
 		);
 	});
 
@@ -168,8 +168,13 @@ describe("chaos icons", () => {
 		expect(manifest.failures).toEqual([
 			{ error: "the chaos sign was not drawn", item: "chaos icons" },
 		]);
-		const records = chaosRecords().slice(0, 1);
+		const records = chaosRecords().slice(0, 2);
 		linkEntityArt(data, manifest, records);
-		expect(records[0]?.art).toBeUndefined();
+		const [brute, ghost] = records;
+		/* Chaos Brute keeps Brute's plain icon; Chaos Ghost has no picture. */
+		expect(brute?.art?.icon?.files).toEqual(
+			manifest.sprites[spriteKey("icon", BRUTE_ICON)]?.files
+		);
+		expect(ghost?.art).toBeUndefined();
 	});
 });

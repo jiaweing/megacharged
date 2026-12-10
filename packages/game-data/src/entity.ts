@@ -1,3 +1,4 @@
+import type { DailyJobBag } from "./daily-jobs";
 import type { Point, Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
@@ -86,6 +87,11 @@ export interface AreaMap {
 
 export interface AreaData {
 	campaign?: EntityRef;
+	/**
+	 * Pools of daily jobs the area's quest givers offer (daily-jobs.ts). In
+	 * 14.4.0 only campaign 1 areas have them; absent when the map has none.
+	 */
+	dailyJobs?: DailyJobBag[];
 	gameMode?: string;
 	map?: AreaMap;
 	scene: string;

@@ -31,7 +31,9 @@ bun tools/extract/import.ts --data <folder written by run.ts> --version <game ve
   monster map sign (`ui.sc#icon_map_event_chaos_monsters`) in the corner, or
   the sign alone when the base has no icon. For a data folder drawn before
   this, `bun tools/extract/chaos-icons.ts --data <folder>` adds them from the
-  art already there (no APK needed); then run `import.ts` again.
+  art already there (no APK needed); then run `import.ts` again. Until then
+  (no chaos icon in `art/manifest.json`) the import gives a chaos monster the
+  plain icon of its base, never a broken one.
 - `import.ts` links the art to the records by the game's keys and copies the
   files of released records only into `--art-dir` (or `ART_DIR`), the folder
   the server serves. Without `<data>/art` the import runs without art.
