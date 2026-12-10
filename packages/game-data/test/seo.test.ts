@@ -8,6 +8,7 @@ import {
 	fitSentences,
 	jsonLdText,
 	kindListLd,
+	llmsText,
 	nameList,
 	recordDescription,
 	recordTitle,
@@ -253,4 +254,26 @@ test("JSON-LD text cannot close its script tag", () => {
 	expect(jsonLdText({ name: "</script><b>" })).toBe(
 		'{"name":"\\u003c/script>\\u003cb>"}'
 	);
+});
+
+test("llms.txt lists each kind with its real count", () => {
+	const blurbs = Object.fromEntries(
+		["area", "boss", "rift"].map((kind) => [kind, `${kind} blurb.`])
+	) as Parameters<typeof llmsText>[0]["blurbs"];
+	const text = llmsText({
+		blurbs,
+		entries: [{ kind: "boss" }, { kind: "boss" }, { kind: "rift" }],
+		latest: "14.4.0",
+		patches: false,
+	});
+	expect(text).toStartWith("# Megacharged\n");
+	expect(text).toContain("Data from game version 14.4.0.");
+	expect(text).toContain(
+		"- [Bosses](https://mc.jiaweing.com/db/bosses): 2 released. boss blurb."
+	);
+	expect(text).toContain(
+		"- [Rifts](https://mc.jiaweing.com/db/rifts): 1 released."
+	);
+	expect(text).not.toContain("Areas");
+	expect(text).not.toContain("Patch notes");
 });

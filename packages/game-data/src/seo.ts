@@ -451,3 +451,54 @@ export const recordPageLd = (record: EntityDetail, description: string) => ({
 	name: recordTitle(record),
 	url: absolute(entityHref(record.kind, record.slug)),
 });
+
+export interface LlmsInput {
+	/** One line on each kind, the kind list's own blurb. */
+	blurbs: Record<EntityKind, string>;
+	/** Kind and slug of every released record (GET /api/sitemap). */
+	entries: readonly { kind: EntityKind }[];
+	/** Live game version (GET /api/versions "latest"). */
+	latest?: string;
+	/** Whether the patch notes pages exist (two imported versions). */
+	patches: boolean;
+}
+
+/**
+ * /llms.txt (llmstxt.org): what the site is and where each kind of record
+ * lives, with real counts, for language model readers.
+ */
+export const llmsText = (input: LlmsInput): string => {
+	const counts = new Map<EntityKind, number>();
+	for (const entry of input.entries) {
+		counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
+	}
+	const kinds = [...counts.keys()].sort((a, b) =>
+		KIND_INFO[a].plural.localeCompare(KIND_INFO[b].plural)
+	);
+	const lines = [
+		`# ${SITE_NAME}`,
+		"",
+		`> The unofficial field guide to mo.co, Supercell's monster hunting game: an interactive map of every area with its spawns, and a database of every released boss, monster, rift, dojo, quest and piece of gear, read from the game files. A fan site, not endorsed by Supercell.${input.latest ? ` Data from game version ${input.latest}.` : ""}`,
+		"",
+		"Every record page names its kind, its stats and where it is on the map. Same-name records (rift tiers, time limits) are told apart by a variant after the name.",
+		"",
+		"## Pages",
+		"",
+		`- [Map](${SITE_ORIGIN}/): every area of mo.co with its monsters, bosses, events and quest spots`,
+		`- [Browse](${absolute("/db")}): every kind of record, with search`,
+		...(input.patches
+			? [
+					`- [Patch notes](${absolute("/patches")}): what each game version added, changed and removed`,
+				]
+			: []),
+		"",
+		"## Records",
+		"",
+		...kinds.map(
+			(kind) =>
+				`- [${KIND_INFO[kind].plural}](${absolute(kindHref(kind))}): ${number(counts.get(kind) ?? 0)} released. ${input.blurbs[kind]}`
+		),
+		"",
+	];
+	return lines.join("\n");
+};
