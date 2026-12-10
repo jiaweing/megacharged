@@ -1,0 +1,22 @@
+/*
+ * The Chaos outline: a purple gradient line around every Chaos monster icon
+ * (apps/web components/game/chaos-outline.tsx draws the filters once per
+ * page). Chaos icons are picked by their URL, /api/art/icon/<kind>/chaos-*,
+ * so pins, legend rows, search rows, lists and record panels all get it.
+ *
+ * Not in a layer: it has to win over the soft shadow utilities some icons
+ * carry, which the ring takes the place of. A found pin's grey look
+ * (map.css) is more specific and still wins.
+ */
+
+img[src*="/art/icon/boss/chaos-"],
+img[src*="/art/icon/monster/chaos-"] {
+	filter: url("#moco-chaos-outline");
+}
+
+.moco-record-card img[src*="/art/icon/boss/chaos-"],
+.moco-record-card img[src*="/art/icon/monster/chaos-"],
+img.moco-record-picture[src*="/art/icon/boss/chaos-"],
+img.moco-record-picture[src*="/art/icon/monster/chaos-"] {
+	filter: url("#moco-chaos-outline-lg");
+}

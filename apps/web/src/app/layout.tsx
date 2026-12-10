@@ -5,6 +5,7 @@ import Script from "next/script";
 
 import "../index.css";
 import ChunkReload from "@/components/chunk-reload";
+import { ChaosOutlineDefs } from "@/components/game/chaos-outline";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
 import PwaRegistration from "@/components/pwa-registration";
@@ -50,6 +51,7 @@ export default function RootLayout({
 				)}
 			</head>
 			<body className="antialiased">
+				<ChaosOutlineDefs />
 				<PwaRegistration />
 				<VersionWatch />
 
