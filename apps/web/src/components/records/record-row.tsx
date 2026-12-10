@@ -17,6 +17,7 @@ const ROW_PICTURE = "64px";
  */
 export function RecordRow({
 	className,
+	eager,
 	glyph,
 	onSelect,
 	record,
@@ -35,6 +36,7 @@ export function RecordRow({
 		>
 			<RecordMedia
 				className="size-16 rounded-xl"
+				eager={eager}
 				glyph={glyph}
 				live={live}
 				record={record}

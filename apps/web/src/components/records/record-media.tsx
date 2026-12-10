@@ -47,12 +47,15 @@ function Sign({ glyph, record }: { glyph?: Glyph; record: RecordItem }) {
 
 export function RecordMedia({
 	className,
+	eager = false,
 	glyph,
 	live,
 	record,
 	sizes,
 }: {
 	className?: string;
+	/** Load the picture at once and first: a card seen without scrolling. */
+	eager?: boolean;
 	/** Legend sign of the record's kind, for a record without any art. */
 	glyph?: Glyph;
 	live: LiveModel;
@@ -96,8 +99,9 @@ export function RecordMedia({
 						!still && (picture.wide ? "object-cover" : "object-contain")
 					)}
 					decoding="async"
+					fetchPriority={eager ? "high" : undefined}
 					height={256}
-					loading="lazy"
+					loading={eager ? "eager" : "lazy"}
 					onError={() => setFailed(true)}
 					onLoad={() => setLoaded(true)}
 					ref={(image) => {

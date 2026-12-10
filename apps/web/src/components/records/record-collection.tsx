@@ -33,6 +33,9 @@ import { RecordRow } from "./record-row";
 
 export type RecordLayout = "row" | "grid";
 
+/** Cards whose pictures load at once: about the first screen of a grid or list. */
+const EAGER_CARDS = 6;
+
 export interface RecordCollectionProps {
 	className?: string;
 	/** Shown when `records` is empty. */
@@ -102,11 +105,12 @@ export function RecordCollection({
 				)}
 				data-layout={layout}
 			>
-				{records.map((record) => {
+				{records.map((record, index) => {
 					const id = recordId(record);
 					return (
 						<li key={id}>
 							<Card
+								eager={index < EAGER_CARDS}
 								glyph={glyphs?.[record.kind]}
 								onSelect={onSelect}
 								record={record}

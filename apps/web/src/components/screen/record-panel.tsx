@@ -49,6 +49,7 @@ function Picture({ entity }: { entity: EntityDetail }) {
 			alt=""
 			className="moco-record-picture size-[72%] object-contain"
 			decoding="async"
+			fetchPriority="high"
 			height={256}
 			src={icon}
 			width={256}

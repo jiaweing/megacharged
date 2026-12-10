@@ -20,6 +20,7 @@ const CARD_PICTURE = "(min-width: 768px) 14rem, 46vw";
  */
 export function RecordCard({
 	className,
+	eager,
 	glyph,
 	onSelect,
 	record,
@@ -42,6 +43,7 @@ export function RecordCard({
 		>
 			<RecordMedia
 				className="w-full rounded-xl"
+				eager={eager}
 				glyph={glyph}
 				live={live}
 				record={record}

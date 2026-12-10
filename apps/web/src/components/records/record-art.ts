@@ -35,6 +35,11 @@ export interface RecordPicture {
 /** Props of one record card, the same for the row and the grid card. */
 export interface RecordCardProps {
 	className?: string;
+	/**
+	 * One of the first cards of the list, seen without scrolling: its picture
+	 * loads at once and first, since it is the largest thing on the page.
+	 */
+	eager?: boolean;
 	/** Legend sign of the record's kind, for a record without any art. */
 	glyph?: Glyph;
 	/** Called with the record when it is picked (click, tap, Enter, Space). */
