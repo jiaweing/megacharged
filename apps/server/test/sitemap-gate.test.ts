@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { SitemapEntry, VersionInfo } from "@mocodb/game-data/api";
-import { type SitePage, sitemapPages } from "@mocodb/game-data/site";
+import {
+	BRAND_PATH,
+	type SitePage,
+	sitemapPages,
+} from "@mocodb/game-data/site";
 import { Hono } from "hono";
 
 import { createGameRoutes } from "../src/routes/game";
@@ -62,6 +66,7 @@ describe("sitemap.xml over the API", () => {
 		expect(pages.map((page) => page.path).sort()).toEqual(
 			[
 				"/",
+				BRAND_PATH,
 				"/db",
 				"/db/areas",
 				"/db/areas/open-meadow",
@@ -79,7 +84,8 @@ describe("sitemap.xml over the API", () => {
 	});
 
 	test("dates every page with the import time of the data it shows", () => {
-		for (const page of pages) {
+		// The brand kit is not game data, so it carries no import time.
+		for (const page of pages.filter((item) => item.path !== BRAND_PATH)) {
 			expect(page.lastModified).toBe("2026-01-01T00:00:00.000Z");
 		}
 	});
