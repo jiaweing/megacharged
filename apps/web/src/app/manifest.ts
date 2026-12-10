@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { BAR_COLOR } from "@/lib/bar-color";
 
 /** Changes with the icon drawing, so an installed app or a returning visitor gets the new files. */
-const ICONS = "claw-smooth-4";
+const ICONS = "claw-slash-5";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
