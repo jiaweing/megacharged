@@ -16,7 +16,6 @@ import type {
 import type { Steps } from "@/lib/map/slice";
 import type { ZoneLabelInput } from "@/lib/map/zone-labels";
 import { zonePath } from "@/lib/map/zone-render";
-import { MAX_ZOOM_LEVEL } from "@/lib/map/zoom-level";
 
 import { useLabelMeasure } from "./use-label-measure";
 import { useSliced } from "./use-sliced";
@@ -172,10 +171,14 @@ export function useMapLayout({
 
 	const marks = useMemo(() => {
 		const start = performance.now();
-		// Before the map knows its size (the server's page), only the piles.
+		// Before the map knows its size (the server's page and the hydration
+		// pass) it draws no marks: the layout effect lays out the right ones
+		// before the first paint. Drawing every pile there put 2,564 pins in
+		// the home page's HTML on 11 Dec 2026 (2.5 MB, 1.3 s of blocking on a
+		// phone), all replaced by bubbles a moment later.
 		const laid = Number.isFinite(level)
 			? marksAtLevel(piled, { grouped, level })
-			: marksAtLevel(piled, { grouped: false, level: MAX_ZOOM_LEVEL });
+			: [];
 		performance.measure(MARKS_MEASURE, { start });
 		return laid;
 	}, [grouped, level, piled]);
