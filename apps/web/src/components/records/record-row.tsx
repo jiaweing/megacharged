@@ -19,6 +19,7 @@ export function RecordRow({
 	className,
 	eager,
 	glyph,
+	lead,
 	onSelect,
 	record,
 	selected,
@@ -38,6 +39,7 @@ export function RecordRow({
 				className="size-16 rounded-xl"
 				eager={eager}
 				glyph={glyph}
+				lead={lead}
 				live={live}
 				record={record}
 				sizes={ROW_PICTURE}

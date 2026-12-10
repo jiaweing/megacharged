@@ -22,6 +22,7 @@ export function RecordCard({
 	className,
 	eager,
 	glyph,
+	lead,
 	onSelect,
 	record,
 	selected,
@@ -45,6 +46,7 @@ export function RecordCard({
 				className="w-full rounded-xl"
 				eager={eager}
 				glyph={glyph}
+				lead={lead}
 				live={live}
 				record={record}
 				sizes={sizes}

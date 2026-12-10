@@ -49,15 +49,18 @@ export function RecordMedia({
 	className,
 	eager = false,
 	glyph,
+	lead = false,
 	live,
 	record,
 	sizes,
 }: {
 	className?: string;
-	/** Load the picture at once and first: a card seen without scrolling. */
+	/** Load the picture at once: a card seen without scrolling. */
 	eager?: boolean;
 	/** Legend sign of the record's kind, for a record without any art. */
 	glyph?: Glyph;
+	/** Load the picture before everything else: one of the very first cards. */
+	lead?: boolean;
 	live: LiveModel;
 	record: RecordItem;
 	/** `sizes` of the still: the width the picture takes on the page. */
@@ -99,7 +102,7 @@ export function RecordMedia({
 						!still && (picture.wide ? "object-cover" : "object-contain")
 					)}
 					decoding="async"
-					fetchPriority={eager ? "high" : undefined}
+					fetchPriority={lead ? "high" : undefined}
 					height={256}
 					loading={eager ? "eager" : "lazy"}
 					onError={() => setFailed(true)}

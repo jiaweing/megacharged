@@ -37,11 +37,17 @@ export interface RecordCardProps {
 	className?: string;
 	/**
 	 * One of the first cards of the list, seen without scrolling: its picture
-	 * loads at once and first, since it is the largest thing on the page.
+	 * loads at once instead of when scrolled near.
 	 */
 	eager?: boolean;
 	/** Legend sign of the record's kind, for a record without any art. */
 	glyph?: Glyph;
+	/**
+	 * One of the very first cards: its picture also loads before everything
+	 * else, since it is the largest thing on the page. Kept to a few, so they
+	 * do not share a phone's connection with every other eager card.
+	 */
+	lead?: boolean;
 	/** Called with the record when it is picked (click, tap, Enter, Space). */
 	onSelect?: (record: RecordItem) => void;
 	record: RecordItem;

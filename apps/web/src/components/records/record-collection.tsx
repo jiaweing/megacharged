@@ -36,6 +36,9 @@ export type RecordLayout = "row" | "grid";
 /** Cards whose pictures load at once: about the first screen of a grid or list. */
 const EAGER_CARDS = 6;
 
+/** Cards whose pictures load before everything else: the first row on a phone. */
+const LEAD_CARDS = 2;
+
 export interface RecordCollectionProps {
 	className?: string;
 	/** Shown when `records` is empty. */
@@ -112,6 +115,7 @@ export function RecordCollection({
 							<Card
 								eager={index < EAGER_CARDS}
 								glyph={glyphs?.[record.kind]}
+								lead={index < LEAD_CARDS}
 								onSelect={onSelect}
 								record={record}
 								selected={id === selectedId}

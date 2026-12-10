@@ -1,7 +1,14 @@
 import { cn } from "@mocodb/ui/lib/utils";
-import type { CSSProperties } from "react";
+import { type CSSProperties, createContext, useContext } from "react";
 
 import type { Ground } from "@/lib/map/model";
+
+/**
+ * "low" when a list or record panel opens over the map with the page: the
+ * panel's pictures are what the reader looks at first, so the map's art
+ * waits behind them on a slow connection.
+ */
+export const GroundPriority = createContext<"low" | undefined>(undefined);
 
 /**
  * The ground under a map's markers: the game's map art when there is one,
@@ -17,6 +24,7 @@ export function GroundPicture({
 	/** The box in pixels: absolute left, top, width and height. */
 	style: { height: number; left: number; top: number; width: number };
 }) {
+	const priority = useContext(GroundPriority);
 	const className = cn("absolute", ground.flipped && "moco-ground-flipped");
 	const { artUrl, maskUrl } = ground;
 	if (artUrl) {
@@ -28,6 +36,7 @@ export function GroundPicture({
 					className="moco-ground-art"
 					decoding="async"
 					draggable={false}
+					fetchPriority={priority}
 					height={style.height}
 					src={artUrl}
 					width={style.width}

@@ -35,6 +35,7 @@ import { isVersionRoute } from "@/lib/screen/panel-state";
 
 import { AreaAtlas } from "./area-atlas";
 import { FilterPanel } from "./filter-panel";
+import { GroundPriority } from "./ground-picture";
 import { MapStage } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import { StoryGround } from "./story-ground";
@@ -366,36 +367,38 @@ export function MapApp({
 			className="relative h-svh min-h-[30rem] w-full overflow-hidden bg-background"
 			data-screen=""
 		>
-			<MapStage
-				className="absolute inset-0"
-				focus={focus}
-				found={found}
-				ground={stage.ground}
-				grouped={settings.grouped}
-				groups={stage.groups}
-				height={stage.height}
-				hidden={hidden}
-				initialView={link.view}
-				insets={insets}
-				kindOf={kindOf}
-				label={stage.name}
-				markers={pins}
-				names={settings.names}
-				onOpenPlace={(area) => go({ area })}
-				onSelect={pressPin}
-				onViewChange={setView}
-				places={stage.places}
-				popup={card()}
-				popupClassName="max-lg:hidden"
-				ref={stageRef}
-				selectedId={selectedId}
-				width={stage.width}
-				zones={stage.zones}
-			>
-				{stage.places ? (
-					<StoryGround places={stage.places} routes={stage.routes ?? []} />
-				) : null}
-			</MapStage>
+			<GroundPriority value={seed ? "low" : undefined}>
+				<MapStage
+					className="absolute inset-0"
+					focus={focus}
+					found={found}
+					ground={stage.ground}
+					grouped={settings.grouped}
+					groups={stage.groups}
+					height={stage.height}
+					hidden={hidden}
+					initialView={link.view}
+					insets={insets}
+					kindOf={kindOf}
+					label={stage.name}
+					markers={pins}
+					names={settings.names}
+					onOpenPlace={(area) => go({ area })}
+					onSelect={pressPin}
+					onViewChange={setView}
+					places={stage.places}
+					popup={card()}
+					popupClassName="max-lg:hidden"
+					ref={stageRef}
+					selectedId={selectedId}
+					width={stage.width}
+					zones={stage.zones}
+				>
+					{stage.places ? (
+						<StoryGround places={stage.places} routes={stage.routes ?? []} />
+					) : null}
+				</MapStage>
+			</GroundPriority>
 
 			<TopBar floating>
 				<ScreenSearch
