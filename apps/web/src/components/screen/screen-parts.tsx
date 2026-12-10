@@ -1,7 +1,11 @@
 "use client";
 
 import { BRAND_PATH } from "@mocodb/game-data/site";
-import { Button } from "@mocodb/ui/components/button";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@mocodb/ui/components/popover";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronDownIcon,
@@ -61,15 +65,19 @@ export const NOTICE = (
 	</>
 );
 
+/** A panel floating over the map as a rounded solid island (island.css), the map showing around it. */
+const ISLAND =
+	"moco-island pointer-events-auto z-10 overflow-hidden rounded-[1.5rem]";
+
 const TABS = [
 	["legend", "Legend", LayersIcon],
 	["browse", "Browse", LayoutGridIcon],
 ] as const;
 
 const TAB_BUTTON =
-	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-bold font-label text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
+	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full font-bold font-label text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
 const ICON_BUTTON =
-	"flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
+	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /** Legend and Browse: the two things the panel beside the map shows. */
 export function Tabs({
@@ -84,7 +92,7 @@ export function Tabs({
 	return (
 		<div
 			aria-label="Panel"
-			className={cn("flex gap-1 rounded-xl bg-muted p-1", className)}
+			className={cn("flex gap-1 rounded-full bg-muted p-1", className)}
 			role="tablist"
 		>
 			{TABS.map(([value, label, Icon]) => (
@@ -109,34 +117,58 @@ export function Tabs({
 	);
 }
 
-/** The map picker in the top bar: the open map's name, opening the atlas. */
+/**
+ * The map picker in the top bar: the open map's name, opening the atlas in
+ * a card that drops down under it. The card's list scrolls inside the card;
+ * the map stays in view around it.
+ */
 export function MapPicker({
+	children,
 	name,
-	onOpen,
+	onOpenChange,
+	open,
 }: {
+	children: ReactNode;
 	name: string;
-	onOpen: () => void;
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
 }) {
 	return (
-		<button
-			aria-haspopup="dialog"
-			className="group flex h-9 min-w-0 items-center gap-2 rounded-lg bg-white/10 pr-2 pl-2.5 text-left text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 max-md:order-1 max-md:flex-1 md:max-w-[19rem]"
-			onClick={onOpen}
-			type="button"
-		>
-			<RouteIcon
-				aria-hidden="true"
-				className="size-4 shrink-0 stroke-[2.5] text-moco-cyan"
-			/>
-			<span className="min-w-0 flex-1 truncate font-label font-semibold text-sm">
-				{name}
-			</span>
-			<span className="sr-only">Pick another map</span>
-			<ChevronDownIcon
-				aria-hidden="true"
-				className="size-4 shrink-0 stroke-3 text-white/70 transition-transform group-hover:translate-y-0.5"
-			/>
-		</button>
+		<Popover onOpenChange={onOpenChange} open={open}>
+			<PopoverTrigger
+				className="group flex h-9 min-w-0 items-center gap-2 rounded-full bg-white/10 pr-2.5 pl-3 text-left text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 data-popup-open:bg-white/20 max-md:order-1 max-md:flex-1 md:max-w-[19rem]"
+				type="button"
+			>
+				<RouteIcon
+					aria-hidden="true"
+					className="size-4 shrink-0 stroke-[2.5] text-moco-cyan"
+				/>
+				<span className="min-w-0 flex-1 truncate font-label font-semibold text-sm">
+					{name}
+				</span>
+				<span className="sr-only">Pick another map</span>
+				<ChevronDownIcon
+					aria-hidden="true"
+					className="size-4 shrink-0 stroke-3 text-white/70 transition-transform group-hover:translate-y-0.5 group-data-popup-open:translate-y-0 group-data-popup-open:rotate-180"
+				/>
+			</PopoverTrigger>
+			<PopoverContent
+				aria-label="Pick a map"
+				// A solid island like the panels on the map (island.css).
+				className="moco-island h-[min(40rem,var(--available-height))] w-[min(44rem,var(--available-width))] rounded-[1.5rem] shadow-(--island-shadow)"
+				// Focus lands on the map on screen, so a neighbour is one arrow
+				// key away. Not on touch: no keyboard to use it there.
+				initialFocus={(type) =>
+					type === "touch"
+						? false
+						: (document.querySelector<HTMLElement>(
+								'[data-slot="popover-content"] [data-pick][aria-current="true"]'
+							) ?? true)
+				}
+			>
+				{children}
+			</PopoverContent>
+		</Popover>
 	);
 }
 
@@ -165,7 +197,7 @@ function PanelRail({
 				<button
 					aria-label={label}
 					className={cn(
-						"flex size-9 items-center justify-center rounded-lg outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60",
+						"flex size-9 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60",
 						tab === value
 							? "bg-muted text-foreground"
 							: "text-muted-foreground hover:text-foreground"
@@ -218,10 +250,13 @@ export function PanelAside({
 		<aside
 			aria-label="Legend and browse"
 			className={cn(
-				"z-10 hidden shrink-0 flex-col bg-card transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
-				open ? "w-[22.5rem]" : "w-12",
+				ISLAND,
+				"my-3 ml-3 hidden shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+				open ? "w-[22.5rem]" : "w-[3.75rem] self-start",
 				open && wide && "xl:w-[45rem]"
 			)}
+			// Fits, zooms and reveals keep the map clear of it (SIDE_CLEAR in components/map/stage-fit.ts).
+			data-map-side-clear="left"
 		>
 			{open && showBody ? (
 				<>
@@ -243,7 +278,7 @@ export function PanelAside({
 					>
 						{children}
 					</div>
-					<p className="shrink-0 bg-muted/50 px-3 py-2.5 font-label font-medium text-[0.68rem] text-muted-foreground leading-snug">
+					<p className="shrink-0 bg-muted px-4 py-2.5 font-label font-medium text-[0.68rem] text-muted-foreground leading-snug">
 						{NOTICE}
 						{gameVersion
 							? `. Spawn spots and timers are the game's released data, version ${gameVersion}; live events can differ.`
@@ -278,7 +313,7 @@ function MapSettings({ options }: { options: MapOptions }) {
 	return (
 		<section
 			aria-label="Settings for every map"
-			className="absolute top-0 right-12 w-64 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-[0_14px_30px_rgb(0_0_0/40%)]"
+			className="moco-island absolute top-0 right-14 w-64 rounded-[1.25rem] p-1.5 text-popover-foreground"
 		>
 			<h3 className="flex items-baseline justify-between gap-2 px-3 pt-1.5 pb-1 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
 				All pins, every map
@@ -323,6 +358,12 @@ function MapSettings({ options }: { options: MapOptions }) {
 	);
 }
 
+/** The map's buttons, stacked in one rounded capsule (island.css). */
+const TOOL_CAPSULE =
+	"moco-island flex flex-col gap-0.5 rounded-full p-1 text-foreground";
+const TOOL_BUTTON =
+	"flex size-10 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95 aria-expanded:bg-muted motion-reduce:transition-none [&_svg]:size-4.5 [&_svg]:stroke-[2.5]";
+
 /** The buttons on the map: settings and a link on top, zoom and fit below. */
 export function MapTools({
 	onCopy,
@@ -339,64 +380,68 @@ export function MapTools({
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	return (
 		<>
-			<div className="absolute top-3 right-3 z-10 flex flex-col items-end gap-2">
-				<Button
-					aria-expanded={settingsOpen}
-					aria-label="Map settings"
-					onClick={() => setSettingsOpen(!settingsOpen)}
-					size="icon"
-					title="Map settings"
-					variant="outline"
-				>
-					<Settings2Icon />
-				</Button>
+			<div className="pointer-events-auto absolute top-3 right-3 z-10">
+				<div className={TOOL_CAPSULE}>
+					<button
+						aria-expanded={settingsOpen}
+						aria-label="Map settings"
+						className={TOOL_BUTTON}
+						onClick={() => setSettingsOpen(!settingsOpen)}
+						title="Map settings"
+						type="button"
+					>
+						<Settings2Icon />
+					</button>
+					<button
+						aria-label="Copy a link to this view"
+						className={TOOL_BUTTON}
+						onClick={onCopy}
+						title="Copy a link to this view"
+						type="button"
+					>
+						<LinkIcon />
+					</button>
+				</div>
 				{settingsOpen ? <MapSettings options={options} /> : null}
-				<Button
-					aria-label="Copy a link to this view"
-					onClick={onCopy}
-					size="icon"
-					title="Copy a link to this view"
-					variant="outline"
-				>
-					<LinkIcon />
-				</Button>
 			</div>
 
-			<div className="absolute right-3 bottom-3 z-10 flex flex-col gap-2 max-lg:bottom-[4.25rem]">
-				<Button
-					aria-label="Zoom in"
-					onClick={() => onZoom(ZOOM_STEP)}
-					size="icon"
-					title="Zoom in"
-					variant="outline"
-				>
-					<PlusIcon />
-				</Button>
-				<Button
-					aria-label="Zoom out"
-					onClick={() => onZoom(1 / ZOOM_STEP)}
-					size="icon"
-					title="Zoom out"
-					variant="outline"
-				>
-					<MinusIcon />
-				</Button>
-				<Button
-					aria-label="Fit the whole map"
-					onClick={onFit}
-					size="icon"
-					title="Fit the whole map"
-					variant="outline"
-				>
-					<ScanIcon />
-				</Button>
+			<div className="pointer-events-auto absolute right-3 bottom-3 z-10 max-lg:bottom-[4.25rem]">
+				<div className={TOOL_CAPSULE}>
+					<button
+						aria-label="Zoom in"
+						className={TOOL_BUTTON}
+						onClick={() => onZoom(ZOOM_STEP)}
+						title="Zoom in"
+						type="button"
+					>
+						<PlusIcon />
+					</button>
+					<button
+						aria-label="Zoom out"
+						className={TOOL_BUTTON}
+						onClick={() => onZoom(1 / ZOOM_STEP)}
+						title="Zoom out"
+						type="button"
+					>
+						<MinusIcon />
+					</button>
+					<button
+						aria-label="Fit the whole map"
+						className={TOOL_BUTTON}
+						onClick={onFit}
+						title="Fit the whole map"
+						type="button"
+					>
+						<ScanIcon />
+					</button>
+				</div>
 			</div>
 		</>
 	);
 }
 
 const PHONE_BUTTON =
-	"flex h-11 items-center gap-2 rounded-xl bg-card px-4 font-bold font-label text-foreground text-sm shadow-[0_6px_18px_rgb(0_0_0/35%)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
+	"moco-island flex h-11 items-center gap-2 rounded-full px-4 font-bold font-label text-foreground text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /**
  * Phone: the row on the map's bottom edge, with the panel's two tabs as
@@ -463,11 +508,16 @@ export function RecordAside({
 	return (
 		<aside
 			aria-label={label}
-			className="relative z-10 hidden w-[26.25rem] shrink-0 flex-col bg-card lg:flex"
+			className={cn(
+				ISLAND,
+				"relative my-3 mr-3 hidden w-[26.25rem] shrink-0 flex-col lg:flex"
+			)}
+			// Fits, zooms and reveals keep the map clear of it (SIDE_CLEAR in components/map/stage-fit.ts).
+			data-map-side-clear="right"
 		>
 			<button
 				aria-label="Close this record"
-				className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+				className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 				onClick={onClose}
 				title="Close"
 				type="button"
@@ -486,7 +536,7 @@ export function OpeningMap() {
 	return (
 		<div
 			aria-live="polite"
-			className="absolute inset-0 z-40 flex items-center justify-center bg-background/75"
+			className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-background/75"
 		>
 			<p className="rounded-xl bg-moco-action px-5 py-3 font-black font-heading text-2xl text-white uppercase">
 				Opening the map

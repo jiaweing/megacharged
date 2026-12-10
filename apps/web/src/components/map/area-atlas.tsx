@@ -11,8 +11,8 @@ import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
 
 import { RouteDrawing, routeBox } from "./campaign-route";
 
-const GRID =
-	"grid grid-cols-2 gap-3 *:min-w-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6";
+/** Sized for the picker card (at most 44rem wide), not for the window. */
+const GRID = "grid grid-cols-2 gap-2.5 *:min-w-0 sm:grid-cols-3";
 
 function AreaCard({
 	area,
@@ -77,12 +77,19 @@ function StoryCard({
 	return (
 		<button
 			aria-current={current ? "true" : undefined}
-			className="group flex w-full flex-col gap-3 rounded-2xl bg-moco-plum p-3 text-left text-white shadow-[0_3px_0_var(--moco-night)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--moco-night)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 motion-reduce:transition-none sm:flex-row sm:items-center"
+			className="group flex w-full flex-row items-center gap-3 rounded-2xl bg-moco-plum p-3 text-left text-white shadow-[0_3px_0_var(--moco-night)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--moco-night)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 motion-reduce:transition-none"
 			data-pick=""
 			onClick={onOpen}
 			type="button"
 		>
-			<span className="relative block w-full shrink-0 overflow-hidden rounded-xl bg-moco-night/60 p-2 sm:w-64">
+			{/* On a phone the drawing is too small to read: a route badge instead. */}
+			<span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-moco-night/60 sm:hidden">
+				<RouteIcon
+					aria-hidden="true"
+					className="size-7 stroke-[2.5] text-moco-cyan"
+				/>
+			</span>
+			<span className="relative block w-48 shrink-0 overflow-hidden rounded-xl bg-moco-night/60 p-2 max-sm:hidden">
 				<span
 					className="relative block"
 					style={{ aspectRatio: `${width} / ${height}` }}
@@ -94,15 +101,15 @@ function StoryCard({
 				<span className="font-black font-heading text-[0.68rem] text-moco-cyan uppercase tracking-wider">
 					Story map
 				</span>
-				<span className="font-black font-heading text-xl uppercase leading-none tracking-tight">
+				<span className="font-black font-heading text-lg uppercase leading-none tracking-tight">
 					{campaign.name}
 				</span>
-				<span className="font-medium text-sm text-white/75">
+				<span className="font-medium text-white/75 text-xs max-sm:line-clamp-2">
 					Every boss, monster and event of its {campaign.stops.length} areas on
 					one map, laid out the way the story links them.
 				</span>
 			</span>
-			<span className="moco-slab inline-flex shrink-0 items-center gap-2 self-start px-4 py-2 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] sm:self-center">
+			<span className="moco-slab inline-flex shrink-0 items-center gap-2 px-4 py-2 font-black font-heading text-white text-xs uppercase tracking-wide [--slab-lip:var(--cta-lip)] [--slab-shine:var(--cta-top)] [--slab:var(--cta)] max-sm:hidden">
 				<RouteIcon aria-hidden="true" className="size-4 stroke-3" />
 				Open
 			</span>
@@ -163,9 +170,9 @@ function moveFocus(event: KeyboardEvent, root: HTMLElement) {
 }
 
 /**
- * The map picker: the story map first, then every world with its areas, all
- * on one page to scroll. Covers the map while it is open; arrow keys move
- * between cards and Escape closes it.
+ * The map picker: the story map first, then every world with its areas, in
+ * one list that scrolls inside the picker card under the top bar. Arrow keys
+ * move between cards; Escape and a click outside close it (the popover).
  */
 export function AreaAtlas({
 	atlas,
@@ -180,17 +187,6 @@ export function AreaAtlas({
 	onPick: (slug: string) => void;
 }) {
 	const list = useRef<HTMLDivElement>(null);
-
-	// Escape closes the picker.
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				onClose();
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose]);
 
 	// Arrow keys move between the cards of the list.
 	useEffect(() => {
@@ -210,40 +206,38 @@ export function AreaAtlas({
 		);
 		const box = list.current;
 		if (here && box) {
-			// Scroll the list only, never the page under it.
-			box.scrollTop =
-				here.getBoundingClientRect().top -
-				box.getBoundingClientRect().top +
-				box.scrollTop -
-				box.clientHeight / 2 +
-				here.offsetHeight / 2;
-			here.focus({ preventScroll: true });
+			// Scroll the list only, never the page under it. Offsets, not
+			// screen boxes: the card is still zooming in at this point.
+			let top = 0;
+			for (
+				let node: HTMLElement | null = here;
+				node && node !== box;
+				node = node.offsetParent as HTMLElement | null
+			) {
+				top += node.offsetTop;
+			}
+			box.scrollTop = top - box.clientHeight / 2 + here.offsetHeight / 2;
 		}
 	}, []);
 
 	return (
-		<div
-			aria-label="Pick a map"
-			aria-modal="true"
-			className="absolute inset-0 z-30 flex flex-col bg-background"
-			role="dialog"
-		>
-			<div className="flex items-center justify-between gap-4 px-4 pt-4 pb-3 md:px-8 md:pt-6">
-				<h2 className="moco-display text-3xl text-heading md:text-4xl">
+		<>
+			<div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-3 pb-2">
+				<h2 className="moco-display text-2xl text-heading">
 					Pick a <span className="text-heading-accent">map</span>
 				</h2>
 				<button
 					aria-label="Close the map picker"
-					className="flex size-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-[0_4px_0_var(--secondary-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
+					className="flex size-9 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-[0_3px_0_var(--secondary-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
 					onClick={onClose}
 					type="button"
 				>
-					<XIcon className="size-5 stroke-3" />
+					<XIcon className="size-4.5 stroke-3" />
 				</button>
 			</div>
 
 			<div
-				className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto px-4 pt-1 pb-10 md:px-8"
+				className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-1 pb-5"
 				ref={list}
 			>
 				{atlas.campaigns.length > 0 ? (
@@ -268,16 +262,16 @@ export function AreaAtlas({
 							className="flex flex-col gap-3"
 							key={world.slug}
 						>
-							<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-background px-1 py-2">
+							<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
 								<h3
-									className="flex items-center gap-2.5 text-xl"
+									className="flex items-center gap-2.5 text-lg"
 									id={`world-${world.slug}`}
 								>
 									{world.iconUrl ? (
 										// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
 										<img
 											alt=""
-											className="size-9 object-contain"
+											className="size-8 object-contain"
 											decoding="async"
 											height={96}
 											src={world.iconUrl}
@@ -333,6 +327,6 @@ export function AreaAtlas({
 					);
 				})}
 			</div>
-		</div>
+		</>
 	);
 }

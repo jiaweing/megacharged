@@ -5,12 +5,15 @@ import type { StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
 import {
 	clearOfPanels,
+	clearOfSidePanels,
+	clearSideOf,
 	drawBox,
 	frameTransform,
 	holds,
 	inBox,
 	markersBox,
 	revealTransform,
+	type SideIsland,
 	visibleBox,
 } from "./stage-fit";
 
@@ -120,5 +123,55 @@ describe("the whole-area fit keeps clear of the panels on the bottom edge", () =
 	test("never more than half the canvas", () => {
 		const card = { bottom: 888, height: 700, top: 188 };
 		expect(clearOfPanels(NO_INSETS, frame, [card]).bottom).toBe(418);
+	});
+});
+
+describe("fits keep clear of the islands floating over the map", () => {
+	const frame = { bottom: 900, left: 0, right: 1440, top: 0 };
+	const island = (
+		side: SideIsland["side"],
+		left: number,
+		top: number,
+		width: number,
+		height: number
+	): SideIsland => ({
+		bottom: top + height,
+		height,
+		left,
+		right: left + width,
+		side,
+		top,
+		width,
+	});
+
+	test("each inset grows to the inner edge of the islands on its edge", () => {
+		const route = island("right", 1092, 72, 288, 480);
+		const record = island("right", 1008, 72, 420, 816);
+		const legend = island("left", 12, 72, 360, 816);
+		const bar = island("top", 12, 12, 1416, 48);
+		expect(
+			clearOfSidePanels(NO_INSETS, frame, [route, record, legend, bar])
+		).toEqual({ ...NO_INSETS, left: 372, right: 432, top: 60 });
+	});
+
+	test("a hidden island, one too big for the canvas, and a bigger inset already there change nothing", () => {
+		const hidden = island("left", 12, 72, 0, 0);
+		expect(clearOfSidePanels(NO_INSETS, frame, [hidden])).toBe(NO_INSETS);
+		// A phone: the open route covers most of the map and the map stays put.
+		const phone = { bottom: 844, left: 0, right: 390, top: 0 };
+		expect(
+			clearOfSidePanels(NO_INSETS, phone, [island("right", 40, 68, 288, 400)])
+		).toBe(NO_INSETS);
+		const pad = { ...NO_INSETS, right: 400 };
+		expect(
+			clearOfSidePanels(pad, frame, [island("right", 1124, 72, 256, 400)]).right
+		).toBe(400);
+	});
+
+	test("an island names its edge, and no name means the right", () => {
+		expect(clearSideOf("left")).toBe("left");
+		expect(clearSideOf("top")).toBe("top");
+		expect(clearSideOf("")).toBe("right");
+		expect(clearSideOf(null)).toBe("right");
 	});
 });

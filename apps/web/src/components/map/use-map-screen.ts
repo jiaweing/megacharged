@@ -203,9 +203,10 @@ export function useMapScreen({
 		stageRef,
 	});
 	// Phone: the pin card rests on top of a record's sheet at its lowest stop.
-	// Under a taller sheet it stays out of the way, behind it.
+	// Under a taller sheet it stays out of the way, behind it. The sheet
+	// floats 8 px off the bottom edge (bottom-2 in sheet.tsx).
 	const cardLift =
-		phoneSheet === "record" && recordStop === "peek" ? insets.bottom : 0;
+		phoneSheet === "record" && recordStop === "peek" ? insets.bottom + 8 : 0;
 
 	/** Changes what is open beside the map: a new history entry, no page load. */
 	const show = (next: PanelRoute) => {

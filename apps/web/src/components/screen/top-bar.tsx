@@ -10,25 +10,40 @@ import UserMenu from "@/components/user-menu";
 import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 /**
- * The one row on top of every screen: our mark, then whatever the screen
- * puts in the middle (the map screen: the search and the map picker), then
- * the theme switch and the account. 48 px high at every width.
+ * The one row on top of every screen, as a rounded island: our mark, then
+ * whatever the screen puts in the middle (the map screen: the search and the
+ * map picker), then the theme switch and the account. 48 px high at every
+ * width, 8 px from the edges on a phone and 12 px on a desktop.
+ *
+ * `floating`: the map screen's bar, laid over the map with the map showing
+ * around it; fits, zooms and reveals keep clear of it (SIDE_CLEAR in
+ * components/map/stage-fit.ts). Every other page's bar sticks to the top as
+ * the page scrolls under it.
  */
 export function TopBar({
 	children,
 	className,
+	floating = false,
 }: {
 	children?: ReactNode;
 	className?: string;
+	floating?: boolean;
 }) {
 	return (
 		<header
-			className={cn("sticky top-0 z-40 bg-moco-night text-white", className)}
+			className={cn(
+				"pointer-events-none top-0 z-40 px-2 pt-2 text-white lg:px-3 lg:pt-3",
+				floating ? "absolute inset-x-0" : "sticky",
+				className
+			)}
 		>
-			<div className="flex h-12 w-full items-center gap-2 px-2.5 md:gap-3 md:px-4">
+			<div
+				className="moco-island moco-island-night pointer-events-auto flex h-12 w-full items-center gap-2 rounded-full px-2 md:gap-3"
+				data-map-side-clear={floating ? "top" : undefined}
+			>
 				<Link
 					aria-label="Megacharged, the map"
-					className="shrink-0 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-moco-cyan/60"
+					className="shrink-0 rounded-lg pl-0.5 outline-none focus-visible:ring-3 focus-visible:ring-moco-cyan/60 md:pl-1.5"
 					href="/"
 				>
 					<Wordmark

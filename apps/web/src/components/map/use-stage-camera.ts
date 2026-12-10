@@ -7,12 +7,15 @@ import { lodOf, MAX_TILE_PX, UNIT, zoomLevel } from "@/lib/map/zoom-level";
 
 import {
 	clearOfPanels,
+	clearOfSidePanels,
+	clearSideOf,
 	drawBox,
 	FIT_CLEAR,
 	frameTransform,
 	holds,
 	markersBox,
 	revealTransform,
+	SIDE_CLEAR,
 	type TileBox,
 	visibleBox,
 } from "./stage-fit";
@@ -231,14 +234,37 @@ export function useStageCamera({
 		frame.current = requestAnimationFrame(step);
 	};
 
-	const frameBox = (box: TileBox, cap: number): Transform =>
-		frameTransform(box, cap, size.current, live.current.insets);
+	/** The screen's insets, and the room of the islands floating over the map (SIDE_CLEAR). */
+	const livePad = (): Insets => {
+		const box = boxRef.current;
+		const pad = live.current.insets;
+		if (!box?.parentElement) {
+			return pad;
+		}
+		const islands = [
+			...box.parentElement.querySelectorAll(`[${SIDE_CLEAR}]`),
+		].map((island) => {
+			const rect = island.getBoundingClientRect();
+			return {
+				bottom: rect.bottom,
+				height: rect.height,
+				left: rect.left,
+				right: rect.right,
+				side: clearSideOf(island.getAttribute(SIDE_CLEAR)),
+				top: rect.top,
+				width: rect.width,
+			};
+		});
+		return clearOfSidePanels(pad, box.getBoundingClientRect(), islands);
+	};
 
-	/** Reads the canvas size and the zoom that fits the whole area; false while it has no size. */
+	const frameBox = (box: TileBox, cap: number): Transform =>
+		frameTransform(box, cap, size.current, livePad());
+
 	/** The insets of the whole-area fit: the panels' and the notices' on the bottom edge (FIT_CLEAR). */
 	const fitPad = (): Insets => {
 		const box = boxRef.current;
-		const pad = live.current.insets;
+		const pad = livePad();
 		if (!box?.parentElement) {
 			return pad;
 		}
@@ -248,6 +274,7 @@ export function useStageCamera({
 		return clearOfPanels(pad, box.getBoundingClientRect(), panels);
 	};
 
+	/** Reads the canvas size and the zoom that fits the whole area; false while it has no size. */
 	const measure = (): boolean => {
 		const box = boxRef.current;
 		if (!box) {
@@ -306,7 +333,7 @@ export function useStageCamera({
 
 	/** The middle of the part of the canvas no panel covers. */
 	const middle = () => {
-		const pad = live.current.insets;
+		const pad = livePad();
 		const { w, h } = size.current;
 		return {
 			cx: pad.left + (w - pad.left - pad.right) / 2,
@@ -345,7 +372,7 @@ export function useStageCamera({
 			marker,
 			current,
 			size.current,
-			live.current.insets,
+			livePad(),
 			room
 		);
 		if (next !== current) {

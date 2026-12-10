@@ -1,0 +1,44 @@
+# Release check for integration branches: the same steps as the PC check
+# (frozen install, type check per package, game-data and web tests, web build).
+name: check
+on:
+  push:
+    branches: ["merge/**"]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SERVER_URL: http://127.0.0.1:3499
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Type check
+        run: |
+          fail=0
+          for d in packages/game-data packages/db packages/auth packages/ui tools/extract apps/server apps/web; do
+            echo "::group::tsc $d"
+            (cd "$d" && bun "$GITHUB_WORKSPACE/node_modules/typescript/bin/tsc" --noEmit) || fail=1
+            echo "::endgroup::"
+          done
+          exit $fail
+      - name: Tests, game data
+        run: bun test
+        working-directory: packages/game-data
+      - name: Tests, web
+        run: bun test
+        working-directory: apps/web
+      - name: Build, web
+        run: bun run build
+        working-directory: apps/web

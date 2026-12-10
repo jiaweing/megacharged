@@ -23,7 +23,8 @@ export type SheetStop = "peek" | "half" | "full";
 
 const PEEK_PX = 108;
 const HALF = 0.5;
-const FULL_GAP_PX = 10;
+/** Room kept above the sheet at its tallest, and the gap under it (bottom-2). */
+const FULL_GAP_PX = 18;
 /** Dragged this far under the lowest stop, the sheet closes. */
 const CLOSE_PULL_PX = 56;
 /** Less movement than this is a tap on the handle, not a drag. */
@@ -139,7 +140,7 @@ export function Sheet({
 		<div
 			aria-label={label}
 			className={cn(
-				"absolute inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden rounded-t-2xl bg-card text-card-foreground shadow-[0_-10px_30px_rgb(0_0_0/35%)]",
+				"moco-island pointer-events-auto absolute inset-x-2 bottom-2 z-30 flex flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
 				dragged === undefined &&
 					"transition-[height] duration-200 ease-out motion-reduce:transition-none",
 				className
@@ -160,14 +161,14 @@ export function Sheet({
 			>
 				<span
 					aria-hidden="true"
-					className="h-1.5 w-11 rounded-full bg-foreground/25"
+					className="h-1.5 w-10 rounded-full bg-foreground/25"
 				/>
 			</button>
-			<div className="flex shrink-0 items-center gap-2 px-3 pb-2">
+			<div className="flex shrink-0 items-center gap-2 px-4 pb-2">
 				<div className="min-w-0 flex-1">{title}</div>
 				<button
 					aria-label="Close"
-					className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+					className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 					onClick={onClose}
 					type="button"
 				>
@@ -175,7 +176,7 @@ export function Sheet({
 				</button>
 			</div>
 			<div
-				className="scroll-lane min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-5"
+				className="scroll-lane min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5"
 				ref={bodyRef}
 			>
 				{children}

@@ -27,11 +27,12 @@ const OUT_DIR = join(ROOT, "apps/web/public/brand");
 const ZIP_NAME = "megacharged-brand-kit.zip";
 const PNG_SIZES = [512, 1024, 2048];
 
-// The mark: a 64 unit tile with three claw slashes.
+// The mark: a 64 unit tile with three smooth claw slashes, each one solid in the
+// other ink from the tile.
 const MARK = 64;
 const TILE_RADIUS = 18;
 const CLAWS =
-	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
+	"M11.92 15C5.14 28.14 13.38 42.39 26.75 52.89C20.28 39.69 16.65 23.64 11.92 15ZM25.16 11.11C18.19 25.24 27.13 40.73 41.27 52.29C34.63 37.8 30.69 20.35 25.16 11.11ZM39.68 15C32.9 28.14 41.13 42.39 54.5 52.89C48.03 39.69 44.4 23.64 39.68 15Z";
 const edge = MARK - TILE_RADIUS;
 const corner = `A${TILE_RADIUS} ${TILE_RADIUS} 0 0 1`;
 const TILE = `M${TILE_RADIUS} 0H${edge}${corner} ${MARK} ${TILE_RADIUS}V${edge}${corner} ${edge} ${MARK}H${TILE_RADIUS}${corner} 0 ${edge}V${TILE_RADIUS}${corner} ${TILE_RADIUS} 0Z`;
@@ -99,7 +100,7 @@ const oneInk = (ink) => ({
  * other, and the second half of the word lighter.
  */
 const full = (ink, claws) => ({
-	mark: `<path fill="${ink}" d="${TILE}"/><path fill="${claws}" d="${CLAWS}"/>`,
+	mark: `<path fill="${ink}" d="${TILE}"/><path fill="${claws}" fill-rule="evenodd" d="${CLAWS}"/>`,
 	word: `<path fill="${ink}" d="${word.first}"/><path fill="${ink}" fill-opacity="${SECOND_HALF_OPACITY}" d="${word.second}"/>`,
 });
 

@@ -165,7 +165,7 @@ export function ScreenSearch({
 			<button
 				aria-label="Search Megacharged"
 				className={cn(
-					"flex size-9 items-center justify-center rounded-lg bg-white/10 text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 md:hidden",
+					"flex size-9 items-center justify-center rounded-full bg-white/10 text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 md:hidden",
 					open && "hidden"
 				)}
 				onClick={() => {
@@ -179,7 +179,7 @@ export function ScreenSearch({
 
 			<div
 				className={cn(
-					"h-9 items-center gap-2 rounded-lg px-2.5 text-white focus-within:ring-2 focus-within:ring-moco-cyan/70 max-md:bg-[#2b2f37] md:flex md:bg-white/10 md:focus-within:bg-white/15",
+					"h-9 items-center gap-2 rounded-full px-3 text-white focus-within:ring-2 focus-within:ring-moco-cyan/70 max-md:bg-[#2b2f37] md:flex md:bg-white/10 md:focus-within:bg-white/15",
 					open
 						? "flex max-md:fixed max-md:inset-x-2 max-md:top-1.5 max-md:z-50"
 						: "hidden"
@@ -233,107 +233,110 @@ export function ScreenSearch({
 			{open && needle ? (
 				<div
 					aria-live="polite"
-					className="scroll-lane z-50 flex max-h-[min(34rem,calc(100svh-4.5rem))] flex-col gap-3 overflow-y-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-[0_18px_40px_rgb(0_0_0/45%)] max-md:fixed max-md:inset-x-2 max-md:top-12 md:absolute md:top-11 md:left-0 md:w-[30rem]"
+					className="moco-island z-50 flex max-h-[min(34rem,calc(100svh-5rem))] flex-col overflow-hidden rounded-[1.25rem] text-popover-foreground max-md:fixed max-md:inset-x-2 max-md:top-16 md:absolute md:top-12 md:left-0 md:w-[30rem]"
 				>
-					{local.length > 0 ? (
-						<section>
-							<h3 className="px-2 pt-1 pb-1.5 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
-								On this map
-							</h3>
-							<ul>
-								{local.map((group) => (
-									<li key={group.id}>
-										<button
-											className={ROW}
-											onClick={() => {
-												onPickGroup(group);
-												close();
-											}}
-											type="button"
-										>
-											<CategoryBadge
-												cat={group.cat}
-												className="size-8"
-												glyph={group.glyph}
-												iconUrl={group.iconUrl}
-												type={group.type}
-											/>
-											<span className="min-w-0 flex-1 truncate font-semibold text-sm">
-												{group.name}
-											</span>
-											<span className="font-bold font-label text-count text-xs tabular-nums">
-												{group.count}
-											</span>
-											<MapPinIcon
-												aria-hidden="true"
-												className="size-4 shrink-0 stroke-[2.75] text-heading-accent"
-											/>
-										</button>
-									</li>
-								))}
-							</ul>
-						</section>
-					) : null}
-
-					{sections.map(({ group, results }) => (
-						<section key={group.id}>
-							<h3 className="px-2 pt-1 pb-1.5 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
-								{group.label}
-							</h3>
-							<ul>
-								{results.map((result) => {
-									const Icon = KIND_STYLE[result.kind].icon;
-									const iconUrl = iconUrlOf(result, 96);
-									return (
-										<li key={`${result.kind}:${result.slug}`}>
+					{/* The island stays put while the list scrolls inside it. */}
+					<div className="scroll-lane flex min-h-0 flex-col gap-3 overflow-y-auto p-2">
+						{local.length > 0 ? (
+							<section>
+								<h3 className="px-2 pt-1 pb-1.5 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
+									On this map
+								</h3>
+								<ul>
+									{local.map((group) => (
+										<li key={group.id}>
 											<button
 												className={ROW}
 												onClick={() => {
-													onOpenRecord(result);
+													onPickGroup(group);
 													close();
 												}}
 												type="button"
 											>
-												<span
+												<CategoryBadge
+													cat={group.cat}
+													className="size-8"
+													glyph={group.glyph}
+													iconUrl={group.iconUrl}
+													type={group.type}
+												/>
+												<span className="min-w-0 flex-1 truncate font-semibold text-sm">
+													{group.name}
+												</span>
+												<span className="font-bold font-label text-count text-xs tabular-nums">
+													{group.count}
+												</span>
+												<MapPinIcon
 													aria-hidden="true"
-													className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-moco-night text-white/80"
-												>
-													{iconUrl ? (
-														// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-														<img
-															alt=""
-															className="size-full object-contain"
-															height={96}
-															src={iconUrl}
-															width={96}
-														/>
-													) : (
-														<Icon className="size-4 stroke-[2.5]" />
-													)}
-												</span>
-												<span className="flex min-w-0 flex-1 flex-col">
-													<span className="truncate font-semibold text-sm">
-														{result.name}
-													</span>
-													<span className="truncate font-label font-medium text-muted-foreground text-xs">
-														{hint(result)}
-													</span>
-												</span>
+													className="size-4 shrink-0 stroke-[2.75] text-heading-accent"
+												/>
 											</button>
 										</li>
-									);
-								})}
-							</ul>
-						</section>
-					))}
+									))}
+								</ul>
+							</section>
+						) : null}
 
-					{local.length === 0 && sections.length === 0 ? (
-						<p className="px-2 py-3 font-label font-medium text-muted-foreground text-sm">
-							{waiting
-								? "Looking it up."
-								: "Nothing by that name on this map or anywhere in the game data."}
-						</p>
-					) : null}
+						{sections.map(({ group, results }) => (
+							<section key={group.id}>
+								<h3 className="px-2 pt-1 pb-1.5 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
+									{group.label}
+								</h3>
+								<ul>
+									{results.map((result) => {
+										const Icon = KIND_STYLE[result.kind].icon;
+										const iconUrl = iconUrlOf(result, 96);
+										return (
+											<li key={`${result.kind}:${result.slug}`}>
+												<button
+													className={ROW}
+													onClick={() => {
+														onOpenRecord(result);
+														close();
+													}}
+													type="button"
+												>
+													<span
+														aria-hidden="true"
+														className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-moco-night text-white/80"
+													>
+														{iconUrl ? (
+															// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
+															<img
+																alt=""
+																className="size-full object-contain"
+																height={96}
+																src={iconUrl}
+																width={96}
+															/>
+														) : (
+															<Icon className="size-4 stroke-[2.5]" />
+														)}
+													</span>
+													<span className="flex min-w-0 flex-1 flex-col">
+														<span className="truncate font-semibold text-sm">
+															{result.name}
+														</span>
+														<span className="truncate font-label font-medium text-muted-foreground text-xs">
+															{hint(result)}
+														</span>
+													</span>
+												</button>
+											</li>
+										);
+									})}
+								</ul>
+							</section>
+						))}
+
+						{local.length === 0 && sections.length === 0 ? (
+							<p className="px-2 py-3 font-label font-medium text-muted-foreground text-sm">
+								{waiting
+									? "Looking it up."
+									: "Nothing by that name on this map or anywhere in the game data."}
+							</p>
+						) : null}
+					</div>
 				</div>
 			) : null}
 		</div>

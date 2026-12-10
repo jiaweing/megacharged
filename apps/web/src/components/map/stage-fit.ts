@@ -61,6 +61,73 @@ export function clearOfPanels(
 	return { ...pad, bottom: Math.min(bottom, (frame.bottom - frame.top) / 2) };
 }
 
+/**
+ * Attribute of an island floating over the map, which every fit, zoom and
+ * reveal keeps clear. Its value names the edge it sits on: "left" (the
+ * legend panel), "right" (the route, the open record) or "top" (the top
+ * bar); empty means "right".
+ */
+export const SIDE_CLEAR = "data-map-side-clear";
+
+export type ClearSide = "left" | "right" | "top";
+
+/** The edge an island's SIDE_CLEAR value names. */
+export const clearSideOf = (value: string | null): ClearSide =>
+	value === "left" || value === "top" ? value : "right";
+
+/** An island may take this share of the canvas across its edge at most; a bigger one covers the map for a moment and moves nothing. */
+const SIDE_MAX_SHARE = 0.6;
+
+export interface SideIsland {
+	bottom: number;
+	height: number;
+	left: number;
+	right: number;
+	side: ClearSide;
+	top: number;
+	width: number;
+}
+
+/**
+ * Insets that also keep the canvas clear of the islands floating over it
+ * (`islands`, in the same screen pixels as `frame`): each inset grows to the
+ * inner edge of the islands on its edge. A hidden island and one that would
+ * leave the map too little room (a phone's open route) do not count.
+ */
+export function clearOfSidePanels(
+	pad: Insets,
+	frame: { bottom: number; left: number; right: number; top: number },
+	islands: readonly SideIsland[]
+): Insets {
+	const across = frame.right - frame.left;
+	const down = frame.bottom - frame.top;
+	let { left, right, top } = pad;
+	for (const island of islands) {
+		if (island.width <= 0 || island.height <= 0) {
+			continue;
+		}
+		if (island.side === "left") {
+			const taken = island.right - frame.left;
+			if (taken <= across * SIDE_MAX_SHARE) {
+				left = Math.max(left, taken);
+			}
+		} else if (island.side === "top") {
+			const taken = island.bottom - frame.top;
+			if (taken <= down * SIDE_MAX_SHARE) {
+				top = Math.max(top, taken);
+			}
+		} else {
+			const taken = frame.right - island.left;
+			if (taken <= across * SIDE_MAX_SHARE) {
+				right = Math.max(right, taken);
+			}
+		}
+	}
+	return left === pad.left && right === pad.right && top === pad.top
+		? pad
+		: { ...pad, left, right, top };
+}
+
 /** The part of the area on screen, in tiles. */
 export function visibleBox(
 	{ s, tx, ty }: Transform,

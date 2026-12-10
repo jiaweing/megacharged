@@ -137,9 +137,6 @@ export function MapApp({
 	/** `compact`: the phone sheet, where every category starts folded. */
 	const legend = (compact = false) => (
 		<div className="flex flex-col gap-3">
-			{stage.places?.length ? (
-				<StoryRoute onOpen={(area) => go({ area })} places={stage.places} />
-			) : null}
 			<FilterPanel
 				anyFilters={filters.anyFilters}
 				compact={compact}
@@ -361,8 +358,44 @@ export function MapApp({
 	const widePanel = browsing && Boolean(browseKind) && !recordRef;
 
 	return (
-		<div className="flex h-svh min-h-[30rem] w-full flex-col" data-screen="">
-			<TopBar>
+		// The map fills the whole screen; the top bar, the panels and the tools
+		// float over it as islands, and its fits keep clear of them.
+		<div
+			className="relative h-svh min-h-[30rem] w-full overflow-hidden bg-background"
+			data-screen=""
+		>
+			<MapStage
+				className="absolute inset-0"
+				focus={focus}
+				found={found}
+				ground={stage.ground}
+				grouped={settings.grouped}
+				groups={stage.groups}
+				height={stage.height}
+				hidden={hidden}
+				initialView={link.view}
+				insets={insets}
+				kindOf={kindOf}
+				label={stage.name}
+				markers={pins}
+				names={settings.names}
+				onOpenPlace={(area) => go({ area })}
+				onSelect={pressPin}
+				onViewChange={setView}
+				places={stage.places}
+				popup={card()}
+				popupClassName="max-lg:hidden"
+				ref={stageRef}
+				selectedId={selectedId}
+				width={stage.width}
+				zones={stage.zones}
+			>
+				{stage.places ? (
+					<StoryGround places={stage.places} routes={stage.routes ?? []} />
+				) : null}
+			</MapStage>
+
+			<TopBar floating>
 				<ScreenSearch
 					className="max-md:order-2 md:w-[26rem] md:flex-none"
 					initialQuery={initialQuery}
@@ -377,10 +410,22 @@ export function MapApp({
 					onPickGroup={(group) => pickGroup(group.id)}
 					stage={stage}
 				/>
-				<MapPicker name={stage.name} onOpen={() => setAtlasOpen(true)} />
+				<MapPicker
+					name={stage.name}
+					onOpenChange={setAtlasOpen}
+					open={atlasOpen}
+				>
+					<AreaAtlas
+						atlas={atlas}
+						current={stage.param}
+						onClose={() => setAtlasOpen(false)}
+						onPick={(slug) => go({ area: slug })}
+					/>
+				</MapPicker>
 			</TopBar>
 
-			<div className="relative flex min-h-0 flex-1 overflow-hidden bg-background">
+			{/* Under the top bar: the panel, the room for the tools and the record. */}
+			<div className="pointer-events-none absolute inset-x-0 top-14 bottom-0 flex lg:top-15">
 				<PanelAside
 					gameVersion={atlas.gameVersion}
 					onPickTab={pickTab}
@@ -395,36 +440,14 @@ export function MapApp({
 				</PanelAside>
 
 				<div className="relative min-w-0 flex-1">
-					<MapStage
-						className="absolute inset-0"
-						focus={focus}
-						found={found}
-						ground={stage.ground}
-						grouped={settings.grouped}
-						groups={stage.groups}
-						height={stage.height}
-						hidden={hidden}
-						initialView={link.view}
-						insets={insets}
-						kindOf={kindOf}
-						label={stage.name}
-						markers={pins}
-						names={settings.names}
-						onOpenPlace={(area) => go({ area })}
-						onSelect={pressPin}
-						onViewChange={setView}
-						places={stage.places}
-						popup={card()}
-						popupClassName="max-lg:hidden"
-						ref={stageRef}
-						selectedId={selectedId}
-						width={stage.width}
-						zones={stage.zones}
-					>
-						{stage.places ? (
-							<StoryGround places={stage.places} routes={stage.routes ?? []} />
-						) : null}
-					</MapStage>
+					{/* Before the tools: their settings open over the route. */}
+					{stage.places?.length ? (
+						<StoryRoute
+							onOpen={(area) => go({ area })}
+							picked={Boolean(selected)}
+							places={stage.places}
+						/>
+					) : null}
 
 					<MapTools
 						onCopy={copyLink}
@@ -448,15 +471,6 @@ export function MapApp({
 					{phoneSheet === "record" && recordRef
 						? recordSheet(recordRef.kind)
 						: null}
-
-					{atlasOpen ? (
-						<AreaAtlas
-							atlas={atlas}
-							current={stage.param}
-							onClose={() => setAtlasOpen(false)}
-							onPick={(slug) => go({ area: slug })}
-						/>
-					) : null}
 
 					{pending ? <OpeningMap /> : null}
 				</div>

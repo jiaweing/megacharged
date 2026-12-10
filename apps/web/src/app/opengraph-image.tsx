@@ -20,7 +20,7 @@ export const contentType = "image/png";
  * Black and white only. Our own drawing.
  */
 const MARK_GLYPH =
-	"M9 11Q30 29 21 56Q17.5 31 9 11ZM24 7Q45 25 36 52Q32.5 27 24 7ZM39 11Q60 29 51 56Q47.5 31 39 11Z";
+	"M11.92 15C5.14 28.14 13.38 42.39 26.75 52.89C20.28 39.69 16.65 23.64 11.92 15ZM25.16 11.11C18.19 25.24 27.13 40.73 41.27 52.29C34.63 37.8 30.69 20.35 25.16 11.11ZM39.68 15C32.9 28.14 41.13 42.39 54.5 52.89C48.03 39.69 44.4 23.64 39.68 15Z";
 
 // The card is drawn once at build time, so the build does not need to trace
 // these files into the server output.
@@ -81,7 +81,7 @@ export default async function OpenGraphImage() {
 				{/* biome-ignore lint/a11y/noSvgWithoutTitle: next/og prints a title as text on the card */}
 				<svg height="64" viewBox="0 0 64 64" width="64">
 					<rect fill="#ffffff" height="64" rx="18" width="64" />
-					<path d={MARK_GLYPH} fill="#000000" />
+					<path d={MARK_GLYPH} fill="#000000" fillRule="evenodd" />
 				</svg>
 				<div
 					style={{
