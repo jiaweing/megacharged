@@ -10,8 +10,7 @@
   },
   "dependencies": {
     "@mocodb/game-data": "workspace:*",
-    "mongoose": "^9.12.1",
-    "zod": "catalog:"
+    "mongoose": "^9.12.1"
   },
   "devDependencies": {
     "@mocodb/config": "workspace:*",

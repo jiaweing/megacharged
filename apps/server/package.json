@@ -18,8 +18,7 @@
     "better-auth": "catalog:",
     "evlog": "catalog:",
     "hono": "^4.13.18",
-    "varlock": "catalog:",
-    "zod": "catalog:"
+    "varlock": "catalog:"
   },
   "devDependencies": {
     "@mocodb/config": "workspace:*",
