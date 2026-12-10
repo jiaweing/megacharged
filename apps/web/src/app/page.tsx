@@ -1,5 +1,7 @@
+import { websiteLd } from "@mocodb/game-data/seo";
 import type { Metadata } from "next";
 
+import { JsonLd } from "@/components/json-ld";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 
 export const metadata: Metadata = {
@@ -18,5 +20,10 @@ export default async function Home({
 }: {
 	searchParams: Promise<ScreenQuery>;
 }) {
-	return <MapScreen query={await searchParams} />;
+	return (
+		<>
+			<JsonLd data={websiteLd()} />
+			<MapScreen query={await searchParams} />
+		</>
+	);
 }

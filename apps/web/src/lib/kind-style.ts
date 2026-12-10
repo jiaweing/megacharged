@@ -1,5 +1,5 @@
 import type { Stat } from "@mocodb/game-data/entity";
-import type { EntityKind } from "@mocodb/game-data/kinds";
+import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	entityHref as siteEntityHref,
 	kindHref as siteKindHref,
@@ -112,6 +112,10 @@ export const kindHref = (kind: EntityKind) => siteKindHref(kind);
 
 export const entityHref = (kind: EntityKind, slug: string) =>
 	siteEntityHref(kind, slug);
+
+/** What a kind list holds, for its search result and share card. */
+export const kindDescription = (kind: EntityKind) =>
+	`Every released ${KIND_INFO[kind].label.toLowerCase()} in mo.co. ${KIND_STYLE[kind].blurb}`;
 
 const MS_SUFFIX = / ms$/i;
 const SECONDS_SUFFIX = / (in )?sec(onds)?$/i;

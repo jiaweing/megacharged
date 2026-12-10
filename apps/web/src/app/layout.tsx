@@ -20,6 +20,11 @@ export const metadata: Metadata = {
 		"A fan-made map and database for mo.co. Unofficial and not endorsed by Supercell.",
 	// Share cards need a full address for their picture.
 	metadataBase: new URL(SITE_ORIGIN),
+	openGraph: {
+		locale: "en_US",
+		siteName: "Megacharged",
+		type: "website",
+	},
 	title: {
 		default: "Megacharged, the unofficial mo.co field guide",
 		template: "%s | Megacharged",

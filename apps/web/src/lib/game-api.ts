@@ -66,7 +66,11 @@ export async function getEntities(
 	return body?.items;
 }
 
-export async function getEntity(
+/**
+ * One record; null when the API does not know it. Asked once per page render:
+ * the page's metadata and the page itself both need it.
+ */
+export const getEntity = cache(async function fetchEntity(
 	kind: EntityKind,
 	slug: string
 ): Promise<EntityDetail | null | undefined> {
@@ -87,7 +91,7 @@ export async function getEntity(
 	} catch {
 		// The API is down or slow; the caller shows its offline state.
 	}
-}
+});
 
 /** The version history of one record; undefined when the API did not answer or does not know it. */
 export async function getHistory(

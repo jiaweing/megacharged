@@ -3,9 +3,17 @@ import {
 	KIND_INFO,
 	kindFromPath,
 } from "@mocodb/game-data/kinds";
+import {
+	breadcrumbLd,
+	recordDescription,
+	recordPageLd,
+	recordTitle,
+	SITE_NAME,
+} from "@mocodb/game-data/seo";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 
+import { JsonLd } from "@/components/json-ld";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 import { getEntity } from "@/lib/game-api";
 import { entityHref } from "@/lib/kind-style";
@@ -14,12 +22,6 @@ import { homeOf } from "@/lib/screen/load";
 import { withQuery } from "@/lib/screen/panel-path";
 
 type Params = Promise<{ kind: string; slug: string }>;
-
-const VOWEL_START = /^[aeiou]/i;
-
-/** "a boss", "an area": a kind label in lower case after its article. */
-const withArticle = (label: string) =>
-	`${VOWEL_START.test(label) ? "an" : "a"} ${label.toLowerCase()}`;
 
 export async function generateMetadata({
 	params,
@@ -35,14 +37,22 @@ export async function generateMetadata({
 	if (!entity) {
 		return { title: KIND_INFO[kind].label };
 	}
+	const title = recordTitle(entity);
+	const description = recordDescription(entity);
+	const url = entityHref(kind, entity.slug);
 	return {
-		alternates: { canonical: entityHref(kind, entity.slug) },
-		description:
-			entity.description ??
-			`${entity.name}, ${withArticle(KIND_INFO[kind].label)} in mo.co.`,
+		alternates: { canonical: url },
+		description,
+		openGraph: {
+			description,
+			siteName: SITE_NAME,
+			title: `${title} | ${SITE_NAME}`,
+			type: "article",
+			url,
+		},
 		// A record that left the game keeps its page for the patch notes, out of search.
 		...(entity.removedInVersion ? { robots: { index: false } } : {}),
-		title: `${entity.name} (${KIND_INFO[kind].label})`,
+		title,
 	};
 }
 
@@ -117,12 +127,18 @@ export default async function RecordPage({
 	const home = homeOf(entity);
 	const chosen = query.a ? undefined : await oldAreaChoice(query.area);
 	return (
-		<MapScreen
-			home={
-				chosen ? { area: chosen, focus: `${entity.kind}:${entity.key}` } : home
-			}
-			query={query}
-			seed={{ entity }}
-		/>
+		<>
+			<JsonLd data={breadcrumbLd(kind, entity)} />
+			<JsonLd data={recordPageLd(entity, recordDescription(entity))} />
+			<MapScreen
+				home={
+					chosen
+						? { area: chosen, focus: `${entity.kind}:${entity.key}` }
+						: home
+				}
+				query={query}
+				seed={{ entity }}
+			/>
+		</>
 	);
 }
