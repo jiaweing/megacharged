@@ -12,11 +12,19 @@ import type { Shown } from "./use-map-filters";
 /** The rows and switches of the map filter panel (filter-panel.tsx). */
 
 /**
- * The on and off switch of a row, drawn like the game's (settings_toggle in
- * ui.sc) but rounded: a pill track, teal when on, with a round knob that
- * stands a little taller than the track. `some`: only part of the category is
- * on; the knob rests in the middle on a half strength track. The category
- * colour lives on the row's icon, not here.
+ * Pressing a switch: the knob swells past the track and turns to clear glass,
+ * the track showing through, then springs back when let go. Its button carries
+ * `group/switch`.
+ */
+const KNOB_PRESSED =
+	"group-active/switch:scale-x-[1.3] group-active/switch:scale-y-[1.5] group-active/switch:bg-white/30 group-active/switch:shadow-[inset_0_0_0_1px_rgb(255_255_255/75%),inset_0_2px_2px_rgb(255_255_255/70%),inset_0_-2px_3px_rgb(0_0_0/12%),0_3px_10px_rgb(0_0_0/28%)] group-active/switch:backdrop-blur-[1.5px] group-active/switch:backdrop-saturate-150";
+
+/**
+ * The on and off switch of a row, long like the Liquid Glass switch: a long
+ * pill track, teal when on, with a long capsule knob riding inside it that
+ * springs across. `some`: only part of the category is on; the knob rests in
+ * the middle on a half strength track. The category colour lives on the row's
+ * icon, not here.
  */
 function Light({
 	on,
@@ -29,9 +37,9 @@ function Light({
 }) {
 	let knob: string | false = false;
 	if (some) {
-		knob = small ? "translate-x-[0.3125rem]" : "translate-x-[0.4375rem]";
+		knob = small ? "translate-x-[0.4375rem]" : "translate-x-[0.5625rem]";
 	} else if (on) {
-		knob = small ? "translate-x-[0.625rem]" : "translate-x-[0.875rem]";
+		knob = small ? "translate-x-[0.875rem]" : "translate-x-[1.125rem]";
 	}
 	let track = "bg-black/45";
 	if (some) {
@@ -43,17 +51,18 @@ function Light({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"relative shrink-0 rounded-full transition-colors motion-reduce:transition-none",
-				small ? "h-3.5 w-7" : "h-4.5 w-9",
+				"relative shrink-0 rounded-full transition-colors duration-300 motion-reduce:transition-none",
+				small ? "h-5 w-11" : "h-6 w-13",
 				track
 			)}
 		>
 			<span
 				className={cn(
-					"absolute -top-[0.125rem] left-0 rounded-full bg-moco-knob shadow-[0_2px_0_rgb(0_0_0/35%)] transition-transform motion-reduce:transition-none",
-					small ? "size-[1.125rem]" : "size-[1.375rem]",
+					"absolute top-0.5 left-0.5 rounded-full bg-moco-knob shadow-[0_1px_3px_rgb(0_0_0/30%),0_1px_0_rgb(0_0_0/18%)] transition-[translate,scale,background-color,box-shadow] duration-400 ease-[cubic-bezier(0.34,1.45,0.64,1)] motion-reduce:transition-none",
+					small ? "h-4 w-6.5" : "h-5 w-7.5",
 					!(on || some) && "saturate-50",
-					knob
+					knob,
+					KNOB_PRESSED
 				)}
 			/>
 		</span>
@@ -79,7 +88,7 @@ export function SettingSwitch({
 		<button
 			aria-label={`${label}. ${hint}`}
 			aria-pressed={on}
-			className="flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
+			className="group/switch flex w-full items-center gap-2.5 rounded-lg py-1.5 pr-2.5 pl-3 text-left outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/60"
 			onClick={onToggle}
 			type="button"
 		>
@@ -130,7 +139,7 @@ export function CategoryToggle({
 					: `${look.plural}, ${count} markers`
 			}
 			aria-pressed={some ? "mixed" : on}
-			className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pr-1.5 pl-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+			className="group/switch flex min-w-0 flex-1 items-center gap-3 rounded-lg py-2 pr-1.5 pl-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
 			onClick={onToggle}
 			type="button"
 		>
@@ -225,7 +234,7 @@ export function GroupRow({
 				aria-label={`${on ? "Hide" : "Show"} ${group.name}`}
 				aria-pressed={on}
 				className={cn(
-					"flex h-10 w-12 shrink-0 items-center justify-center rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+					"group/switch flex h-10 w-12 shrink-0 items-center justify-center rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
 					!active && "hover:bg-card"
 				)}
 				onClick={onToggle}
