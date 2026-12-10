@@ -5,6 +5,16 @@ export const FIXED_ONE = 65_536;
 const TILE_RECORD_BYTES = 8;
 const HEADER_FLAG_BYTES = 2;
 const MAX_SCRIPT_LENGTH = 4_000_000;
+/**
+ * The second header byte is the map format. Formats up to this one (game 8.x,
+ * spring 2025) keep a table of 16-byte asset ids after the tiles and have no
+ * prefab section; later formats dropped the table and added named prefabs.
+ */
+const LAST_ASSET_ID_FORMAT = 0x0a;
+const ASSET_ID_BYTES = 16;
+/** The asset id table has one extra byte before entry 4, 12, 20 and so on. */
+const ASSET_ID_GROUP = 8;
+const ASSET_ID_FIRST_GROUP_BYTE = 4;
 
 /** Tile bit fields, counted on the 64-bit little-endian tile record. */
 const HI_BLOCKED_BIT = 38 - 32;
@@ -89,6 +99,18 @@ function readPrefabs(reader: ByteReader): MapPrefab[] {
 	}));
 }
 
+/** Skips the asset id table of an old map; nothing the importer uses is in it. */
+function skipAssetIds(reader: ByteReader): void {
+	const count = reader.vint();
+	if (count < 0) {
+		throw new Error(`asset id count ${count} is negative`);
+	}
+	const groupBytes = Math.floor(
+		(count + ASSET_ID_GROUP - 1 - ASSET_ID_FIRST_GROUP_BYTE) / ASSET_ID_GROUP
+	);
+	reader.offset += count * ASSET_ID_BYTES + groupBytes;
+}
+
 const isJsonStart = (byte: number | undefined): boolean =>
 	byte === 0x5b || byte === 0x7b;
 const isJsonEnd = (byte: number | undefined): boolean =>
@@ -147,6 +169,10 @@ export function parseMapBin(bytes: Uint8Array): MapBin {
 		tileHi[i] = view.getUint32(at + 4, true);
 	}
 	reader.offset += tileCount * TILE_RECORD_BYTES;
+	const oldFormat = (bytes[1] as number) <= LAST_ASSET_ID_FORMAT;
+	if (oldFormat) {
+		skipAssetIds(reader);
+	}
 
 	const zoneNames = readStrings(reader, reader.vint());
 	const layerIds = readStrings(reader, reader.vint());
@@ -162,7 +188,7 @@ export function parseMapBin(bytes: Uint8Array): MapBin {
 			})),
 		});
 	}
-	const prefabs = readPrefabs(reader);
+	const prefabs = oldFormat ? [] : readPrefabs(reader);
 	return {
 		headerFlags,
 		height,

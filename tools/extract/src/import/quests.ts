@@ -156,7 +156,8 @@ export function buildQuestlines(
 	const mapAreas = areasByMap(data);
 	const steps = stepsByQuestline(data, built, mapAreas);
 	const entities: DraftEntity[] = [];
-	for (const entry of data.table(QUESTLINES).entries) {
+	// Builds from before questlines (8.x) have no questline table.
+	for (const entry of data.optionalTable(QUESTLINES).entries) {
 		const found = steps.get(entry.name) ?? { maps: [], steps: [] };
 		const areas = found.maps.flatMap((mapName) => mapAreas.get(mapName) ?? []);
 		const shownAreas = areas.filter((area) => releasedAreas.has(refKey(area)));

@@ -20,10 +20,50 @@ const PASSAGE = 1 << 5;
 const tileHi = (zone: number, flags = 0): number =>
 	((zone & 0x0f) << 12) | ((zone >> 4) & 0x03) | flags;
 
-function buildMap(zoneNames: string[], his: number[]): Uint8Array {
+/**
+ * An old (format 0x0a) asset id table: `count` 16-byte ids with one extra
+ * byte before entry 4, 12, 20 and so on.
+ */
+function assetIdTable(count: number): number[] {
+	const bytes = [...encodeVint(count)];
+	for (let i = 0; i < count; i += 1) {
+		if (i % 8 === 4) {
+			bytes.push(0);
+		}
+		bytes.push(0xfb, ...Array.from({ length: 15 }, (_, n) => (i + n) & 0xff));
+	}
+	return bytes;
+}
+
+function prefabSection(): number[] {
+	const bytes = [
+		...encodeVint(2),
+		...encodeString("pf_viewpoint"),
+		...encodeString("pf_quest_luna"),
+	];
+	const arrays = [
+		[1.5 * FIXED_ONE, 3.5 * FIXED_ONE],
+		[0.5 * FIXED_ONE, 2.5 * FIXED_ONE],
+		[270 * FIXED_ONE, 0],
+		[FIXED_ONE, FIXED_ONE],
+		[1001, 1003],
+	];
+	for (const values of arrays) {
+		bytes.push(...encodeVint(values.length), ...values.flatMap(encodeVint));
+	}
+	return bytes;
+}
+
+/** A map in the current format, or in the old one when `oldAssetIds` is set. */
+function buildMap(
+	zoneNames: string[],
+	his: number[],
+	oldAssetIds?: number
+): Uint8Array {
+	const old = oldAssetIds !== undefined;
 	const bytes: number[] = [
 		0x0f,
-		0x23,
+		old ? 0x0a : 0x23,
 		...encodeVint(WIDTH),
 		...encodeVint(HEIGHT),
 		1,
@@ -41,6 +81,9 @@ function buildMap(zoneNames: string[], his: number[]): Uint8Array {
 			(hi >>> 24) & 0xff
 		);
 	}
+	if (old) {
+		bytes.push(...assetIdTable(oldAssetIds));
+	}
 	bytes.push(
 		...encodeVint(zoneNames.length),
 		...zoneNames.flatMap(encodeString)
@@ -51,20 +94,8 @@ function buildMap(zoneNames: string[], his: number[]): Uint8Array {
 		...encodeVint(1),
 		...encodeVint(2 * FIXED_ONE + 1)
 	);
-	bytes.push(
-		...encodeVint(2),
-		...encodeString("pf_viewpoint"),
-		...encodeString("pf_quest_luna")
-	);
-	const arrays = [
-		[1.5 * FIXED_ONE, 3.5 * FIXED_ONE],
-		[0.5 * FIXED_ONE, 2.5 * FIXED_ONE],
-		[270 * FIXED_ONE, 0],
-		[FIXED_ONE, FIXED_ONE],
-		[1001, 1003],
-	];
-	for (const values of arrays) {
-		bytes.push(...encodeVint(values.length), ...values.flatMap(encodeVint));
+	if (!old) {
+		bytes.push(...prefabSection());
 	}
 	bytes.push(0, 0, ...encodeString('[{"type":"quest","msg":"TID_X"}]'), 0);
 	return new Uint8Array(bytes);
@@ -156,4 +187,16 @@ describe("map_bin", () => {
 		broken[5] = 0x05;
 		expect(() => parseMapBin(broken)).toThrow("tile count");
 	});
+
+	test.each([0, 3, 4, 5, 12, 13, 203])(
+		"reads an old map with %i asset ids and no prefabs",
+		(count) => {
+			const old = parseMapBin(buildMap(names, his, count));
+			expect(old.zoneNames).toEqual(names);
+			expect(old.markerLayers).toEqual(map.markerLayers);
+			expect(old.prefabs).toEqual([]);
+			expect(old.scripts).toEqual(map.scripts);
+			expect(tileZone(old, 6)).toBe(18);
+		}
+	);
 });
