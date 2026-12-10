@@ -33,6 +33,7 @@ export interface StoryPart {
 	code: number;
 	/** Box of the area on the campaign layout, in tiles. */
 	place: { height: number; width: number; x: number; y: number };
+	/** The area's own map in the import's frame, not yet flipped: the story map flips it with the layout. */
 	stage: Stage;
 }
 
@@ -55,7 +56,8 @@ function placeOf(part: StoryPart, shift: Shift): StagePlace {
 	]);
 	return {
 		code,
-		ground: stage.ground,
+		// A flipped shift has a negative y scale: its pictures are drawn flipped.
+		ground: { ...stage.ground, flipped: shift.sy < 0 || undefined },
 		h: y1 - y0,
 		label: ground ? shiftPoint(shift, ground.label) : undefined,
 		name: stage.name,
@@ -64,8 +66,6 @@ function placeOf(part: StoryPart, shift: Shift): StagePlace {
 		outline: ground?.rings.map((ring) => shiftRing(shift, ring)),
 		param: stage.param,
 		role: area?.story?.role,
-		// A turned shift has negative scales: its pictures are drawn turned.
-		turned: shift.sx < 0 || undefined,
 		w: x1 - x0,
 		x: x0,
 		y: y0,
@@ -116,7 +116,7 @@ function storyRoutes(
  * Lays the maps of a campaign's areas out on one map: each marker moves by
  * its area's place on the campaign layout, so every spawn of the story shows
  * at once. An area drawn at another size than its own grid is scaled to fit,
- * and the whole map is turned half round to face the way the game shows it
+ * and the whole map is flipped top to bottom to face the way the game shows it
  * (./story-shift.ts). Groups of the same thing add up across areas.
  */
 export function mergeStory(
@@ -131,7 +131,7 @@ export function mergeStory(
 	const layout = frameOf(parts.map((part) => part.place));
 	const minX = layout.x0 - STORY_PAD;
 	const minY = layout.y0 - STORY_PAD;
-	// The story map's box, in its own tiles: the frame the half turn goes round.
+	// The story map's box, in its own tiles: the frame the flip goes round.
 	const frame = {
 		x0: 0,
 		x1: layout.x1 + STORY_PAD - minX,

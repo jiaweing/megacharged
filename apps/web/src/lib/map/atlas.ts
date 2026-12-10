@@ -27,7 +27,7 @@ import {
 	type StoryPart,
 } from "./story";
 import { fillStoryLayout, storyLayout } from "./story-layout";
-import { turnBoxes } from "./story-shift";
+import { flipBoxes, flipStage } from "./story-shift";
 
 /**
  * Server side of the map app: turns the game API's records into the atlas (what
@@ -143,8 +143,8 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 		links,
 		name: campaign.name,
 		slug: campaign.slug,
-		// Turned half round with its story map (./story-shift.ts), so its drawing faces the same way.
-		stops: turnBoxes(stops),
+		// Flipped with its story map (./story-shift.ts), so its drawing faces the same way.
+		stops: flipBoxes(stops),
 	};
 }
 
@@ -245,8 +245,17 @@ export async function getStage(
 	return entity ? stageOf(entity) : entity;
 }
 
-/** The map of an area, rift or dojo record, or null when the record has no map. */
+/**
+ * The map of an area, rift or dojo record, flipped to face the way the game
+ * shows it (./story-shift.ts), or null when the record has no map.
+ */
 export async function stageOf(entity: EntityDetail): Promise<Stage | null> {
+	const stage = await importStageOf(entity);
+	return stage ? flipStage(stage) : null;
+}
+
+/** The map of a record as the import's frame has it, before the flip: what a story map lays out. */
+async function importStageOf(entity: EntityDetail): Promise<Stage | null> {
 	const glyphs = await getGlyphs();
 	const data = entity.data as AreaData;
 	const { map } = data;
@@ -316,7 +325,7 @@ async function storyStage(slug: string): Promise<Stage | null | undefined> {
 		return;
 	}
 	const stages = await Promise.all(
-		details.map((detail) => (detail ? stageOf(detail) : null))
+		details.map((detail) => (detail ? importStageOf(detail) : null))
 	);
 	const parts: StoryPart[] = [];
 	const indexOf = new Map<string, number>();

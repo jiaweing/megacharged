@@ -92,13 +92,14 @@
 		filter: brightness(0) invert(0.46)
 			drop-shadow(0 var(--ground-drop, 7px) 0 var(--map-art-shade));
 	}
-	/* An area turned half round with its story map (lib/map/story-shift.ts):
-	   its pictures turn in their box and their lip still falls down the screen.
-	   The lip's translate moves the turned picture, so it keeps 7px down; the
-	   art's drop shadow is drawn before the turn, so it is set 7px up. */
-	.moco-ground-turned > * {
+	/* A map flipped top to bottom to face the way the game shows it
+	   (lib/map/story-shift.ts): its pictures flip in their box and their lip
+	   still falls down the screen. The lip's translate moves the flipped
+	   picture, so it keeps 7px down; the art's drop shadow is drawn before the
+	   flip, so it is set 7px up. */
+	.moco-ground-flipped > * {
 		--ground-drop: -7px;
-		rotate: 180deg;
+		scale: 1 -1;
 	}
 
 	/* Story map: the paths between areas. The name plate on each area is in

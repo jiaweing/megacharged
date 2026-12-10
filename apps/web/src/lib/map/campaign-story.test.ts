@@ -105,10 +105,10 @@ describe("Dragonling World story map, 14.4.0", () => {
 			expect(field.x0 + field.w).toBeLessThanOrEqual(place.x + place.w);
 			expect(field.y0 + field.h).toBeLessThanOrEqual(place.y + place.h);
 		}
-		// The story map lies a half turn round from the worlds json's frame, as in the game
-		// (./story-shift.ts): Landing Zone at the bottom right, Cave of Spirits at the top left.
-		expect(byCode(1)).toMatchObject({ h: 128, w: 184, x: 300, y: 428 });
-		expect(byCode(11)).toMatchObject({ h: 160, w: 140, x: 68, y: 18 });
+		// The story map lies flipped top to bottom from the worlds json's frame, as in the game
+		// (./story-shift.ts): Landing Zone at the bottom left, Cave of Spirits at the top right.
+		expect(byCode(1)).toMatchObject({ h: 128, w: 184, x: 18, y: 428 });
+		expect(byCode(11)).toMatchObject({ h: 160, w: 140, x: 294, y: 18 });
 		expect(stage.width).toBe(502);
 		expect(stage.height).toBe(579);
 	});
@@ -125,8 +125,17 @@ describe("Dragonling World story map, 14.4.0", () => {
 			expect(place.y).toBeGreaterThanOrEqual(0);
 			expect(place.x + place.w).toBeLessThanOrEqual(stage.width);
 			expect(place.y + place.h).toBeLessThanOrEqual(stage.height);
-			expect(place.turned).toBe(true);
+			expect(place.ground.flipped).toBe(true);
 		}
+	});
+
+	test("faces the way the game's campaign map does: Landing Zone and Hall of Idols left, Cave of Spirits right", () => {
+		const middle = (place: StagePlace) => place.x + place.w / 2;
+		const centre = stage.width / 2;
+		expect(middle(byCode(1))).toBeLessThan(centre);
+		expect(middle(byCode(6))).toBeLessThan(centre);
+		expect(middle(byCode(11))).toBeGreaterThan(centre);
+		expect(middle(byCode(6))).toBeLessThan(middle(byCode(11)));
 	});
 
 	test("each label point is on its own area's ground and on no other area's", () => {
@@ -269,9 +278,9 @@ describe("Dragonling World story map, 14.4.0", () => {
 		// own ground: a whole plate there ranks above its number alone in the clear.
 		expect(onCounts(zoomLevel(2.83))).toEqual({ code: 0, full: 1 });
 		expect(onCounts(zoomLevel(3.37))).toEqual({ code: 0, full: 1 });
-		// The fit at 1440 by 900: the in-between numbers and the final one sit on their own
-		// small areas' counts, Tangled Tunnels' whole plate on one.
-		expect(onCounts(zoomLevel(1.3))).toEqual({ code: 3, full: 1 });
+		// 1.3 px a tile, about the fit at 1440 by 900: the in-between numbers, the final one and
+		// Hall Of Idols' number sit on their own small areas' counts; no whole plate covers one.
+		expect(onCounts(zoomLevel(1.3))).toEqual({ code: 4, full: 0 });
 	});
 
 	test("at every zoom, every area is named or numbered on its ground, in-between and final ones too", () => {
@@ -293,7 +302,7 @@ describe("Dragonling World story map, 14.4.0", () => {
 		}
 	});
 
-	test("names: at the 1440 wide fit 8 of the 11 areas show their name, all 11 from 2.83 px a tile up", () => {
+	test("names: at 1.3 px a tile 7 of the 11 areas show their name, all 11 from 2.83 px a tile up", () => {
 		const named = (tilePx: number) => {
 			const level = zoomLevel(tilePx);
 			const placed = placeMapLabels({
@@ -310,8 +319,9 @@ describe("Dragonling World story map, 14.4.0", () => {
 				.map((place) => place.code);
 		};
 		// 1.3 px a tile: the fit of the whole map at 1440 by 900, and one zoom step in on a 390 phone.
-		// 7, 9 and 10 are hardly bigger than their own boss there, between other areas' pins: numbers only.
-		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 6, 8, 11]);
+		// 7, 9 and 10 are hardly bigger than their own boss there, between other areas' pins, and
+		// Hall Of Idols' plate has no clear spot on the flipped map at exactly this zoom: numbers only.
+		expect(named(1.3)).toEqual([1, 2, 3, 4, 5, 8, 11]);
 		// 0.77 px a tile: the fit on a 390 phone, where a plate keeps on the map's box: 4 named.
 		expect(named(0.77)).toEqual([2, 3, 6, 11]);
 		for (const level of [

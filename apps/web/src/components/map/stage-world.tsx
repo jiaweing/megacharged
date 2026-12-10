@@ -20,6 +20,7 @@ import type {
 import { UNIT } from "@/lib/map/zoom-level";
 
 import { CATEGORY_STYLE } from "./category-style";
+import { GroundPicture } from "./ground-picture";
 import { PileList } from "./pile-list";
 import { inBox, type TileBox } from "./stage-fit";
 import { PinLabels } from "./stage-labels";
@@ -183,26 +184,10 @@ export function StageWorld({
 			ref={ref}
 			style={{ height: worldH, width: worldW }}
 		>
-			{ground.artUrl ? (
-				// biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size
-				<img
-					alt=""
-					className="moco-ground-art"
-					draggable={false}
-					height={worldH}
-					src={ground.artUrl}
-					width={worldW}
-				/>
-			) : null}
-			{!ground.artUrl && ground.maskUrl ? (
-				<div
-					aria-hidden="true"
-					style={{ "--mask": `url("${ground.maskUrl}")` } as CSSProperties}
-				>
-					<div className="moco-ground-lip" />
-					<div className="moco-ground-fill" />
-				</div>
-			) : null}
+			<GroundPicture
+				ground={ground}
+				style={{ height: worldH, left: 0, top: 0, width: worldW }}
+			/>
 
 			{children}
 

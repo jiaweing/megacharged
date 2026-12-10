@@ -84,10 +84,10 @@ const area = (param: string, width: number, height: number): Stage => ({
 	],
 });
 
-/** Size of the merged story map below, and a point of it turned half round with the map. */
+/** Size of the merged story map below, and a point of it flipped top to bottom with the map. */
 const W = 20 + 50 + 18 - (-100 - 18);
 const H = 40 + 100 + 18 - (-10 - 18);
-const turned = (x: number, y: number) => ({ x: W - x, y: H - y });
+const flipped = (x: number, y: number) => ({ x, y: H - y });
 
 describe("mergeStory", () => {
 	const story = mergeStory(
@@ -117,16 +117,16 @@ describe("mergeStory", () => {
 		]
 	);
 
-	test("moves each area's markers by its place, from one shared corner, and turns the map half round", () => {
+	test("moves each area's markers by its place, from one shared corner, and flips the map top to bottom", () => {
 		expect(story).not.toBeNull();
 		expect(story?.width).toBe(W);
 		expect(story?.height).toBe(H);
 		const byId = new Map(story?.markers.map((m) => [m.id, m]));
-		// Corner is (-100 - 18, -10 - 18): before the turn 1-a is at (28, 88), 2-a at (148, 28).
-		expect(byId.get("1-a")).toMatchObject({ p: 0, ...turned(28, 88) });
-		expect(byId.get("2-a")).toMatchObject({ p: 1, ...turned(148, 28) });
-		// A painted patch stays min first: (138, 18) to (142, 20) before the turn.
-		expect(byId.get("2-b")?.bounds).toEqual([W - 142, H - 20, W - 138, H - 18]);
+		// Corner is (-100 - 18, -10 - 18): before the flip 1-a is at (28, 88), 2-a at (148, 28).
+		expect(byId.get("1-a")).toMatchObject({ p: 0, ...flipped(28, 88) });
+		expect(byId.get("2-a")).toMatchObject({ p: 1, ...flipped(148, 28) });
+		// A painted patch stays min first: (138, 18) to (142, 20) before the flip.
+		expect(byId.get("2-b")?.bounds).toEqual([138, H - 20, 142, H - 18]);
 	});
 
 	test("adds up groups across areas and keeps one fact sheet per text", () => {
@@ -140,16 +140,16 @@ describe("mergeStory", () => {
 	test("lists the places and paths, and opens as a campaign", () => {
 		expect(story?.param).toBe("campaign:campaign-1");
 		expect(story?.entry).toEqual({ kind: "campaign", slug: "campaign-1" });
-		// Top left corners of the turned boxes: (18, 68) 50 by 100 and (138, 18) 50 by 50 before.
+		// Top left corners of the flipped boxes: (18, 68) 50 by 100 and (138, 18) 50 by 50 before.
 		expect(
-			story?.places?.map((p) => [p.code, p.param, p.x, p.y, p.w, p.h, p.turned])
+			story?.places?.map((p) => [p.code, p.param, p.x, p.y, p.w, p.h, p.ground.flipped])
 		).toEqual([
-			[1, "one", W - 68, H - 168, 50, 100, true],
-			[2, "two", W - 188, H - 68, 50, 50, true],
+			[1, "one", 18, H - 168, 50, 100, true],
+			[2, "two", 138, H - 68, 50, 50, true],
 		]);
 		// Gate to gate, each gate moved (and scaled) with its own area: (67, 118) and (139, 23) before.
 		expect(story?.routes).toEqual([
-			{ from: 0, points: [turned(67, 118), turned(139, 23)], to: 1 },
+			{ from: 0, points: [flipped(67, 118), flipped(139, 23)], to: 1 },
 		]);
 	});
 
@@ -157,9 +157,9 @@ describe("mergeStory", () => {
 		const fog = story?.markers.find((m) => m.id === "2-fog1");
 		const quest = story?.markers.find((m) => m.id === "2-quest0");
 		expect(story?.zones).toHaveLength(4);
-		// Area two sits at (138, 18) before the turn and is drawn at half its height.
+		// Area two sits at (138, 18) before the flip and is drawn at half its height.
 		const ring = [138, 18, 142, 18, 142, 20, 138, 20].map((v, i) =>
-			i % 2 === 0 ? W - v : H - v
+			i % 2 === 0 ? v : H - v
 		);
 		expect(story?.zones[fog?.z ?? -1]).toEqual({
 			circle: undefined,
@@ -167,12 +167,12 @@ describe("mergeStory", () => {
 			rings: [ring],
 			room: 1,
 		});
-		// Size and room stay positive on the turned map.
+		// Size and room stay positive on the flipped map.
 		expect(story?.zones[quest?.z ?? -1]?.circle).toEqual({
 			r: 3.75,
-			...turned(148, 23),
+			...flipped(148, 23),
 		});
-		expect(fog).toMatchObject(turned(140, 19));
+		expect(fog).toMatchObject(flipped(140, 19));
 	});
 
 	test("a record of two types in two areas becomes two groups, one per legend row", () => {

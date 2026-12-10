@@ -130,12 +130,6 @@ export interface StagePlace {
 	param: string;
 	/** In the story: a main area, an in-between part map, or the final area. */
 	role?: CampaignAreaRole;
-	/**
-	 * The area lies a half turn round on the story map, with the whole map
-	 * (./story-shift.ts): its points are turned already, its ground pictures
-	 * are drawn turned in their box.
-	 */
-	turned?: boolean;
 	w: number;
 	/** Top left corner in tiles on the story map. */
 	x: number;
@@ -180,6 +174,11 @@ export interface StageGroup {
 export interface Ground {
 	/** Real map art, when the API has it. Drawn over the whole tile grid. */
 	artUrl?: string;
+	/**
+	 * The map's data is flipped top to bottom to face the way the game shows
+	 * it (./story-shift.ts): these pictures are drawn flipped in their box.
+	 */
+	flipped?: boolean;
 	/** Layout mask of the walkable ground, cut from the game's tile grid. */
 	maskUrl?: string;
 }
@@ -255,8 +254,8 @@ export interface AtlasCampaignStop {
 	 * story map (./plate-spots.ts, plateNumber); else the game's `code`.
 	 */
 	order?: number;
-	/** Turned half round with its campaign's map (./story-shift.ts): its pictures are drawn turned. */
-	turned?: boolean;
+	/** Flipped with its campaign's map (./story-shift.ts): its pictures are drawn flipped. */
+	flipped?: boolean;
 	width: number;
 	x: number;
 	y: number;

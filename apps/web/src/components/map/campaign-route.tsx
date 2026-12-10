@@ -8,6 +8,7 @@ import {
 	type AtlasCampaignStop,
 	stopNumber,
 } from "@/lib/map/model";
+import { mapFlipClass } from "@/lib/map/story-shift";
 
 const ROUTE_PAD = 24;
 
@@ -36,8 +37,8 @@ export function routeBox(campaign: AtlasCampaign) {
 /**
  * One area on the route, grey like the game's own map: the ground shape, and
  * over it the area's map art turned grey. The area on screen glows cyan.
- * Turned with the campaign's map (lib/map/story-shift.ts), each picture turns
- * in the box; the shadow's offset is a translate, so it still falls down.
+ * Flipped with the campaign's map (lib/map/story-shift.ts), each picture
+ * flips in the box; the shadow's offset is a translate, so it still falls down.
  */
 function StopGround({
 	active,
@@ -47,7 +48,7 @@ function StopGround({
 	stop: AtlasCampaignStop;
 }) {
 	const shape = shapeOf(stop.area.thumbUrl);
-	const turn = stop.turned && "rotate-180";
+	const turn = stop.flipped && mapFlipClass();
 	return (
 		<>
 			<span
