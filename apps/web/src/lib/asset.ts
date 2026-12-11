@@ -68,6 +68,38 @@ export interface EntityArt {
 export const artOf = (entity: object | undefined): EntityArt =>
 	(entity as { art?: EntityArt } | undefined)?.art ?? {};
 
+/**
+ * Largest model file, in bytes, that holds nothing to draw. Some game objects,
+ * such as the portals, convert to a model with no shapes in it: about a
+ * hundred bytes. A model with anything in it is many kilobytes.
+ */
+export const EMPTY_MODEL_BYTES = 1024;
+
+/**
+ * The 3D model of a record worth showing, as the path the API sent, or
+ * nothing. An empty model is no model: a dark box with nothing in it. A
+ * record detail tells the size of its model; a list item does not, so there
+ * the still decides, as the game API only draws a still of a model with
+ * something in it.
+ */
+export const modelUrlOf = (record: object | undefined): string | undefined => {
+	const item = record as
+		| { modelUrl?: unknown; still?: unknown; art?: EntityArt }
+		| undefined;
+	const model = item?.art?.model;
+	const url =
+		typeof item?.modelUrl === "string" && item.modelUrl
+			? item.modelUrl
+			: model?.url;
+	if (!url) {
+		return;
+	}
+	if (typeof model?.bytes === "number") {
+		return model.bytes > EMPTY_MODEL_BYTES ? url : undefined;
+	}
+	return item?.still || item?.art?.still ? url : undefined;
+};
+
 const sized = (
 	record: object | undefined,
 	field: "coverUrl" | "iconUrl",

@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { apiBase, assetUrl, coverUrlOf, iconUrlOf } from "./asset";
+import { apiBase, assetUrl, coverUrlOf, iconUrlOf, modelUrlOf } from "./asset";
 
 /* The browser of a production build: a page, and no environment values. */
 
@@ -55,5 +55,37 @@ describe("pictures of a list item", () => {
 			expect(coverUrlOf(item)).toBeUndefined();
 		}
 		expect(iconUrlOf({ iconUrl: 7 })).toBeUndefined();
+	});
+});
+
+describe("the 3D model of a record", () => {
+	const still = {
+		blur: "data:,",
+		color: "#000",
+		height: 256,
+		urls: { "1x": "/s/1x.webp", "2x": "/s/2x.webp" },
+		width: 256,
+	};
+
+	test("a detail with an empty model has none", () => {
+		const portal = {
+			art: { model: { animated: false, bytes: 108, url: "/m/portal.glb" } },
+			modelUrl: "/m/portal.glb",
+		};
+		expect(modelUrlOf(portal)).toBeUndefined();
+	});
+
+	test("a detail with a real model keeps it", () => {
+		const boss = {
+			art: { model: { animated: true, bytes: 480_000, url: "/m/boss.glb" } },
+		};
+		expect(modelUrlOf(boss)).toBe("/m/boss.glb");
+	});
+
+	test("a list item keeps its model only with a still", () => {
+		expect(modelUrlOf({ modelUrl: "/m/portal.glb" })).toBeUndefined();
+		expect(modelUrlOf({ modelUrl: "/m/boss.glb", still })).toBe("/m/boss.glb");
+		expect(modelUrlOf({})).toBeUndefined();
+		expect(modelUrlOf(undefined)).toBeUndefined();
 	});
 });

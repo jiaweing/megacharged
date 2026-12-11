@@ -13,6 +13,7 @@ import {
 	assetUrl,
 	coverUrlOf,
 	iconUrlOf,
+	modelUrlOf,
 	viewerSizeOf,
 } from "@/lib/asset";
 import { CREATURES, GEAR, PLACES } from "@/lib/map/entry-links";
@@ -51,7 +52,7 @@ const POSTER_SIZES = "(min-width: 1024px) 18rem, 50vw";
  */
 export function RecordHero({ entity }: { entity: EntityDetail }) {
 	const art = artOf(entity);
-	const modelUrl = entity.modelUrl ?? art.model?.url;
+	const modelUrl = modelUrlOf(entity);
 	const still = entity.still ?? art.still;
 	const icon = iconUrlOf(entity);
 	const cover = coverUrlOf(entity, 1280);
