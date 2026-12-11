@@ -52,6 +52,7 @@ const CONTENT: Record<Version, FixtureRecord[]> = {
 		{ key: "charm", kind: "passive", released: true },
 		{ key: "secret_warden", kind: "boss", released: false },
 		{ key: "meadow", kind: "area", refs: [secret], released: true },
+		{ key: "rat", kind: "monster", released: true },
 	],
 	[MIDDLE]: [
 		{ key: "sword", kind: "weapon", released: true, stats: damage(10) },
@@ -66,6 +67,7 @@ const CONTENT: Record<Version, FixtureRecord[]> = {
 			stats: damage(99),
 		},
 		{ key: "meadow", kind: "area", refs: [secret], released: true },
+		{ key: "rat", kind: "monster", released: true },
 	],
 	[NEWEST]: [
 		{ key: "sword", kind: "weapon", released: true, stats: damage(12) },
@@ -75,6 +77,7 @@ const CONTENT: Record<Version, FixtureRecord[]> = {
 		{ key: "grub", kind: "monster", released: true },
 		{ key: "secret_warden", kind: "boss", released: false },
 		{ key: "meadow", kind: "area", refs: [secret, grub], released: true },
+		{ key: "rat", kind: "monster", released: true },
 	],
 };
 
