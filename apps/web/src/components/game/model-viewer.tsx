@@ -90,7 +90,7 @@ export function ModelViewer({
 			)}
 		>
 			<div
-				aria-hidden={status !== "ready"}
+				aria-hidden={status === "ready"}
 				className={cn(
 					"absolute inset-0 flex items-center justify-center transition-opacity duration-300 motion-reduce:transition-none",
 					status === "ready" ? "opacity-0" : "opacity-100"

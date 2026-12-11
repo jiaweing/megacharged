@@ -308,7 +308,8 @@ export function RecordPanel({
 			{entity ? (
 				<>
 					<RemovedNote entity={entity} />
-					<RecordHero entity={entity} />
+					{/* Keyed: another record opens in this same panel with a fresh picture. */}
+					<RecordHero entity={entity} key={`${entity.kind}:${entity.slug}`} />
 					{entity.description ? (
 						<p className="whitespace-pre-line font-medium text-foreground/90 text-sm/relaxed">
 							{entity.description}
