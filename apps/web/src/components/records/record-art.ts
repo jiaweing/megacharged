@@ -56,6 +56,12 @@ export interface RecordCardProps {
 	selected?: boolean;
 	/** Put the kind above the name, for lists that mix kinds. */
 	showKind?: boolean;
+	/**
+	 * The stat column every card of the list leads with (the one it is sorted
+	 * by), shown when the record has it. Without it each card leads with its
+	 * own first stat.
+	 */
+	statSource?: string;
 }
 
 /**

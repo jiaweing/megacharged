@@ -28,6 +28,7 @@ export function RecordCard({
 	selected,
 	showKind,
 	sizes = CARD_PICTURE,
+	statSource,
 }: RecordCardProps & {
 	/** `sizes` of the still when the grid is laid out differently. */
 	sizes?: string;
@@ -55,6 +56,7 @@ export function RecordCard({
 				className="w-full px-1.5 pb-1"
 				record={record}
 				showKind={showKind}
+				statSource={statSource}
 			/>
 		</button>
 	);

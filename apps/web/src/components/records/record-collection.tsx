@@ -57,6 +57,8 @@ export interface RecordCollectionProps {
 	selectedId?: string;
 	/** Put the kind above each name, for lists that mix kinds. */
 	showKind?: boolean;
+	/** The stat every card leads with (see `RecordCardProps`). */
+	statSource?: string;
 }
 
 /** One picker per list, on touch devices without reduced motion only. */
@@ -90,6 +92,7 @@ export function RecordCollection({
 	scrollRoot,
 	selectedId,
 	showKind,
+	statSource,
 }: RecordCollectionProps) {
 	const picker = useInViewPicker(scrollRoot);
 	if (records.length === 0) {
@@ -120,6 +123,7 @@ export function RecordCollection({
 								record={record}
 								selected={id === selectedId}
 								showKind={showKind}
+								statSource={statSource}
 							/>
 						</li>
 					);

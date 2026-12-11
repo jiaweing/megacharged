@@ -2,7 +2,11 @@
 
 import type { EntitySummary } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
-import { leadStat } from "@mocodb/game-data/stats/registry";
+import {
+	listLead,
+	shelfSort,
+	statNumber,
+} from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronLeftIcon,
@@ -26,13 +30,6 @@ import { HEAD, number, ROW } from "./panel-styles";
 const PAGE = 48;
 
 type Sort = "name" | "stat";
-
-/** The stored number behind a card's lead stat, for the "Most ..." sort. */
-const leadNumber = (item: EntitySummary): number => {
-	const source = leadStat(item.kind, item.stats)?.shown.source;
-	const value = item.stats.find((stat) => stat.source === source)?.value;
-	return typeof value === "number" ? value : Number.NEGATIVE_INFINITY;
-};
 
 /** The inside of a row of the browse index that opens a page of game data. */
 function IndexRowBody({
@@ -180,20 +177,24 @@ export function BrowseKind({
 	const info = KIND_INFO[kind];
 	// The registry names the sort when one helps ("Most damage"); a kind
 	// whose lead stat sorts nothing useful gets A to Z only.
-	const sortLabel = useMemo(
-		() =>
-			items
-				.map((item) => leadStat(item.kind, item.stats)?.rule.sortLabel)
-				.find(Boolean),
-		[items]
-	);
+	const statSort = useMemo(() => shelfSort(kind, items), [kind, items]);
+	const sortLabel = statSort?.label;
 	const sorted = useMemo(
 		() =>
-			sort === "stat"
-				? [...items].sort((a, b) => leadNumber(b) - leadNumber(a))
+			sort === "stat" && statSort
+				? [...items].sort(
+						(a, b) =>
+							statNumber(b.stats, statSort.source) -
+							statNumber(a.stats, statSort.source)
+					)
 				: items,
-		[items, sort]
+		[items, sort, statSort]
 	);
+	// Every card shows the stat the list is sorted by, or the one most of the
+	// kind have, so the cards read alike.
+	const statSource =
+		sort === "stat" && statSort ? statSort.source : listLead(kind, items);
+	const left = sorted.length - Math.min(limit, sorted.length);
 	const shown = sorted.slice(0, limit);
 
 	return (
@@ -284,17 +285,19 @@ export function BrowseKind({
 					records={shown}
 					scrollRoot={scrollRoot}
 					selectedId={selectedId}
+					statSource={statSource}
 				/>
 			) : null}
 
-			{sorted.length > shown.length ? (
+			{left > 0 ? (
 				<button
 					className="h-10 rounded-xl bg-muted font-bold font-label text-foreground text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 					onClick={() => setLimit((n) => n + PAGE)}
 					type="button"
 				>
-					Show {Math.min(PAGE, sorted.length - shown.length)} more of{" "}
-					{number.format(sorted.length - shown.length)}
+					{left > PAGE
+						? `Show ${number.format(PAGE)} more, ${number.format(left)} left`
+						: `Show ${number.format(left)} more`}
 				</button>
 			) : null}
 		</div>

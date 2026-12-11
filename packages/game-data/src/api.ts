@@ -1,4 +1,4 @@
-import type { ArtShortcutUrls, EntityArt } from "./art";
+import type { ArtShortcutUrls, EntityArt, StillArt } from "./art";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { FieldChange } from "./field-diff";
 import type { EntityKind } from "./kinds";
@@ -117,6 +117,8 @@ export interface StatusInfo {
 export interface DiffChange {
 	/** Field changes of a changed record; absent for added and removed ones. */
 	fields?: FieldChange[];
+	/** Square 2D icon of the record, 256 px, when it has one. */
+	iconUrl?: string;
 	key: string;
 	kind: EntityKind;
 	/** Field changes left out of `fields` (more than 200 in one record). */
@@ -124,6 +126,8 @@ export interface DiffChange {
 	name: string;
 	/** Slug of the record's page; for a removed record its last page. */
 	slug: string;
+	/** Still of the record's 3D model, when it has one. */
+	still?: StillArt;
 	variant?: string;
 }
 

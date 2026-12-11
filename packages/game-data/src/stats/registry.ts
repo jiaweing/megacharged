@@ -159,6 +159,57 @@ export interface ShelfSort {
 	source: string;
 }
 
+/** One column of a record as its card shows it, or undefined when it has none. */
+export function cardStat(
+	kind: EntityKind,
+	stats: readonly Stat[] | undefined,
+	source: string
+): LeadStat | undefined {
+	const stat = stats?.find((item) => item.source === source);
+	const shown = stat && showValue(kind, source, stat.value);
+	const rule = keptRule(kind, source);
+	return shown && rule ? { rule, shown } : undefined;
+}
+
+/** Share of a list that must have a column for every card to lead with it. */
+const LIST_LEAD_SHARE = 0.8;
+
+/**
+ * The column every card of a list leads with, so the cards read alike (all
+ * gadgets by cooldown, not some by damage and some by cooldown): the shown
+ * column most records have, earliest in display order on a tie, when nearly
+ * all have it. Undefined when the records have too little in common (each
+ * passive does its own thing): each card then leads with its own first stat.
+ * Whole-item facts (the level an item unlocks around) never lead a list.
+ */
+export function listLead(
+	kind: EntityKind,
+	records: readonly { stats?: readonly Stat[] }[]
+): string | undefined {
+	const counts = new Map<string, number>();
+	for (const record of records) {
+		for (const shown of showStats(kind, record.stats ?? [])) {
+			if (!keptRule(kind, shown.source)?.wholeItem) {
+				counts.set(shown.source, (counts.get(shown.source) ?? 0) + 1);
+			}
+		}
+	}
+	let best: { count: number; source: string } | undefined;
+	for (const [source, count] of counts) {
+		if (
+			!best ||
+			count > best.count ||
+			(count === best.count &&
+				orderOf(kind, source) < orderOf(kind, best.source))
+		) {
+			best = { count, source };
+		}
+	}
+	return best && best.count >= records.length * LIST_LEAD_SHARE
+		? best.source
+		: undefined;
+}
+
 /** The shelf sort of a record type: the lead stat that sorts, its label and column. */
 export function shelfSort(
 	kind: EntityKind,

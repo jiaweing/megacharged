@@ -12,6 +12,8 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { KindTile } from "@/components/game/bits";
 import { FieldChanges } from "@/components/game/field-changes";
+import { RecordStill } from "@/components/records/record-still";
+import { iconUrlOf } from "@/lib/asset";
 import {
 	CHANGE_LABEL,
 	diffSize,
@@ -52,9 +54,40 @@ const CHANGE_INK: Record<ChangeType, string> = {
 };
 
 const CHIP =
-	"inline-flex gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 font-label font-semibold text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
+	"inline-flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1.5 font-label font-semibold text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
 const STEP_BUTTON =
 	"flex h-8 items-center gap-1 rounded-lg bg-muted font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
+
+/** The 2D icon of a change, the small fallback of its still. */
+function ChangeIcon({ item }: { item: DiffChange }) {
+	const icon = iconUrlOf(item, 96);
+	return icon ? (
+		// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+		<img
+			alt=""
+			className="size-6 shrink-0 rounded-md object-contain"
+			decoding="async"
+			height={24}
+			loading="lazy"
+			src={icon}
+			width={24}
+		/>
+	) : null;
+}
+
+/** The picture at the start of a change's chip: its 3D still, else its icon. */
+function ChangePicture({ item }: { item: DiffChange }) {
+	return item.still ? (
+		<RecordStill
+			className="size-6 rounded-md bg-moco-night"
+			fallback={<ChangeIcon item={item} />}
+			sizes="24px"
+			still={item.still}
+		/>
+	) : (
+		<ChangeIcon item={item} />
+	);
+}
 
 /** An added or removed record (struck through) as a chip that opens it. */
 function RecordChip({
@@ -77,6 +110,7 @@ function RecordChip({
 			onClick={onOpen}
 			type="button"
 		>
+			<ChangePicture item={item} />
 			{item.name}
 			{item.variant ? (
 				<span className="text-muted-foreground">{item.variant}</span>
@@ -102,6 +136,7 @@ function ChangedItem({
 				onClick={onOpen}
 				type="button"
 			>
+				<ChangePicture item={item} />
 				{item.name}
 				{item.variant ? (
 					<span className="text-muted-foreground">{item.variant}</span>

@@ -24,6 +24,7 @@ export function RecordRow({
 	record,
 	selected,
 	showKind,
+	statSource,
 }: RecordCardProps) {
 	const { button, live } = useRecordLive({ onSelect, record, selected });
 	return (
@@ -44,7 +45,12 @@ export function RecordRow({
 				record={record}
 				sizes={ROW_PICTURE}
 			/>
-			<RecordText className="flex-1" record={record} showKind={showKind} />
+			<RecordText
+				className="flex-1"
+				record={record}
+				showKind={showKind}
+				statSource={statSource}
+			/>
 		</button>
 	);
 }

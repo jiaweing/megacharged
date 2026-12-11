@@ -141,16 +141,29 @@ function linkedRefs(
 	return linked;
 }
 
-const toDiffChange = (change: GameChangeRecord): DiffChange => ({
-	key: change.key,
-	kind: change.kind,
-	name: change.name,
-	slug: change.slug,
-	...(change.variant ? { variant: change.variant } : {}),
-	...(change.type === "changed"
-		? { fields: change.fields, moreFields: change.moreFields }
-		: {}),
-});
+/**
+ * A change as the patch page lists it, with the record's picture: an added
+ * or changed record's from its version, a removed one's from the version
+ * before, where it was last released.
+ */
+const toDiffChange = (
+	change: GameChangeRecord,
+	index: ReleasedIndex
+): DiffChange => {
+	const hit = index.get(refId(change.kind, change.key));
+	return {
+		key: change.key,
+		kind: change.kind,
+		name: change.name,
+		slug: change.slug,
+		...(hit?.iconUrl ? { iconUrl: hit.iconUrl } : {}),
+		...(hit?.still ? { still: hit.still } : {}),
+		...(change.variant ? { variant: change.variant } : {}),
+		...(change.type === "changed"
+			? { fields: change.fields, moreFields: change.moreFields }
+			: {}),
+	};
+};
 
 const byName = (a: DiffChange, b: DiffChange): number =>
 	a.name.localeCompare(b.name) ||
@@ -176,16 +189,19 @@ export async function diffVersion(
 	if (!previousVersion) {
 		return { ...base, added: [], changed: [], linked: {}, removed: [] };
 	}
-	const changes = await GameChangeModel.find({ gameVersion }).lean();
-	const pick = (type: ChangeType): DiffChange[] =>
-		changes
-			.filter((change) => change.type === type)
-			.map(toDiffChange)
-			.sort(byName);
-	const indexes = await Promise.all([
+	const [changes, ...indexes] = await Promise.all([
+		GameChangeModel.find({ gameVersion }).lean(),
 		releasedIndex(gameVersion),
 		releasedIndex(previousVersion),
 	]);
+	const [current, before] = indexes;
+	const pick = (type: ChangeType): DiffChange[] =>
+		changes
+			.filter((change) => change.type === type)
+			.map((change) =>
+				toDiffChange(change, type === "removed" ? before : current)
+			)
+			.sort(byName);
 	return {
 		...base,
 		added: pick("added"),
