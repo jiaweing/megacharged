@@ -86,7 +86,11 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   view angle, height and a screen space dot pattern; its materials take that
   formula's average colour and its darkest colour as glow
   (`src/models/shardboss.ts`: violet on the chaos variants, deep blue on the
-  portal ones). A material the game draws with another shader ("fire") keeps
+  portal ones). Where the shader reads the vertex colour (colorSource 2, the
+  cape of the chaos portal boss) it uses its red as a shift of that formula,
+  never as a tint, so each vertex gets the formula's colour baked into its
+  vertex colour; on other shardboss materials a vertex colour is dropped. A
+  material the game draws with another shader ("fire") keeps
   only its plain values and is listed in `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site
   needs the meshopt decoder and nothing else.

@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
+import { type Accessor, Document } from "@gltf-transform/core";
 
-import { shardbossColor, shardbossLook } from "../src/models/shardboss";
+import {
+	applyShardboss,
+	shardbossColor,
+	shardbossLook,
+	vertexShift,
+} from "../src/models/shardboss";
 
 /*
  * The chaos and portal variants' "shardboss" shader as glTF colours: the
@@ -41,4 +47,75 @@ test("a projMode the shader has no branch for writes plain white, as the game do
 test("the shader's colour runs from its low colour to its high colour, squared", () => {
 	closeTo(shardbossColor(1, 0), [0.0004, 0, 0.0025]);
 	closeTo(shardbossColor(1, 1), [0.3025, 0, 0.9025]);
+});
+
+/** One primitive of three vertices with this material and vertex red. */
+function primitiveWith(reds: number[] | undefined) {
+	const doc = new Document();
+	const buffer = doc.createBuffer();
+	const material = doc.createMaterial("glsl_portal");
+	const primitive = doc
+		.createPrimitive()
+		.setMaterial(material)
+		.setAttribute(
+			"POSITION",
+			doc
+				.createAccessor()
+				.setType("VEC3")
+				.setArray(new Float32Array(9))
+				.setBuffer(buffer)
+		);
+	if (reds) {
+		primitive.setAttribute(
+			"COLOR_0",
+			doc
+				.createAccessor()
+				.setType("VEC4")
+				.setArray(new Uint8Array(reds.flatMap((red) => [red, 0, 0, 255])))
+				.setNormalized(true)
+				.setBuffer(buffer)
+		);
+	}
+	doc.createMesh().addPrimitive(primitive);
+	return { doc, material, primitive };
+}
+
+const elements = (accessor: Accessor | null) =>
+	Array.from({ length: accessor?.getCount() ?? 0 }, (_, i) =>
+		accessor?.getElement(i, [])
+	);
+
+test("the vertex colour adds (red - 0.5) * 1.5 to t", () => {
+	expect(vertexShift(0)).toBeCloseTo(-0.75, 6);
+	expect(vertexShift(0.5)).toBe(0);
+	expect(vertexShift(1)).toBeCloseTo(0.75, 6);
+});
+
+test("with the vertex colour as source (the chaos portal boss's cape), each vertex gets the shader's colour, not a red tint", () => {
+	const { doc, material, primitive } = primitiveWith([0, 128, 255]);
+	applyShardboss(doc, material, { colorSource: 2, projMode: 2 });
+	expect(material.getBaseColorFactor()).toEqual([1, 1, 1, 1]);
+	const [dark, middle, bright] = elements(primitive.getAttribute("COLOR_0"));
+	/* red 0: t = 0.5 - 0.75; nearly black. */
+	closeTo(dark ?? [], [0.000_63, 0.000_35, 0.0066, 1]);
+	/* red 0.5: the plain projMode 2 colour. */
+	closeTo(middle ?? [], [0.0102, 0.0058, 0.0564, 1]);
+	/* red 1: t = 1.25, past the high colour, scaled to fit. */
+	closeTo(bright ?? [], [0.2272, 0.1278, 1, 1]);
+	/* Some vertex reaches t = 0 facing the camera: the darkest glow. */
+	closeTo(material.getEmissiveFactor(), [0, 0, 0.0009]);
+});
+
+test("with the vertex colour as source but no vertex colour, the material keeps the plain look", () => {
+	const { doc, material, primitive } = primitiveWith(undefined);
+	applyShardboss(doc, material, { colorSource: 2, projMode: 2 });
+	closeTo(material.getBaseColorFactor(), [0.01, 0.0056, 0.0552, 1]);
+	expect(primitive.getAttribute("COLOR_0")).toBeNull();
+});
+
+test("with another source a vertex colour is dropped, since the shader never tints by it", () => {
+	const { doc, material, primitive } = primitiveWith([255, 255, 255]);
+	applyShardboss(doc, material, { colorSource: 0, projMode: 1 });
+	expect(primitive.getAttribute("COLOR_0")).toBeNull();
+	closeTo(material.getBaseColorFactor(), [0.1506, 0, 0.4556, 1]);
 });

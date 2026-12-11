@@ -1,4 +1,9 @@
-import type { Document, Material } from "@gltf-transform/core";
+import {
+	type Document,
+	type Material,
+	type Primitive,
+	PropertyType,
+} from "@gltf-transform/core";
 
 import { setEmissiveStrength } from "./emission";
 
@@ -15,7 +20,10 @@ import { setEmissiveStrength } from "./emission";
  * towards the silhouette), on projMode 1 a height term (1 at the ground
  * falling to 0.5 at 2 units up), two samples of projTex2D taken in screen
  * space (sparse dots, mean 0.07 for shardboss_dots) and, under the spec
- * constant color_source_vertex_color, the vertex colour. projMode picks
+ * constant color_source_vertex_color (colorSource 2), (red - 0.5) * 1.5 of
+ * the vertex colour: there the vertex colour is data, never a tint, and
+ * its red runs from 0 to 1 to shade the part from dark to bright (the
+ * cape of the chaos portal boss). projMode picks
  * the branch: 1, 2 and 3 switch on the spec constants
  * projected_target_diffuse, _roughness and _emission (declared in that
  * order), each with its own low and high colour and view term; with none of
@@ -31,6 +39,11 @@ import { setEmissiveStrength } from "./emission";
  *   keeps the body's shape readable;
  * - emissive: t where the surface faces the camera (the least t), the
  *   darkest the shader draws anything, light or not.
+ * With the vertex colour as source, glTF would multiply the base colour by
+ * it, so each vertex's colour is baked instead: COLOR_0 becomes the formula's
+ * colour at the mean t plus that vertex's shift, the base colour is white,
+ * and the glow is the darkest colour any vertex reaches facing the camera.
+ * With another source the vertex colour is dropped.
  * Metallic 0, roughness 1: the shader has no highlight. The dots, the rim and
  * the shading by view angle are not carried.
  */
@@ -109,18 +122,124 @@ export interface ShardbossLook {
 	strength?: number;
 }
 
+/** A look with this base colour and the shader's colour at `glowT` as glow. */
+function lookWith(base: Rgb, projMode: number, glowT: number): ShardbossLook {
+	const glow = fitted(shardbossColor(projMode, glowT));
+	return {
+		base,
+		emissive: glow.factor,
+		...(glow.peak > 1 ? { strength: glow.peak } : {}),
+	};
+}
+
 /** Base colour and glow of a shardboss material with this projMode. */
 export function shardbossLook(projMode: number): ShardbossLook {
 	const target = TARGETS[projMode];
 	if (!target) {
 		return { base: WHITE, emissive: WHITE };
 	}
-	const glow = fitted(shardbossColor(projMode, target.least));
-	return {
-		base: fitted(shardbossColor(projMode, target.average)).factor,
-		emissive: glow.factor,
-		...(glow.peak > 1 ? { strength: glow.peak } : {}),
-	};
+	const base = fitted(shardbossColor(projMode, target.average)).factor;
+	return lookWith(base, projMode, target.least);
+}
+
+/** colorSource 2, the vertex colour (0 is the value, 1 the texture). */
+const VERTEX_SOURCE = 2;
+const VERTEX_CENTRE = 0.5;
+const VERTEX_SCALE = 1.5;
+
+/** The t a vertex colour adds under color_source_vertex_color. */
+export function vertexShift(red: number): number {
+	return (red - VERTEX_CENTRE) * VERTEX_SCALE;
+}
+
+/**
+ * The t nearest 0 in [from, to]: the colour grows with t², and every high
+ * colour lies above its low colour, so that t is the darkest.
+ */
+function darkestT(from: number, to: number): number {
+	if (from <= 0 && to >= 0) {
+		return 0;
+	}
+	return Math.abs(from) < Math.abs(to) ? from : to;
+}
+
+function primitivesOf(material: Material): Primitive[] {
+	return material
+		.listParents()
+		.filter((parent) => parent.propertyType === PropertyType.PRIMITIVE)
+		.map((parent) => parent as Primitive);
+}
+
+/**
+ * Bakes the shader's colour at `average` plus each vertex's shift into
+ * COLOR_0 of the material's primitives (one without a vertex colour gets
+ * no shift); returns the least and most shift, or undefined when no
+ * primitive has a vertex colour.
+ */
+function bakeVertexColours(
+	doc: Document,
+	material: Material,
+	projMode: number,
+	average: number
+): [number, number] | undefined {
+	const primitives = primitivesOf(material);
+	if (!primitives.some((primitive) => primitive.getAttribute("COLOR_0"))) {
+		return;
+	}
+	let least = Number.POSITIVE_INFINITY;
+	let most = Number.NEGATIVE_INFINITY;
+	const element: number[] = [];
+	for (const primitive of primitives) {
+		const color = primitive.getAttribute("COLOR_0");
+		const position = primitive.getAttribute("POSITION");
+		const buffer = (color ?? position)?.getBuffer() ?? null;
+		const count = color?.getCount() ?? position?.getCount() ?? 0;
+		const baked = new Float32Array(count * 4);
+		for (let i = 0; i < count; i += 1) {
+			const shift = vertexShift(
+				color
+					? (color.getElement(i, element)[0] ?? VERTEX_CENTRE)
+					: VERTEX_CENTRE
+			);
+			least = Math.min(least, shift);
+			most = Math.max(most, shift);
+			const rgb = fitted(shardbossColor(projMode, average + shift)).factor;
+			baked.set([...rgb, 1], i * 4);
+		}
+		primitive.setAttribute(
+			"COLOR_0",
+			doc.createAccessor().setType("VEC4").setArray(baked).setBuffer(buffer)
+		);
+	}
+	return least <= most ? [least, most] : undefined;
+}
+
+/** The look, baking the vertex colours first when they are the source. */
+function materialLook(
+	doc: Document,
+	material: Material,
+	floats: Partial<Record<string, number>>
+): ShardbossLook {
+	const projMode = floats.projMode ?? 0;
+	const target = TARGETS[projMode];
+	if (!target || floats.colorSource !== VERTEX_SOURCE) {
+		/* The shader never tints by the vertex colour; glTF would. */
+		for (const primitive of primitivesOf(material)) {
+			primitive.setAttribute("COLOR_0", null);
+		}
+		return shardbossLook(projMode);
+	}
+	const shifts = bakeVertexColours(doc, material, projMode, target.average);
+	if (!shifts) {
+		return shardbossLook(projMode);
+	}
+	const [least, most] = shifts;
+	/* Every baked vertex has a colour; the base colour must not tint it. */
+	return lookWith(
+		WHITE,
+		projMode,
+		darkestT(target.least + least, target.least + most)
+	);
 }
 
 export function applyShardboss(
@@ -128,7 +247,7 @@ export function applyShardboss(
 	material: Material,
 	floats: Partial<Record<string, number>>
 ): void {
-	const look = shardbossLook(floats.projMode ?? 0);
+	const look = materialLook(doc, material, floats);
 	material.setBaseColorFactor([...look.base, 1]);
 	material.setMetallicFactor(0);
 	material.setRoughnessFactor(1);
