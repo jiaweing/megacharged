@@ -1,4 +1,6 @@
+import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ApkSource } from "../apk-source";
+import type { CsvRow } from "../csv";
 import { CHARACTERS } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
@@ -12,8 +14,8 @@ import { type PrefabVariant, prefabVariant } from "./variant";
 
 /**
  * Which models the models step makes: one per monster and boss prefab of
- * characters.csv and per player gear prefab of gear.csv, with the rig and
- * texture slots the prefab names.
+ * characters.csv and per player weapon and gadget prefab of gear.csv, with
+ * the rig and texture slots the prefab names.
  */
 
 export const PREFAB_EXT = ".scene_bin";
@@ -78,16 +80,48 @@ function variantReader(
 }
 
 /**
- * Player gear (weapons, gadgets, passives, upgrade cores) with its prefab, in
- * table order.
+ * Gear kinds whose prefab is the item itself. Every passive is the same
+ * cartridge and every upgrade core one of a few rings, so their models do
+ * not show which item it is; they keep their 2D art.
  */
+const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set(["weapon", "gadget"]);
+
+/**
+ * Weapon and gadget prefabs (by stem) that convert but do not draw as their
+ * item, with why; their records keep their 2D art.
+ */
+export const SKIPPED_GEAR_PREFABS: Readonly<Record<string, string>> = {
+	boombox:
+		"draws almost all white, while its texture and icon are a cyan speaker",
+	really_cool_sticker:
+		"the game's stand-in prefab of unfinished gear: a flat sticker, drawn as a white sheet",
+	single_heal:
+		"draws almost all white, while its texture and icon are a green bottle",
+};
+
+/**
+ * The prefab a gear.csv row's model is made from: player weapons and gadgets
+ * only, and none of the skipped prefabs.
+ */
+export function gearModelPrefab(row: CsvRow): string | undefined {
+	const asset = str(row.GraphicsAsset);
+	const kind = playerGearKind(row);
+	if (!(asset && kind && MODEL_GEAR_KINDS.has(kind))) {
+		return;
+	}
+	return Object.hasOwn(SKIPPED_GEAR_PREFABS, prefabStem(asset))
+		? undefined
+		: asset;
+}
+
+/** Player weapons and gadgets with their prefab, in table order. */
 function gearPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	for (const entry of data.table(GEAR).entries) {
 		const [row] = entry.rows;
-		const asset = str(row?.GraphicsAsset);
-		if (row && asset && playerGearKind(row)) {
-			out.set(entry.name, asset);
+		const prefab = row && gearModelPrefab(row);
+		if (prefab) {
+			out.set(entry.name, prefab);
 		}
 	}
 	return out;

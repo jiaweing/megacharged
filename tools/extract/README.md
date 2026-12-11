@@ -56,11 +56,19 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
 ```
 
 - `models.ts` converts the 3D model of every boss and monster prefab
-  (`CharacterType` Boss, Normal and Strong) into one small GLB per prefab in
-  `<data>/art/files`, named by content hash, and lists them in
-  `art/models.json` by prefab, with the characters that use each one, the
-  sizes, and every character whose model could not be found or converted.
-  `--only <names>` limits the run to some characters, for tests.
+  (`CharacterType` Boss, Normal and Strong) and of every player weapon and
+  gadget prefab (gear.csv `Type` Weapon and Skill, `ForPlayer`) into one
+  small GLB per prefab in `<data>/art/files`, named by content hash, and
+  lists them in `art/models.json` by prefab, with the characters
+  (`characters`) and gear rows (`gear`) that use each one, the sizes, and
+  every character or gear row whose model could not be found or converted.
+  `--only <names>` limits the run to some characters or gear rows, for tests.
+- Gear is shown still: the clips next to a weapon's rig are the moves of the
+  player holding it, so gear models get no idle clip. Passives (all one
+  cartridge) and upgrade cores (a few shared rings) get no model, since it
+  would not show which item it is. `SKIPPED_GEAR_PREFABS`
+  (`src/models/wanted.ts`) lists the weapon and gadget prefabs that convert
+  but do not draw as their item, with why; those records keep their 2D art.
 - The prefab (`sc3d/pf_*.scene_bin`, `src/models/prefab.ts`) names its rig
   and, per material, the texture graph outputs that fill the material's
   texture slots (base colour, glow, metal and roughness, opacity), all by
@@ -90,7 +98,8 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   because linking without it would drop every model and the art prune would
   delete the GLB files; pass `--without-models` to import with no 3D models.
   With `art/models.json` it adds the model to the
-  art of each released boss and monster, and copies its GLB into `ART_DIR`.
+  art of each released boss, monster, weapon and gadget, and copies its GLB
+  into `ART_DIR`.
   The server serves it at `/api/art/model/<kind>/<slug>.glb`.
 - Before it stores anything, `import.ts` prints how many pictures and how many
   models the prune would remove from `ART_DIR` ("pictures to remove: N of M,
@@ -100,9 +109,10 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   `art/models.json` would otherwise delete art that live pages use. Pass
   `--allow-large-prune` when a large removal is meant.
 
-For 14.4.0 the step writes 249 models, 43.8 MB in all (about 176 kB each,
-814 kB at most). 20 characters have no rig in the APK under any name the
-naming rule finds; `models.json` lists them under `unresolved`.
+For 14.4.0 the step writes 312 models (51 of them gear) in 286 files,
+46.0 MB in all (about 161 kB each, 814 kB at most). 3 characters and gear
+rows have no rig in the APK under any name the naming rule finds;
+`models.json` lists them under `unresolved`.
 
 ### Model stills
 
@@ -139,7 +149,8 @@ bun tools/extract/stills.ts --data <folder after models.ts> --browser <headless 
   `MOCODB_STILLS_BROWSER` (all three, or none for a job without models and
   stills; with only some the job stops at the start).
 
-For 14.4.0 the step draws 232 stills (one per distinct model file).
+For 14.4.0 the step draws 284 stills (one per distinct model file; 2 files
+have no visible mesh and are listed under `failures`).
 
 The art is not in git. For 14.4.0 the art step writes 39 MB (2071 files), and
 the import copies the 17 MB (639 files) of released records into `ART_DIR`, a

@@ -39,9 +39,8 @@ export interface ModelManifest {
 	failures: { error: string; item: string }[];
 	gameVersion: string;
 	/**
-	 * Player gear (gear.csv row name of a weapon, gadget, passive or upgrade
-	 * core) to model name. Missing in a manifest written before gear had
-	 * models.
+	 * Player gear (gear.csv row name of a weapon or gadget) to model name.
+	 * Missing in a manifest written before gear had models.
 	 */
 	gear?: Record<string, string>;
 	/**

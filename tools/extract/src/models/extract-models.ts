@@ -31,8 +31,8 @@ import {
 import { failure, PREFAB_EXT, type WantedModel, wantedModels } from "./wanted";
 
 /**
- * Converts the 3D models of the game's monsters, bosses and player gear
- * (weapons, gadgets, passives, upgrade cores) into web models
+ * Converts the 3D models of the game's monsters, bosses and player weapons
+ * and gadgets into web models
  * in `<data>/art/files` (next to the pictures, named by content hash) and
  * writes `<data>/art/models.json`. Only the converted files are kept; the
  * game's own files stay in temporary folders that are removed at the end.

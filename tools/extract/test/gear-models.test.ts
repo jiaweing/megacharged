@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { modelOf } from "../src/import/art-links";
 import { playerGearKind } from "../src/import/gear";
 import type { ModelEntry, ModelManifest } from "../src/models/manifest";
+import { gearModelPrefab, SKIPPED_GEAR_PREFABS } from "../src/models/wanted";
 import { draftRecords } from "./art-link-fixtures";
 
 /* 3D models of player gear: which rows want one, and how records get it. */
@@ -85,5 +86,42 @@ describe("modelOf", () => {
 		const models = manifest({ GrubElite: "sword" });
 		expect(modelOf(models, record("Grub"))?.file).toBe(GRUB_FILE);
 		expect(modelOf(models, record("w01_meadow"))).toBeUndefined();
+	});
+});
+
+describe("gearModelPrefab", () => {
+	const row = (Type: string, GraphicsAsset: string, ForPlayer = true) => ({
+		ForPlayer,
+		GraphicsAsset,
+		Type,
+	});
+
+	test("player weapons and gadgets get their prefab", () => {
+		expect(gearModelPrefab(row("Weapon", "sc3d/pf_sword"))).toBe(
+			"sc3d/pf_sword"
+		);
+		expect(gearModelPrefab(row("Skill", "sc3d/pf_turret"))).toBe(
+			"sc3d/pf_turret"
+		);
+	});
+
+	test("passives, upgrade cores and enemy gear get none", () => {
+		expect(
+			gearModelPrefab(row("Passive", "sc3d/pf_passive_gadget_cartridge"))
+		).toBeUndefined();
+		expect(
+			gearModelPrefab(row("PowerGem", "sc3d/pf_smartring_statheal"))
+		).toBeUndefined();
+		expect(
+			gearModelPrefab(row("Weapon", "sc3d/pf_sword", false))
+		).toBeUndefined();
+		expect(gearModelPrefab(row("Weapon", ""))).toBeUndefined();
+	});
+
+	test("skipped prefabs get none, each with a reason", () => {
+		for (const [stem, reason] of Object.entries(SKIPPED_GEAR_PREFABS)) {
+			expect(reason.length).toBeGreaterThan(0);
+			expect(gearModelPrefab(row("Skill", `sc3d/pf_${stem}`))).toBeUndefined();
+		}
 	});
 });
