@@ -15,7 +15,8 @@ import Link from "next/link";
 import { entityHref } from "@/lib/kind-style";
 import type { Fact, StageGroup, StageMarker } from "@/lib/map/model";
 
-import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import { CATEGORY_STYLE } from "./category-style";
+import { GroupBadge } from "./group-badge";
 
 /**
  * A pin card holds at most this many facts besides the spawn timer; the
@@ -127,11 +128,13 @@ export function MarkerCard({
 			data-cat={marker.cat}
 		>
 			<div className="flex items-start gap-3 pr-8">
-				<CategoryBadge
+				<GroupBadge
 					cat={marker.cat}
 					className="size-14 shadow-[0_3px_0_rgb(29_5_42/30%)]"
 					glyph={group?.glyph}
 					iconUrl={group?.iconUrl}
+					sizes="56px"
+					still={group?.still}
 					type={group?.type}
 				/>
 				<div className="min-w-0 flex-1 pt-0.5">

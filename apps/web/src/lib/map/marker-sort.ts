@@ -213,7 +213,7 @@ export const groupIdFor = (
 /**
  * The group a first marker opens: what it is, the picture it goes by and its
  * row of the type table. `iconUrl` is the thing's own game icon, when it has
- * one and its type shows own icons.
+ * one and its type shows own icons; `still` is the still of its 3D model.
  */
 export const toGroup = (
 	sorted: Sorted,
@@ -231,5 +231,6 @@ export const toGroup = (
 		: undefined,
 	id: sorted.group,
 	name: sorted.ref?.name ?? sorted.label,
+	still: sorted.ref?.still,
 	type: sorted.type,
 });

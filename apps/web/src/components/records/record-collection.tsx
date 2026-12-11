@@ -106,7 +106,7 @@ export function RecordCollection({
 				className={cn(
 					"moco-record-list grid gap-3 *:min-w-0",
 					layout === "grid" &&
-						"grid-cols-[repeat(auto-fill,minmax(var(--record-card-min),1fr))]",
+						"auto-rows-fr grid-cols-[repeat(auto-fill,minmax(var(--record-card-min),1fr))]",
 					className
 				)}
 				data-layout={layout}

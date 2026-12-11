@@ -4,7 +4,8 @@ import type { Mark } from "@/lib/map/marks";
 import type { StageGroup, StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
 
-import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import { CATEGORY_STYLE } from "./category-style";
+import { GroupBadge } from "./group-badge";
 
 /**
  * The list of a pile: every marker on one spot that no zoom can split, each a
@@ -120,11 +121,12 @@ export function PileList({
 								}}
 								type="button"
 							>
-								<CategoryBadge
+								<GroupBadge
 									cat={marker.cat}
 									className="moco-pile-badge"
 									glyph={group?.glyph}
 									iconUrl={group?.iconUrl}
+									still={group?.still}
 									type={group?.type}
 								/>
 								<span className="moco-pile-text">

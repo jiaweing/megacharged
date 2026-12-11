@@ -21,8 +21,9 @@ import {
 	type StageGroup,
 } from "@/lib/map/model";
 
-import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import { CATEGORY_STYLE } from "./category-style";
 import { CategoryToggle, GroupRow, SettingSwitch } from "./filter-rows";
+import { GroupBadge } from "./group-badge";
 import type { Shown } from "./use-map-filters";
 
 const ALL_BUTTON =
@@ -118,11 +119,13 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 				{groups.map((group) => {
 					const row = (
 						<>
-							<CategoryBadge
+							<GroupBadge
 								cat={group.cat}
 								className="size-7"
 								glyph={group.glyph}
 								iconUrl={group.iconUrl}
+								sizes="28px"
+								still={group.still}
 								type={group.type}
 							/>
 							<span className="min-w-0 flex-1 truncate font-bold text-sm">
@@ -324,11 +327,12 @@ export function FilterPanel({
 
 			{focused ? (
 				<div className="flex items-center gap-2.5 rounded-2xl bg-moco-orange p-2.5 text-white">
-					<CategoryBadge
+					<GroupBadge
 						cat={focused.cat}
 						className="size-8"
 						glyph={focused.glyph}
 						iconUrl={focused.iconUrl}
+						still={focused.still}
 						type={focused.type}
 					/>
 					<p className="min-w-0 flex-1 font-bold text-sm leading-tight">

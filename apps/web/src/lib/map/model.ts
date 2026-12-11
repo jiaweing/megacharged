@@ -1,3 +1,4 @@
+import type { StillArt } from "@mocodb/game-data/art";
 import type { CampaignAreaRole } from "@mocodb/game-data/entity";
 import type { Point, Ring } from "@mocodb/game-data/geometry/ring";
 import type { EntityKind } from "@mocodb/game-data/kinds";
@@ -166,6 +167,11 @@ export interface StageGroup {
 	iconUrl?: string;
 	id: string;
 	name: string;
+	/**
+	 * Still of the 3D model of the thing that spawns here, when it has one:
+	 * lists of the map show it in place of the icon or the sign.
+	 */
+	still?: StillArt;
 	/** Its row of the marker type table, where its sign and category come from. */
 	type: MarkerType;
 }

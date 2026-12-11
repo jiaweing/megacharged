@@ -9,8 +9,7 @@ import type {
 } from "@mocodb/game-data/entity";
 import { KIND_INFO } from "@mocodb/game-data/kinds";
 
-import { CategoryBadge } from "@/components/map/category-style";
-import { RecordStill } from "@/components/records/record-still";
+import { GroupBadge } from "@/components/map/group-badge";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
 import {
 	type AtlasCampaign,
@@ -62,18 +61,10 @@ export function Residents({
 				<Section title="Who lives here">
 					<ul className="flex flex-col gap-1">
 						{list.map((group) => {
-							const badge = (
-								<CategoryBadge
-									cat={group.cat}
-									className="size-8"
-									glyph={group.glyph}
-									iconUrl={group.iconUrl}
-									type={group.type}
-								/>
-							);
 							const still =
-								group.entry &&
-								stills.get(`${group.entry.kind}:${group.entry.slug}`);
+								group.still ??
+								(group.entry &&
+									stills.get(`${group.entry.kind}:${group.entry.slug}`));
 							return (
 								<li key={group.id}>
 									<button
@@ -81,16 +72,14 @@ export function Residents({
 										onClick={() => actions.onPickGroup(group)}
 										type="button"
 									>
-										{still ? (
-											<RecordStill
-												className="size-8 rounded-md bg-moco-night"
-												fallback={badge}
-												sizes="32px"
-												still={still}
-											/>
-										) : (
-											badge
-										)}
+										<GroupBadge
+											cat={group.cat}
+											className="size-8"
+											glyph={group.glyph}
+											iconUrl={group.iconUrl}
+											still={still || undefined}
+											type={group.type}
+										/>
 										<span className="min-w-0 flex-1 truncate font-semibold text-sm">
 											{group.name}
 										</span>

@@ -7,6 +7,7 @@ import type { MarkerType } from "@/lib/map/marker-types";
 import type { Category, StageGroup } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
+import { GroupBadge } from "./group-badge";
 import type { Shown } from "./use-map-filters";
 
 /** The rows and switches of the map filter panel (filter-panel.tsx). */
@@ -203,7 +204,7 @@ export function GroupRow({
 				title={`Only show ${group.name}`}
 				type="button"
 			>
-				<CategoryBadge
+				<GroupBadge
 					cat={group.cat}
 					className={cn(
 						"size-7 transition-[filter,opacity]",
@@ -211,6 +212,8 @@ export function GroupRow({
 					)}
 					glyph={group.glyph}
 					iconUrl={group.iconUrl}
+					sizes="28px"
+					still={group.still}
 					type={group.type}
 				/>
 				<span
