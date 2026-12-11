@@ -162,11 +162,21 @@ const byNameThenVariant = (a: SearchCandidate, b: SearchCandidate): number =>
 		numeric: true,
 	});
 
-/** The records a query finds, best match first. */
-export function rankSearch<T extends SearchCandidate>(
+/** Steps between tiers of `searchScore`, above any total a query can add up to. */
+const TIER_STEP = 1000;
+
+/**
+ * One number for how well a record matched, lower is better: records with
+ * the same score matched equally well.
+ */
+export const searchScore = (rank: SearchRank): number =>
+	rank.tier * TIER_STEP + rank.total;
+
+/** The records a query finds, best match first, with their `searchScore`. */
+export function rankSearchScored<T extends SearchCandidate>(
 	query: string,
 	candidates: readonly T[]
-): T[] {
+): { candidate: T; score: number }[] {
 	const words = searchWords(query);
 	const found: { candidate: T; rank: SearchRank }[] = [];
 	for (const candidate of candidates) {
@@ -182,5 +192,11 @@ export function rankSearch<T extends SearchCandidate>(
 				a.rank.total - b.rank.total ||
 				byNameThenVariant(a.candidate, b.candidate)
 		)
-		.map(({ candidate }) => candidate);
+		.map(({ candidate, rank }) => ({ candidate, score: searchScore(rank) }));
 }
+
+/** The records a query finds, best match first. */
+export const rankSearch = <T extends SearchCandidate>(
+	query: string,
+	candidates: readonly T[]
+): T[] => rankSearchScored(query, candidates).map(({ candidate }) => candidate);

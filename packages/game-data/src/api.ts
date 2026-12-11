@@ -186,7 +186,14 @@ export interface EntityHistory {
 	sinceOrEarlier: boolean;
 }
 
-export type SearchResult = EntitySummary & { kindLabel: string };
+export type SearchResult = EntitySummary & {
+	kindLabel: string;
+	/**
+	 * How well it matched the query (search.ts `searchScore`), lower is
+	 * better; equal for equally good matches.
+	 */
+	match?: number;
+};
 
 export interface SitemapEntry {
 	kind: EntityKind;

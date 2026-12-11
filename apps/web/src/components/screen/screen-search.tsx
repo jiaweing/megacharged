@@ -13,7 +13,7 @@ import { RecordStill } from "@/components/records/record-still";
 import { apiBase } from "@/lib/asset";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
-import { groupOfKind, KIND_GROUPS } from "@/lib/screen/panel-path";
+import { searchSections } from "@/lib/screen/search-sections";
 
 const LOCAL_LIMIT = 6;
 const PER_GROUP = 6;
@@ -154,12 +154,7 @@ export function ScreenSearch({
 				)
 			: [];
 	const waiting = needle.length >= MIN_REMOTE_CHARS && remote?.query !== needle;
-	const sections = KIND_GROUPS.map((group) => ({
-		group,
-		results: found
-			.filter((result) => groupOfKind(result.kind).id === group.id)
-			.slice(0, PER_GROUP),
-	})).filter((section) => section.results.length > 0);
+	const sections = searchSections(found, PER_GROUP);
 
 	const close = () => {
 		setOpen(false);

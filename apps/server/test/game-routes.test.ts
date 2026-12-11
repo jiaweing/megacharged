@@ -188,6 +188,14 @@ describe("GET /search", () => {
 		expect(keysOf(body.results)).toEqual(["meadow_grub", "open_meadow"]);
 	});
 
+	test("scores each result, the name that starts with the query best", async () => {
+		const body = await getJson<{ results: SearchResult[] }>("/search?q=meadow");
+		expect(body.results.map((result) => [result.key, result.match])).toEqual([
+			["meadow_grub", 1000],
+			["open_meadow", 2000],
+		]);
+	});
+
 	test("finds a name typed with a letter off, after the exact ones", async () => {
 		const typo = await getJson<{ results: SearchResult[] }>("/search?q=medow");
 		expect(keysOf(typo.results)).toEqual(["meadow_grub", "open_meadow"]);

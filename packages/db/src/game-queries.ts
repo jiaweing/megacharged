@@ -36,7 +36,7 @@ import {
 	type QuestlineDetails,
 } from "@mocodb/game-data/questline";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
-import { rankSearch, searchWords } from "@mocodb/game-data/search";
+import { rankSearchScored, searchWords } from "@mocodb/game-data/search";
 import { oldestFirst } from "@mocodb/game-data/versions";
 
 import {
@@ -513,7 +513,7 @@ export async function searchEntities(
 		{ gameVersion: version, ...RELEASED },
 		{ name: 1, searchText: 1, variant: 1 }
 	).lean();
-	const best = rankSearch(
+	const best = rankSearchScored(
 		query,
 		words.map((doc) => ({
 			id: String(doc._id),
@@ -526,19 +526,23 @@ export async function searchEntities(
 		return [];
 	}
 	const docs = await GameEntityModel.find(
-		{ _id: { $in: best.map((hit) => hit.id) } },
+		{ _id: { $in: best.map((hit) => hit.candidate.id) } },
 		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
 	).lean();
 	const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+	const scores: number[] = [];
 	const ranked = best.flatMap((hit) => {
-		const doc = byId.get(hit.id);
-		return doc
-			? [{ data: doc.data, summary: toSummary({ ...doc, stats: [] }) }]
-			: [];
+		const doc = byId.get(hit.candidate.id);
+		if (!doc) {
+			return [];
+		}
+		scores.push(hit.score);
+		return [{ data: doc.data, summary: toSummary({ ...doc, stats: [] }) }];
 	});
-	return (await withFoes(ranked, version)).map((summary) => ({
+	return (await withFoes(ranked, version)).map((summary, index) => ({
 		...summary,
 		kindLabel: KIND_INFO[summary.kind].label,
+		match: scores[index],
 	}));
 }
 
