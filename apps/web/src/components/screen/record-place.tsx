@@ -1,6 +1,7 @@
 "use client";
 
 import type { EntityDetail } from "@mocodb/game-data/api";
+import type { StillArt } from "@mocodb/game-data/art";
 import type {
 	AreaData,
 	CampaignData,
@@ -9,6 +10,7 @@ import type {
 import { KIND_INFO } from "@mocodb/game-data/kinds";
 
 import { CategoryBadge } from "@/components/map/category-style";
+import { RecordStill } from "@/components/records/record-still";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
 import {
 	type AtlasCampaign,
@@ -22,7 +24,22 @@ import { Fact, type RecordActions, RecordLink, Section } from "./record-bits";
 
 /** The sections of a place: who lives there, and the places of a campaign or world. */
 
-/** Who lives on a place: its rows show only that thing on the open map. */
+/** The stills of the records a place names, by "kind:slug". */
+const stillsOf = (entity: EntityDetail): Map<string, StillArt> => {
+	const { linked = {}, refs = [] } = entity as Partial<EntityDetail>;
+	const stills = new Map<string, StillArt>();
+	for (const ref of [...Object.values(linked), ...refs]) {
+		if (ref.still) {
+			stills.set(`${ref.kind}:${ref.slug}`, ref.still);
+		}
+	}
+	return stills;
+};
+
+/**
+ * Who lives on a place: its rows show only that thing on the open map. A
+ * record with a 3D model shows its still, the others their map icon.
+ */
 export function Residents({
 	actions,
 	entity,
@@ -38,34 +55,52 @@ export function Residents({
 	const data = dataOf<AreaData>(entity);
 	const links = toLinks(entity);
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
+	const stills = stillsOf(entity);
 	return (
 		<>
 			{list.length > 0 ? (
 				<Section title="Who lives here">
 					<ul className="flex flex-col gap-1">
-						{list.map((group) => (
-							<li key={group.id}>
-								<button
-									className="flex w-full items-center gap-2.5 rounded-lg bg-muted px-2 py-1.5 text-left text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-									onClick={() => actions.onPickGroup(group)}
-									type="button"
-								>
-									<CategoryBadge
-										cat={group.cat}
-										className="size-8"
-										glyph={group.glyph}
-										iconUrl={group.iconUrl}
-										type={group.type}
-									/>
-									<span className="min-w-0 flex-1 truncate font-semibold text-sm">
-										{group.name}
-									</span>
-									<span className="shrink-0 font-bold font-label text-count text-xs tabular-nums">
-										{number.format(group.count)}
-									</span>
-								</button>
-							</li>
-						))}
+						{list.map((group) => {
+							const badge = (
+								<CategoryBadge
+									cat={group.cat}
+									className="size-8"
+									glyph={group.glyph}
+									iconUrl={group.iconUrl}
+									type={group.type}
+								/>
+							);
+							const still =
+								group.entry &&
+								stills.get(`${group.entry.kind}:${group.entry.slug}`);
+							return (
+								<li key={group.id}>
+									<button
+										className="flex w-full items-center gap-2.5 rounded-lg bg-muted px-2 py-1.5 text-left text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+										onClick={() => actions.onPickGroup(group)}
+										type="button"
+									>
+										{still ? (
+											<RecordStill
+												className="size-8 rounded-md bg-moco-night"
+												fallback={badge}
+												sizes="32px"
+												still={still}
+											/>
+										) : (
+											badge
+										)}
+										<span className="min-w-0 flex-1 truncate font-semibold text-sm">
+											{group.name}
+										</span>
+										<span className="shrink-0 font-bold font-label text-count text-xs tabular-nums">
+											{number.format(group.count)}
+										</span>
+									</button>
+								</li>
+							);
+						})}
 					</ul>
 				</Section>
 			) : null}

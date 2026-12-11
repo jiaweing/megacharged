@@ -1,3 +1,4 @@
+import type { StillArt } from "./art";
 import type { DailyJobBag } from "./daily-jobs";
 import type { Point, Ring } from "./geometry/ring";
 import type { EntityKind } from "./kinds";
@@ -25,6 +26,11 @@ export type ResolvedRef = EntityRef & {
 	iconUrl?: string;
 	name: string;
 	slug: string;
+	/**
+	 * Still of its 3D model, when it has one: lists of the records it names
+	 * (who lives in an area) show it in place of the 2D icon.
+	 */
+	still?: StillArt;
 	/** Tells apart records with the same name, for example "Tier 2". */
 	variant?: string;
 };

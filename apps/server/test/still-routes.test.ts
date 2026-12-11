@@ -123,6 +123,23 @@ describe("stills in record responses", () => {
 		expect(entity.still).toEqual(list.items[0]?.still as never);
 	});
 
+	test("a record names a creature with its still, for the lists it shows", async () => {
+		const { entity } = (await (
+			await get("/entities/area/open-meadow")
+		).json()) as { entity: EntityDetail };
+		const list = (await (await get("/entities/monster")).json()) as {
+			items: EntitySummary[];
+		};
+		const shown = list.items[0]?.still;
+		expect(shown).toBeDefined();
+		expect(entity.linked["monster:meadow_grub"]).toMatchObject({
+			still: shown as never,
+		});
+		expect(entity.refs.find((ref) => ref.key === "meadow_grub")?.still).toEqual(
+			shown as never
+		);
+	});
+
 	test("a record without a model has no still and no model URL", async () => {
 		const response = await get("/entities/weapon");
 		const { items } = (await response.json()) as { items: EntitySummary[] };

@@ -332,8 +332,9 @@ export async function entityHistory(
 
 /**
  * The released records of an older version as a page of today links to them:
- * records still in the latest version use their latest slug and icon (the
- * only art the server has); the others keep their old slug and show no icon.
+ * records still in the latest version use their latest slug, icon and still
+ * (the only art the server has); the others keep their old slug and show no
+ * art.
  */
 async function indexForOldPage(
 	gameVersion: string,
@@ -346,7 +347,7 @@ async function indexForOldPage(
 	const merged: ReleasedIndex = new Map();
 	for (const [id, entry] of old) {
 		const now = current.get(id);
-		merged.set(id, now ?? { ...entry, iconUrl: undefined });
+		merged.set(id, now ?? { ...entry, iconUrl: undefined, still: undefined });
 	}
 	return merged;
 }

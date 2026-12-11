@@ -1,4 +1,5 @@
 import type { EntitySummary } from "@mocodb/game-data/api";
+import type { StillArt } from "@mocodb/game-data/art";
 import { STILL_PIXELS } from "@mocodb/game-data/still-render";
 
 import { assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
@@ -69,18 +70,25 @@ export const RECORD_SURFACE =
 export const recordId = (record: Pick<RecordItem, "kind" | "slug">): string =>
 	`${record.kind}:${record.slug}`;
 
+/** Absolute `src` (1x) and `srcset` (1x and 2x by width) of a model still. */
+export function stillSources(still: StillArt): { src: string; srcSet: string } {
+	const one = assetUrl(still.urls["1x"]);
+	const two = assetUrl(still.urls["2x"]);
+	return {
+		src: one,
+		srcSet: `${one} ${STILL_PIXELS["1x"]}w, ${two} ${STILL_PIXELS["2x"]}w`,
+	};
+}
+
 export function recordPicture(record: RecordItem): RecordPicture {
 	const { modelUrl, still } = record;
 	if (still && modelUrl) {
-		const one = assetUrl(still.urls["1x"]);
-		const two = assetUrl(still.urls["2x"]);
 		return {
 			blur: still.blur,
 			color: still.color,
 			kind: "still",
 			modelUrl: assetUrl(modelUrl),
-			src: one,
-			srcSet: `${one} ${STILL_PIXELS["1x"]}w, ${two} ${STILL_PIXELS["2x"]}w`,
+			...stillSources(still),
 		};
 	}
 	const icon = iconUrlOf(record);

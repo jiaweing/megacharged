@@ -7,6 +7,7 @@ import { MapPinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CategoryBadge } from "@/components/map/category-style";
+import { RecordStill } from "@/components/records/record-still";
 import { apiBase, iconUrlOf } from "@/lib/asset";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
@@ -286,6 +287,18 @@ export function ScreenSearch({
 									{results.map((result) => {
 										const Icon = KIND_STYLE[result.kind].icon;
 										const iconUrl = iconUrlOf(result, 96);
+										const flat = iconUrl ? (
+											// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
+											<img
+												alt=""
+												className="size-full object-contain"
+												height={96}
+												src={iconUrl}
+												width={96}
+											/>
+										) : (
+											<Icon className="size-4 stroke-[2.5]" />
+										);
 										return (
 											<li key={`${result.kind}:${result.slug}`}>
 												<button
@@ -300,17 +313,16 @@ export function ScreenSearch({
 														aria-hidden="true"
 														className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-moco-night text-white/80"
 													>
-														{iconUrl ? (
-															// biome-ignore lint/performance/noImgElement: game icons come from the game API at their final size
-															<img
-																alt=""
-																className="size-full object-contain"
-																height={96}
-																src={iconUrl}
-																width={96}
+														{/* A record with a 3D model shows its still, the others their 2D art. */}
+														{result.still ? (
+															<RecordStill
+																className="size-full"
+																fallback={flat}
+																sizes="32px"
+																still={result.still}
 															/>
 														) : (
-															<Icon className="size-4 stroke-[2.5]" />
+															flat
 														)}
 													</span>
 													<span className="flex min-w-0 flex-1 flex-col">

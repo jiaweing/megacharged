@@ -1,3 +1,4 @@
+import type { StillArt } from "@mocodb/game-data/art";
 import { ENV } from "@/env";
 
 const TRAILING_SLASH = /\/$/;
@@ -59,6 +60,8 @@ export interface EntityArt {
 	icon?: ArtImage;
 	map?: MapArt;
 	model?: ModelArt;
+	/** Still of the 3D model: the poster until the model loads. */
+	still?: StillArt;
 }
 
 /** The art block of an entity detail; empty until the API has art for it. */

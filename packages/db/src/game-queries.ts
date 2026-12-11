@@ -8,6 +8,7 @@ import {
 	type ArtFileSets,
 	artShortcuts,
 	entityArt,
+	type StillArt,
 } from "@mocodb/game-data/art";
 import type {
 	EntityRef,
@@ -62,7 +63,13 @@ export async function latestVersion(): Promise<string | undefined> {
 
 export type ReleasedIndex = Map<
 	string,
-	{ iconUrl?: string; name: string; slug: string; variant?: string }
+	{
+		iconUrl?: string;
+		name: string;
+		slug: string;
+		still?: StillArt;
+		variant?: string;
+	}
 >;
 
 /** Projection of what a list item needs. */
@@ -91,18 +98,30 @@ export async function releasedIndex(
 ): Promise<ReleasedIndex> {
 	const docs = await GameEntityModel.find(
 		{ gameVersion, ...RELEASED },
-		{ "art.icon.files": 1, key: 1, kind: 1, name: 1, slug: 1, variant: 1 }
+		{
+			"art.icon.files": 1,
+			"art.still": 1,
+			key: 1,
+			kind: 1,
+			name: 1,
+			slug: 1,
+			variant: 1,
+		}
 	).lean();
 	return new Map(
-		docs.map((doc) => [
-			refId(doc.kind, doc.key),
-			{
-				iconUrl: shortcutsOf(doc).iconUrl,
-				name: doc.name,
-				slug: doc.slug,
-				variant: doc.variant ?? undefined,
-			},
-		])
+		docs.map((doc) => {
+			const { iconUrl, still } = shortcutsOf(doc);
+			return [
+				refId(doc.kind, doc.key),
+				{
+					iconUrl,
+					name: doc.name,
+					slug: doc.slug,
+					still,
+					variant: doc.variant ?? undefined,
+				},
+			];
+		})
 	);
 }
 

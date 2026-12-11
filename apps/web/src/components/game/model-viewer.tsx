@@ -8,9 +8,10 @@ import type { MountedScene } from "./model-scene";
 import { canShow3d, prefersReducedMotion } from "./model-support";
 
 /**
- * The 3D model of a monster or boss in the page hero. The picture passed as
- * `children` shows first and stays when 3D is not a good idea: no WebGL, a
- * phone with little memory, data saver on, or the model fails to load.
+ * The 3D model of a record in the record's hero, for any kind that has one.
+ * The picture passed as `children` (the model's still, else the 2D art)
+ * shows first and stays when 3D is not a good idea (model-support.ts) or
+ * the model fails to load.
  * three.js and the model are fetched only once the tile is near the screen.
  */
 
@@ -27,7 +28,7 @@ export function ModelViewer({
 	/** The picture shown while loading and when 3D is off. */
 	children: ReactNode;
 	className?: string;
-	/** Name of the creature, for the label. */
+	/** Name of the record, for the label. */
 	name: string;
 	/** Absolute URL of the glb. */
 	url: string;

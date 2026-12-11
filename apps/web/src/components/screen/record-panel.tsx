@@ -7,6 +7,7 @@ import { cn } from "@mocodb/ui/lib/utils";
 
 import { ImageViewer, ViewerTrigger } from "@/components/game/image-viewer";
 import { ModelViewer } from "@/components/game/model-viewer";
+import { RecordStill } from "@/components/records/record-still";
 import {
 	artOf,
 	assetUrl,
@@ -36,11 +37,22 @@ export type { RecordActions } from "./record-bits";
  * the map; other records it names open in this same panel.
  */
 
-/** The picture on top: the 3D model, else the game's art of the record. */
-function Picture({ entity }: { entity: EntityDetail }) {
-	const model = CREATURES.includes(entity.kind)
-		? artOf(entity).model
-		: undefined;
+/**
+ * Width of the still poster: the square fills the height of the model box,
+ * 3/4 of the 24rem panel on a desktop and half the width of a phone.
+ */
+const POSTER_SIZES = "(min-width: 1024px) 18rem, 50vw";
+
+/**
+ * The picture on top: the live 3D model of any record that has one, with
+ * the still of the model as its poster until it is drawn (and for good on a
+ * device that does not draw 3D, see model-support.ts); else the game's art
+ * of the record.
+ */
+export function RecordHero({ entity }: { entity: EntityDetail }) {
+	const art = artOf(entity);
+	const modelUrl = entity.modelUrl ?? art.model?.url;
+	const still = entity.still ?? art.still;
 	const icon = iconUrlOf(entity);
 	const cover = coverUrlOf(entity, 1280);
 	const flat = icon ? (
@@ -55,15 +67,35 @@ function Picture({ entity }: { entity: EntityDetail }) {
 			width={256}
 		/>
 	) : null;
-	if (model) {
+	const poster = still ? (
+		<RecordStill
+			alt={entity.name}
+			className="h-full max-w-full"
+			eager
+			fallback={flat}
+			lead
+			sizes={POSTER_SIZES}
+			still={still}
+		/>
+	) : (
+		flat
+	);
+	if (modelUrl) {
 		return (
 			<ModelViewer
 				className="aspect-[4/3] w-full touch-pan-y rounded-xl max-lg:aspect-[2/1]"
 				name={entity.name}
-				url={assetUrl(model.url)}
+				url={assetUrl(modelUrl)}
 			>
-				{flat}
+				{poster}
 			</ModelViewer>
+		);
+	}
+	if (still) {
+		return (
+			<div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-moco-night max-lg:aspect-[2/1]">
+				{poster}
+			</div>
 		);
 	}
 	if (cover) {
@@ -276,7 +308,7 @@ export function RecordPanel({
 			{entity ? (
 				<>
 					<RemovedNote entity={entity} />
-					<Picture entity={entity} />
+					<RecordHero entity={entity} />
 					{entity.description ? (
 						<p className="whitespace-pre-line font-medium text-foreground/90 text-sm/relaxed">
 							{entity.description}
