@@ -43,6 +43,7 @@ export async function MapScreen({
 		<MapApp
 			atlas={data.atlas}
 			counts={data.counts}
+			faces={data.faces}
 			glyphs={data.glyphs}
 			initialQuery={asked?.trim() || undefined}
 			key={data.stage.param}

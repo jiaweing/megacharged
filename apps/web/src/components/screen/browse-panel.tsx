@@ -18,16 +18,24 @@ import {
 import { type RefObject, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
-import type { RecordItem } from "@/components/records/record-art";
+import {
+	RECORD_SURFACE,
+	type RecordItem,
+} from "@/components/records/record-art";
 import { RecordCollection } from "@/components/records/record-collection";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { KindGlyphs } from "@/lib/map/glyphs";
+import type { Glyph } from "@/lib/map/model";
 import { useRecords } from "@/lib/records/use-records";
+import type { KindFace, KindFaces } from "@/lib/screen/faces";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
 import { HEAD, number, ROW } from "./panel-styles";
 
 const PAGE = 48;
+
+/** Tiles of the browse index whose pictures load at once: the first two rows. */
+const EAGER_TILES = 4;
 
 type Sort = "name" | "stat";
 
@@ -72,9 +80,93 @@ function IndexRowBody({
 	);
 }
 
-/** Every kind of record in its four groups, each with its count. */
+/**
+ * The picture band of a tile of the browse index: one map cover across it,
+ * or a few of the kind's records side by side, the middle one largest; the
+ * kind's sign when no record of it has art.
+ */
+function KindFaceBand({
+	eager,
+	faces,
+	glyph,
+	kind,
+}: {
+	eager: boolean;
+	faces: readonly KindFace[];
+	glyph?: Glyph;
+	kind: EntityKind;
+}) {
+	const loading = eager ? "eager" : "lazy";
+	const [first] = faces;
+	let inside = (
+		<KindTile
+			className="rotate-0 [&_img]:rotate-0 [&_span]:rotate-0"
+			glyph={glyph}
+			kind={kind}
+			plate
+			size="lg"
+		/>
+	);
+	if (first?.wide) {
+		inside = (
+			// biome-ignore lint/performance/noImgElement: map covers come from the game API at their final sizes
+			<img
+				alt=""
+				className="absolute inset-0 size-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
+				decoding="async"
+				height={256}
+				loading={loading}
+				src={first.src}
+				width={256}
+			/>
+		);
+	} else if (first) {
+		const middle = Math.floor(faces.length / 2);
+		inside = (
+			<span className="flex size-full items-end justify-center px-1">
+				{faces.map((face, index) => (
+					// biome-ignore lint/performance/noImgElement: stills and game art come from the game API at their final sizes
+					<img
+						alt=""
+						className={cn(
+							"min-w-0 object-contain object-bottom drop-shadow-[0_4px_6px_rgb(0_0_0/45%)] transition-transform duration-200 motion-reduce:transition-none",
+							index === middle
+								? "z-10 h-full w-[46%] group-hover:-translate-y-1"
+								: "h-[78%] w-[36%] opacity-90",
+							index < middle && "-mr-[8%]",
+							index > middle && "-ml-[8%]",
+							// A still has room around the model; art fills its square.
+							face.still
+								? "origin-bottom scale-[1.3]"
+								: "h-[62%] w-[30%] self-center"
+						)}
+						decoding="async"
+						height={256}
+						key={face.src}
+						loading={loading}
+						sizes="96px"
+						src={face.src}
+						srcSet={face.srcSet}
+						width={256}
+					/>
+				))}
+			</span>
+		);
+	}
+	return (
+		<span
+			aria-hidden="true"
+			className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_50%_115%,rgb(255_255_255/16%),transparent_65%)] bg-moco-night shadow-[inset_0_-3px_0_rgb(0_0_0/35%)]"
+		>
+			{inside}
+		</span>
+	);
+}
+
+/** Every kind of record in its four groups: a tile each, with pictures of the kind and its count. */
 export function BrowseIndex({
 	counts,
+	faces,
 	glyphs,
 	latest,
 	onOpenKind,
@@ -82,6 +174,8 @@ export function BrowseIndex({
 	versionCount,
 }: {
 	counts: Partial<Record<EntityKind, number>>;
+	/** A few pictures of each kind (lib/screen/faces.ts). */
+	faces: KindFaces;
 	glyphs: KindGlyphs;
 	/** The newest game version in the data. */
 	latest?: string;
@@ -90,46 +184,50 @@ export function BrowseIndex({
 	/** How many game versions Megacharged has read; the row shows from two up. */
 	versionCount: number;
 }) {
+	const groups = KIND_GROUPS.map((group) => ({
+		...group,
+		kinds: group.kinds.filter((kind) => (counts[kind] ?? 0) > 0),
+	})).filter((group) => group.kinds.length > 0);
+	// The first tiles are seen without scrolling: their pictures load at once.
+	const eager = new Set(
+		groups.flatMap((group) => group.kinds).slice(0, EAGER_TILES)
+	);
 	return (
 		<div className="flex flex-col gap-5">
-			{KIND_GROUPS.map((group) => {
-				const kinds = group.kinds.filter((kind) => (counts[kind] ?? 0) > 0);
-				if (kinds.length === 0) {
-					return null;
-				}
-				return (
-					<section className="flex flex-col gap-2" key={group.id}>
-						<h3 className={cn(HEAD, "px-1")}>{group.label}</h3>
-						<ul className="grid grid-cols-2 gap-2">
-							{kinds.map((kind) => (
-								<li key={kind}>
-									<button
-										className="flex w-full items-center gap-2.5 rounded-xl bg-muted p-2 text-left text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none"
-										onClick={() => onOpenKind(kind)}
-										type="button"
-									>
-										<KindTile
-											className="rotate-0 [&_img]:rotate-0 [&_span]:rotate-0"
-											glyph={glyphs[kind]}
-											kind={kind}
-											plate
-											size="sm"
-										/>
-										<span className="min-w-0 flex-1">
-											<span className="block text-balance font-black font-heading text-[0.95rem] text-heading uppercase leading-none tracking-tight">
-												{KIND_INFO[kind].plural}
-											</span>
-											<span className="mt-1 block font-bold font-label text-count text-xs tabular-nums leading-none">
-												{number.format(counts[kind] ?? 0)}
-											</span>
+			{groups.map((group) => (
+				<section className="flex flex-col gap-2" key={group.id}>
+					<h3 className={cn(HEAD, "px-1")}>{group.label}</h3>
+					<ul className="grid grid-cols-2 gap-2.5">
+						{group.kinds.map((kind) => (
+							<li key={kind}>
+								<button
+									className={cn(
+										RECORD_SURFACE,
+										"flex h-full w-full flex-col gap-2 p-1.5"
+									)}
+									onClick={() => onOpenKind(kind)}
+									type="button"
+								>
+									<KindFaceBand
+										eager={eager.has(kind)}
+										faces={faces[kind] ?? []}
+										glyph={glyphs[kind]}
+										kind={kind}
+									/>
+									<span className="mt-auto flex w-full items-end gap-2 px-1 pb-0.5">
+										<span className="min-w-0 flex-1 text-balance font-black font-heading text-[0.95rem] text-heading uppercase leading-none tracking-tight">
+											{KIND_INFO[kind].plural}
 										</span>
-									</button>
-								</li>
-							))}
-						</ul>
-					</section>
-				);
-			})}
+										<span className="font-bold font-label text-count text-xs tabular-nums">
+											{number.format(counts[kind] ?? 0)}
+										</span>
+									</span>
+								</button>
+							</li>
+						))}
+					</ul>
+				</section>
+			))}
 			{versionCount > 1 ? (
 				<section className="flex flex-col gap-2">
 					<h3 className={cn(HEAD, "px-1")}>Game data</h3>

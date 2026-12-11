@@ -6,7 +6,7 @@ import type {
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
-import { getVersions } from "@/lib/game-api";
+import { getEntities, getVersions } from "@/lib/game-api";
 import { getAtlas, getStage } from "@/lib/map/atlas";
 import { mapTarget, toLinks } from "@/lib/map/entry-links";
 import { getKindGlyphs, type KindGlyphs } from "@/lib/map/glyphs";
@@ -17,6 +17,9 @@ import {
 	type Stage,
 } from "@/lib/map/model";
 
+import { type KindFaces, kindFaces } from "./faces";
+import { KIND_GROUPS } from "./panel-path";
+
 /**
  * Everything the one map screen needs from the server, for every address it
  * answers: the map picker, the map on screen, the map state of the address,
@@ -25,6 +28,8 @@ import {
 export interface ScreenData {
 	atlas: Atlas;
 	counts: Partial<Record<EntityKind, number>>;
+	/** A few pictures of each kind, for the tiles of the browse index. */
+	faces: KindFaces;
 	gameVersion?: string;
 	glyphs: KindGlyphs;
 	link: LinkState;
@@ -42,6 +47,20 @@ export interface ScreenSeed {
 }
 
 type Query = Record<string, string | string[] | undefined>;
+
+/** The faces of every kind the browse index shows; a kind whose list did not load has none. */
+async function loadFaces(): Promise<KindFaces> {
+	const kinds = KIND_GROUPS.flatMap((group) => group.kinds);
+	const lists = await Promise.all(kinds.map((kind) => getEntities(kind)));
+	const faces: KindFaces = {};
+	kinds.forEach((kind, index) => {
+		const list = lists[index];
+		if (list) {
+			faces[kind] = kindFaces(kind, list);
+		}
+	});
+	return faces;
+}
 
 /**
  * The map a record opens on when its address names none: a place opens its
@@ -69,11 +88,12 @@ export async function loadScreen(
 		asked.area || !home
 			? asked
 			: { ...asked, area: home.area, focus: asked.focus ?? home.focus };
-	const [atlas, wanted, versions, glyphs] = await Promise.all([
+	const [atlas, wanted, versions, glyphs, faces] = await Promise.all([
 		getAtlas(),
 		link.area ? getStage(link.area) : undefined,
 		getVersions(),
 		getKindGlyphs(),
+		loadFaces(),
 	]);
 	if (!atlas) {
 		return;
@@ -92,6 +112,7 @@ export async function loadScreen(
 	return {
 		atlas,
 		counts: versions?.versions[0]?.counts ?? {},
+		faces,
 		gameVersion: versions?.latest ?? atlas.gameVersion,
 		glyphs,
 		link:

@@ -30,6 +30,7 @@ import type {
 	StageGroup,
 	StageMarker,
 } from "@/lib/map/model";
+import type { KindFaces } from "@/lib/screen/faces";
 import type { ScreenSeed } from "@/lib/screen/load";
 import { isVersionRoute } from "@/lib/screen/panel-state";
 
@@ -58,6 +59,7 @@ const gridOf = (wide: boolean): string =>
 export function MapApp({
 	atlas,
 	counts,
+	faces,
 	glyphs,
 	initialQuery,
 	latest,
@@ -69,6 +71,8 @@ export function MapApp({
 	atlas: Atlas;
 	/** How many records each kind has, for the browse index. */
 	counts: Partial<Record<EntityKind, number>>;
+	/** A few pictures of each kind, for the browse index. */
+	faces: KindFaces;
 	/** The game's sign of each record kind. */
 	glyphs: KindGlyphs;
 	/** A search the address came with ("/db?q=..."). */
@@ -263,6 +267,7 @@ export function MapApp({
 		) : (
 			<BrowseIndex
 				counts={counts}
+				faces={faces}
 				glyphs={glyphs}
 				latest={latest}
 				onOpenKind={(kind) => show({ kind, view: "kind" })}
