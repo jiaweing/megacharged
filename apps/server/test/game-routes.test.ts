@@ -187,6 +187,22 @@ describe("GET /search", () => {
 		const body = await getJson<{ results: SearchResult[] }>("/search?q=meadow");
 		expect(keysOf(body.results)).toEqual(["meadow_grub", "open_meadow"]);
 	});
+
+	test("finds a name typed with a letter off, after the exact ones", async () => {
+		const typo = await getJson<{ results: SearchResult[] }>("/search?q=medow");
+		expect(keysOf(typo.results)).toEqual(["meadow_grub", "open_meadow"]);
+		const grub = await getJson<{ results: SearchResult[] }>("/search?q=grub");
+		expect(grub.results[0]?.key).toBe("meadow_grub");
+	});
+
+	test("keeps short queries to names and nonsense empty", async () => {
+		const short = await getJson<{ results: SearchResult[] }>("/search?q=me");
+		expect(keysOf(short.results)).toEqual(["meadow_grub", "open_meadow"]);
+		const nonsense = await getJson<{ results: SearchResult[] }>(
+			"/search?q=zzqx"
+		);
+		expect(nonsense.results).toEqual([]);
+	});
 });
 
 describe("GET /diff/:version", () => {

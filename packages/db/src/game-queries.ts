@@ -26,6 +26,7 @@ import {
 	type QuestlineDetails,
 } from "@mocodb/game-data/questline";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
+import { rankSearch, searchWords } from "@mocodb/game-data/search";
 import { oldestFirst } from "@mocodb/game-data/versions";
 
 import {
@@ -41,7 +42,6 @@ import {
  */
 
 const SEARCH_LIMIT = 50;
-const WHITESPACE = /\s+/;
 const RELEASED = { released: true } as const;
 
 /**
@@ -364,49 +364,47 @@ export async function getEntity(
 	return doc ? entityDetail(doc, await releasedIndex(version)) : undefined;
 }
 
-const escapeRegex = (text: string): string =>
-	text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
+/**
+ * The released records a query finds, best match first (see
+ * `@mocodb/game-data/search`). The words of every released record are read,
+ * as a name typed a letter off cannot be looked up by a database pattern;
+ * only the best ones are then read in full.
+ */
 export async function searchEntities(
 	query: string,
 	gameVersion?: string
 ): Promise<SearchResult[]> {
 	const version = await resolveVersion(gameVersion);
-	const words = query.toLowerCase().split(WHITESPACE).filter(Boolean);
-	if (!version || words.length === 0) {
+	if (!version || searchWords(query).length === 0) {
+		return [];
+	}
+	const words = await GameEntityModel.find(
+		{ gameVersion: version, ...RELEASED },
+		{ name: 1, searchText: 1, variant: 1 }
+	).lean();
+	const best = rankSearch(
+		query,
+		words.map((doc) => ({
+			id: String(doc._id),
+			name: doc.name,
+			text: doc.searchText,
+			variant: doc.variant ?? undefined,
+		}))
+	).slice(0, SEARCH_LIMIT);
+	if (best.length === 0) {
 		return [];
 	}
 	const docs = await GameEntityModel.find(
-		{
-			gameVersion: version,
-			...RELEASED,
-			$and: words.map((word) => ({
-				searchText: { $regex: escapeRegex(word) },
-			})),
-		},
+		{ _id: { $in: best.map((hit) => hit.id) } },
 		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
-	)
-		.limit(SEARCH_LIMIT * 4)
-		.lean();
-	const lowered = query.toLowerCase();
-	const score = (name: string): number => {
-		const n = name.toLowerCase();
-		if (n === lowered) {
-			return 0;
-		}
-		return n.startsWith(lowered) ? 1 : 2;
-	};
-	const ranked = docs
-		.map((doc) => ({
-			data: doc.data,
-			summary: toSummary({ ...doc, stats: [] }),
-		}))
-		.sort(
-			(a, b) =>
-				score(a.summary.name) - score(b.summary.name) ||
-				byNameAndVariant(a.summary, b.summary)
-		)
-		.slice(0, SEARCH_LIMIT);
+	).lean();
+	const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+	const ranked = best.flatMap((hit) => {
+		const doc = byId.get(hit.id);
+		return doc
+			? [{ data: doc.data, summary: toSummary({ ...doc, stats: [] }) }]
+			: [];
+	});
 	return (await withFoes(ranked, version)).map((summary) => ({
 		...summary,
 		kindLabel: KIND_INFO[summary.kind].label,

@@ -1,6 +1,7 @@
 "use client";
 
 import type { SearchResult } from "@mocodb/game-data/api";
+import { rankSearch } from "@mocodb/game-data/search";
 import { leadStat } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 import { MapPinIcon, SearchIcon, XIcon } from "lucide-react";
@@ -135,10 +136,14 @@ export function ScreenSearch({
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
 
+	// Things on the map are matched and ordered as the game-wide search does.
 	const local = needle
-		? stage.groups
-				.filter((group) => group.name.toLowerCase().includes(needle))
+		? rankSearch(
+				needle,
+				stage.groups.map((group) => ({ group, name: group.name, text: "" }))
+			)
 				.slice(0, LOCAL_LIMIT)
+				.map(({ group }) => group)
 		: [];
 	const here = new Set(local.map((group) => group.id));
 	const found =
