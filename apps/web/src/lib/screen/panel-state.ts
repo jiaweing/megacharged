@@ -10,7 +10,8 @@ import type { PanelRoute } from "./panel-path";
  * the map, where a record opens and where a closing record goes back to.
  */
 
-export type PanelTab = "legend" | "browse";
+/** "jobs" is a tab of the map itself: the path stays on the map for it. */
+export type PanelTab = "legend" | "jobs" | "browse";
 
 /** What opens a record: a list card, a search hit, a link inside another record. */
 export interface RecordRef {

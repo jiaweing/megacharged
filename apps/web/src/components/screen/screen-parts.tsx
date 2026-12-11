@@ -12,6 +12,7 @@ import {
 	LayersIcon,
 	LayoutGridIcon,
 	LinkIcon,
+	ListChecksIcon,
 	MinusIcon,
 	PanelLeftCloseIcon,
 	PanelLeftOpenIcon,
@@ -71,6 +72,7 @@ const ISLAND =
 
 const TABS = [
 	["legend", "Legend", LayersIcon],
+	["jobs", "Jobs", ListChecksIcon],
 	["browse", "Browse", LayoutGridIcon],
 ] as const;
 
@@ -79,7 +81,7 @@ const TAB_BUTTON =
 const ICON_BUTTON =
 	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
 
-/** Legend and Browse: the two things the panel beside the map shows. */
+/** Legend, Jobs and Browse: the three things the panel beside the map shows. */
 export function Tabs({
 	className,
 	onPick,
@@ -106,7 +108,7 @@ export function Tabs({
 			    segmented control; it swells to clear glass while pressed. */}
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.75rem)/2)] rounded-full bg-card shadow-[0_1px_0_rgb(0_0_0/25%)] transition-[translate,scale,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.34,1.35,0.64,1)] group-has-[button:active]/tabs:scale-x-[1.06] group-has-[button:active]/tabs:scale-y-[1.12] group-has-[button:active]/tabs:bg-card/55 group-has-[button:active]/tabs:shadow-[inset_0_0_0_1px_rgb(255_255_255/60%),inset_0_2px_2px_rgb(255_255_255/45%),0_3px_10px_rgb(0_0_0/22%)] group-has-[button:active]/tabs:backdrop-blur-[2px] motion-reduce:transition-none"
+				className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-full bg-card shadow-[0_1px_0_rgb(0_0_0/25%)] transition-[translate,scale,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.34,1.35,0.64,1)] group-has-[button:active]/tabs:scale-x-[1.06] group-has-[button:active]/tabs:scale-y-[1.12] group-has-[button:active]/tabs:bg-card/55 group-has-[button:active]/tabs:shadow-[inset_0_0_0_1px_rgb(255_255_255/60%),inset_0_2px_2px_rgb(255_255_255/45%),0_3px_10px_rgb(0_0_0/22%)] group-has-[button:active]/tabs:backdrop-blur-[2px] motion-reduce:transition-none"
 				style={{ translate: `calc(${at} * (100% + 0.25rem)) 0` }}
 			/>
 			{TABS.map(([value, label, Icon]) => (
@@ -263,7 +265,7 @@ export function PanelAside({
 }) {
 	return (
 		<aside
-			aria-label="Legend and browse"
+			aria-label="Legend, jobs and browse"
 			className={cn(
 				ISLAND,
 				"my-3 ml-3 hidden shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
@@ -459,13 +461,14 @@ const PHONE_BUTTON =
 	"moco-island flex h-11 items-center gap-2 rounded-full px-4 font-bold font-label text-foreground text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /**
- * Phone: the row on the map's bottom edge, with the panel's two tabs as
+ * Phone: the row on the map's bottom edge, with the panel's three tabs as
  * buttons, or the picked marker's card in their place.
  */
 export function PhoneBar({
 	card,
 	lift = 0,
 	onBrowse,
+	onJobs,
 	onLegend,
 	visible,
 }: {
@@ -474,6 +477,7 @@ export function PhoneBar({
 	/** Height in pixels of the sheet the card rests on, so the sheet does not cover it. */
 	lift?: number;
 	onBrowse: () => void;
+	onJobs: () => void;
 	onLegend: () => void;
 	/** How many categories of the legend are on. */
 	visible: number;
@@ -493,6 +497,13 @@ export function PhoneBar({
 						<span className="rounded-md bg-moco-gold px-1.5 py-0.5 text-[#1b1400] text-xs tabular-nums leading-none">
 							{visible}
 						</span>
+					</button>
+					<button className={PHONE_BUTTON} onClick={onJobs} type="button">
+						<ListChecksIcon
+							aria-hidden="true"
+							className="size-4 stroke-[2.5]"
+						/>
+						Jobs
 					</button>
 					<button className={PHONE_BUTTON} onClick={onBrowse} type="button">
 						<LayoutGridIcon

@@ -6,6 +6,7 @@ import {
 	ChevronDownIcon,
 	EyeIcon,
 	EyeOffIcon,
+	ListChecksIcon,
 	XIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -21,7 +22,6 @@ import {
 } from "@/lib/map/model";
 
 import { CATEGORY_STYLE, CategoryBadge } from "./category-style";
-import { DailyJobs } from "./daily-jobs";
 import { CategoryToggle, GroupRow, SettingSwitch } from "./filter-rows";
 import type { Shown } from "./use-map-filters";
 
@@ -169,6 +169,7 @@ export function FilterPanel({
 	focus,
 	foundCount = 0,
 	hidden,
+	jobsOnMap,
 	offItems = [],
 	onClearFound,
 	onFocus,
@@ -188,6 +189,8 @@ export function FilterPanel({
 	/** Found marks on every map together. */
 	foundCount?: number;
 	hidden: readonly Category[];
+	/** Daily jobs choose the pins: how many jobs, and the way back to the legend's pins. */
+	jobsOnMap?: { count: number; onShowAll: () => void };
 	/** Things switched off one by one inside a category that is on. */
 	offItems?: readonly string[];
 	onClearFound?: () => void;
@@ -291,6 +294,32 @@ export function FilterPanel({
 				<p className="px-1 font-semibold text-muted-foreground text-xs leading-snug">
 					What you switch off stays off on every map, also after a reload.
 				</p>
+			) : null}
+
+			{jobsOnMap ? (
+				<div className="flex items-center gap-2.5 rounded-2xl bg-moco-orange p-2.5 text-white">
+					<ListChecksIcon
+						aria-hidden="true"
+						className="size-6 shrink-0 stroke-[2.5]"
+					/>
+					<p className="min-w-0 flex-1 font-bold text-sm leading-tight">
+						<span className="block font-black font-heading text-[0.65rem] text-white/80 uppercase tracking-wider">
+							Only showing
+						</span>
+						<span className="block">
+							Monsters of {jobsOnMap.count} daily{" "}
+							{jobsOnMap.count === 1 ? "job" : "jobs"}
+						</span>
+					</p>
+					<button
+						aria-label="Show every pin again"
+						className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/20 outline-none hover:bg-white/35 focus-visible:ring-3 focus-visible:ring-white/70"
+						onClick={jobsOnMap.onShowAll}
+						type="button"
+					>
+						<XIcon className="size-4 stroke-3" />
+					</button>
+				</div>
 			) : null}
 
 			{focused ? (
@@ -404,7 +433,6 @@ export function FilterPanel({
 			</ul>
 
 			{unplaced.length > 0 ? <Unplaced groups={unplaced} /> : null}
-			<DailyJobs stage={stage} />
 		</div>
 	);
 }

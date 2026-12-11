@@ -41,6 +41,7 @@ import {
 import { useEntity } from "@/lib/screen/use-entity";
 
 import type { Insets, StageHandle } from "./map-stage";
+import { useDailyJobs } from "./use-daily-jobs";
 import { useMapFilters } from "./use-map-filters";
 import { useMapSettings } from "./use-map-settings";
 
@@ -114,6 +115,7 @@ export function useMapScreen({
 	const phone = wideScreen !== true;
 
 	const filters = useMapFilters(stage);
+	const jobs = useDailyJobs(stage);
 	const { hidden, offItems, shownMarkers } = filters;
 	const options = useMapSettings(stage);
 	const { found, settings } = options;
@@ -136,6 +138,8 @@ export function useMapScreen({
 	const [recordStop, setRecordStop] = useState<SheetStop>("half");
 	/** The tab shown while a record is open; else the path decides. */
 	const [recordTab, setRecordTab] = useState<PanelTab>("legend");
+	/** The map's own tab, Legend or Jobs, while no list is open. */
+	const [mapTab, setMapTab] = useState<PanelTab>("legend");
 	/** The list to go back to when the open record closes. */
 	const [cameFrom, setCameFrom] = useState<EntityKind | undefined>(undefined);
 	const [nameHint, setNameHint] = useState<string | undefined>(undefined);
@@ -144,22 +148,27 @@ export function useMapScreen({
 
 	const { record, recordRef } = useOpenRecord(route, seed);
 	const recordId = recordRef && `${recordRef.kind}:${recordRef.slug}`;
-	const { browseKind, tab } = panelOf(route, recordTab, cameFrom);
+	const panel = panelOf(route, recordTab, cameFrom);
+	const { browseKind } = panel;
+	const tab =
+		route.view !== "record" && panel.tab === "legend" ? mapTab : panel.tab;
 	const browsing = tab === "browse";
 	const phonePanel = legendSheet || isBrowseRoute(route);
 	const phoneSheet = phoneSheetOf(phone, Boolean(recordRef), phonePanel);
 
+	// Daily jobs on the map choose the pins; else the legend does.
+	const base = jobs.markers ?? shownMarkers;
 	// Found markers get no pin when the reader hides them; a picked one stays.
 	const pins = useMemo(
 		() =>
 			settings.hideFound && found.size > 0
-				? shownMarkers.filter(
+				? base.filter(
 						(marker) => marker.id === selectedId || !found.has(marker.id)
 					)
-				: shownMarkers,
-		[found, selectedId, settings.hideFound, shownMarkers]
+				: base,
+		[base, found, selectedId, settings.hideFound]
 	);
-	const selected = shownMarkers.find((marker) => marker.id === selectedId);
+	const selected = base.find((marker) => marker.id === selectedId);
 	const selectedGroup = stage.groups.find((group) => group.id === selected?.g);
 	const idsOf = (group: string): string[] => markersOfGroup(stage, group);
 
@@ -175,6 +184,14 @@ export function useMapScreen({
 			stageRef.current?.fit(idsOf(focus));
 		}
 	}, []);
+
+	// A job put on the map or taken off: the map fits the pins of the jobs on it.
+	const jobPins = jobs.markers?.map((marker) => marker.id).join(",");
+	useEffect(() => {
+		if (jobPins) {
+			stageRef.current?.fit(jobPins.split(","));
+		}
+	}, [jobPins]);
 
 	useAddressSync({
 		area: stage.param,
@@ -326,6 +343,7 @@ export function useMapScreen({
 			setPanelStop("full");
 			show({ view: "browse" });
 		} else {
+			setMapTab(next);
 			show({ view: "map" });
 			setLegendSheet(true);
 		}
@@ -374,6 +392,7 @@ export function useMapScreen({
 		go,
 		hidden,
 		insets,
+		jobs,
 		nameHint,
 		offItems,
 		openRecord,

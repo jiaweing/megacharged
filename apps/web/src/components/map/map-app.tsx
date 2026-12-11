@@ -34,6 +34,7 @@ import type { ScreenSeed } from "@/lib/screen/load";
 import { isVersionRoute } from "@/lib/screen/panel-state";
 
 import { AreaAtlas } from "./area-atlas";
+import { DailyJobs } from "./daily-jobs";
 import { FilterPanel } from "./filter-panel";
 import { GroundPriority } from "./ground-picture";
 import { MapStage } from "./map-stage";
@@ -99,6 +100,7 @@ export function MapApp({
 		go,
 		hidden,
 		insets,
+		jobs,
 		nameHint,
 		offItems,
 		openRecord,
@@ -145,6 +147,16 @@ export function MapApp({
 				compact={compact}
 				focus={focus}
 				hidden={hidden}
+				jobsOnMap={
+					jobs.markers
+						? {
+								count: jobs.marks.shown.filter((id) =>
+									jobs.places.some((place) => id.startsWith(`${place.slug}|`))
+								).length,
+								onShowAll: jobs.clearMap,
+							}
+						: undefined
+				}
 				offItems={offItems}
 				onFocus={pickGroup}
 				onSetAll={filters.setAll}
@@ -168,6 +180,23 @@ export function MapApp({
 			</button>
 		</div>
 	);
+
+	/** The Jobs tab: this map's daily jobs as a checklist that picks the pins. */
+	const jobsPanel = () => (
+		<DailyJobs jobs={jobs} onGo={(area) => go({ area })} stage={stage} />
+	);
+
+	/** What the panel shows for the tab that is open. */
+	const panelBody = (
+		compact: boolean,
+		gridClassName: string,
+		scrollRoot: RefObject<HTMLDivElement | null>
+	): ReactNode => {
+		if (browsing) {
+			return browse(gridClassName, scrollRoot);
+		}
+		return tab === "jobs" ? jobsPanel() : legend(compact);
+	};
 
 	const versionsBody = (): ReactNode =>
 		route.view === "version" ? (
@@ -305,7 +334,7 @@ export function MapApp({
 		<Sheet
 			bodyRef={sheetScroll}
 			className="lg:hidden"
-			label="Legend and browse"
+			label="Legend, jobs and browse"
 			onClose={() => {
 				setLegendSheet(false);
 				if (route.view !== "map") {
@@ -317,8 +346,8 @@ export function MapApp({
 			stops={["half", "full"]}
 			title={<Tabs onPick={pickTab} tab={tab} />}
 		>
-			{browsing ? (
-				browse("grid-cols-3!", sheetScroll)
+			{browsing || tab === "jobs" ? (
+				panelBody(true, "grid-cols-3!", sheetScroll)
 			) : (
 				<div className="flex flex-col gap-4">
 					{legend(true)}
@@ -441,7 +470,7 @@ export function MapApp({
 					tab={tab}
 					wide={widePanel}
 				>
-					{browsing ? browse(gridOf(widePanel), panelScroll) : legend()}
+					{panelBody(false, gridOf(widePanel), panelScroll)}
 				</PanelAside>
 
 				<div className="relative min-w-0 flex-1">
@@ -456,8 +485,14 @@ export function MapApp({
 						card={card("w-full")}
 						lift={cardLift}
 						onBrowse={() => pickTab("browse")}
+						onJobs={() => {
+							setPanelStop("half");
+							pickTab("jobs");
+							setLegendSheet(true);
+						}}
 						onLegend={() => {
 							setPanelStop("half");
+							pickTab("legend");
 							setLegendSheet(true);
 						}}
 						visible={visible}

@@ -1,5 +1,6 @@
 import {
 	DAILY_RESET_UTC_HOUR,
+	type DailyJob,
 	type DailyJobList,
 	type DailyJobPlace,
 	type DailyJobReward,
@@ -7,35 +8,52 @@ import {
 	gameDay,
 	groupRewards,
 	nextGameReset,
+	placeJobs,
 	rewardLine,
 } from "@mocodb/game-data/daily-jobs";
 
-import type { Stage } from "./model";
+import type { Stage, StageMarker } from "./model";
 
 /**
- * The daily jobs checklist beside the map: which jobs the reader ticked off
- * today, kept in the browser under megacharged.daily-jobs.done.v1. A tick
- * holds only for the game day it was made on, so every tick is gone once the
- * jobs turn over (GET /api/daily-jobs, `resetUtcHour`).
+ * The daily jobs checklist: which jobs the reader is on today (their
+ * monsters are the only pins on the map) and which are done, kept in the
+ * browser under megacharged.daily-jobs.done.v1. Marks hold only for the game
+ * day they were made on, so they are all gone once the jobs turn over
+ * (GET /api/daily-jobs, `resetUtcHour`).
  */
 
 export const DAILY_CHECKS_NAME = "daily-jobs.done";
 export const DAILY_CHECKS_VERSION = 1;
 
 export interface DailyChecks {
-	/** The game day the ticks were made on: "2026-12-10" (gameDay). */
+	/** The game day the marks were made on: "2026-12-10" (gameDay). */
 	day: string;
-	/** Ticked jobs: dailyCheckId of each. */
+	/** Jobs marked done: dailyCheckId of each. */
 	done: string[];
+	/** Jobs the reader is on: their monsters are the only pins on the map. */
+	shown: string[];
 }
 
-export const NO_CHECKS: DailyChecks = { day: "", done: [] };
+/** One job's mark: none, on the map (a tick), or done (a dash). */
+export type JobMark = "none" | "shown" | "done";
+
+/** The marks of one game day. */
+export type DayChecks = Pick<DailyChecks, "done" | "shown">;
+
+export const NO_CHECKS: DailyChecks = { day: "", done: [], shown: [] };
+
+const NO_DAY_CHECKS: DayChecks = { done: [], shown: [] };
 
 /** A job's name in the checklist: its area and its id in that area. */
 export const dailyCheckId = (placeSlug: string, jobId: string) =>
 	`${placeSlug}|${jobId}`;
 
-/** Saved ticks, dropping anything that is not in the stored shape. */
+const strings = (value: unknown): string[] =>
+	Array.isArray(value)
+		? value.filter((item): item is string => typeof item === "string")
+		: [];
+
+/** Saved marks, dropping anything that is not in the stored shape. */
 export function parseChecks(text: string | null | undefined): DailyChecks {
 	if (!text) {
 		return NO_CHECKS;
@@ -45,36 +63,127 @@ export function parseChecks(text: string | null | undefined): DailyChecks {
 		if (!value || typeof value !== "object") {
 			return NO_CHECKS;
 		}
-		const { day, done } = value as Partial<DailyChecks>;
+		const { day, done, shown } = value as Partial<DailyChecks>;
 		if (typeof day !== "string" || !Array.isArray(done)) {
 			return NO_CHECKS;
 		}
-		return {
-			day,
-			done: done.filter((item): item is string => typeof item === "string"),
-		};
+		return { day, done: strings(done), shown: strings(shown) };
 	} catch {
 		return NO_CHECKS;
 	}
 }
 
-/** The jobs ticked on `day`: none once the day has turned over. */
-export const checksOn = (checks: DailyChecks, day: string): string[] =>
-	checks.day === day ? checks.done : [];
+/** The marks made on `day`: none once the day has turned over. */
+export const checksOn = (checks: DailyChecks, day: string): DayChecks =>
+	checks.day === day
+		? { done: checks.done, shown: checks.shown }
+		: NO_DAY_CHECKS;
 
-/** Ticks or unticks a job on `day`; ticks of an earlier day are dropped. */
-export function toggleCheck(
+/** A job's mark on `day`. */
+export function markOf(checks: DayChecks, id: string): JobMark {
+	if (checks.done.includes(id)) {
+		return "done";
+	}
+	return checks.shown.includes(id) ? "shown" : "none";
+}
+
+/**
+ * The next mark of a job on a click: none, then on the map, then done, then
+ * none again. Marks of an earlier day are dropped.
+ */
+export function cycleCheck(
 	checks: DailyChecks,
 	day: string,
 	id: string
 ): DailyChecks {
-	const done = checksOn(checks, day);
+	const today = checksOn(checks, day);
+	const mark = markOf(today, id);
+	const done = today.done.filter((item) => item !== id);
+	const shown = today.shown.filter((item) => item !== id);
+	if (mark === "none") {
+		shown.push(id);
+	} else if (mark === "shown") {
+		done.push(id);
+	}
+	return { day, done, shown };
+}
+
+/** Takes every job of `ids` off the map; done marks stay. */
+export function clearShown(
+	checks: DailyChecks,
+	day: string,
+	ids: readonly string[]
+): DailyChecks {
+	const today = checksOn(checks, day);
 	return {
 		day,
-		done: done.includes(id)
-			? done.filter((item) => item !== id)
-			: [...done, id],
+		done: today.done,
+		shown: today.shown.filter((item) => !ids.includes(item)),
 	};
+}
+
+/** Clears every mark of the jobs `ids`: off the map and not done. */
+export function resetChecks(
+	checks: DailyChecks,
+	day: string,
+	ids: readonly string[]
+): DailyChecks {
+	const today = checksOn(checks, day);
+	return {
+		day,
+		done: today.done.filter((item) => !ids.includes(item)),
+		shown: today.shown.filter((item) => !ids.includes(item)),
+	};
+}
+
+/** The map groups ("kind:key") of the monsters, bosses and events that drop a job's items. */
+export const jobGroups = (job: Pick<DailyJob, "targets">): string[] => [
+	...new Set(
+		job.targets.flatMap((target) =>
+			target.sources.flatMap((source) =>
+				source.ref ? [`${source.ref.kind}:${source.ref.key}`] : []
+			)
+		)
+	),
+];
+
+/** What one job asks the map to show: its area and the groups that drop its items. */
+export interface JobPick {
+	groups: string[];
+	/** The area's slug (`DailyJobPlace.slug`). */
+	place: string;
+}
+
+/** The area a marker is in: its own place on a story map, else the map's area. */
+const placeOfMarker = (
+	stage: Pick<Stage, "param" | "places">,
+	marker: Pick<StageMarker, "p">
+): string | undefined =>
+	marker.p === undefined ? stage.param : stage.places?.[marker.p]?.param;
+
+/** The markers of `picks`: a pick's groups, in the pick's own area. */
+export function jobMarkers(
+	stage: Pick<Stage, "markers" | "param" | "places">,
+	picks: readonly JobPick[]
+): StageMarker[] {
+	return stage.markers.filter((marker) => {
+		const place = placeOfMarker(stage, marker);
+		return picks.some(
+			(pick) => pick.place === place && pick.groups.includes(marker.g)
+		);
+	});
+}
+
+/** The jobs of `places` that are on the map (`shown`), as picks. */
+export function shownPicks(
+	places: readonly DailyJobPlace[],
+	shown: readonly string[]
+): JobPick[] {
+	return places.flatMap((place) =>
+		placeJobs(place)
+			.filter(({ id }) => shown.includes(dailyCheckId(place.slug, id)))
+			.map(({ job }) => ({ groups: jobGroups(job), place: place.slug }))
+	);
 }
 
 const MINUTE_MS = 60_000;

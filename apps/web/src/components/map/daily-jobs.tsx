@@ -1,7 +1,6 @@
 "use client";
 
 import {
-	type DailyJobList,
 	type DailyJobPlace,
 	type DailyJobRewardGroup,
 	type DailyJobTarget,
@@ -9,54 +8,33 @@ import {
 } from "@mocodb/game-data/daily-jobs";
 import { Skeleton } from "@mocodb/ui/components/skeleton";
 import { cn } from "@mocodb/ui/lib/utils";
-import { CheckIcon } from "lucide-react";
+import {
+	CheckIcon,
+	EyeIcon,
+	MapPinIcon,
+	MinusIcon,
+	RotateCcwIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment } from "react";
 
 import { assetUrl } from "@/lib/asset";
 import { entityHref } from "@/lib/kind-style";
-import { localStore } from "@/lib/local-store";
 import {
-	checkDay,
-	checksOn,
-	DAILY_CHECKS_NAME,
-	DAILY_CHECKS_VERSION,
+	type DayChecks,
 	dailyCheckId,
-	NO_CHECKS,
-	parseChecks,
+	type JobMark,
+	jobGroups,
+	jobMarkers,
+	markOf,
 	placeRewards,
-	placesOnStage,
-	readDailyJobs,
 	rewardAmounts,
 	rewardLabel,
-	toggleCheck,
 	untilReset,
 } from "@/lib/map/daily-jobs";
 import type { Stage } from "@/lib/map/model";
-import { type ApiStore, useApiValue } from "@/lib/screen/use-api";
 
-const PATH = "/api/daily-jobs";
-const TICK_MS = 30_000;
-
-const answers: ApiStore<DailyJobList> = new Map();
-
-const checksStore = localStore({
-	keep: (checks) => checks.done.length > 0,
-	name: DAILY_CHECKS_NAME,
-	parse: parseChecks,
-	version: DAILY_CHECKS_VERSION,
-});
-
-/** The time now, ticking every half minute; undefined until the page runs in the browser. */
-function useNow(): Date | undefined {
-	const [now, setNow] = useState<Date | undefined>(undefined);
-	useEffect(() => {
-		setNow(new Date());
-		const timer = setInterval(() => setNow(new Date()), TICK_MS);
-		return () => clearInterval(timer);
-	}, []);
-	return now;
-}
+import type { DailyJobsState } from "./use-daily-jobs";
 
 /** "20 Snoutter Brow from Snoutter, Big Snoutter": the sources link to their pages. */
 function Target({ target }: { target: DailyJobTarget }) {
@@ -144,67 +122,113 @@ function RewardChip({ reward }: { reward: DailyJobRewardGroup }) {
 	);
 }
 
-function Place({
-	done,
-	onToggle,
-	place,
+const MARK_LABEL: Record<JobMark, string> = {
+	done: "Done. Click to clear",
+	none: "Click to show only its monsters on the map",
+	shown: "On the map. Click to mark done",
+};
+
+/** The job's mark: an empty box, a tick (on the map) or a dash (done). */
+function MarkButton({
+	mark,
+	onClick,
+	text,
 }: {
-	done: string[];
-	onToggle: (id: string) => void;
+	mark: JobMark;
+	onClick: () => void;
+	text: string;
+}) {
+	return (
+		<button
+			aria-label={`${text}: ${MARK_LABEL[mark]}`}
+			className={cn(
+				"mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+				mark === "shown" && "border-primary bg-primary text-primary-foreground",
+				mark === "done" &&
+					"border-muted-foreground/60 bg-muted-foreground/60 text-background",
+				mark === "none" && "border-muted-foreground/50 hover:border-primary"
+			)}
+			onClick={onClick}
+			title={MARK_LABEL[mark]}
+			type="button"
+		>
+			{mark === "shown" ? <CheckIcon className="size-4 stroke-4" /> : null}
+			{mark === "done" ? <MinusIcon className="size-4 stroke-4" /> : null}
+		</button>
+	);
+}
+
+function Place({
+	marks,
+	onCycle,
+	place,
+	stage,
+}: {
+	marks: DayChecks;
+	onCycle: (id: string) => void;
 	place: DailyJobPlace;
+	stage: Pick<Stage, "markers" | "param" | "places">;
 }) {
 	const jobs = placeJobs(place);
-	const ticked = jobs.filter((job) =>
-		done.includes(dailyCheckId(place.slug, job.id))
+	const done = jobs.filter((job) =>
+		marks.done.includes(dailyCheckId(place.slug, job.id))
 	).length;
 	const picks = place.bags.reduce((sum, bag) => sum + bag.pick, 0);
 	const rewards = placeRewards(place);
 	return (
 		<li className="flex flex-col gap-1.5">
-			<h4 className="flex items-baseline justify-between gap-2 px-1 font-black font-heading text-sm uppercase leading-tight tracking-tight">
+			<h4 className="flex flex-col gap-0.5 px-1 font-black font-heading text-sm uppercase leading-tight tracking-tight">
 				<span className="min-w-0 break-words">{place.name}</span>
-				<span className="shrink-0 font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
-					{picks} a day from {jobs.length}
+				<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
+					The game picks {picks} of these {jobs.length} each day
 				</span>
 			</h4>
 			<ul className="flex flex-col gap-1">
 				{jobs.map(({ id, job }) => {
 					const checkId = dailyCheckId(place.slug, id);
-					const on = done.includes(checkId);
+					const mark = markOf(marks, checkId);
+					const pins =
+						mark === "shown"
+							? jobMarkers(stage, [
+									{ groups: jobGroups(job), place: place.slug },
+								]).length
+							: 0;
 					return (
 						<li
-							className="flex items-start gap-2.5 rounded-lg bg-card px-2 py-1.5"
+							className={cn(
+								"flex items-start gap-2.5 rounded-lg bg-card px-2 py-1.5",
+								mark === "shown" && "ring-2 ring-primary"
+							)}
 							key={id}
 						>
-							<button
-								aria-label={job.text}
-								aria-pressed={on}
-								className={cn(
-									"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
-									on
-										? "border-primary bg-primary text-primary-foreground"
-										: "border-muted-foreground/50"
-								)}
-								onClick={() => onToggle(checkId)}
-								type="button"
-							>
-								{on ? <CheckIcon className="size-3.5 stroke-4" /> : null}
-							</button>
+							<MarkButton
+								mark={mark}
+								onClick={() => onCycle(checkId)}
+								text={job.text}
+							/>
 							<div className="min-w-0 flex-1">
 								<p
 									className={cn(
 										"font-bold text-sm leading-snug",
-										on && "text-muted-foreground line-through"
+										mark === "done" && "text-muted-foreground line-through"
 									)}
 								>
 									{job.text}
 								</p>
-								{job.targets.length > 0 ? (
+								{job.targets.length > 0 && mark !== "done" ? (
 									<ul className="mt-0.5 flex flex-col gap-0.5">
 										{job.targets.map((target) => (
 											<Target key={target.key} target={target} />
 										))}
 									</ul>
+								) : null}
+								{mark === "shown" ? (
+									<p className="mt-1 flex items-center gap-1 font-bold font-label text-heading-accent text-xs">
+										<MapPinIcon aria-hidden="true" className="size-3.5" />
+										{pins > 0
+											? `${pins} ${pins === 1 ? "spot" : "spots"} on the map`
+											: "No spawn spot on this map"}
+									</p>
 								) : null}
 							</div>
 						</li>
@@ -214,7 +238,7 @@ function Place({
 			{rewards.length > 0 ? (
 				<div className="flex flex-col gap-1 px-1">
 					<h5 className="font-black font-heading text-[0.65rem] text-muted-foreground uppercase tracking-wider">
-						Rewards
+						Rewards, one per finished job
 					</h5>
 					<ul className="flex flex-wrap gap-1">
 						{rewards.map((reward) => (
@@ -223,62 +247,145 @@ function Place({
 					</ul>
 				</div>
 			) : null}
-			{ticked > 0 ? (
+			{done > 0 ? (
 				<p className="px-1 font-bold text-muted-foreground text-xs">
-					{Math.min(ticked, picks)} of {picks} done today
+					{Math.min(done, picks)} of {picks} done today
 				</p>
 			) : null}
 		</li>
 	);
 }
 
+const ACTION =
+	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-black font-heading text-xs uppercase tracking-wide outline-none transition-[translate] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px motion-reduce:transition-none";
+
+/** The areas that have daily jobs, to open one when this map has none. */
+function OtherAreas({
+	onGo,
+	places,
+}: {
+	onGo: (area: string) => void;
+	places: DailyJobPlace[];
+}) {
+	return (
+		<section aria-label="Areas with daily jobs" className="flex flex-col gap-2">
+			<p className="rounded-xl bg-muted p-3 font-semibold text-muted-foreground text-sm leading-snug">
+				This map has no daily jobs. Open an area that has them:
+			</p>
+			<ul className="flex flex-col gap-1">
+				{places.map((place) => (
+					<li key={place.slug}>
+						<button
+							className="flex w-full items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-left font-bold text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+							onClick={() => onGo(place.slug)}
+							type="button"
+						>
+							<span className="min-w-0 truncate">{place.name}</span>
+							<span className="shrink-0 font-label font-semibold text-muted-foreground text-xs">
+								{placeJobs(place).length} jobs
+							</span>
+						</button>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
 /**
- * The daily jobs of the areas on this map, as a checklist: each area's pools,
- * the jobs it draws a day, what each asks for and who drops it. Ticks stay in
- * the browser until the jobs turn over. Nothing shows when the map has no jobs.
+ * The panel's Jobs tab: the daily jobs of the areas on this map as a
+ * checklist. A click on a job shows only its monsters on the map, the next
+ * marks it done, the next clears it. Marks stay in the browser until the jobs
+ * turn over.
  */
 export function DailyJobs({
+	jobs,
+	onGo,
 	stage,
 }: {
-	stage: Pick<Stage, "param" | "places">;
+	jobs: DailyJobsState;
+	/** Opens another area's map. */
+	onGo: (area: string) => void;
+	stage: Pick<Stage, "markers" | "param" | "places">;
 }) {
-	const answer = useApiValue(answers, PATH, readDailyJobs);
-	const now = useNow();
-	const checks = useSyncExternalStore(
-		checksStore.subscribe,
-		checksStore.read,
-		() => NO_CHECKS
-	);
-
+	const { answer, marks, now, places } = jobs;
 	if (answer.status === "loading" || (answer.status === "ready" && !now)) {
-		return <Skeleton aria-hidden="true" className="h-24" />;
+		return <Skeleton aria-hidden="true" className="h-48" />;
 	}
 	if (answer.status !== "ready" || !(answer.value && now)) {
-		return null;
+		return (
+			<p className="rounded-xl bg-muted p-3 font-semibold text-muted-foreground text-sm">
+				The daily jobs did not load. Reload the page to try again.
+			</p>
+		);
 	}
 	const list = answer.value;
-	const places = placesOnStage(list, stage);
 	if (places.length === 0) {
-		return null;
+		return (
+			<OtherAreas
+				onGo={onGo}
+				places={list.places.filter((place) => place.bags.length > 0)}
+			/>
+		);
 	}
-	const day = checkDay(now, list);
-	const done = checksOn(checks, day);
+	const ids = places.flatMap((place) =>
+		placeJobs(place).map(({ id }) => dailyCheckId(place.slug, id))
+	);
+	const anyShown = ids.some((id) => marks.shown.includes(id));
+	const anyMark = anyShown || ids.some((id) => marks.done.includes(id));
 
 	return (
-		<section aria-label="Daily jobs" className="rounded-xl bg-muted p-2">
-			<h3 className="flex items-baseline justify-between gap-2 px-1 pb-2 font-black font-heading text-[0.65rem] text-muted-foreground uppercase tracking-wider">
-				Daily jobs
-				<span className="font-bold font-label normal-case tracking-normal">
-					New jobs in {untilReset(now, list.resetUtcHour)}
-				</span>
-			</h3>
-			<ul className="flex flex-col gap-3">
+		<section aria-label="Daily jobs" className="flex flex-col gap-3">
+			<div className="flex flex-col gap-1 px-1">
+				<h2 className="flex items-baseline justify-between gap-2 font-black font-heading text-heading text-sm uppercase tracking-wide">
+					Daily jobs
+					<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
+						New jobs in {untilReset(now, list.resetUtcHour)}
+					</span>
+				</h2>
+				<p className="font-semibold text-muted-foreground text-xs leading-snug">
+					Click a job to show only its monsters on the map. Click again to mark
+					it done, and once more to clear it.
+				</p>
+			</div>
+			{anyMark ? (
+				<div className="flex items-center gap-2">
+					{anyShown ? (
+						<button
+							className={cn(
+								ACTION,
+								"bg-moco-row text-white shadow-[0_3px_0_var(--moco-panel)] hover:brightness-110"
+							)}
+							onClick={jobs.clearMap}
+							title="Show every pin on the map again; done marks stay"
+							type="button"
+						>
+							<EyeIcon aria-hidden="true" className="size-4 stroke-3" />
+							All pins
+						</button>
+					) : null}
+					<button
+						className={cn(
+							ACTION,
+							"bg-moco-tab-off text-white shadow-[0_3px_0_rgb(0_0_0/35%)] hover:brightness-125"
+						)}
+						onClick={jobs.reset}
+						title="Clear every mark on this map's jobs"
+						type="button"
+					>
+						<RotateCcwIcon aria-hidden="true" className="size-4 stroke-3" />
+						Reset jobs
+					</button>
+				</div>
+			) : null}
+			<ul className="flex flex-col gap-4">
 				{places.map((place) => (
 					<Place
-						done={done}
 						key={place.slug}
-						onToggle={(id) => checksStore.write(toggleCheck(checks, day, id))}
+						marks={marks}
+						onCycle={jobs.cycle}
 						place={place}
+						stage={stage}
 					/>
 				))}
 			</ul>

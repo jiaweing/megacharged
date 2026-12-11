@@ -5,17 +5,23 @@ import { storageKey } from "../local-store";
 import {
 	checkDay,
 	checksOn,
+	clearShown,
+	cycleCheck,
 	DAILY_CHECKS_NAME,
 	DAILY_CHECKS_VERSION,
 	dailyCheckId,
+	jobGroups,
+	jobMarkers,
+	markOf,
 	NO_CHECKS,
 	parseChecks,
 	placeRewards,
 	placesOnStage,
 	readDailyJobs,
+	resetChecks,
 	rewardAmounts,
 	rewardLabel,
-	toggleCheck,
+	shownPicks,
 	untilReset,
 } from "./daily-jobs";
 
@@ -77,36 +83,129 @@ describe("checkbox state", () => {
 		);
 	});
 
-	test("ticks and unticks a job on the day", () => {
-		const ticked = toggleCheck(NO_CHECKS, "2026-12-10", id);
-		expect(ticked).toEqual({ day: "2026-12-10", done: [id] });
-		expect(toggleCheck(ticked, "2026-12-10", id)).toEqual({
+	test("a click goes none, on the map, done, none", () => {
+		const day = "2026-12-10";
+		const shown = cycleCheck(NO_CHECKS, day, id);
+		expect(shown).toEqual({ day, done: [], shown: [id] });
+		expect(markOf(checksOn(shown, day), id)).toBe("shown");
+		const done = cycleCheck(shown, day, id);
+		expect(done).toEqual({ day, done: [id], shown: [] });
+		expect(markOf(checksOn(done, day), id)).toBe("done");
+		const none = cycleCheck(done, day, id);
+		expect(none).toEqual({ day, done: [], shown: [] });
+		expect(markOf(checksOn(none, day), id)).toBe("none");
+	});
+
+	test("marks are cleared once the day turns over", () => {
+		const marked = cycleCheck(NO_CHECKS, "2026-12-09", id);
+		expect(checksOn(marked, "2026-12-09")).toEqual({ done: [], shown: [id] });
+		expect(checksOn(marked, "2026-12-10")).toEqual({ done: [], shown: [] });
+		const other = dailyCheckId("forest", "24/3:TID_JOB_1");
+		expect(cycleCheck(marked, "2026-12-10", other)).toEqual({
 			day: "2026-12-10",
 			done: [],
+			shown: [other],
 		});
 	});
 
-	test("ticks are cleared once the day turns over", () => {
-		const ticked = toggleCheck(NO_CHECKS, "2026-12-09", id);
-		expect(checksOn(ticked, "2026-12-09")).toEqual([id]);
-		expect(checksOn(ticked, "2026-12-10")).toEqual([]);
-		const other = dailyCheckId("forest", "24/3:TID_JOB_1");
-		expect(toggleCheck(ticked, "2026-12-10", other)).toEqual({
-			day: "2026-12-10",
-			done: [other],
+	test("clearing the map keeps done marks; a reset clears both, only for the jobs named", () => {
+		const day = "2026-12-10";
+		const other = dailyCheckId("cave", "24/3:TID_JOB_0");
+		const marks = { day, done: [id], shown: [other, "forest|x"] };
+		expect(clearShown(marks, day, [other])).toEqual({
+			day,
+			done: [id],
+			shown: ["forest|x"],
+		});
+		expect(resetChecks(marks, day, [id, "forest|x"])).toEqual({
+			day,
+			done: [],
+			shown: [other],
 		});
 	});
 
 	test("reads back what it stored and drops anything else", () => {
-		const ticked = toggleCheck(NO_CHECKS, "2026-12-10", id);
-		expect(parseChecks(JSON.stringify(ticked))).toEqual(ticked);
+		const marked = cycleCheck(NO_CHECKS, "2026-12-10", id);
+		expect(parseChecks(JSON.stringify(marked))).toEqual(marked);
 		expect(parseChecks(null)).toEqual(NO_CHECKS);
 		expect(parseChecks("not json")).toEqual(NO_CHECKS);
 		expect(parseChecks('["a"]')).toEqual(NO_CHECKS);
+		// Ticks saved before the map marks read as done.
 		expect(parseChecks('{"day":"2026-12-10","done":["a",3]}')).toEqual({
 			day: "2026-12-10",
 			done: ["a"],
+			shown: [],
 		});
+	});
+});
+
+describe("jobs on the map", () => {
+	const job = (sources: [string, string][]) => ({
+		targets: [
+			{
+				amount: 5,
+				key: "Item",
+				name: "Item",
+				sources: sources.map(([kind, key]) => ({
+					character: key,
+					ref: { key, kind: kind as "monster" },
+				})),
+			},
+		],
+	});
+	const marker = (id: string, g: string, p?: number) =>
+		({ cat: "monster", f: 0, g, id, label: id, p, x: 0, y: 0 }) as never;
+
+	test("a job names the groups that drop its items, once each", () => {
+		expect(
+			jobGroups(
+				job([
+					["monster", "TID_A"],
+					["boss", "TID_B"],
+					["monster", "TID_A"],
+				])
+			)
+		).toEqual(["monster:TID_A", "boss:TID_B"]);
+	});
+
+	test("only a picked job's groups show, in that job's own area", () => {
+		const story = {
+			markers: [
+				marker("1", "monster:TID_A", 0),
+				marker("2", "monster:TID_A", 1),
+				marker("3", "boss:TID_B", 1),
+				marker("4", "monster:TID_C", 0),
+			],
+			param: "campaign:story",
+			places: [{ param: "forest" }, { param: "cave" }],
+		} as unknown as Parameters<typeof jobMarkers>[0];
+		const picks = [{ groups: ["monster:TID_A", "boss:TID_B"], place: "cave" }];
+		expect(jobMarkers(story, picks).map((m) => m.id)).toEqual(["2", "3"]);
+		const area = {
+			markers: [marker("1", "monster:TID_A"), marker("2", "monster:TID_C")],
+			param: "cave",
+		} as unknown as Parameters<typeof jobMarkers>[0];
+		expect(jobMarkers(area, picks).map((m) => m.id)).toEqual(["1"]);
+	});
+
+	test("the picks are the jobs marked for the map", () => {
+		const cave: DailyJobPlace = {
+			...place("cave", 2),
+			bags: [
+				{
+					id: "24/3",
+					jobs: [
+						{ key: "TID_JOB_0", text: "Job 0", ...job([["monster", "TID_A"]]) },
+						{ key: "TID_JOB_1", text: "Job 1", ...job([["boss", "TID_B"]]) },
+					],
+					pick: 1,
+					rewards: [],
+				},
+			],
+		};
+		expect(
+			shownPicks([cave], [dailyCheckId("cave", "24/3:TID_JOB_1")])
+		).toEqual([{ groups: ["boss:TID_B"], place: "cave" }]);
 	});
 });
 
