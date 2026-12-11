@@ -60,6 +60,7 @@ const RANGE_HEADER = /^range: bytes=([0-9]+)-/im;
  * range request gets the rest as 206.
  */
 let cutServer: TCPSocketListener | undefined;
+const received = new WeakMap<object, string>();
 let cutUrl = "";
 const cutAnswer = (request: string): Buffer => {
 	const start = RANGE_HEADER.exec(request)?.[1];
@@ -111,8 +112,16 @@ beforeAll(() => {
 		hostname: "127.0.0.1",
 		port: 0,
 		socket: {
+			// A request can arrive in several chunks: answer once its headers
+			// are all in, or a range request is read as a fresh one.
 			data(socket, data) {
-				socket.end(cutAnswer(data.toString()));
+				const seen = (received.get(socket) ?? "") + data.toString();
+				if (!seen.includes("\r\n\r\n")) {
+					received.set(socket, seen);
+					return;
+				}
+				received.delete(socket);
+				socket.end(cutAnswer(seen));
 			},
 		},
 	});
