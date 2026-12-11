@@ -22,6 +22,7 @@ import { Sheet } from "@/components/screen/sheet";
 import { TopBar } from "@/components/screen/top-bar";
 import { VersionView } from "@/components/screen/version-view";
 import { VersionList } from "@/components/screen/versions-list";
+import { splitQuiet } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import type {
 	Atlas,
@@ -272,7 +273,7 @@ export function MapApp({
 				latest={latest}
 				onOpenKind={(kind) => show({ kind, view: "kind" })}
 				onOpenVersions={() => show({ view: "versions" })}
-				versionCount={versions.length}
+				versionCount={splitQuiet(versions).changed.length}
 			/>
 		);
 	};

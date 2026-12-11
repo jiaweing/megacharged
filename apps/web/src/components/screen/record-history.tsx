@@ -68,10 +68,13 @@ function HistoryItem({
 }
 
 function EntryItem({
+	back,
 	entry,
 	kind,
 	linked,
 }: {
+	/** An "added" that follows a removal: the record came back to the game. */
+	back: boolean;
 	entry: HistoryEntry;
 	kind: EntityDetail["kind"];
 	linked: Parameters<typeof FieldChanges>[0]["linked"];
@@ -82,7 +85,7 @@ function EntryItem({
 			title={
 				<>
 					<span className={TONE_INK[CHANGE_TONE[entry.type]]}>
-						{IN_VERSION[entry.type]}
+						{back ? "Back in" : IN_VERSION[entry.type]}
 					</span>{" "}
 					<VersionLink version={entry.gameVersion} />
 				</>
@@ -147,8 +150,14 @@ export function RecordHistory({ entity }: { entity: EntityDetail }) {
 						}
 					/>
 				) : null}
-				{entries.map((entry) => (
+				{entries.map((entry, index) => (
 					<EntryItem
+						back={
+							entry.type === "added" &&
+							entries
+								.slice(0, index)
+								.some((before) => before.type === "removed")
+						}
 						entry={entry}
 						key={`${entry.gameVersion}-${entry.type}`}
 						kind={entity.kind}

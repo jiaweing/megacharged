@@ -181,7 +181,7 @@ export function BrowseIndex({
 	latest?: string;
 	onOpenKind: (kind: EntityKind) => void;
 	onOpenVersions: () => void;
-	/** How many game versions Megacharged has read; the row shows from two up. */
+	/** How many game versions the versions list shows; the row shows from two up. */
 	versionCount: number;
 }) {
 	const groups = KIND_GROUPS.map((group) => ({

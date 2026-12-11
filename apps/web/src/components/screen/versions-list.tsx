@@ -108,7 +108,7 @@ export function VersionList({
 				</button>
 				<h2 className="min-w-0 flex-1 truncate text-2xl">Game versions</h2>
 				<span className="font-bold font-label text-count text-sm tabular-nums">
-					{number.format(versions.length)}
+					{number.format(changed.length)}
 				</span>
 			</div>
 			<p className={NOTE}>

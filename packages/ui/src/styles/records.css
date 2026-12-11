@@ -49,6 +49,18 @@
 	.moco-record-media[data-loaded]::before {
 		opacity: 0;
 	}
+	/* A soft glow of the model's own colour behind it, as a game's item tiles have. */
+	.moco-record-media[data-media="still"] {
+		background-image: radial-gradient(
+			circle at 50% 58%,
+			color-mix(
+				in oklab,
+				var(--record-still-color, transparent) 38%,
+				transparent
+			),
+			transparent 68%
+		);
+	}
 	.moco-record-still,
 	.moco-record-live {
 		transition: opacity var(--record-swap) ease-out;
