@@ -32,7 +32,10 @@ const renderStill: RenderStill = async (glbBase64, size) => {
 	try {
 		renderer.setPixelRatio(1);
 		renderer.setSize(size, size, false);
-		const stage = stageModel(renderer, await loadModel(bytesOf(glbBase64)));
+		const stage = await stageModel(
+			renderer,
+			await loadModel(bytesOf(glbBase64))
+		);
 		stage.camera.aspect = 1;
 		stage.camera.updateProjectionMatrix();
 		renderer.render(stage.scene, stage.camera);

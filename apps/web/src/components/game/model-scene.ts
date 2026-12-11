@@ -4,6 +4,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
 	createRenderer,
 	disposeStage,
+	fitChaosScreen,
+	fitView,
 	loadModel,
 	stageModel,
 } from "./model-stage";
@@ -49,7 +51,7 @@ export async function mountModel(
 		renderer.forceContextLoss();
 		throw error;
 	}
-	const stage = stageModel(renderer, gltf);
+	const stage = await stageModel(renderer, gltf);
 	const { camera, center, distance, mixer, scene } = stage;
 
 	const controls = new OrbitControls(camera, renderer.domElement);
@@ -62,12 +64,20 @@ export async function mountModel(
 	controls.maxDistance = distance * MAX_ZOOM;
 	controls.update();
 
+	/**
+	 * Fits the model to the viewer's shape (model-stage.ts fitView), keeping
+	 * the angle it is turned to.
+	 */
 	const resize = () => {
 		const { clientHeight, clientWidth } = host;
 		if (clientWidth > 0 && clientHeight > 0) {
 			renderer.setSize(clientWidth, clientHeight, false);
-			camera.aspect = clientWidth / clientHeight;
-			camera.updateProjectionMatrix();
+			const fitted = fitView(stage, clientWidth / clientHeight);
+			camera.position.sub(center).setLength(fitted).add(center);
+			controls.minDistance = fitted * MIN_ZOOM;
+			controls.maxDistance = fitted * MAX_ZOOM;
+			controls.update();
+			fitChaosScreen(stage, renderer);
 		}
 	};
 	const observer = new ResizeObserver(resize);
@@ -81,6 +91,9 @@ export async function mountModel(
 		timer.update();
 		if (options.motion) {
 			mixer?.update(timer.getDelta());
+			if (stage.chaos) {
+				stage.chaos.time.value += timer.getDelta();
+			}
 		}
 		controls.update(timer.getDelta());
 		renderer.render(scene, camera);

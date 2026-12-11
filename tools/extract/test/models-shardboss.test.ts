@@ -3,6 +3,7 @@ import { type Accessor, Document } from "@gltf-transform/core";
 
 import {
 	applyShardboss,
+	SHIFT_ATTRIBUTE,
 	shardbossColor,
 	shardbossLook,
 	vertexShift,
@@ -118,4 +119,24 @@ test("with another source a vertex colour is dropped, since the shader never tin
 	applyShardboss(doc, material, { colorSource: 0, projMode: 1 });
 	expect(primitive.getAttribute("COLOR_0")).toBeNull();
 	closeTo(material.getBaseColorFactor(), [0.1506, 0, 0.4556, 1]);
+});
+
+test("the material names its projMode so the site can draw the shader live", () => {
+	const { doc, material } = primitiveWith(undefined);
+	applyShardboss(doc, material, { colorSource: 0, projMode: 1 });
+	expect(material.getExtras()).toEqual({
+		shardboss: { projMode: 1, vertexShift: false },
+	});
+});
+
+test("with the vertex colour as source each vertex keeps its shift for the live shader", () => {
+	const { doc, material, primitive } = primitiveWith([0, 128, 255]);
+	applyShardboss(doc, material, { colorSource: 2, projMode: 2 });
+	expect(material.getExtras()).toEqual({
+		shardboss: { projMode: 2, vertexShift: true },
+	});
+	const shifts = primitive.getAttribute(SHIFT_ATTRIBUTE)?.getArray();
+	expect(shifts).toHaveLength(3);
+	expect(shifts?.[0]).toBeCloseTo(-0.75, 4);
+	expect(shifts?.[2]).toBeCloseTo(0.75, 4);
 });

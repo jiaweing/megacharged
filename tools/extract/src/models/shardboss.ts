@@ -44,8 +44,11 @@ import { setEmissiveStrength } from "./emission";
  * colour at the mean t plus that vertex's shift, the base colour is white,
  * and the glow is the darkest colour any vertex reaches facing the camera.
  * With another source the vertex colour is dropped.
- * Metallic 0, roughness 1: the shader has no highlight. The dots, the rim and
- * the shading by view angle are not carried.
+ * Metallic 0, roughness 1: the shader has no highlight. Those colours are
+ * what a plain glTF viewer shows. The site draws the shader itself
+ * (apps/web/src/components/game/chaos-skin.ts): each material carries
+ * `extras.shardboss` with its projMode, and a material whose vertex colour
+ * is the source keeps each vertex's shift of t in the attribute `_SHIFT`.
  */
 
 export const SHARDBOSS_SHADER = "shardboss";
@@ -144,6 +147,8 @@ export function shardbossLook(projMode: number): ShardbossLook {
 
 /** colorSource 2, the vertex colour (0 is the value, 1 the texture). */
 const VERTEX_SOURCE = 2;
+/** Each vertex's shift of t, for a renderer that draws the shader itself. */
+export const SHIFT_ATTRIBUTE = "_SHIFT";
 const VERTEX_CENTRE = 0.5;
 const VERTEX_SCALE = 1.5;
 
@@ -195,12 +200,14 @@ function bakeVertexColours(
 		const buffer = (color ?? position)?.getBuffer() ?? null;
 		const count = color?.getCount() ?? position?.getCount() ?? 0;
 		const baked = new Float32Array(count * 4);
+		const shifts = new Float32Array(count);
 		for (let i = 0; i < count; i += 1) {
 			const shift = vertexShift(
 				color
 					? (color.getElement(i, element)[0] ?? VERTEX_CENTRE)
 					: VERTEX_CENTRE
 			);
+			shifts[i] = shift;
 			least = Math.min(least, shift);
 			most = Math.max(most, shift);
 			const rgb = fitted(shardbossColor(projMode, average + shift)).factor;
@@ -209,6 +216,10 @@ function bakeVertexColours(
 		primitive.setAttribute(
 			"COLOR_0",
 			doc.createAccessor().setType("VEC4").setArray(baked).setBuffer(buffer)
+		);
+		primitive.setAttribute(
+			SHIFT_ATTRIBUTE,
+			doc.createAccessor().setType("SCALAR").setArray(shifts).setBuffer(buffer)
 		);
 	}
 	return least <= most ? [least, most] : undefined;
@@ -219,7 +230,7 @@ function materialLook(
 	doc: Document,
 	material: Material,
 	floats: Partial<Record<string, number>>
-): ShardbossLook {
+): ShardbossLook & { shifted?: boolean } {
 	const projMode = floats.projMode ?? 0;
 	const target = TARGETS[projMode];
 	if (!target || floats.colorSource !== VERTEX_SOURCE) {
@@ -235,11 +246,23 @@ function materialLook(
 	}
 	const [least, most] = shifts;
 	/* Every baked vertex has a colour; the base colour must not tint it. */
-	return lookWith(
-		WHITE,
-		projMode,
-		darkestT(target.least + least, target.least + most)
-	);
+	return {
+		...lookWith(
+			WHITE,
+			projMode,
+			darkestT(target.least + least, target.least + most)
+		),
+		shifted: true,
+	};
+}
+
+/**
+ * What a renderer needs to draw the shader itself (glTF material extras):
+ * the branch, and whether each vertex carries its shift of t in `_SHIFT`.
+ */
+export interface ShardbossExtras {
+	projMode: number;
+	vertexShift: boolean;
 }
 
 export function applyShardboss(
@@ -248,6 +271,11 @@ export function applyShardboss(
 	floats: Partial<Record<string, number>>
 ): void {
 	const look = materialLook(doc, material, floats);
+	const shardboss: ShardbossExtras = {
+		projMode: floats.projMode ?? 0,
+		vertexShift: look.shifted === true,
+	};
+	material.setExtras({ ...material.getExtras(), shardboss });
 	material.setBaseColorFactor([...look.base, 1]);
 	material.setMetallicFactor(0);
 	material.setRoughnessFactor(1);

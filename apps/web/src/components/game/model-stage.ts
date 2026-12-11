@@ -9,6 +9,7 @@ import {
 	Skeleton,
 	type SkinnedMesh,
 	SRGBColorSpace,
+	Vector2,
 	Vector3,
 	WebGLRenderer,
 } from "three";
@@ -18,6 +19,13 @@ import {
 	GLTFLoader,
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import {
+	addChaosSkin,
+	type ChaosSkin,
+	hasChaosSkin,
+	loadChaosDots,
+	setChaosScreen,
+} from "./chaos-skin";
 import {
 	addGameLight,
 	addGameSurface,
@@ -39,8 +47,12 @@ export const FIELD_OF_VIEW = GAME_FIELD_OF_VIEW;
  * game's bestiary camera looks down at about the same angle.
  */
 const CAMERA_LIFT = 0.18;
-/** Share of the square view the model's box fills. */
+/** Share of the view the model's box fills. */
 const FILL = 0.9;
+/** Camera angles checked so a turning model never leaves a wide view. */
+const TURNS = 12;
+/** A view this close to square frames the model as its still does. */
+const SQUARE = 0.05;
 /** Refinements of the camera distance; the third is within a pixel. */
 const FIT_STEPS = 4;
 /** The game's characters face the camera at a slight angle. */
@@ -53,9 +65,13 @@ const START_ANGLE = 0.45;
 const REST_POSE = 0.25;
 
 export interface StagedModel {
+	/** The posed model's box, which every view is fitted to. */
+	box: Box3;
 	camera: PerspectiveCamera;
 	/** Centre of the model and the camera's distance from it. */
 	center: Vector3;
+	/** The chaos skin's uniforms, for a chaos (shardboss) model. */
+	chaos?: ChaosSkin;
 	distance: number;
 	/** Idle clip player; undefined for a model without a clip. */
 	mixer?: AnimationMixer;
@@ -137,14 +153,15 @@ function fillMissingBones(root: Object3D): void {
 const placeCamera = (
 	camera: PerspectiveCamera,
 	center: Vector3,
-	distance: number
+	distance: number,
+	angle = START_ANGLE
 ): void => {
 	camera.near = distance / 100;
 	camera.far = distance * 100;
 	camera.position.set(
-		center.x + Math.sin(START_ANGLE) * distance,
+		center.x + Math.sin(angle) * distance,
 		center.y + distance * CAMERA_LIFT,
-		center.z + Math.cos(START_ANGLE) * distance
+		center.z + Math.cos(angle) * distance
 	);
 	camera.lookAt(center);
 	camera.updateProjectionMatrix();
@@ -166,25 +183,73 @@ function reach(box: Box3, camera: PerspectiveCamera): number {
 }
 
 /**
- * The one framing rule: from the start angle, the camera backs off until
- * the posed model's box fills FILL of a square view, so every model sits
- * the same way in its card and none is cut at the edge.
+ * Distance at which the box's corners, seen from `angle`, reach `fill` of
+ * the camera's view (its aspect included). Moves the camera.
  */
-function frame(
-	root: Object3D,
-	camera: PerspectiveCamera
-): { center: Vector3; distance: number } {
-	const box = new Box3().setFromObject(root, true);
+function fitAt(
+	box: Box3,
+	camera: PerspectiveCamera,
+	angle: number,
+	fill: number
+): number {
 	const size = box.getSize(new Vector3());
 	const center = box.getCenter(new Vector3());
 	const radius = Math.max(size.x, size.y, size.z) / 2;
 	let distance = radius / Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 	for (let step = 0; step < FIT_STEPS; step += 1) {
-		placeCamera(camera, center, distance);
-		distance *= reach(box, camera) / FILL;
+		placeCamera(camera, center, distance, angle);
+		distance *= reach(box, camera) / fill;
 	}
+	return distance;
+}
+
+/**
+ * The one framing rule: from the start angle, the camera backs off until
+ * the posed model's box fills FILL of a square view, so every model sits
+ * the same way in its card and none is cut at the edge.
+ */
+function frame(
+	box: Box3,
+	camera: PerspectiveCamera
+): { center: Vector3; distance: number } {
+	const center = box.getCenter(new Vector3());
+	const distance = fitAt(box, camera, START_ANGLE, FILL);
 	placeCamera(camera, center, distance);
 	return { center, distance };
+}
+
+/**
+ * The camera distance for a view of this aspect (width over height), by the
+ * same rule as the still: the box fills FILL of the view from the start
+ * angle, so a long model in a wide viewer fills its height like a tall one.
+ * In a view that is not square, the distance also keeps the box inside the
+ * view at every angle the model turns to. A near square view keeps the
+ * still's framing, so the live model replaces its still without a jump.
+ * Sets the camera's aspect; leaves its place to the caller.
+ */
+export function fitView(stage: StagedModel, aspect: number): number {
+	stage.camera.aspect = aspect;
+	stage.camera.updateProjectionMatrix();
+	if (Math.abs(aspect - 1) < SQUARE) {
+		return stage.distance;
+	}
+	const probe = new PerspectiveCamera(FIELD_OF_VIEW, aspect);
+	let distance = fitAt(stage.box, probe, START_ANGLE, FILL);
+	for (let turn = 1; turn < TURNS; turn += 1) {
+		const angle = START_ANGLE + (turn * 2 * Math.PI) / TURNS;
+		distance = Math.max(distance, fitAt(stage.box, probe, angle, 1));
+	}
+	return distance;
+}
+
+/** Tells the chaos skin how tall the drawing buffer is. */
+export function fitChaosScreen(
+	stage: StagedModel,
+	renderer: WebGLRenderer
+): void {
+	if (stage.chaos) {
+		setChaosScreen(stage.chaos, renderer.getDrawingBufferSize(new Vector2()).y);
+	}
 }
 
 const loader = (): GLTFLoader =>
@@ -197,14 +262,23 @@ export function loadModel(source: string | ArrayBuffer): Promise<GLTF> {
 		: loader().parseAsync(source, "");
 }
 
-/** Lights, poses and frames a loaded model. */
-export function stageModel(renderer: WebGLRenderer, gltf: GLTF): StagedModel {
+/**
+ * Lights, poses and frames a loaded model; a chaos model gets the game's
+ * chaos skin instead of the light (chaos-skin.ts).
+ */
+export async function stageModel(
+	renderer: WebGLRenderer,
+	gltf: GLTF
+): Promise<StagedModel> {
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
 	addGameLight(renderer, scene, camera);
 	const root = gltf.scene;
 	fillMissingBones(root);
 	addGameSurface(root);
+	const chaos = hasChaosSkin(root)
+		? addChaosSkin(root, await loadChaosDots())
+		: undefined;
 	scene.add(root);
 	const [clip] = gltf.animations;
 	const mixer = clip ? new AnimationMixer(root) : undefined;
@@ -213,8 +287,14 @@ export function stageModel(renderer: WebGLRenderer, gltf: GLTF): StagedModel {
 		mixer.update(clip.duration * REST_POSE);
 	}
 	root.updateMatrixWorld(true);
-	const framed = frame(root, camera);
-	return { camera, mixer, root, scene, ...framed };
+	const box = new Box3().setFromObject(root, true);
+	const framed = frame(box, camera);
+	const stage = { box, camera, chaos, mixer, root, scene, ...framed };
+	if (chaos) {
+		chaos.ground.value = box.min.y;
+		fitChaosScreen(stage, renderer);
+	}
+	return stage;
 }
 
 interface Disposable {
