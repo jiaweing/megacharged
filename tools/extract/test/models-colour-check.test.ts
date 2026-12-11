@@ -12,20 +12,21 @@ function modelOf(
 	const doc = new Document();
 	const buffer = doc.createBuffer();
 	const mesh = doc.createMesh("body");
-	const accessor = (type: "VEC3" | "VEC4", array: Float32Array) =>
-		doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+	const accessor = (type: "VEC3" | "VEC4", values: number[]) =>
+		doc
+			.createAccessor()
+			.setType(type)
+			.setArray(new Float32Array(values))
+			.setBuffer(buffer);
 	for (const material of makeMaterials(doc)) {
 		const primitive = doc
 			.createPrimitive()
-			.setAttribute(
-				"POSITION",
-				accessor("VEC3", new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]))
-			)
+			.setAttribute("POSITION", accessor("VEC3", [0, 0, 0, 1, 0, 0, 0, 1, 0]))
 			.setMaterial(material);
 		if (vertexColour) {
 			primitive.setAttribute(
 				"COLOR_0",
-				accessor("VEC4", new Float32Array(12).fill(0.5))
+				accessor("VEC4", new Array<number>(12).fill(0.5))
 			);
 		}
 		mesh.addPrimitive(primitive);
