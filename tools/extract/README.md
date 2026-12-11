@@ -101,6 +101,13 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   part of this repo and has no license file, so it is a local tool like
   astcenc: clone it, check out that commit, and give it a Python with
   `binary-reader`, `flatbuffers` and `numpy<2`.
+- No part of a model may come out with no colour: a part with no base colour
+  texture, no base colour factor and no vertex colour (`COLOR_0`) draws pure
+  white, which nothing in the game does (`src/models/colour-check.ts`). The
+  models step fails such a model (it is listed in `failures` and not
+  written), so its record keeps its 2D art. `bun tools/extract/colour-scan.ts --data <folder>`
+  runs the same check over the models of a data folder and exits 1 when any
+  would draw white.
 - `import.ts` refuses to run when `art/manifest.json` is there but `art/models.json` is not,
   because linking without it would drop every model and the art prune would
   delete the GLB files; pass `--without-models` to import with no 3D models.

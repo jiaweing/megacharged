@@ -13,6 +13,7 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
+import { colourlessError, colourlessParts } from "./colour-check";
 import { alignGlb, glbJson } from "./glb";
 import { addIdle } from "./idle";
 import {
@@ -69,7 +70,8 @@ export interface ConvertedModel {
 
 let io: NodeIO | undefined;
 
-async function modelIo(): Promise<NodeIO> {
+/** Reads and writes the web models (meshopt compressed). */
+export async function modelIo(): Promise<NodeIO> {
 	if (!io) {
 		await MeshoptEncoder.ready;
 		await MeshoptDecoder.ready;
@@ -168,6 +170,12 @@ export async function convertModel(
 		}),
 		meshopt({ encoder: MeshoptEncoder, level: "medium" })
 	);
+	const colourless = colourlessParts(doc);
+	if (colourless.length > 0) {
+		// A white model is a failed import: the models step lists it in its
+		// failures and the record keeps its 2D art.
+		throw new Error(colourlessError(colourless));
+	}
 	const scene =
 		doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
 	const bounds = scene ? getBounds(scene) : { max: [0, 0, 0], min: [0, 0, 0] };
