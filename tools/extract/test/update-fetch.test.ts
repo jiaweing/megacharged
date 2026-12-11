@@ -61,6 +61,7 @@ const RANGE_HEADER = /^range: bytes=([0-9]+)-/im;
  */
 let cutServer: TCPSocketListener | undefined;
 const received = new WeakMap<object, string>();
+const CUT_CLOSE_DELAY_MS = 30;
 let cutUrl = "";
 const cutAnswer = (request: string): Buffer => {
 	const start = RANGE_HEADER.exec(request)?.[1];
@@ -121,7 +122,10 @@ beforeAll(() => {
 					return;
 				}
 				received.delete(socket);
-				socket.end(cutAnswer(seen));
+				// Close a moment after the bytes, so the client reads the half
+				// body before it sees the cut, as on a real dropped line.
+				socket.write(cutAnswer(seen));
+				setTimeout(() => socket.end(), CUT_CLOSE_DELAY_MS);
 			},
 		},
 	});
