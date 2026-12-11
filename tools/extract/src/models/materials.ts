@@ -5,6 +5,7 @@ import type { RgbaImage } from "../art/image";
 import { gameEmission, setEmissiveStrength } from "./emission";
 import { PREFAB_SLOTS, type PrefabSlot } from "./prefab";
 import { textureAsset } from "./resolve";
+import { applyShardboss, SHARDBOSS_SHADER } from "./shardboss";
 
 /**
  * The game's "uber" shader settings of one material (SC_shader) as glTF PBR
@@ -12,12 +13,14 @@ import { textureAsset } from "./resolve";
  */
 
 /**
- * The shader these rules are read from. Other game shaders ("shardboss" on
- * the chaos variants, "fire") draw from their own built-in rules; their
- * materials get the same plain values and are listed as not carried
- * (otherShader).
+ * The shader these rules are read from. "shardboss" (the chaos and portal
+ * variants) builds its colour from constants and has its own rules
+ * (shardboss.ts). Other game shaders ("fire") draw from built-in rules not
+ * read yet; their materials get the same plain values and are listed as not
+ * carried (otherShader).
  */
 const UBER_SHADER = "uber";
+const CARRIED_SHADERS = new Set([UBER_SHADER, SHARDBOSS_SHADER]);
 const VALUE_SOURCE = 0;
 const TEXTURE_SOURCE = 1;
 const FULL = 255;
@@ -267,11 +270,11 @@ function slotTextures(
 }
 
 /**
- * Why a material's look is not carried, when the game draws it with another
- * shader than uber; undefined for an uber material.
+ * Why a material's look is not carried, when the game draws it with a
+ * shader these rules do not read; undefined for uber and shardboss.
  */
 export function otherShader(sc: ScMaterial): string | undefined {
-	return sc.shader === UBER_SHADER
+	return CARRIED_SHADERS.has(sc.shader ?? "")
 		? undefined
 		: `material ${sc.name ?? "(no name)"}: the game draws it with the "${sc.shader ?? "(none)"}" shader, whose look glTF cannot carry; only its plain values are kept`;
 }
@@ -283,6 +286,11 @@ export async function applyMaterial(
 	overrides: SlotTextures = {}
 ): Promise<void> {
 	const floats = sc.variables?.floats ?? {};
+	material.setDoubleSided(Boolean(sc.doubleSided));
+	if (sc.shader === SHARDBOSS_SHADER) {
+		applyShardboss(textures.doc, material, floats);
+		return;
+	}
 	const parts: MaterialParts = {
 		floats,
 		fromTexture: (name) =>
@@ -291,7 +299,6 @@ export async function applyMaterial(
 		textures,
 		vectors: sc.variables?.floatVectors ?? {},
 	};
-	material.setDoubleSided(Boolean(sc.doubleSided));
 	await applyColor(material, parts);
 	await applySurface(material, parts);
 	await applyEmission(material, parts);

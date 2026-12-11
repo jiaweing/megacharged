@@ -260,7 +260,7 @@ test("a glow brighter than 1 keeps its brightness as KHR_materials_emissive_stre
 	).toBeNull();
 });
 
-test("a chaos variant's shardboss material is listed as not carried, with no colour made up", async () => {
+test("a chaos variant's shardboss material takes the shader's purple, not the white of its plain values", async () => {
 	// dragonling_dungeonbossmelee_chaos_rig_highres: the whole body is this one material.
 	const chaos: ScMaterial = {
 		name: "glsl_chaos",
@@ -271,15 +271,37 @@ test("a chaos variant's shardboss material is listed as not carried, with no col
 		},
 	};
 	const { byName, converted } = await convertStandIn([], [chaos]);
-	expect(converted.notCarried).toEqual([
-		'material glsl_chaos: the game draws it with the "shardboss" shader, whose look glTF cannot carry; only its plain values are kept',
-	]);
+	expect(converted.notCarried).toEqual([]);
 	const body = byName.get("glsl_chaos");
-	expect(body?.getBaseColorFactor()).toEqual([1, 1, 1, 1]);
+	const [red, green, blue, alpha] = body?.getBaseColorFactor() ?? [];
+	expect(red).toBeCloseTo(0.1506, 3);
+	expect(green).toBe(0);
+	expect(blue).toBeCloseTo(0.4556, 3);
+	expect(alpha).toBe(1);
 	expect(body?.getBaseColorTexture()).toBeNull();
-	expect(body?.getEmissiveFactor()).toEqual([0, 0, 0]);
+	expect(body?.getMetallicFactor()).toBe(0);
+	expect(body?.getRoughnessFactor()).toBe(1);
+	const glow = body?.getEmissiveFactor() ?? [];
+	expect(glow[0]).toBeCloseTo(0.0233, 3);
+	expect(glow[2]).toBeCloseTo(0.0756, 3);
 	const { converted: uber } = await convertStandIn([]);
 	expect(uber.notCarried).toEqual([]);
+});
+
+test("a fire material is still listed as not carried, with no colour made up", async () => {
+	// phantomthread_headgear_legendary_01 streaks_vfx_mat
+	const fire: ScMaterial = {
+		name: "streaks_vfx_mat",
+		shader: "fire",
+		variables: { floats: { colorSource: 1 } },
+	};
+	const { byName, converted } = await convertStandIn([], [fire]);
+	expect(converted.notCarried).toEqual([
+		'material streaks_vfx_mat: the game draws it with the "fire" shader, whose look glTF cannot carry; only its plain values are kept',
+	]);
+	expect(byName.get("streaks_vfx_mat")?.getBaseColorFactor()).toEqual([
+		1, 1, 1, 1,
+	]);
 });
 
 test("a glow at scale 0 is off, also for a lit value (the walking prison's cook pot)", async () => {

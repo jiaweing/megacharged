@@ -81,10 +81,13 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   rig's own textures. Materials follow the game's "uber" shader
   (`src/models/materials.ts`, `src/models/emission.ts`): a glow is added
   light at the material's `emissionScale` (0 switches it off; above 1 it is
-  kept as `KHR_materials_emissive_strength`). A material the game draws with
-  another shader (the chaos variants' "shardboss", a screen space pattern
-  that changes over time) keeps only its plain values and is listed in
-  `failures`. Textures are written as WebP at 512 px and the
+  kept as `KHR_materials_emissive_strength`). The chaos and portal variants'
+  "shardboss" shader takes no light and builds its colour from constants by
+  view angle, height and a screen space dot pattern; its materials take that
+  formula's average colour and its darkest colour as glow
+  (`src/models/shardboss.ts`: violet on the chaos variants, deep blue on the
+  portal ones). A material the game draws with another shader ("fire") keeps
+  only its plain values and is listed in `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site
   needs the meshopt decoder and nothing else.
 - The game's GLB files use Supercell's own layout (a FlatBuffer chunk, packed
