@@ -34,6 +34,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
 	themeColor: BAR_COLOR,
+	// The page reaches under the phone's notch and home bar, so
+	// env(safe-area-inset-*) has values: the body keeps clear of the notch
+	// (globals.css) and the floating sheets of the home bar (sheet.tsx).
+	viewportFit: "cover",
 };
 
 export default function RootLayout({

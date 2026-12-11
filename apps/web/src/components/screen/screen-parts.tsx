@@ -422,7 +422,7 @@ export function MapTools({
 				{settingsOpen ? <MapSettings options={options} /> : null}
 			</div>
 
-			<div className="pointer-events-auto absolute right-3 bottom-3 z-10 max-lg:bottom-[4.25rem]">
+			<div className="pointer-events-auto absolute right-3 bottom-3 z-10 max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))]">
 				<div className={TOOL_CAPSULE}>
 					<button
 						aria-label="Zoom in"
@@ -484,10 +484,15 @@ export function PhoneBar({
 }) {
 	return (
 		<div
-			className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 px-3 pb-2 *:pointer-events-auto lg:hidden"
+			className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom,0px)] z-10 flex flex-col gap-2 px-3 pb-2 *:pointer-events-auto lg:hidden"
 			// The whole-area fit keeps the map clear of this row (FIT_CLEAR in components/map/stage-fit.ts).
 			data-map-fit-clear=""
-			style={card && lift > 0 ? { bottom: lift } : undefined}
+			// Above the phone's home bar, like the sheet (SHEET_FLOAT in sheet.tsx).
+			style={
+				card && lift > 0
+					? { bottom: `calc(${lift}px + env(safe-area-inset-bottom, 0px))` }
+					: undefined
+			}
 		>
 			{card ?? (
 				<div className="flex gap-2">

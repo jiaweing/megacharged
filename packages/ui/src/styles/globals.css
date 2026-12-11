@@ -84,3 +84,16 @@
 		background: var(--moco-cyan);
 	}
 }
+
+/* The page reaches under the phone's notch and home bar (viewport-fit=cover
+   in the root layout). The body keeps its content clear of the notch at the
+   sides; a page that scrolls ends above the home bar. The map screen fills
+   the window and keeps its sheets clear of the home bar itself (sheet.tsx).
+   Outside the layer: a layered :has() rule on the root loses in Chromium. */
+body {
+	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+html:not(:has([data-screen])) body {
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}

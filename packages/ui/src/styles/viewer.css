@@ -59,7 +59,8 @@
 		--viewer-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
 		--viewer-inline: 0px;
 		position: fixed;
-		inset: 0;
+		/* Clear of a phone's notch at the sides; the backdrop still fills it. */
+		inset: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
 		display: flex;
 		flex-direction: column;
 		overscroll-behavior: contain;

@@ -32,6 +32,13 @@
 	--scrollbar-thumb-active: rgb(220 201 245 / 56%);
 }
 
+/* The map screen fills the window and never scrolls as a page, so it keeps
+   no lane: the map and its floating panels sit the same distance from both
+   window edges. Outside the layer: inside it, Chromium kept the page's lane. */
+html:has([data-screen]) {
+	scrollbar-gutter: auto;
+}
+
 /* Where the parts below draw the bar, it takes its full lane out of the
    layout. Kept outside the layer, so it wins over the 0 above. */
 @media (hover: hover) and (pointer: fine) {
@@ -47,12 +54,6 @@
 		/* Keep the bar's lane on every page, so the header and the page do not
 		   jump sideways between a short page and a long one. */
 		scrollbar-gutter: stable;
-	}
-
-	/* The map screen fills the window and never scrolls as a page, so it keeps
-	   no lane: the map and the record panel reach the window's right edge. */
-	html:has([data-screen]) {
-		scrollbar-gutter: auto;
 	}
 
 	@supports not selector(::-webkit-scrollbar) {

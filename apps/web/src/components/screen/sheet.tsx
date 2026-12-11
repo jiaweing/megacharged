@@ -17,7 +17,14 @@ import {
  * tap it to move between them, drag it off the bottom to close. The map
  * stays live behind it. Heights are worked out from the box the sheet sits
  * in, so it never covers the top bar.
+ *
+ * It floats as a card: 8 px in from the sides and the bottom, above the
+ * phone's home bar (safe-area-inset-bottom), all four corners rounded.
  */
+
+/** Where the sheet floats: 8 px from the edges, clear of the home bar. */
+const SHEET_FLOAT =
+	"inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))]";
 
 export type SheetStop = "peek" | "half" | "full";
 
@@ -25,6 +32,8 @@ const PEEK_PX = 108;
 const HALF = 0.5;
 /** Room kept above the sheet at its tallest, and the gap under it (bottom-2). */
 const FULL_GAP_PX = 18;
+/** The gap under the sheet without a home bar (the 0.5rem in SHEET_FLOAT). */
+const BOTTOM_GAP_PX = 8;
 /** Dragged this far under the lowest stop, the sheet closes. */
 const CLOSE_PULL_PX = 56;
 /** Less movement than this is a tap on the handle, not a drag. */
@@ -76,7 +85,14 @@ export function Sheet({
 		if (!parent) {
 			return;
 		}
-		const measure = () => setRoom(parent.clientHeight);
+		// The home bar lifts the sheet; its tallest stop shrinks by as much.
+		const measure = () => {
+			const lifted = box.current
+				? Number.parseFloat(getComputedStyle(box.current).bottom) -
+					BOTTOM_GAP_PX
+				: 0;
+			setRoom(parent.clientHeight - Math.max(0, lifted || 0));
+		};
 		measure();
 		const watcher = new ResizeObserver(measure);
 		watcher.observe(parent);
@@ -140,7 +156,8 @@ export function Sheet({
 		<div
 			aria-label={label}
 			className={cn(
-				"moco-island pointer-events-auto absolute inset-x-2 bottom-2 z-30 flex flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
+				"moco-island pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
+				SHEET_FLOAT,
 				dragged === undefined &&
 					"transition-[height] duration-200 ease-out motion-reduce:transition-none",
 				className
