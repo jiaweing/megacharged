@@ -153,3 +153,34 @@ test("search and the sitemap know the dojo kind", async () => {
 	const { entries } = await getJson<{ entries: SitemapEntry[] }>("/sitemap");
 	expect(entries).toContainEqual({ kind: "dojo", slug: "training-hall" });
 });
+
+test("a dojo in a list goes by the still of its lead creature, never a hidden one", async () => {
+	const still = {
+		blur: "data:image/webp;base64,UklGRgAAAAA=",
+		color: "#89d4e6",
+		files: { "1x": `${"3".repeat(20)}.webp`, "2x": `${"4".repeat(20)}.webp` },
+		height: 256,
+		width: 256,
+	};
+	// The hidden boss comes first in the dojo's bosses, and has a still too.
+	await GameEntityModel.updateMany(
+		{ gameVersion: NEW, key: { $in: [GRUB.key, HIDDEN_BOSS.key] } },
+		{ $set: { art: { still } } }
+	);
+	const dojos = await getJson<{ items: EntitySummary[] }>("/entities/dojo");
+	const foe = dojos.items[0]?.foe;
+	expect(foe).toMatchObject({ key: GRUB.key, kind: "monster", name: "Grub" });
+	expect(foe?.still.urls["1x"]).toStartWith(
+		`/api/art/still/monster/${foe?.slug}/1x.webp`
+	);
+	expect(JSON.stringify(dojos)).not.toContain(HIDDEN_WORD);
+
+	const { results } = await getJson<{ results: SearchResult[] }>(
+		"/search?q=training"
+	);
+	expect(results[0]?.foe?.key).toBe(GRUB.key);
+	expect(JSON.stringify(results)).not.toContain(HIDDEN_WORD);
+
+	const rifts = await getJson<{ items: EntitySummary[] }>("/entities/rift");
+	expect(rifts.items.every((item) => item.foe === undefined)).toBe(true);
+});

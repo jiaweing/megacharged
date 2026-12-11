@@ -275,6 +275,45 @@ describe("records without a model", () => {
 		expect(media.querySelector(".moco-record-sign")).not.toBeNull();
 	});
 
+	test("an empty model (a portal) is no model: the sign shows, hover loads nothing", async () => {
+		const viewer = fakeViewer();
+		const portal = {
+			...BARE,
+			modelUrl: "/api/art/model/boss/portal.glb?v=ffffffffffffffffffff",
+			name: "Portal",
+		} as EntitySummary;
+		await render(createElement(RecordCard, { record: portal }), viewer);
+		expect(mediaOf("Portal").dataset.media).toBe("sign");
+		await hover("Portal");
+		expect(viewer.mounted).toHaveLength(0);
+	});
+
+	test("a dojo shows the still of the creature it is fought against", async () => {
+		const viewer = fakeViewer();
+		const dojo = {
+			foe: {
+				key: BOB.key,
+				kind: "boss",
+				name: BOB.name,
+				slug: BOB.slug,
+				still: BOB.still,
+			},
+			key: "Dojo",
+			kind: "dojo",
+			name: "Training Hall",
+			slug: "training-hall",
+			stats: [],
+		} as EntitySummary;
+		await render(createElement(RecordCard, { record: dojo }), viewer);
+		const media = mediaOf("Training Hall");
+		expect(media.dataset.media).toBe("still");
+		expect(
+			media.querySelector("img.moco-record-still")?.getAttribute("src")
+		).toContain("/api/art/still/boss/bob/1x.webp");
+		await hover("Training Hall");
+		expect(viewer.mounted).toHaveLength(0);
+	});
+
 	test("the game's one-colour sign takes the kind's ink on the dark plate", async () => {
 		const glyph = { name: "boss", tint: true, url: "/api/art/ui/glyph-boss" };
 		await render(

@@ -87,6 +87,62 @@ const SUMMARY_FIELDS = {
 	variant: 1,
 } as const;
 
+/** Kinds without art of their own whose list items carry their lead creature. */
+const FOE_KINDS: ReadonlySet<string> = new Set<EntityKind>(["dojo"]);
+
+/** What `foe` is picked from, on top of SUMMARY_FIELDS: two short lists of references. */
+const FOE_FIELDS = { "data.bosses": 1, "data.monsters": 1 } as const;
+
+const refsIn = (value: unknown): EntityRef[] =>
+	Array.isArray(value)
+		? value.filter(
+				(ref): ref is EntityRef =>
+					typeof ref?.key === "string" && typeof ref?.kind === "string"
+			)
+		: [];
+
+/**
+ * The creature a dojo is fought against, for its picture in lists: its first
+ * boss with a 3D still, else its first monster with one. Only released
+ * records are in `index`, so nothing unreleased is named.
+ */
+export function leadFoe(
+	data: unknown,
+	index: ReleasedIndex
+): EntitySummary["foe"] {
+	const { bosses, monsters } = (data ?? {}) as {
+		bosses?: unknown;
+		monsters?: unknown;
+	};
+	for (const ref of [...refsIn(bosses), ...refsIn(monsters)]) {
+		const hit = index.get(refId(ref.kind, ref.key));
+		if (hit?.still) {
+			return {
+				key: ref.key,
+				kind: ref.kind,
+				name: hit.name,
+				slug: hit.slug,
+				still: hit.still,
+			};
+		}
+	}
+}
+
+/** List items, each dojo with its lead creature picked from its `data`. */
+async function withFoes(
+	items: { data?: unknown; summary: EntitySummary }[],
+	gameVersion: string
+): Promise<EntitySummary[]> {
+	const index = items.some(({ summary }) => FOE_KINDS.has(summary.kind))
+		? await releasedIndex(gameVersion)
+		: undefined;
+	return items.map(({ data, summary }) => {
+		const foe =
+			index && FOE_KINDS.has(summary.kind) ? leadFoe(data, index) : undefined;
+		return foe ? { ...summary, foe } : summary;
+	});
+}
+
 const shortcutsOf = (doc: {
 	art?: ArtFileSets | null;
 	kind: string;
@@ -194,9 +250,13 @@ export async function listEntities(
 	}
 	const docs = await GameEntityModel.find(
 		{ gameVersion: version, kind, ...RELEASED },
-		SUMMARY_FIELDS
+		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
 	).lean();
-	return docs.map(toSummary).sort(byNameAndVariant);
+	const items = await withFoes(
+		docs.map((doc) => ({ data: doc.data, summary: toSummary(doc) })),
+		version
+	);
+	return items.sort(byNameAndVariant);
 }
 
 export const mapImagePath = (kind: EntityKind, slug: string): string =>
@@ -324,7 +384,7 @@ export async function searchEntities(
 				searchText: { $regex: escapeRegex(word) },
 			})),
 		},
-		SUMMARY_FIELDS
+		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
 	)
 		.limit(SEARCH_LIMIT * 4)
 		.lean();
@@ -336,14 +396,21 @@ export async function searchEntities(
 		}
 		return n.startsWith(lowered) ? 1 : 2;
 	};
-	return docs
-		.map((doc) => toSummary({ ...doc, stats: [] }))
-		.sort((a, b) => score(a.name) - score(b.name) || byNameAndVariant(a, b))
-		.slice(0, SEARCH_LIMIT)
-		.map((summary) => ({
-			...summary,
-			kindLabel: KIND_INFO[summary.kind].label,
-		}));
+	const ranked = docs
+		.map((doc) => ({
+			data: doc.data,
+			summary: toSummary({ ...doc, stats: [] }),
+		}))
+		.sort(
+			(a, b) =>
+				score(a.summary.name) - score(b.summary.name) ||
+				byNameAndVariant(a.summary, b.summary)
+		)
+		.slice(0, SEARCH_LIMIT);
+	return (await withFoes(ranked, version)).map((summary) => ({
+		...summary,
+		kindLabel: KIND_INFO[summary.kind].label,
+	}));
 }
 
 export async function sitemapEntries(): Promise<SitemapEntry[]> {

@@ -24,7 +24,12 @@ import type { LiveModel } from "./use-live-model";
  */
 
 const withoutModel = (record: RecordItem): RecordPicture =>
-	recordPicture({ ...record, modelUrl: undefined, still: undefined });
+	recordPicture({
+		...record,
+		foe: undefined,
+		modelUrl: undefined,
+		still: undefined,
+	});
 
 /** The kind's sign in its plate ink, which one-colour signs take as their colour. */
 function Sign({ glyph, record }: { glyph?: Glyph; record: RecordItem }) {

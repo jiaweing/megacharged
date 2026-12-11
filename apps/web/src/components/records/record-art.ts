@@ -8,7 +8,8 @@ import type { Glyph } from "@/lib/map/model";
 /**
  * What the picture of a record card shows, decided once for rows and grid
  * cards: the 3D still (with its live model) when the record has a model,
- * else the record's own 2D art, else the sign of its kind.
+ * else the record's own 2D art, else the still of the creature it is fought
+ * against (a dojo), else the sign of its kind.
  */
 
 /** A record as lists get it from the API (GET /api/entities/:kind). */
@@ -102,5 +103,17 @@ export function recordPicture(record: RecordItem): RecordPicture {
 		return { kind: "art", src: icon };
 	}
 	const cover = coverUrlOf(record);
-	return cover ? { kind: "art", src: cover, wide: true } : { kind: "sign" };
+	if (cover) {
+		return { kind: "art", src: cover, wide: true };
+	}
+	const foe = record.foe?.still;
+	if (foe) {
+		return {
+			blur: foe.blur,
+			color: foe.color,
+			kind: "still",
+			...stillSources(foe),
+		};
+	}
+	return { kind: "sign" };
 }

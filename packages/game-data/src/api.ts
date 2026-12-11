@@ -13,6 +13,14 @@ export type ArtShortcuts = ArtShortcutUrls;
 /** List item returned by the API; never contains unreleased records. */
 export interface EntitySummary extends ArtShortcuts {
 	description?: string;
+	/**
+	 * Dojos only: the creature it is fought against, whose 3D still is the
+	 * dojo's picture in lists, as a dojo has no art of its own. Its first boss
+	 * with a still, else its first monster with one; always a released record.
+	 */
+	foe?: Pick<ResolvedRef, "key" | "kind" | "name" | "slug"> & {
+		still: NonNullable<ResolvedRef["still"]>;
+	};
 	key: string;
 	kind: EntityKind;
 	name: string;

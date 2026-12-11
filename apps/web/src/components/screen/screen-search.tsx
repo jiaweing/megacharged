@@ -288,6 +288,8 @@ export function ScreenSearch({
 									{results.map((result) => {
 										const Icon = KIND_STYLE[result.kind].icon;
 										const iconUrl = iconUrlOf(result, 96);
+										// A dojo goes by the creature it is fought against.
+										const still = result.still ?? result.foe?.still;
 										const coverUrl = iconUrl ? undefined : coverUrlOf(result);
 										let flat = <Icon className="size-4 stroke-[2.5]" />;
 										if (iconUrl) {
@@ -330,12 +332,12 @@ export function ScreenSearch({
 														className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-moco-night text-white/80"
 													>
 														{/* A record with a 3D model shows its still, the others their 2D art or scene. */}
-														{result.still ? (
+														{still ? (
 															<RecordStill
 																className="size-full"
 																fallback={flat}
 																sizes="32px"
-																still={result.still}
+																still={still}
 															/>
 														) : (
 															flat
