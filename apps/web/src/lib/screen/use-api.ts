@@ -9,6 +9,12 @@ import { apiBase } from "@/lib/asset";
  * beside the map. Each caller keeps its own store of answers by API path, so
  * a record, diff or history fetched once shows at once the next time; a
  * value the page was opened with goes into that store before the first call.
+ *
+ * Every component asking for the same path shares one request. Until the
+ * browser has said whether it is a phone, both layouts draw the record panel,
+ * so two copies ask for the same history at once and one of them leaves a
+ * moment later. A shared request is never cancelled when one asker leaves:
+ * the answer still lands in the store for the one that stays.
  */
 
 export type ApiStatus = "loading" | "ready" | "missing" | "error";
@@ -20,6 +26,57 @@ export interface ApiResult<T> {
 
 /** Answers kept for the visit, by API path. */
 export type ApiStore<T> = Map<string, T>;
+
+/** What one request brought back: the JSON body, or that there is none. */
+type Answer = { found: true; body: unknown } | { found: false };
+
+/** A read that failed on the way is tried this many more times. */
+const RETRIES = 2;
+/** Wait before trying again, doubled each time. */
+const RETRY_MS = 600;
+
+const inFlight = new Map<string, Promise<Answer>>();
+
+const wait = (ms: number) =>
+	new Promise<void>((resolve) => {
+		setTimeout(resolve, ms);
+	});
+
+async function readOnce(path: string): Promise<Answer> {
+	const response = await fetch(`${apiBase()}${path}`);
+	if (response.status === 404) {
+		return { found: false };
+	}
+	if (!response.ok) {
+		throw new Error(`the API answered ${response.status}`);
+	}
+	return { body: await response.json(), found: true };
+}
+
+async function readWithRetries(path: string, attempt = 0): Promise<Answer> {
+	try {
+		return await readOnce(path);
+	} catch (error) {
+		if (attempt >= RETRIES) {
+			throw error;
+		}
+		await wait(RETRY_MS * 2 ** attempt);
+		return readWithRetries(path, attempt + 1);
+	}
+}
+
+/** One request per path at a time, shared by everyone asking for it. */
+function sharedRead(path: string): Promise<Answer> {
+	const running = inFlight.get(path);
+	if (running) {
+		return running;
+	}
+	const request = readWithRetries(path).finally(() => {
+		inFlight.delete(path);
+	});
+	inFlight.set(path, request);
+	return request;
+}
 
 export function useApiValue<T>(
 	store: ApiStore<T>,
@@ -37,30 +94,31 @@ export function useApiValue<T>(
 		if (!path || store.has(path)) {
 			return;
 		}
-		const controller = new AbortController();
+		let here = true;
 		const load = async () => {
 			try {
-				const response = await fetch(`${apiBase()}${path}`, {
-					signal: controller.signal,
-				});
-				if (response.status === 404) {
-					setLoaded({ path, result: { status: "missing" } });
+				const answer = await sharedRead(path);
+				if (!answer.found) {
+					if (here) {
+						setLoaded({ path, result: { status: "missing" } });
+					}
 					return;
 				}
-				if (!response.ok) {
-					throw new Error(`the API answered ${response.status}`);
-				}
-				const value = read(await response.json());
+				const value = store.get(path) ?? read(answer.body);
 				store.set(path, value);
-				setLoaded({ path, result: { status: "ready", value } });
+				if (here) {
+					setLoaded({ path, result: { status: "ready", value } });
+				}
 			} catch {
-				if (!controller.signal.aborted) {
+				if (here) {
 					setLoaded({ path, result: { status: "error" } });
 				}
 			}
 		};
 		load();
-		return () => controller.abort();
+		return () => {
+			here = false;
+		};
 	}, [path]);
 
 	if (!path) {

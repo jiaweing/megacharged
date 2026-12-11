@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 
 import { FieldChanges } from "@/components/game/field-changes";
 import { firstSeenNote } from "@/lib/game/history";
+import { shownEntries } from "@/lib/game/history-tidy";
 import { CHANGE_TONE, releaseDay } from "@/lib/game/patches";
 import { useHistory } from "@/lib/screen/use-history";
 
@@ -68,9 +69,11 @@ function HistoryItem({
 
 function EntryItem({
 	entry,
+	kind,
 	linked,
 }: {
 	entry: HistoryEntry;
+	kind: EntityDetail["kind"];
 	linked: Parameters<typeof FieldChanges>[0]["linked"];
 }) {
 	return (
@@ -88,6 +91,7 @@ function EntryItem({
 			{entry.fields.length > 0 || entry.moreFields > 0 ? (
 				<FieldChanges
 					fields={entry.fields}
+					kind={kind}
 					linked={linked}
 					moreFields={entry.moreFields}
 				/>
@@ -121,7 +125,15 @@ export function RecordHistory({ entity }: { entity: EntityDetail }) {
 	if (!history) {
 		return null;
 	}
-	const entries = [...history.entries].reverse();
+	const entries = shownEntries(
+		history.entries,
+		entity.kind,
+		history.linked
+	).reverse();
+	// A record with nothing to tell across versions gets no empty heading.
+	if (entries.length === 0 && !history.sinceOrEarlier) {
+		return null;
+	}
 	return (
 		<Section title="Version history">
 			<ol className="flex flex-col gap-1.5">
@@ -139,6 +151,7 @@ export function RecordHistory({ entity }: { entity: EntityDetail }) {
 					<EntryItem
 						entry={entry}
 						key={`${entry.gameVersion}-${entry.type}`}
+						kind={entity.kind}
 						linked={history.linked}
 					/>
 				))}

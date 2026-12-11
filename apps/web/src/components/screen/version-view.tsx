@@ -109,6 +109,7 @@ function ChangedItem({
 			</button>
 			<FieldChanges
 				fields={item.fields ?? []}
+				kind={item.kind}
 				linked={linked}
 				moreFields={item.moreFields}
 			/>
