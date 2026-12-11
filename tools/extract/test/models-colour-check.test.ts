@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { Document, type Material } from "@gltf-transform/core";
 
-import { colourlessError, colourlessParts } from "../src/models/colour-check";
+import {
+	checkColour,
+	colourlessError,
+	colourlessParts,
+} from "../src/models/colour-check";
 import { applyShardboss } from "../src/models/shardboss";
 
 /* One mesh with one triangle per material, as the models step writes them. */
@@ -47,9 +51,28 @@ describe("colour check", () => {
 			doc.createMaterial("slime").setBaseColorFactor([0.2, 0.8, 0.3, 1]),
 			doc.createMaterial("glsl_main"),
 		]);
-		expect(colourlessParts(model)).toEqual(["glsl_main"]);
+		expect(checkColour(model)).toEqual({
+			allWhite: false,
+			colourless: ["glsl_main"],
+		});
+	});
+
+	test("only a model whose every part is white fails", () => {
+		const model = modelOf((doc) => [
+			doc.createMaterial("glsl_main"),
+			doc.createMaterial("glsl_eyes"),
+			null,
+		]);
+		expect(checkColour(model)).toEqual({
+			allWhite: true,
+			colourless: ["glsl_main", "glsl_eyes", "(no material)"],
+		});
+		expect(checkColour(modelOf(() => []))).toEqual({
+			allWhite: false,
+			colourless: [],
+		});
 		expect(colourlessError(["glsl_main"])).toBe(
-			"no base colour texture, no base colour factor and no COLOR_0 on glsl_main: it would draw pure white"
+			"no base colour texture, no base colour factor and no COLOR_0 on any part (glsl_main): it would draw pure white"
 		);
 	});
 

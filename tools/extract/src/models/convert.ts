@@ -13,7 +13,7 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
-import { colourlessError, colourlessParts } from "./colour-check";
+import { checkColour, colourlessError } from "./colour-check";
 import { alignGlb, glbJson } from "./glb";
 import { addIdle } from "./idle";
 import {
@@ -170,11 +170,11 @@ export async function convertModel(
 		}),
 		meshopt({ encoder: MeshoptEncoder, level: "medium" })
 	);
-	const colourless = colourlessParts(doc);
-	if (colourless.length > 0) {
+	const colour = checkColour(doc);
+	if (colour.allWhite) {
 		// A white model is a failed import: the models step lists it in its
 		// failures and the record keeps its 2D art.
-		throw new Error(colourlessError(colourless));
+		throw new Error(colourlessError(colour.colourless));
 	}
 	const scene =
 		doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];

@@ -295,7 +295,12 @@ test("a fire material is still listed as not carried, with no colour made up", a
 		shader: "fire",
 		variables: { floats: { colorSource: 1 } },
 	};
-	const { byName, converted } = await convertStandIn([], [fire]);
+	// With a textured uber part beside it, as on the headgear: a model of
+	// only white parts fails the colour check (models-colour-check.test.ts).
+	const { byName, converted } = await convertStandIn(
+		[],
+		[...REAL_MATERIALS.slice(0, 1), fire]
+	);
 	expect(converted.notCarried).toEqual([
 		'material streaks_vfx_mat: the game draws it with the "fire" shader, whose look glTF cannot carry; only its plain values are kept',
 	]);
