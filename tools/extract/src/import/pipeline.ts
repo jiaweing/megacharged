@@ -20,6 +20,7 @@ import {
 	removeArtFiles,
 } from "./art-store";
 import { type BuildOptions, buildImport, type ImportBuild } from "./build";
+import { jobItemKeys } from "./daily-jobs";
 import type { ExtractedData } from "./load";
 import {
 	linkStills,
@@ -90,7 +91,7 @@ export function prepareImport(
 			`art/manifest.json is for ${art.gameVersion}, not ${gameVersion}`
 		);
 	}
-	const ui = art ? uiArt(data, art) : [];
+	const ui = art ? uiArt(data, art, jobItemKeys(build.entities)) : [];
 	if (art) {
 		/* The 3D models are an art step of their own; without it every model would be unlinked. */
 		const models = requireModelManifest(

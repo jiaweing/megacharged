@@ -63,7 +63,7 @@ export interface StoredArt {
 	still?: StoredStill;
 }
 
-export const UI_ART_GROUPS = ["glyph", "currency", "world"] as const;
+export const UI_ART_GROUPS = ["glyph", "currency", "world", "item"] as const;
 export type UiArtGroup = (typeof UI_ART_GROUPS)[number];
 
 /** API form of a picture: size label to URL. */

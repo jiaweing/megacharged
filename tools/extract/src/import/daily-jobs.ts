@@ -37,9 +37,9 @@ interface ScriptBag {
 }
 
 interface JobContext {
-	data: ExtractedData;
 	/** "kind:key" of the released monster, boss and event records. */
 	creatures: Set<string>;
+	data: ExtractedData;
 	/** Characters that drop each resource, in characters.csv order. */
 	droppers: Map<string, string[]>;
 	text: QuestText;
@@ -208,4 +208,22 @@ export function addDailyJobs(
 		areaData.dailyJobs = [...(areaData.dailyJobs ?? []), ...bags];
 		rehash(record);
 	}
+}
+
+/** resources.csv keys of the items that the released areas' daily jobs ask for. */
+export function jobItemKeys(entities: DraftEntity[]): Set<string> {
+	const keys = new Set<string>();
+	for (const entity of entities) {
+		if (entity.kind !== "area" || !entity.released) {
+			continue;
+		}
+		for (const bag of (entity.data as AreaData).dailyJobs ?? []) {
+			for (const daily of bag.jobs) {
+				for (const want of daily.targets) {
+					keys.add(want.key);
+				}
+			}
+		}
+	}
+	return keys;
 }

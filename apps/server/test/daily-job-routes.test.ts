@@ -3,12 +3,15 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
 	GameEntityModel,
 	GameVersionModel,
+	UiArtModel,
 } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
-import type {
-	DailyJobBag,
-	DailyJobList,
-	DailyJobReward,
+import { entityArtUrl, ICON_URL_SIZE, uiArtUrl } from "@mocodb/game-data/art";
+import {
+	type DailyJobBag,
+	type DailyJobList,
+	type DailyJobReward,
+	itemArtName,
 } from "@mocodb/game-data/daily-jobs";
 import type { EntityRef } from "@mocodb/game-data/entity";
 import { Hono } from "hono";
@@ -69,8 +72,45 @@ const place = (
 
 const OLD_RECORDS = [place(OLD, "c01_m02_Temple", "Temple's Edge")];
 
+/** Content-hash style file names of the made-up pictures. */
+const GRUB_ICON = `${"3".repeat(20)}.webp`;
+const FANG_ICON = `${"4".repeat(20)}.webp`;
+const GRUB: EntityRef = { key: "Grub", kind: "monster" };
+
+/** Fang drops from Grub (released, with an icon) and a monster that is not. */
+const fangPool: DailyJobBag = {
+	...pool("23/3", "Fang"),
+	jobs: [
+		{
+			key: "TID_JOB_Fang",
+			targets: [
+				{
+					amount: 20,
+					key: "Fang",
+					name: "Fang",
+					sources: [
+						{ character: "Grub", name: "Grub", ref: GRUB },
+						{
+							character: "Ghost",
+							name: "Ghost",
+							ref: { key: "Ghost", kind: "monster" },
+						},
+					],
+				},
+			],
+			text: "Collect 20 Fang",
+		},
+	],
+};
+
 const NEW_RECORDS = [
-	place(NEW, "c01_m03_Ruins", "Overgrown Ruins", [pool("23/3", "Fang")]),
+	place(NEW, "c01_m03_Ruins", "Overgrown Ruins", [fangPool]),
+	{
+		...shown(NEW, "monster", "Grub", "Grub"),
+		art: {
+			icon: { files: { [ICON_URL_SIZE]: GRUB_ICON }, height: 256, width: 256 },
+		},
+	},
 	place(NEW, "c01_m02_Temple", "Temple's Edge", [
 		pool("24/3", "Brow"),
 		pool("25/0", "Scale"),
@@ -103,6 +143,13 @@ beforeAll(async () => {
 	database = await connectTestDatabase("daily_jobs");
 	await Promise.all([GameEntityModel.init(), GameVersionModel.init()]);
 	await GameEntityModel.insertMany([...OLD_RECORDS, ...NEW_RECORDS]);
+	await UiArtModel.create({
+		art: { files: { "96": FANG_ICON }, height: 96, width: 96 },
+		gameVersion: NEW,
+		group: "item",
+		label: "Fang",
+		name: itemArtName("Fang"),
+	});
 	await GameVersionModel.insertMany([
 		versionRow(OLD, OLD_RECORDS),
 		versionRow(NEW, NEW_RECORDS),
@@ -145,6 +192,29 @@ test("a reward line naming a released core links its record, never an unreleased
 		},
 		{ amount: 1, name: "Ghost Core", text: "1 x Ghost Core", xp: false },
 	]);
+});
+
+test("a job's item has its game icon and its released monsters their picture", async () => {
+	const list = await getJson("/daily-jobs");
+	const target = list.places[1]?.bags[0]?.jobs[0]?.targets[0];
+	expect(target?.iconUrl).toBe(uiArtUrl("item-fang", "96", FANG_ICON));
+	expect(target?.sources).toEqual([
+		{
+			character: "Grub",
+			imageUrl: entityArtUrl(
+				"icon",
+				"monster",
+				"grub",
+				ICON_URL_SIZE,
+				GRUB_ICON
+			),
+			name: "Grub",
+			ref: GRUB,
+			slug: "grub",
+		},
+	]);
+	const brow = list.places[0]?.bags[0]?.jobs[0]?.targets[0];
+	expect(brow?.iconUrl).toBeUndefined();
 });
 
 test("an import from before daily jobs were read has no places", async () => {

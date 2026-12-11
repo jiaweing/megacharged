@@ -13,12 +13,22 @@ import type { CharacterLink, EntityRef } from "./entity";
  * link; GET /api/daily-jobs adds the record's `slug`.
  */
 export interface DailyJobSource extends CharacterLink {
+	/**
+	 * Picture of the record: its 3D still, else its icon. GET /api/daily-jobs
+	 * adds it; the import stores none.
+	 */
+	imageUrl?: string;
 	slug?: string;
 }
 
 /** One thing a job asks for: an amount of a quest item that monsters drop. */
 export interface DailyJobTarget {
 	amount: number;
+	/**
+	 * The item's game icon (resources.IconAsset). GET /api/daily-jobs adds it
+	 * from the "item" UI art of the import; the import stores none.
+	 */
+	iconUrl?: string;
 	/** The resources.csv row of the item. */
 	key: string;
 	/** English name of the item (resources.TID), else its key. */
@@ -39,6 +49,12 @@ export interface DailyJob {
 	/** What the job asks, as the quest journal writes it: "Collect 20 Snoutter Brow". */
 	text: string;
 }
+
+/**
+ * Name of the UI art (group "item") that holds the icon of a job's item, by
+ * its resources.csv key.
+ */
+export const itemArtName = (key: string): string => `item-${key.toLowerCase()}`;
 
 /** One pool: each day `pick` of its jobs are offered. */
 export interface DailyJobBag {

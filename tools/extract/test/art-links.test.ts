@@ -135,6 +135,17 @@ describe("linking art to records", () => {
 		]);
 	});
 
+	test("the items daily jobs ask for get their game icon as UI art", () => {
+		const items = uiArt(data, manifest, ["GrubHorn", "Nothing"]);
+		const item = items.find((i) => i.group === "item");
+		expect(items.filter((i) => i.group === "item")).toHaveLength(1);
+		expect(item).toMatchObject({
+			art: { files: { "256": artFile("horn256") } },
+			label: "Grub Horn",
+			name: "item-grubhorn",
+		});
+	});
+
 	test("a counter that borrows a drop's text is not a currency", () => {
 		expect(currencyEntries(data).map((entry) => entry.name)).toEqual([
 			"Coin",

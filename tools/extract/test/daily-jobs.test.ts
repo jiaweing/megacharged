@@ -4,6 +4,7 @@ import type { DailyJobBag } from "@mocodb/game-data/daily-jobs";
 import type { AreaData } from "@mocodb/game-data/entity";
 
 import { buildImport } from "../src/import/build";
+import { jobItemKeys } from "../src/import/daily-jobs";
 import { type DraftEntity, hashContent } from "../src/import/entity-factory";
 import { area, entry, writeExtract } from "./import-fixtures";
 
@@ -160,6 +161,15 @@ describe("daily job pools", () => {
 	test("a map without a released area gives no pools", () => {
 		expect(record("c01_m09_Hidden").released).toBe(false);
 		expect(bagsOf("c01_m09_Hidden")).toBeUndefined();
+	});
+
+	test("the items the released jobs ask for are listed for their icons", () => {
+		expect([...jobItemKeys(built)].sort()).toEqual(
+			(pool?.jobs ?? [])
+				.flatMap((item) => item.targets.map((t) => t.key))
+				.sort()
+		);
+		expect(jobItemKeys(built).has("GrubFang")).toBe(true);
 	});
 
 	test("the content hash covers the pools", () => {

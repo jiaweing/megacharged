@@ -50,23 +50,60 @@ function Target({ target }: { target: DailyJobTarget }) {
 			: []
 	);
 	return (
-		<li className="text-muted-foreground text-xs leading-snug">
-			<span className="font-bold text-foreground">
-				{target.amount} {target.name}
+		<li className="flex items-start gap-1.5 text-muted-foreground text-xs leading-snug">
+			{target.iconUrl ? (
+				// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+				<img
+					alt=""
+					className="size-5 shrink-0 object-contain"
+					decoding="async"
+					height={20}
+					loading="lazy"
+					src={assetUrl(target.iconUrl)}
+					width={20}
+				/>
+			) : null}
+			<span className="min-w-0 pt-0.5">
+				<span className="font-bold text-foreground">
+					{target.amount} {target.name}
+				</span>
+				{linked.length > 0 ? " from " : null}
+				{linked.map((source, i) => (
+					<Fragment key={source.key}>
+						{i > 0 ? ", " : null}
+						<Link
+							className="rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+							href={source.href}
+						>
+							{source.name}
+						</Link>
+					</Fragment>
+				))}
 			</span>
-			{linked.length > 0 ? " from " : null}
-			{linked.map((source, i) => (
-				<Fragment key={source.key}>
-					{i > 0 ? ", " : null}
-					<Link
-						className="rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-						href={source.href}
-					>
-						{source.name}
-					</Link>
-				</Fragment>
-			))}
 		</li>
+	);
+}
+
+/** The picture of the job's first monster with one, for the card's corner. */
+function JobPicture({ targets }: { targets: DailyJobTarget[] }) {
+	const source = targets
+		.flatMap((target) => target.sources)
+		.find((item) => item.imageUrl);
+	if (!source?.imageUrl) {
+		return null;
+	}
+	return (
+		// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+		<img
+			alt={source.name ?? source.character}
+			className="size-12 shrink-0 rounded-md bg-muted object-contain"
+			decoding="async"
+			height={48}
+			loading="lazy"
+			src={assetUrl(source.imageUrl)}
+			title={source.name ?? source.character}
+			width={48}
+		/>
 	);
 }
 
@@ -231,6 +268,7 @@ function Place({
 									</p>
 								) : null}
 							</div>
+							{mark === "done" ? null : <JobPicture targets={job.targets} />}
 						</li>
 					);
 				})}

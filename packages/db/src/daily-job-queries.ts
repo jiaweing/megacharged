@@ -12,6 +12,7 @@ import {
 	type DailyJobPlace,
 	type DailyJobReward,
 	type DailyJobSource,
+	itemArtName,
 	rewardLine,
 } from "@mocodb/game-data/daily-jobs";
 import type { EntityRef } from "@mocodb/game-data/entity";
@@ -36,11 +37,16 @@ interface PlaceData {
 const refId = (ref: { key: string; kind: string }): string =>
 	`${ref.kind}:${ref.key}`;
 
-/** Slugs of the released records the pools' sources link to, by "kind:key". */
-async function sourceSlugs(
+type SourceRecord = Pick<DailyJobSource, "imageUrl" | "slug">;
+
+/**
+ * Slug and picture (3D still, else icon) of the released records the pools'
+ * sources link to, by "kind:key".
+ */
+async function sourceRecords(
 	gameVersion: string,
 	bags: DailyJobBag[]
-): Promise<Map<string, string>> {
+): Promise<Map<string, SourceRecord>> {
 	const refs = new Map<string, EntityRef>();
 	for (const bag of bags) {
 		for (const job of bag.jobs) {
@@ -62,29 +68,70 @@ async function sourceSlugs(
 			gameVersion,
 			released: true,
 		},
-		{ key: 1, kind: 1, slug: 1 }
+		{ "art.icon.files": 1, "art.still": 1, key: 1, kind: 1, slug: 1 }
 	).lean();
 	return new Map(
-		docs.map((doc) => [refId({ key: doc.key, kind: doc.kind }), doc.slug])
+		docs.map((doc) => {
+			const { iconUrl, still } = artShortcuts(
+				doc.kind as EntityKind,
+				doc.slug,
+				(doc.art ?? undefined) as ArtFileSets | undefined
+			);
+			const imageUrl = still?.urls["1x"] ?? iconUrl;
+			return [
+				refId({ key: doc.key, kind: doc.kind }),
+				{ slug: doc.slug, ...(imageUrl ? { imageUrl } : {}) },
+			];
+		})
 	);
 }
 
-/** The bags with each source's slug; a source without a released record is left out. */
-const withSlugs = (
+const ITEM_ICON_SIZE = "96";
+
+/** Icon URL of every item the "item" UI art has, by UI art name. */
+async function itemIcons(gameVersion: string): Promise<Map<string, string>> {
+	const docs = await UiArtModel.find({ gameVersion, group: "item" }).lean();
+	const icons = new Map<string, string>();
+	for (const doc of docs) {
+		const url = uiArtItem(
+			doc.name,
+			"item",
+			doc.label,
+			doc.art as StoredArtImage
+		).urls[ITEM_ICON_SIZE];
+		if (url) {
+			icons.set(doc.name, url);
+		}
+	}
+	return icons;
+}
+
+/**
+ * The bags with each source's slug and picture, and each item's icon; a
+ * source without a released record is left out.
+ */
+const withRecords = (
 	bags: DailyJobBag[],
-	slugs: Map<string, string>
+	records: Map<string, SourceRecord>,
+	icons: Map<string, string>
 ): DailyJobBag[] =>
 	bags.map((bag) => ({
 		...bag,
 		jobs: bag.jobs.map((job) => ({
 			...job,
-			targets: job.targets.map((target) => ({
-				...target,
-				sources: target.sources.flatMap((source): DailyJobSource[] => {
-					const slug = source.ref ? slugs.get(refId(source.ref)) : undefined;
-					return slug ? [{ ...source, slug }] : [];
-				}),
-			})),
+			targets: job.targets.map((target) => {
+				const iconUrl = icons.get(itemArtName(target.key));
+				return {
+					...target,
+					...(iconUrl ? { iconUrl } : {}),
+					sources: target.sources.flatMap((source): DailyJobSource[] => {
+						const record = source.ref
+							? records.get(refId(source.ref))
+							: undefined;
+						return record ? [{ ...source, ...record }] : [];
+					}),
+				};
+			}),
 		})),
 	}));
 
@@ -196,14 +243,18 @@ export async function listDailyJobs(version?: string): Promise<DailyJobList> {
 	const allBags = docs.flatMap(
 		(doc) => (doc.data as PlaceData | undefined)?.dailyJobs ?? []
 	);
-	const [slugs, art] = await Promise.all([
-		sourceSlugs(gameVersion, allBags),
+	const [records, art, icons] = await Promise.all([
+		sourceRecords(gameVersion, allBags),
 		rewardArt(gameVersion, allBags),
+		itemIcons(gameVersion),
 	]);
 	const places = docs.map((doc): DailyJobPlace => {
 		const data = (doc.data ?? {}) as PlaceData;
 		return {
-			bags: withRewardItems(withSlugs(data.dailyJobs ?? [], slugs), art),
+			bags: withRewardItems(
+				withRecords(data.dailyJobs ?? [], records, icons),
+				art
+			),
 			key: doc.key,
 			name: doc.name,
 			slug: doc.slug,

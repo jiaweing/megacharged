@@ -8,6 +8,7 @@ import type {
 	StoredModel,
 	UiArtGroup,
 } from "@mocodb/game-data/art";
+import { itemArtName } from "@mocodb/game-data/daily-jobs";
 import type {
 	AreaData,
 	CreatureData,
@@ -17,7 +18,13 @@ import { displayName } from "@mocodb/game-data/text";
 
 import { ART_DIR } from "../art/art-files";
 import type { ArtManifest } from "../art/extract-art";
-import { currencyEntries, spriteKey, spriteRef, uiName } from "../art/wanted";
+import {
+	currencyEntries,
+	RESOURCES,
+	spriteKey,
+	spriteRef,
+	uiName,
+} from "../art/wanted";
 import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
 import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
@@ -275,11 +282,14 @@ const words = (short: string): string =>
 
 /**
  * Map legend glyphs and world icons from the UI, and the currencies of
- * resources.csv (labelled with their English name).
+ * resources.csv (labelled with their English name), and the icon of every
+ * item that released daily jobs ask for (`jobItems`, resources.csv keys), as
+ * group "item" named by itemArtName.
  */
 export function uiArt(
 	data: ExtractedData,
-	manifest: ArtManifest
+	manifest: ArtManifest,
+	jobItems: Iterable<string> = []
 ): UiArtDraft[] {
 	const items = new Map<string, UiArtDraft>();
 	for (const sprite of Object.values(manifest.sprites)) {
@@ -312,6 +322,16 @@ export function uiArt(
 			label: displayName(label),
 			name,
 		});
+	}
+	for (const key of jobItems) {
+		const row = data.table(RESOURCES).row(key);
+		const label = data.text(row?.TID);
+		const art = image(manifest, "icon", spriteRef(row?.IconAsset));
+		if (!(art && label)) {
+			continue;
+		}
+		const name = itemArtName(key);
+		items.set(name, { art, group: "item", label: displayName(label), name });
 	}
 	return [...items.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
