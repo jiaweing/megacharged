@@ -1,14 +1,10 @@
 import {
-	ACESFilmicToneMapping,
 	AnimationMixer,
 	Bone,
 	Box3,
-	DirectionalLight,
-	HemisphereLight,
 	Matrix4,
 	type Object3D,
 	PerspectiveCamera,
-	PMREMGenerator,
 	Scene,
 	Skeleton,
 	type SkinnedMesh,
@@ -16,12 +12,18 @@ import {
 	Vector3,
 	WebGLRenderer,
 } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import {
 	type GLTF,
 	GLTFLoader,
 } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+import {
+	addGameLight,
+	addGameSurface,
+	GAME_FIELD_OF_VIEW,
+	gameToneMapping,
+} from "./game-light";
 
 /**
  * The one camera, light and pose rule for a creature model. The live viewer
@@ -30,8 +32,12 @@ import {
  * model that replaces it on hover line up exactly.
  */
 
-export const FIELD_OF_VIEW = 30;
-/** Camera height above the model's centre, as a share of the distance. */
+/** The game's bestiary camera (game-light.ts). */
+export const FIELD_OF_VIEW = GAME_FIELD_OF_VIEW;
+/**
+ * Camera height above the model's centre, as a share of the distance; the
+ * game's bestiary camera looks down at about the same angle.
+ */
 const CAMERA_LIFT = 0.18;
 /** Share of the square view the model's box fills. */
 const FILL = 0.9;
@@ -71,24 +77,9 @@ export function createRenderer(options: RendererOptions = {}): WebGLRenderer {
 		preserveDrawingBuffer: options.keepFrame ?? false,
 	});
 	renderer.outputColorSpace = SRGBColorSpace;
-	renderer.toneMapping = ACESFilmicToneMapping;
+	renderer.toneMapping = gameToneMapping();
 	renderer.setClearColor(0x00_00_00, 0);
 	return renderer;
-}
-
-function litScene(renderer: WebGLRenderer): Scene {
-	const scene = new Scene();
-	const environment = new PMREMGenerator(renderer);
-	scene.environment = environment.fromScene(
-		new RoomEnvironment(),
-		0.04
-	).texture;
-	environment.dispose();
-	scene.add(new HemisphereLight(0xff_ff_ff, 0x55_33_77, 1.2));
-	const sun = new DirectionalLight(0xff_ff_ff, 2);
-	sun.position.set(2, 4, 3);
-	scene.add(sun);
-	return scene;
 }
 
 /** Highest joint number a skinned mesh's vertices use. */
@@ -208,9 +199,12 @@ export function loadModel(source: string | ArrayBuffer): Promise<GLTF> {
 
 /** Lights, poses and frames a loaded model. */
 export function stageModel(renderer: WebGLRenderer, gltf: GLTF): StagedModel {
-	const scene = litScene(renderer);
+	const scene = new Scene();
+	const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
+	addGameLight(renderer, scene, camera);
 	const root = gltf.scene;
 	fillMissingBones(root);
+	addGameSurface(root);
 	scene.add(root);
 	const [clip] = gltf.animations;
 	const mixer = clip ? new AnimationMixer(root) : undefined;
@@ -219,8 +213,8 @@ export function stageModel(renderer: WebGLRenderer, gltf: GLTF): StagedModel {
 		mixer.update(clip.duration * REST_POSE);
 	}
 	root.updateMatrixWorld(true);
-	const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
-	return { camera, mixer, root, scene, ...frame(root, camera) };
+	const framed = frame(root, camera);
+	return { camera, mixer, root, scene, ...framed };
 }
 
 interface Disposable {

@@ -27,9 +27,10 @@ export const STILLS_CACHE_DIR = "stills-cache";
  * game/model-stage.ts), sizes and encoding. Bump it when one of them changes
  * and every still is drawn again; otherwise a model whose file (content hash)
  * is unchanged keeps its still. Rule 3: a drawing with nothing visible is no
- * still (encode-still.ts MIN_VISIBLE_SHARE).
+ * still (encode-still.ts MIN_VISIBLE_SHARE). Rule 4: the game's bestiary
+ * light, rim, tone curve and camera (game-light.ts).
  */
-export const STILL_RULE = "3";
+export const STILL_RULE = "4";
 
 export interface StillManifest {
 	createdAt: string;
