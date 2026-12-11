@@ -1,11 +1,15 @@
+import { looseTiles } from "../import/loose-ground";
 import { type MapBin, tileBlocked, tileEdge, tilePassage } from "../map-bin";
+import { zonePlacements } from "../map-zones";
 import { emptyImage, type RgbaImage } from "./image";
 
 /**
  * Top-down map base of one area, drawn from the game's tile grid (the APK has
  * no top-down map picture). Walkable ground gets smooth contours, a darker
  * rim and a drop shadow; connector tiles get their own colour. Blocked tiles
- * stay transparent. Pixel (0, 0) is the top left corner of tile (0, 0).
+ * stay transparent, and so does loose ground (../import/loose-ground.ts), the
+ * same tiles the import leaves out of the map's ground. Pixel (0, 0) is the
+ * top left corner of tile (0, 0).
  */
 
 export const MAP_PIXELS_PER_TILE = 16;
@@ -148,6 +152,17 @@ export function renderMapBase(map: MapBin, palette: MapPalette): RgbaImage {
 		passage[i] = isPassage ? 1 : 0;
 		rim[i] = tileEdge(map, i) ? 1 : 0;
 	}
+	const loose = looseTiles(
+		Uint8Array.from(walk, (value) => value),
+		{ ...map, zones: zonePlacements(map) }
+	);
+	loose?.forEach((isLoose, i) => {
+		if (isLoose) {
+			walk[i] = 0;
+			passage[i] = 0;
+			rim[i] = 0;
+		}
+	});
 	const P = MAP_PIXELS_PER_TILE;
 	const image = emptyImage(map.width * P, map.height * P);
 	const ground = rgbOf(palette.ground);

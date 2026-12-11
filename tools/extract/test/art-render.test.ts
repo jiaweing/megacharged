@@ -182,6 +182,55 @@ describe("map base", () => {
 		const groundAt = ((P + P / 2) * image.width + P / 2) * 4;
 		expect(image.data[at + 2]).not.toBe(image.data[groundAt + 2]);
 	});
+
+	/*
+	 * A made-up 30 by 10 map: main ground at x 5 to 29 (250 tiles) and a loose
+	 * strip at x 0, y 2 to 6 (5 tiles, 2%) with nothing on it.
+	 */
+	const strip = (prefabs: MapBin["prefabs"]): MapBin => {
+		const width = 30;
+		const height = 10;
+		const tileHi = new Uint32Array(width * height);
+		for (let y = 0; y < height; y += 1) {
+			for (let x = 0; x < width; x += 1) {
+				const ground = x >= 5 || (x === 0 && y >= 2 && y <= 6);
+				tileHi[y * width + x] = ground ? 0 : BLOCKED;
+			}
+		}
+		return {
+			...map,
+			height,
+			prefabs,
+			tileHi,
+			tileLo: new Uint32Array(width * height),
+			width,
+		};
+	};
+	const alphaOf = (image: RgbaImage, tx: number, ty: number) => {
+		const P = MAP_PIXELS_PER_TILE;
+		return image.data[
+			((ty * P + P / 2) * image.width + tx * P + P / 2) * 4 + 3
+		];
+	};
+
+	test("loose ground the game puts nothing on is not drawn", () => {
+		const image = renderMapBase(strip([]), paletteFrom(undefined));
+		expect(alphaOf(image, 0, 4)).toBe(0);
+		expect(alphaOf(image, 15, 4)).toBe(255);
+	});
+
+	test("a piece with a prefab on it stays", () => {
+		const prefab = {
+			code: 1,
+			name: "made_up",
+			rotation: 0,
+			scale: 1,
+			x: 0.5,
+			y: 4.5,
+		};
+		const image = renderMapBase(strip([prefab]), paletteFrom(undefined));
+		expect(alphaOf(image, 0, 4)).toBe(255);
+	});
 });
 
 describe("encode", () => {

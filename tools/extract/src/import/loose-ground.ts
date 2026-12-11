@@ -22,7 +22,7 @@ import type { ExtractedMap } from "./load";
  */
 export const LOOSE_MAX_SHARE = 0.05;
 
-type MapContent = Pick<
+export type MapContent = Pick<
 	ExtractedMap,
 	"height" | "markerLayers" | "prefabs" | "width" | "zones"
 >;
@@ -111,21 +111,16 @@ function heldPieces(map: MapContent, piece: Int32Array): Set<number> {
 }
 
 /**
- * The map's layout image (map-render.ts) without its loose ground; the same
- * bytes when nothing is loose or the image does not have the map's size.
+ * The loose tiles of a ground grid (1 loose, 0 not, width by height tiles),
+ * or undefined when no tile is loose.
  */
-export function withoutLooseGround(
-	png: Uint8Array,
-	map: MapContent,
-	tilePixels: number
-): Uint8Array {
-	const grid = groundFromLayout(png, map.width, map.height, tilePixels);
-	if (!grid) {
-		return png;
-	}
-	const { piece, sizes } = groundPieces(grid.ground, map.width, map.height);
+export function looseTiles(
+	ground: Uint8Array,
+	map: MapContent
+): Uint8Array | undefined {
+	const { piece, sizes } = groundPieces(ground, map.width, map.height);
 	if (sizes.length <= 2) {
-		return png;
+		return;
 	}
 	let largest = 1;
 	sizes.forEach((size, id) => {
@@ -138,12 +133,29 @@ export function withoutLooseGround(
 	const loose = (id: number) =>
 		id > 0 && id !== largest && !held.has(id) && (sizes[id] as number) <= most;
 	if (!sizes.some((_size, id) => loose(id))) {
+		return;
+	}
+	return Uint8Array.from(piece, (id) => (loose(id) ? 1 : 0));
+}
+
+/**
+ * The map's layout image (map-render.ts) without its loose ground; the same
+ * bytes when nothing is loose or the image does not have the map's size.
+ */
+export function withoutLooseGround(
+	png: Uint8Array,
+	map: MapContent,
+	tilePixels: number
+): Uint8Array {
+	const grid = groundFromLayout(png, map.width, map.height, tilePixels);
+	const loose = grid ? looseTiles(grid.ground, map) : undefined;
+	if (!loose) {
 		return png;
 	}
 	const image = decodePng(png);
 	const rgba = new Uint8Array(image.rgba);
-	piece.forEach((id, index) => {
-		if (!loose(id)) {
+	loose.forEach((isLoose, index) => {
+		if (!isLoose) {
 			return;
 		}
 		const tx = index % map.width;
