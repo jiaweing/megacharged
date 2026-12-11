@@ -10,6 +10,7 @@ import {
 	countTotal,
 	importedOn,
 	releaseDay,
+	splitQuiet,
 	versionTotal,
 } from "@/lib/game/patches";
 
@@ -26,7 +27,7 @@ function changeLine(
 		return "First version in Megacharged, the one later versions are compared with.";
 	}
 	if (countTotal(changes) === 0) {
-		return `No released content changed since ${previousVersion}.`;
+		return `Nothing released changed since ${previousVersion}.`;
 	}
 	return CHANGE_TYPES.filter((type) => changes[type] > 0)
 		.map(
@@ -93,6 +94,7 @@ export function VersionList({
 	onOpenVersion: (version: string) => void;
 	versions: VersionInfo[];
 }) {
+	const { changed, quiet } = splitQuiet(versions);
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-center gap-2">
@@ -114,7 +116,7 @@ export function VersionList({
 				Only content that is live in the game counts.
 			</p>
 			<ol className="flex flex-col gap-2">
-				{versions.map((info) => (
+				{changed.map((info) => (
 					<li key={info.gameVersion}>
 						<VersionRow
 							info={info}
@@ -124,6 +126,14 @@ export function VersionList({
 					</li>
 				))}
 			</ol>
+			{quiet.length > 0 ? (
+				<p className={NOTE}>
+					{quiet.length === 1 ? "Version" : "Versions"}{" "}
+					{quiet.map((info) => info.gameVersion).join(", ")} changed nothing
+					that is live in the game, so{" "}
+					{quiet.length === 1 ? "it is" : "they are"} left out of this list.
+				</p>
+			) : null}
 		</div>
 	);
 }

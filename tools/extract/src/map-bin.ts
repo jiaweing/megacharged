@@ -193,11 +193,40 @@ export function parseMapBin(bytes: Uint8Array): MapBin {
 			zoneNames,
 		};
 	}
-	const oldFormat = format <= LAST_ASSET_ID_FORMAT;
-	if (oldFormat) {
+	const sections = readSections(
+		bytes,
+		reader.offset,
+		format <= LAST_ASSET_ID_FORMAT
+	);
+	return {
+		headerFlags,
+		height,
+		markerLayers: sections.markerLayers,
+		prefabs: sections.prefabs,
+		scripts: scanScripts(bytes, sections.end),
+		tileHi,
+		tileLo,
+		width,
+		zoneNames: sections.zoneNames,
+	};
+}
+
+interface MapSections {
+	end: number;
+	markerLayers: MarkerLayer[];
+	prefabs: MapPrefab[];
+	zoneNames: string[];
+}
+
+function readLayout(
+	bytes: Uint8Array,
+	from: number,
+	assetIds: boolean
+): MapSections {
+	const reader = new ByteReader(bytes, from);
+	if (assetIds) {
 		skipAssetIds(reader);
 	}
-
 	const zoneNames = readStrings(reader, reader.vint());
 	const layerIds = readStrings(reader, reader.vint());
 	const layerCount = reader.vint();
@@ -212,16 +241,31 @@ export function parseMapBin(bytes: Uint8Array): MapBin {
 			})),
 		});
 	}
-	const prefabs = oldFormat ? [] : readPrefabs(reader);
-	return {
-		headerFlags,
-		height,
-		markerLayers,
-		prefabs,
-		scripts: scanScripts(bytes, reader.offset),
-		tileHi,
-		tileLo,
-		width,
-		zoneNames,
-	};
+	const prefabs = assetIds ? [] : readPrefabs(reader);
+	return { end: reader.offset, markerLayers, prefabs, zoneNames };
+}
+
+/**
+ * Zones, marker layers and prefabs after the tiles. Format 0x0a has two
+ * layouts: game 8.x keeps the asset id table and has no prefabs, game 9.x to
+ * 13.x (still 0x0a) already has the current layout. The table layout is only
+ * taken when it reads through and its first zone is the empty name, which
+ * every map has; otherwise the current layout is read.
+ */
+function readSections(
+	bytes: Uint8Array,
+	from: number,
+	maybeAssetIds: boolean
+): MapSections {
+	if (maybeAssetIds) {
+		try {
+			const old = readLayout(bytes, from, true);
+			if (old.zoneNames[0] === "") {
+				return old;
+			}
+		} catch {
+			// Not the asset id layout; read the current one below.
+		}
+	}
+	return readLayout(bytes, from, false);
 }

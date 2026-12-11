@@ -206,6 +206,25 @@ describe("map_bin", () => {
 		}
 	);
 
+	test("reads a 9.x to 13.x map: format 0x0a in the current layout", () => {
+		const bytes = buildMap(names, his);
+		bytes[1] = 0x0a;
+		const mid = parseMapBin(bytes);
+		expect(mid.zoneNames).toEqual(names);
+		expect(mid.markerLayers).toEqual(map.markerLayers);
+		expect(mid.prefabs).toEqual(map.prefabs);
+		expect(mid.scripts).toEqual(map.scripts);
+	});
+
+	test("reads an empty 13.x map whose zone count passes as an asset id count", () => {
+		const bytes = buildMap([""], his);
+		bytes[1] = 0x0a;
+		const empty = parseMapBin(bytes);
+		expect(empty.zoneNames).toEqual([""]);
+		expect(empty.markerLayers).toEqual(map.markerLayers);
+		expect(empty.prefabs).toEqual(map.prefabs);
+	});
+
 	test("reads a 2.x map with named asset tables and no marker layers", () => {
 		const current = buildMap(names, his);
 		const tilesEnd = 6 + WIDTH * HEIGHT * 8;

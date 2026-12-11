@@ -10,6 +10,7 @@ import {
 	kindCounts,
 	neighbours,
 	releaseDay,
+	splitQuiet,
 	versionTotal,
 } from "./patches";
 
@@ -93,5 +94,33 @@ describe("version helpers", () => {
 
 	test("countTotal adds the three counts", () => {
 		expect(countTotal({ added: 2, changed: 0, removed: 1 })).toBe(3);
+	});
+
+	test("splitQuiet keeps changed versions and the first one, names the quiet ones", () => {
+		const list = [
+			{
+				...version("3.0.0"),
+				changes: { added: 1, changed: 0, removed: 0 },
+				previousVersion: "2.1.0",
+			},
+			{
+				...version("2.1.0"),
+				changes: { added: 0, changed: 0, removed: 0 },
+				previousVersion: "2.0.0",
+			},
+			{
+				...version("2.0.0"),
+				changes: { added: 0, changed: 4, removed: 0 },
+				previousVersion: "1.0.0",
+			},
+			version("1.0.0"),
+		];
+		const { changed, quiet } = splitQuiet(list);
+		expect(changed.map((v) => v.gameVersion)).toEqual([
+			"3.0.0",
+			"2.0.0",
+			"1.0.0",
+		]);
+		expect(quiet.map((v) => v.gameVersion)).toEqual(["2.1.0"]);
 	});
 });

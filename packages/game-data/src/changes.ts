@@ -43,6 +43,10 @@ const releasedIds = (records: Map<string, ChangeSource>): ReleasedIds =>
 		[...records.values()].map((record) => refId(record.kind, record.key))
 	);
 
+/** Kinds a version has any record of, released or not: the kinds it was read for. */
+const readKinds = (records: readonly ChangeSource[]): Set<string> =>
+	new Set(records.map((record) => record.kind));
+
 const TYPE_ORDER: Record<ChangeType, number> = {
 	added: 0,
 	changed: 1,
@@ -61,7 +65,9 @@ const byKindAndKey = (a: GameChangeRecord, b: GameChangeRecord): number =>
  * own version, so a change never names a record that was hidden at the time.
  * Records are matched by lineage, so a scene that moved to another scene kind
  * (a rift that became a dojo) is one change under its new kind, not a
- * removal and an addition.
+ * removal and an addition. A kind one side has no record of at all (an older
+ * build whose files for it were not read) is not compared: its records are
+ * neither added nor removed, since nothing says what that version had.
  */
 export function computeChanges(
 	current: VersionRecords,
@@ -71,6 +77,8 @@ export function computeChanges(
 	const before = releasedOnly(previous.records);
 	const nowIds = releasedIds(now);
 	const beforeIds = releasedIds(before);
+	const kindsNow = readKinds(current.records);
+	const kindsBefore = readKinds(previous.records);
 	const base = (record: ChangeSource, type: ChangeType) => ({
 		gameVersion: current.gameVersion,
 		key: record.key,
@@ -85,6 +93,9 @@ export function computeChanges(
 	for (const [id, record] of now) {
 		const old = before.get(id);
 		if (!old) {
+			if (!kindsBefore.has(record.kind)) {
+				continue;
+			}
 			out.push({ ...base(record, "added"), fields: [], moreFields: 0 });
 			continue;
 		}
@@ -101,7 +112,7 @@ export function computeChanges(
 		}
 	}
 	for (const [id, record] of before) {
-		if (!now.has(id)) {
+		if (!now.has(id) && kindsNow.has(record.kind)) {
 			out.push({ ...base(record, "removed"), fields: [], moreFields: 0 });
 		}
 	}

@@ -40,6 +40,7 @@ test("added, changed and removed against the version before", () => {
 				record("weapon", "sword", { stats: damage(12) }),
 				record("weapon", "bow"),
 				record("gadget", "late_gadget"),
+				record("passive", "draft_charm", { released: false }),
 			],
 		},
 		{
@@ -183,6 +184,7 @@ test("a scene that moved to another scene kind is one change under its new kind"
 			records: [
 				record("dojo", "W00_SOLO_TRAINING"),
 				record("rift", "W01_CAVE"),
+				record("weapon", "sword"),
 			],
 		},
 		{
@@ -190,6 +192,7 @@ test("a scene that moved to another scene kind is one change under its new kind"
 			records: [
 				record("rift", "W00_SOLO_TRAINING"),
 				record("weapon", "W01_CAVE"),
+				record("weapon", "sword"),
 			],
 		}
 	);
@@ -200,4 +203,26 @@ test("a scene that moved to another scene kind is one change under its new kind"
 		["changed", "dojo", "W00_SOLO_TRAINING"],
 		["removed", "weapon", "W01_CAVE"],
 	]);
+});
+
+test("a kind one version has no record of is not compared", () => {
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				record("weapon", "sword", { stats: damage(12) }),
+				record("questline", "first_steps"),
+			],
+		},
+		{
+			gameVersion: OLD,
+			records: [
+				record("weapon", "sword", { stats: damage(10) }),
+				record("boss", "old_ogre"),
+			],
+		}
+	);
+	expect(
+		changes.map((change) => [change.type, change.kind, change.key])
+	).toEqual([["changed", "weapon", "sword"]]);
 });

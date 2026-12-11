@@ -86,6 +86,26 @@ export function kindCounts(
 	})).filter((entry) => entry.count > 0);
 }
 
+/** A version compared with the one before it that changed no released record. */
+export const isQuiet = (info: VersionInfo): boolean =>
+	Boolean(info.previousVersion && info.changes) &&
+	countTotal(info.changes as ChangeCounts) === 0;
+
+/**
+ * The version list split in the versions that changed something (and the
+ * first one, which the rest are compared with) and the quiet ones, so the list
+ * shows only versions worth opening and names the quiet ones in one line.
+ */
+export function splitQuiet(versions: readonly VersionInfo[]): {
+	changed: VersionInfo[];
+	quiet: VersionInfo[];
+} {
+	return {
+		changed: versions.filter((info) => !isQuiet(info)),
+		quiet: versions.filter(isQuiet),
+	};
+}
+
 /**
  * The versions next to one in a newest-first list: `older` is the one it is
  * compared with, `newer` the one after it.
