@@ -1,4 +1,5 @@
 import type { ArtShortcutUrls, EntityArt, StillArt } from "./art";
+import type { CardArt } from "./card-art";
 import type { GameEntity, MapMarker, ResolvedRef, Stat } from "./entity";
 import type { FieldChange } from "./field-diff";
 import type { EntityKind } from "./kinds";
@@ -12,6 +13,12 @@ export type ArtShortcuts = ArtShortcutUrls;
 
 /** List item returned by the API; never contains unreleased records. */
 export interface EntitySummary extends ArtShortcuts {
+	/**
+	 * Questlines, story quests and campaigns only: the picture of their cards,
+	 * game art of a record their data links (card-art.ts). Absent when none
+	 * of those has art: the card is then a text tile.
+	 */
+	cardArt?: CardArt;
 	description?: string;
 	/**
 	 * Dojos only: the creature it is fought against, whose 3D still is the

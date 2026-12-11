@@ -8,8 +8,9 @@ import { MapPinIcon, SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { GroupBadge } from "@/components/map/group-badge";
+import { rowArt } from "@/components/records/record-art";
 import { RecordStill } from "@/components/records/record-still";
-import { apiBase, coverUrlOf, iconUrlOf } from "@/lib/asset";
+import { apiBase } from "@/lib/asset";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
 import { groupOfKind, KIND_GROUPS } from "@/lib/screen/panel-path";
@@ -292,10 +293,8 @@ export function ScreenSearch({
 								<ul>
 									{results.map((result) => {
 										const Icon = KIND_STYLE[result.kind].icon;
-										const iconUrl = iconUrlOf(result, 96);
-										// A dojo goes by the creature it is fought against.
-										const still = result.still ?? result.foe?.still;
-										const coverUrl = iconUrl ? undefined : coverUrlOf(result);
+										// A dojo goes by the creature it is fought against, a quest by what it links.
+										const { coverUrl, iconUrl, still, text } = rowArt(result);
 										let flat = <Icon className="size-4 stroke-[2.5]" />;
 										if (iconUrl) {
 											flat = (
@@ -335,6 +334,7 @@ export function ScreenSearch({
 													<span
 														aria-hidden="true"
 														className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-moco-night text-white/80"
+														hidden={text}
 													>
 														{/* A record with a 3D model shows its still, the others their 2D art or scene. */}
 														{still ? (

@@ -1,5 +1,6 @@
 import type { EntitySummary } from "@mocodb/game-data/api";
 import type { StillArt } from "@mocodb/game-data/art";
+import { CARD_ART_KINDS } from "@mocodb/game-data/card-art";
 import { STILL_PIXELS } from "@mocodb/game-data/still-render";
 
 import { assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
@@ -9,14 +10,20 @@ import type { Glyph } from "@/lib/map/model";
  * What the picture of a record card shows, decided once for rows and grid
  * cards: the 3D still (with its live model) when the record has a model,
  * else the record's own 2D art, else the still of the creature it is fought
- * against (a dojo), else the sign of its kind.
+ * against (a dojo), else the art of the record a questline, story quest or
+ * campaign links (`cardArt`: its boss, place, character or reward), else
+ * the sign of its kind. A questline, story quest or campaign without any of
+ * those is a text tile: no picture slot at all, never the empty sign.
  */
 
 /** A record as lists get it from the API (GET /api/entities/:kind). */
 export type RecordItem = EntitySummary;
 
-/** "still": 3D still and live model. "art": the game's 2D art. "sign": the kind's sign. */
-export type MediaKind = "still" | "art" | "sign";
+/**
+ * "still": 3D still and live model. "art": the game's 2D art. "sign": the
+ * kind's sign. "text": no picture; the card shows its name and facts only.
+ */
+export type MediaKind = "still" | "art" | "sign" | "text";
 
 export interface RecordPicture {
 	/** Tiny blurred still (data URL), shown under it while it loads. */
@@ -106,7 +113,7 @@ export function recordPicture(record: RecordItem): RecordPicture {
 	if (cover) {
 		return { kind: "art", src: cover, wide: true };
 	}
-	const foe = record.foe?.still;
+	const foe = record.foe?.still ?? record.cardArt?.still;
 	if (foe) {
 		return {
 			blur: foe.blur,
@@ -115,5 +122,40 @@ export function recordPicture(record: RecordItem): RecordPicture {
 			...stillSources(foe),
 		};
 	}
-	return { kind: "sign" };
+	const linked = record.cardArt?.iconUrl ?? record.cardArt?.coverUrl;
+	if (linked) {
+		return {
+			kind: "art",
+			src: assetUrl(linked),
+			wide: !record.cardArt?.iconUrl,
+		};
+	}
+	return { kind: CARD_ART_KINDS.has(record.kind) ? "text" : "sign" };
+}
+
+/** The picture of a small list row (search, map lists), from `recordPicture`. */
+export interface RowArt {
+	/** A wide scene, cropped to the square. */
+	coverUrl?: string;
+	/** Square game icon, 96 px when the record has its own. */
+	iconUrl?: string;
+	still?: StillArt;
+	/** No picture: the row shows its text only. */
+	text: boolean;
+}
+
+export function rowArt(record: RecordItem): RowArt {
+	const iconUrl = iconUrlOf(record, 96);
+	const coverUrl = iconUrl ? undefined : coverUrlOf(record);
+	const still = record.still ?? record.foe?.still ?? record.cardArt?.still;
+	if (iconUrl || coverUrl || still) {
+		return { coverUrl, iconUrl, still, text: false };
+	}
+	const picture = recordPicture(record);
+	if (picture.kind === "art" && picture.src) {
+		return picture.wide
+			? { coverUrl: picture.src, text: false }
+			: { iconUrl: picture.src, text: false };
+	}
+	return { text: picture.kind === "text" };
 }

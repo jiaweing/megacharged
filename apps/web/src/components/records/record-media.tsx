@@ -33,6 +33,7 @@ const chaosHook = (still: boolean, name: string) =>
 const withoutModel = (record: RecordItem): RecordPicture =>
 	recordPicture({
 		...record,
+		cardArt: record.cardArt?.still ? undefined : record.cardArt,
 		foe: undefined,
 		modelUrl: undefined,
 		still: undefined,
@@ -83,6 +84,10 @@ export function RecordMedia({
 	const best = recordPicture(record);
 	const picture = failed ? withoutModel(record) : best;
 	const still = picture.kind === "still";
+	if (picture.kind === "text") {
+		// A card without any art has no picture slot (RecordCard, RecordRow).
+		return null;
+	}
 	const style = still
 		? ({
 				"--record-still-blur": `url("${picture.blur}")`,

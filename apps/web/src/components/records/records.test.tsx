@@ -326,6 +326,71 @@ describe("records without a model", () => {
 	});
 });
 
+describe("questlines, story quests and campaigns", () => {
+	const quest = (extra: Partial<EntitySummary>): EntitySummary =>
+		({
+			key: "c01_m01_AflameUnlit",
+			kind: "questline",
+			name: "A Flame, Unlit",
+			slug: "a-flame-unlit",
+			stats: [{ label: "Steps", source: "map script quests", value: 1 }],
+			...extra,
+		}) as EntitySummary;
+
+	test("show the still of the boss they involve", async () => {
+		const record = quest({
+			cardArt: {
+				ref: { key: "Bob", kind: "boss", name: "Bob", slug: "bob" },
+				source: "foe",
+				still: BOB.still,
+			},
+		});
+		await render(createElement(RecordCard, { record }), fakeViewer());
+		const media = mediaOf("A Flame, Unlit");
+		expect(media.dataset.media).toBe("still");
+		expect(
+			media.querySelector("img.moco-record-still")?.getAttribute("src")
+		).toContain("/api/art/still/boss/bob/1x.webp");
+	});
+
+	test("show the cover of their place, cropped", async () => {
+		const record = quest({
+			cardArt: {
+				coverUrl: "/api/art/cover/area/tangled-tunnels/640.webp",
+				ref: {
+					key: "c01_m04",
+					kind: "area",
+					name: "Tangled Tunnels",
+					slug: "tangled-tunnels",
+				},
+				source: "place",
+			},
+		});
+		await render(createElement(RecordRow, { record }), fakeViewer());
+		const media = mediaOf("A Flame, Unlit");
+		expect(media.dataset.media).toBe("art");
+		const image = media.querySelector("img.moco-record-art");
+		expect(image?.getAttribute("src")).toContain(
+			"/api/art/cover/area/tangled-tunnels/640.webp"
+		);
+		expect(image?.getAttribute("class")).toContain("object-cover");
+	});
+
+	test("without any linked art they are a text tile: no picture, no sign", async () => {
+		await render(
+			createElement(RecordCard, { record: quest({}) }),
+			fakeViewer()
+		);
+		const card = button("A Flame, Unlit");
+		expect(card.querySelector(".moco-record-media")).toBeNull();
+		expect(card.querySelector(".moco-record-sign")).toBeNull();
+		expect(card.querySelector('[data-tile="text"]')).not.toBeNull();
+		expect(card.textContent).toContain("Questline");
+		expect(card.textContent).toContain("1 step");
+		expect(card.textContent).not.toContain("1 steps");
+	});
+});
+
 describe("the list", () => {
 	test("rows or grid, select callback, selected record marked", async () => {
 		const picked: string[] = [];

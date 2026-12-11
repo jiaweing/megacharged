@@ -1,5 +1,9 @@
 import { KIND_INFO } from "@mocodb/game-data/kinds";
-import { cardStat, leadStat } from "@mocodb/game-data/stats/registry";
+import {
+	cardStat,
+	leadStat,
+	showStats,
+} from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 
 import type { RecordItem } from "./record-art";
@@ -16,6 +20,9 @@ export function countLabel(value: string, label: string): string {
 	return value === "1" && PLURAL_S.test(lower) ? lower.slice(0, -1) : lower;
 }
 
+/** How many facts a text tile lists. */
+const TILE_FACTS = 3;
+
 /**
  * Name, variant and lead stat of a record, in the type of the database
  * cards (EntityCard in components/game/bits.tsx), shared by the row and the
@@ -23,11 +30,17 @@ export function countLabel(value: string, label: string): string {
  */
 export function RecordText({
 	className,
+	facts = false,
 	record,
 	showKind = false,
 	statSource,
 }: {
 	className?: string;
+	/**
+	 * A text tile, for a record without any picture: its kind over the name
+	 * and its first few facts, each "12 steps" or "XP level needed 1".
+	 */
+	facts?: boolean;
 	record: RecordItem;
 	/** Put the kind above the name, for lists that mix kinds. */
 	showKind?: boolean;
@@ -38,6 +51,51 @@ export function RecordText({
 		? cardStat(record.kind, record.stats, statSource)
 		: leadStat(record.kind, record.stats);
 	const shown = lead?.shown;
+	if (facts) {
+		return (
+			<span
+				className={cn("moco-record-text block min-w-0", className)}
+				data-tile="text"
+			>
+				<span className="block font-black font-heading text-[0.7rem] text-heading-accent uppercase tracking-wider">
+					{KIND_INFO[record.kind].label}
+				</span>
+				<span className="moco-record-name line-clamp-3 break-words font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
+					{record.name}
+				</span>
+				{record.variant ? (
+					<span className="moco-record-variant mt-1 block w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
+						{record.variant}
+					</span>
+				) : null}
+				{showStats(record.kind, record.stats)
+					.slice(0, TILE_FACTS)
+					.map((stat) => (
+						<span
+							className="moco-record-stat mt-0.5 block font-semibold text-muted-foreground text-sm leading-snug"
+							key={stat.source}
+						>
+							{PLURAL_S.test(stat.label.toLowerCase()) ? (
+								/* A count reads "12 steps", "1 step". */
+								<>
+									<span className="font-black font-heading text-heading-accent">
+										{stat.value}
+									</span>{" "}
+									{countLabel(stat.value, stat.label)}
+								</>
+							) : (
+								<>
+									{stat.label}{" "}
+									<span className="font-black font-heading text-heading-accent">
+										{stat.value}
+									</span>
+								</>
+							)}
+						</span>
+					))}
+			</span>
+		);
+	}
 	return (
 		<span className={cn("moco-record-text block min-w-0", className)}>
 			{showKind ? (

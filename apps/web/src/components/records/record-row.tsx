@@ -2,7 +2,11 @@
 
 import { cn } from "@mocodb/ui/lib/utils";
 
-import { RECORD_SURFACE, type RecordCardProps } from "./record-art";
+import {
+	RECORD_SURFACE,
+	type RecordCardProps,
+	recordPicture,
+} from "./record-art";
 import { RecordMedia } from "./record-media";
 import { RecordText } from "./record-text";
 import { useRecordLive } from "./use-record-live";
@@ -27,6 +31,8 @@ export function RecordRow({
 	statSource,
 }: RecordCardProps) {
 	const { button, live } = useRecordLive({ onSelect, record, selected });
+	// A record without any art is a text row: no picture slot.
+	const text = recordPicture(record).kind === "text";
 	return (
 		<button
 			{...button}
@@ -36,17 +42,20 @@ export function RecordRow({
 				className
 			)}
 		>
-			<RecordMedia
-				className="size-16 rounded-xl"
-				eager={eager}
-				glyph={glyph}
-				lead={lead}
-				live={live}
-				record={record}
-				sizes={ROW_PICTURE}
-			/>
+			{text ? null : (
+				<RecordMedia
+					className="size-16 rounded-xl"
+					eager={eager}
+					glyph={glyph}
+					lead={lead}
+					live={live}
+					record={record}
+					sizes={ROW_PICTURE}
+				/>
+			)}
 			<RecordText
-				className="flex-1"
+				className={cn("flex-1", text && "py-1.5 pl-1.5")}
+				facts={text}
 				record={record}
 				showKind={showKind}
 				statSource={statSource}

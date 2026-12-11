@@ -1,6 +1,7 @@
 "use client";
 
 import type { EntitySummary } from "@mocodb/game-data/api";
+import { CARD_ART_KINDS } from "@mocodb/game-data/card-art";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
 	listLead,
@@ -83,7 +84,9 @@ function IndexRowBody({
 /**
  * The picture band of a tile of the browse index: one map cover across it,
  * or a few of the kind's records side by side, the middle one largest; the
- * kind's sign when no record of it has art.
+ * kind's sign when no record of it has art. Questlines, story quests and
+ * campaigns show the art their records link (card-art.ts); with none at all
+ * the tile has no band, only its name and count.
  */
 function KindFaceBand({
 	eager,
@@ -98,6 +101,9 @@ function KindFaceBand({
 }) {
 	const loading = eager ? "eager" : "lazy";
 	const [first] = faces;
+	if (!first && CARD_ART_KINDS.has(kind)) {
+		return null;
+	}
 	let inside = (
 		<KindTile
 			className="rotate-0 [&_img]:rotate-0 [&_span]:rotate-0"

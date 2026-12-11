@@ -8,8 +8,10 @@ import type {
 	EntityRef,
 } from "@mocodb/game-data/entity";
 import { KIND_INFO } from "@mocodb/game-data/kinds";
+import type { ReactNode } from "react";
 
 import { GroupBadge } from "@/components/map/group-badge";
+import { rowArt } from "@/components/records/record-art";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
 import {
 	type AtlasCampaign,
@@ -17,6 +19,7 @@ import {
 	type Stage,
 	stopNumber,
 } from "@/lib/map/model";
+import { useCardRecords } from "@/lib/records/use-card-records";
 
 import { number } from "./panel-styles";
 import { Fact, type RecordActions, RecordLink, Section } from "./record-bits";
@@ -37,7 +40,9 @@ const stillsOf = (entity: EntityDetail): Map<string, StillArt> => {
 
 /**
  * Who lives on a place: its rows show only that thing on the open map. A
- * record with a 3D model shows its still, the others their map icon.
+ * record with a 3D model shows its still, the others their map icon; a
+ * questline shows the art its card has (its boss, place, character or
+ * reward), or no picture when it has none.
  */
 export function Residents({
 	actions,
@@ -55,16 +60,53 @@ export function Residents({
 	const links = toLinks(entity);
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
 	const stills = stillsOf(entity);
+	const cards = useCardRecords(list.map((group) => group.entry));
 	return (
 		<>
 			{list.length > 0 ? (
 				<Section title="Who lives here">
 					<ul className="flex flex-col gap-1">
 						{list.map((group) => {
+							const card =
+								group.entry &&
+								cards.get(`${group.entry.kind}:${group.entry.slug}`);
+							const art = card ? rowArt(card) : undefined;
 							const still =
 								group.still ??
 								(group.entry &&
-									stills.get(`${group.entry.kind}:${group.entry.slug}`));
+									stills.get(`${group.entry.kind}:${group.entry.slug}`)) ??
+								art?.still;
+							let badge: ReactNode = (
+								<GroupBadge
+									cat={group.cat}
+									className="size-8"
+									glyph={group.glyph}
+									iconUrl={group.iconUrl ?? art?.iconUrl}
+									still={still || undefined}
+									type={group.type}
+								/>
+							);
+							if (art?.text) {
+								badge = null;
+							} else if (!still && art?.coverUrl) {
+								badge = (
+									<span
+										aria-hidden="true"
+										className="size-8 shrink-0 overflow-hidden rounded-[24%] bg-moco-night"
+									>
+										{/* biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size */}
+										<img
+											alt=""
+											className="size-full object-cover"
+											decoding="async"
+											height={360}
+											loading="lazy"
+											src={art.coverUrl}
+											width={640}
+										/>
+									</span>
+								);
+							}
 							return (
 								<li key={group.id}>
 									<button
@@ -72,14 +114,7 @@ export function Residents({
 										onClick={() => actions.onPickGroup(group)}
 										type="button"
 									>
-										<GroupBadge
-											cat={group.cat}
-											className="size-8"
-											glyph={group.glyph}
-											iconUrl={group.iconUrl}
-											still={still || undefined}
-											type={group.type}
-										/>
+										{badge}
 										<span className="min-w-0 flex-1 truncate font-semibold text-sm">
 											{group.name}
 										</span>

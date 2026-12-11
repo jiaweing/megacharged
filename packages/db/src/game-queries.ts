@@ -10,6 +10,16 @@ import {
 	entityArt,
 	type StillArt,
 } from "@mocodb/game-data/art";
+import {
+	CARD_ART_KINDS,
+	type CardArt,
+	type CardArtHit,
+	type CardArtMarker,
+	cardArtCandidates,
+	encounterFoes,
+	pickCardArt,
+	questEncounters,
+} from "@mocodb/game-data/card-art";
 import type {
 	EntityRef,
 	QuestlineData,
@@ -90,8 +100,26 @@ const SUMMARY_FIELDS = {
 /** Kinds without art of their own whose list items carry their lead creature. */
 const FOE_KINDS: ReadonlySet<string> = new Set<EntityKind>(["dojo"]);
 
-/** What `foe` is picked from, on top of SUMMARY_FIELDS: two short lists of references. */
-const FOE_FIELDS = { "data.bosses": 1, "data.monsters": 1 } as const;
+/**
+ * What `foe` and `cardArt` are picked from, on top of SUMMARY_FIELDS: the
+ * short lists of references a dojo, questline, story quest or campaign has.
+ */
+const FOE_FIELDS = {
+	"data.areas.area": 1,
+	"data.areas.key": 1,
+	"data.areas.kind": 1,
+	"data.bosses": 1,
+	"data.monsters": 1,
+	"data.steps.chatCharacter.ref": 1,
+	"data.steps.objectives.markerId": 1,
+	"data.steps.objectives.type": 1,
+	"data.steps.place.area": 1,
+	"data.steps.quests.questLocCond.area": 1,
+	"data.steps.quests.questMapReward.area": 1,
+	"data.steps.quests.questMonsterCond.ref": 1,
+	"data.steps.reward.ref": 1,
+	"data.steps.unlockDailyMissionsFor.area": 1,
+} as const;
 
 const refsIn = (value: unknown): EntityRef[] =>
 	Array.isArray(value)
@@ -128,18 +156,121 @@ export function leadFoe(
 	}
 }
 
-/** List items, each dojo with its lead creature picked from its `data`. */
+interface ListDoc {
+	data?: unknown;
+	summary: EntitySummary;
+}
+
+/**
+ * The card pictures of questlines, story quests and campaigns, by
+ * "kind:key" (@mocodb/game-data/card-art): the creatures of the encounters
+ * their steps send the player to come from those places' maps, then each
+ * candidate's art from the released records of the version.
+ */
+async function cardArts(
+	items: ListDoc[],
+	gameVersion: string
+): Promise<Map<string, CardArt>> {
+	const out = new Map<string, CardArt>();
+	if (items.length === 0) {
+		return out;
+	}
+	const encounters = items.map(({ data }) => questEncounters(data));
+	const mapKeys = [...new Set(encounters.flat().map((link) => link.place.key))];
+	const maps =
+		mapKeys.length > 0
+			? await GameEntityModel.find(
+					{ gameVersion, key: { $in: mapKeys }, ...RELEASED },
+					{
+						"data.map.markers.id": 1,
+						"data.map.markers.ref": 1,
+						key: 1,
+						kind: 1,
+					}
+				).lean()
+			: [];
+	const markersOf = new Map(
+		maps.map((doc) => [
+			refId(doc.kind, doc.key),
+			(doc.data as { map?: { markers?: CardArtMarker[] } } | undefined)?.map
+				?.markers ?? [],
+		])
+	);
+	const candidates = items.map(({ data, summary }, index) => {
+		const foes = (encounters[index] ?? []).flatMap((link) =>
+			encounterFoes(
+				link.markerId,
+				markersOf.get(refId(link.place.kind, link.place.key)) ?? []
+			)
+		);
+		return cardArtCandidates(summary.kind, data, foes);
+	});
+	const wanted = [
+		...new Set(
+			candidates.flatMap((sets) =>
+				Object.values(sets).flatMap((refs) => refs.map((ref) => ref.key))
+			)
+		),
+	];
+	const docs =
+		wanted.length > 0
+			? await GameEntityModel.find(
+					{ gameVersion, key: { $in: wanted }, ...RELEASED },
+					{
+						"art.cover.files": 1,
+						"art.icon.files": 1,
+						"art.still": 1,
+						key: 1,
+						kind: 1,
+						name: 1,
+						slug: 1,
+					}
+				).lean()
+			: [];
+	const hits = new Map<string, CardArtHit>(
+		docs.map((doc) => {
+			const { coverUrl, iconUrl, still } = shortcutsOf(doc);
+			return [
+				refId(doc.kind, doc.key),
+				{ coverUrl, iconUrl, name: doc.name, slug: doc.slug, still },
+			];
+		})
+	);
+	for (const [index, { summary }] of items.entries()) {
+		const sets = candidates[index];
+		const art =
+			sets && pickCardArt(sets, (ref) => hits.get(refId(ref.kind, ref.key)));
+		if (art) {
+			out.set(refId(summary.kind, summary.key), art);
+		}
+	}
+	return out;
+}
+
+/**
+ * List items, each dojo with its lead creature picked from its `data`, and
+ * each questline, story quest and campaign with its card picture.
+ */
 async function withFoes(
-	items: { data?: unknown; summary: EntitySummary }[],
+	items: ListDoc[],
 	gameVersion: string
 ): Promise<EntitySummary[]> {
 	const index = items.some(({ summary }) => FOE_KINDS.has(summary.kind))
 		? await releasedIndex(gameVersion)
 		: undefined;
+	const cards = await cardArts(
+		items.filter(({ summary }) => CARD_ART_KINDS.has(summary.kind)),
+		gameVersion
+	);
 	return items.map(({ data, summary }) => {
 		const foe =
 			index && FOE_KINDS.has(summary.kind) ? leadFoe(data, index) : undefined;
-		return foe ? { ...summary, foe } : summary;
+		const cardArt = cards.get(refId(summary.kind, summary.key));
+		return {
+			...summary,
+			...(foe ? { foe } : {}),
+			...(cardArt ? { cardArt } : {}),
+		};
 	});
 }
 
