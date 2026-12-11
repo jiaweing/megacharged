@@ -78,14 +78,11 @@ export const EMPTY_MODEL_BYTES = 1024;
 /**
  * The 3D model of a record worth showing, as the path the API sent, or
  * nothing. An empty model is no model: a dark box with nothing in it. A
- * record detail tells the size of its model; a list item does not, so there
- * the still decides, as the game API only draws a still of a model with
- * something in it.
+ * record detail tells the size of its model; without a size the model stays,
+ * since a model can lack a still and still hold something to show.
  */
 export const modelUrlOf = (record: object | undefined): string | undefined => {
-	const item = record as
-		| { modelUrl?: unknown; still?: unknown; art?: EntityArt }
-		| undefined;
+	const item = record as { modelUrl?: unknown; art?: EntityArt } | undefined;
 	const model = item?.art?.model;
 	const url =
 		typeof item?.modelUrl === "string" && item.modelUrl
@@ -94,10 +91,9 @@ export const modelUrlOf = (record: object | undefined): string | undefined => {
 	if (!url) {
 		return;
 	}
-	if (typeof model?.bytes === "number") {
-		return model.bytes > EMPTY_MODEL_BYTES ? url : undefined;
-	}
-	return item?.still || item?.art?.still ? url : undefined;
+	return typeof model?.bytes === "number" && model.bytes <= EMPTY_MODEL_BYTES
+		? undefined
+		: url;
 };
 
 const sized = (

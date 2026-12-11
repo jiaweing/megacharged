@@ -82,8 +82,8 @@ describe("the 3D model of a record", () => {
 		expect(modelUrlOf(boss)).toBe("/m/boss.glb");
 	});
 
-	test("a list item keeps its model only with a still", () => {
-		expect(modelUrlOf({ modelUrl: "/m/portal.glb" })).toBeUndefined();
+	test("without a size the model stays, with or without a still", () => {
+		expect(modelUrlOf({ modelUrl: "/m/boss.glb" })).toBe("/m/boss.glb");
 		expect(modelUrlOf({ modelUrl: "/m/boss.glb", still })).toBe("/m/boss.glb");
 		expect(modelUrlOf({})).toBeUndefined();
 		expect(modelUrlOf(undefined)).toBeUndefined();
