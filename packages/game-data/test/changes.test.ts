@@ -205,7 +205,7 @@ test("a scene that moved to another scene kind is one change under its new kind"
 	]);
 });
 
-test("a kind one version has no record of is not compared", () => {
+test("with bothReadOnly, a kind one version has no record of is not compared", () => {
 	const changes = computeChanges(
 		{
 			gameVersion: NEW,
@@ -220,7 +220,8 @@ test("a kind one version has no record of is not compared", () => {
 				record("weapon", "sword", { stats: damage(10) }),
 				record("boss", "old_ogre"),
 			],
-		}
+		},
+		{ bothReadOnly: true }
 	);
 	expect(
 		changes.map((change) => [change.type, change.kind, change.key])

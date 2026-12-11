@@ -65,13 +65,15 @@ const byKindAndKey = (a: GameChangeRecord, b: GameChangeRecord): number =>
  * own version, so a change never names a record that was hidden at the time.
  * Records are matched by lineage, so a scene that moved to another scene kind
  * (a rift that became a dojo) is one change under its new kind, not a
- * removal and an addition. A kind one side has no record of at all (an older
- * build whose files for it were not read) is not compared: its records are
- * neither added nor removed, since nothing says what that version had.
+ * removal and an addition. With `bothReadOnly`, a kind one side has no record
+ * of at all (an older build whose files for it were not read) is not compared:
+ * its records are neither added nor removed, since nothing says what that
+ * version had. The importer sets it; a matched record is still compared.
  */
 export function computeChanges(
 	current: VersionRecords,
-	previous: VersionRecords
+	previous: VersionRecords,
+	{ bothReadOnly = false }: { bothReadOnly?: boolean } = {}
 ): GameChangeRecord[] {
 	const now = releasedOnly(current.records);
 	const before = releasedOnly(previous.records);
@@ -93,7 +95,7 @@ export function computeChanges(
 	for (const [id, record] of now) {
 		const old = before.get(id);
 		if (!old) {
-			if (!kindsBefore.has(record.kind)) {
+			if (bothReadOnly && !kindsBefore.has(record.kind)) {
 				continue;
 			}
 			out.push({ ...base(record, "added"), fields: [], moreFields: 0 });
@@ -112,7 +114,7 @@ export function computeChanges(
 		}
 	}
 	for (const [id, record] of before) {
-		if (!now.has(id) && kindsNow.has(record.kind)) {
+		if (!now.has(id) && (kindsNow.has(record.kind) || !bothReadOnly)) {
 			out.push({ ...base(record, "removed"), fields: [], moreFields: 0 });
 		}
 	}

@@ -61,9 +61,11 @@ async function rewriteChanges(
 	if (!previous) {
 		return 0;
 	}
+	// Older builds were read without some kinds; those give no fake rows.
 	const changes = computeChanges(
 		await loadVersion(gameVersion),
-		await loadVersion(previous)
+		await loadVersion(previous),
+		{ bothReadOnly: true }
 	);
 	for (let i = 0; i < changes.length; i += BATCH) {
 		// biome-ignore lint/performance/noAwaitInLoops: one batch at a time bounds memory and MongoDB load
