@@ -422,7 +422,8 @@ export function MapTools({
 				{settingsOpen ? <MapSettings options={options} /> : null}
 			</div>
 
-			<div className="pointer-events-auto absolute right-3 bottom-3 z-10 max-lg:bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))]">
+			{/* Phone: above PhoneBar's buttons and its fan notice (three lines at 390 px). */}
+			<div className="pointer-events-auto absolute right-3 bottom-3 z-10 max-lg:bottom-[calc(7.25rem+env(safe-area-inset-bottom,0px))]">
 				<div className={TOOL_CAPSULE}>
 					<button
 						aria-label="Zoom in"
