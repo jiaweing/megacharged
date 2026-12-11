@@ -56,7 +56,7 @@ function placeArea(
 	const own = { height: placement.height, width: placement.width };
 	return defined({
 		...placement,
-		ground: map ? areaGround(data, area.map, own) : undefined,
+		ground: map ? areaGround(data, map, own) : undefined,
 		nameSpot: nameSpot(area, own),
 		story: story.get(area.scene),
 	});

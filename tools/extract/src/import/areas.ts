@@ -18,6 +18,7 @@ import {
 	statsFrom,
 } from "./entity-factory";
 import { type ExtractedData, num, str, type WorldFile } from "./load";
+import { withoutLooseGround } from "./loose-ground";
 import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
 import { riftDetails } from "./rift-details";
 import { type NamedItem, resolveSameNames } from "./same-names";
@@ -199,8 +200,11 @@ function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 		build.spawns.push({ ...spawn, area: ref, areaReleased: release.released });
 	}
 	const image = release.released && map ? data.mapImage(mapName) : undefined;
-	if (image) {
-		build.images.set(mapName, image);
+	if (map && image) {
+		build.images.set(
+			mapName,
+			withoutLooseGround(image, map, data.manifest.mapTilePixels)
+		);
 	}
 	const sceneType = str(row.SceneType) ?? "";
 	const worldType = str(row.WorldType);

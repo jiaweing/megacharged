@@ -6,11 +6,16 @@ import type {
 	CampaignAreaPlacement,
 	CampaignData,
 } from "@mocodb/game-data/entity";
-import { distanceToShape, ringsBox } from "@mocodb/game-data/geometry/ring";
+import {
+	distanceToShape,
+	ringsBox,
+	signedArea,
+} from "@mocodb/game-data/geometry/ring";
 
 import { buildImport } from "../src/import/build";
 import { groundFromLayout } from "../src/import/key-swatches";
 import { ExtractedData } from "../src/import/load";
+import { withoutLooseGround } from "../src/import/loose-ground";
 import { fixture, tempDir } from "./helpers";
 
 /*
@@ -90,7 +95,7 @@ describe("campaign of 14.4.0", () => {
 		]);
 	});
 
-	test("each area has its ground: the layout image's tiles, a label point inside", () => {
+	test("each area has its ground: the layout image's tiles without loose ground, a label point inside", () => {
 		for (const area of campaignData.areas) {
 			const { ground } = area;
 			expect(ground).toBeDefined();
@@ -98,7 +103,8 @@ describe("campaign of 14.4.0", () => {
 				continue;
 			}
 			const map = data.map(area.area.key);
-			const png = map ? data.mapImage(map.name) : undefined;
+			const image = map ? data.mapImage(map.name) : undefined;
+			const png = map && image ? withoutLooseGround(image, map, 4) : undefined;
 			const grid = png
 				? groundFromLayout(png, area.width, area.height, 4)
 				: undefined;
@@ -112,6 +118,18 @@ describe("campaign of 14.4.0", () => {
 			expect(box?.maxX).toBeLessThanOrEqual(area.width);
 			expect(box?.maxY).toBeLessThanOrEqual(area.height);
 		}
+	});
+
+	test("Landing Zone's loose strip (3 by 19 tiles at x 36 to 39, nothing on it) is not part of its ground", () => {
+		const { ground } = byCode(1);
+		const outer = (ground?.rings ?? []).filter((ring) => signedArea(ring) > 0);
+		expect(outer).toHaveLength(1);
+		expect(ringsBox(outer)?.maxY).toBeLessThan(76);
+		const map = data.map("c01_m01_w01_oa_ShrineVillage");
+		const image = map ? data.mapImage(map.name) : undefined;
+		const raw = image ? groundFromLayout(image, 184, 128, 4) : undefined;
+		const rawTiles = raw?.ground.reduce((sum, tile) => sum + tile, 0) ?? 0;
+		expect(ground?.tiles).toBe(rawTiles - 57);
 	});
 
 	test("layout: worlds json y counts up, the map's own size wins (c01_m03b is 52x100, not 52x82)", () => {

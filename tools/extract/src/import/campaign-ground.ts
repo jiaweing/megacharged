@@ -3,7 +3,8 @@ import { TileShape } from "@mocodb/game-data/geometry/outline";
 
 import type { MapSize } from "./campaign-layout";
 import { groundFromLayout } from "./key-swatches";
-import type { ExtractedData } from "./load";
+import type { ExtractedData, ExtractedMap } from "./load";
+import { withoutLooseGround } from "./loose-ground";
 import { storedShape } from "./zone-shape";
 
 /**
@@ -13,14 +14,18 @@ import { storedShape } from "./zone-shape";
  * blocked tiles transparent). The outline is traced on the tile grid
  * (geometry/outline.ts), so it follows the ground tile for tile, and the label
  * point is the inside point furthest from its edge (geometry/polylabel.ts).
+ * Loose ground (./loose-ground.ts) is left out.
  * Undefined when the map has no layout image of its size, or no ground.
  */
 export function areaGround(
 	data: ExtractedData,
-	mapName: string,
+	map: ExtractedMap,
 	size: MapSize
 ): CampaignAreaGround | undefined {
-	const png = data.mapImage(mapName);
+	const image = data.mapImage(map.name);
+	const png = image
+		? withoutLooseGround(image, map, data.manifest.mapTilePixels)
+		: undefined;
 	const grid = png
 		? groundFromLayout(
 				png,
