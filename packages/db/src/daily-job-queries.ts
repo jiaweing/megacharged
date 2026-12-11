@@ -1,14 +1,24 @@
 import {
+	type ArtFileSets,
+	artShortcuts,
+	type StoredArtImage,
+	type UiArtGroup,
+	uiArtItem,
+} from "@mocodb/game-data/art";
+import {
 	DAILY_RESET_UTC_HOUR,
 	type DailyJobBag,
 	type DailyJobList,
 	type DailyJobPlace,
+	type DailyJobReward,
 	type DailyJobSource,
+	rewardLine,
 } from "@mocodb/game-data/daily-jobs";
 import type { EntityRef } from "@mocodb/game-data/entity";
+import type { EntityKind } from "@mocodb/game-data/kinds";
 
 import { resolveVersion } from "./game-queries";
-import { GameEntityModel } from "./models/game.model";
+import { GameEntityModel, UiArtModel } from "./models/game.model";
 
 /**
  * The daily job pools of the released campaign areas, for the campaign map
@@ -78,10 +88,89 @@ const withSlugs = (
 		})),
 	}));
 
+/** Kinds a reward line can name: gear and upgrade cores have pages and icons. */
+const REWARD_KINDS: EntityKind[] = [
+	"upgradeCore",
+	"weapon",
+	"gadget",
+	"passive",
+];
+const CURRENCY_ICON_SIZE = "128";
+
+type RewardArt = Pick<DailyJobReward, "iconUrl" | "record">;
+
+/**
+ * Icon and record of every item the pools' reward lines name, by name: the
+ * released gear or upgrade core record of that name, else the game's own
+ * currency icon whose label is that name ("Xp" for XP).
+ */
+async function rewardArt(
+	gameVersion: string,
+	bags: DailyJobBag[]
+): Promise<Map<string, RewardArt>> {
+	const names = new Set(
+		bags.flatMap((bag) => bag.rewards.map((line) => rewardLine(line).name))
+	);
+	const art = new Map<string, RewardArt>();
+	if (names.size === 0) {
+		return art;
+	}
+	const [records, currencies] = await Promise.all([
+		GameEntityModel.find(
+			{
+				gameVersion,
+				kind: { $in: REWARD_KINDS },
+				name: { $in: [...names] },
+				released: true,
+			},
+			{ "art.icon.files": 1, key: 1, kind: 1, name: 1, slug: 1 }
+		).lean(),
+		UiArtModel.find({ gameVersion, group: "currency" }).lean(),
+	]);
+	for (const currency of currencies) {
+		const name = [...names].find(
+			(item) => item.toLowerCase() === currency.label.toLowerCase()
+		);
+		const iconUrl = uiArtItem(
+			currency.name,
+			currency.group as UiArtGroup,
+			currency.label,
+			currency.art as StoredArtImage
+		).urls[CURRENCY_ICON_SIZE];
+		if (name && iconUrl) {
+			art.set(name, { iconUrl });
+		}
+	}
+	for (const doc of records) {
+		const kind = doc.kind as EntityKind;
+		const { iconUrl } = artShortcuts(
+			kind,
+			doc.slug,
+			(doc.art ?? undefined) as ArtFileSets | undefined
+		);
+		art.set(doc.name, {
+			...(iconUrl ? { iconUrl } : {}),
+			record: { key: doc.key, kind, slug: doc.slug },
+		});
+	}
+	return art;
+}
+
+/** The bags with each reward line as an item with its icon and record. */
+const withRewardItems = (
+	bags: DailyJobBag[],
+	art: Map<string, RewardArt>
+): DailyJobBag[] =>
+	bags.map((bag) => ({
+		...bag,
+		rewardItems: bag.rewards.map((line): DailyJobReward => {
+			const reward = rewardLine(line);
+			return { ...reward, ...art.get(reward.name) };
+		}),
+	}));
+
 /** Released areas with daily jobs, in key order (the game's map order). */
-export async function listDailyJobs(
-	version?: string
-): Promise<DailyJobList> {
+export async function listDailyJobs(version?: string): Promise<DailyJobList> {
 	const gameVersion = await resolveVersion(version);
 	if (!gameVersion) {
 		return { places: [], resetUtcHour: DAILY_RESET_UTC_HOUR };
@@ -104,14 +193,17 @@ export async function listDailyJobs(
 	)
 		.sort({ key: 1 })
 		.lean();
-	const slugs = await sourceSlugs(
-		gameVersion,
-		docs.flatMap((doc) => (doc.data as PlaceData | undefined)?.dailyJobs ?? [])
+	const allBags = docs.flatMap(
+		(doc) => (doc.data as PlaceData | undefined)?.dailyJobs ?? []
 	);
+	const [slugs, art] = await Promise.all([
+		sourceSlugs(gameVersion, allBags),
+		rewardArt(gameVersion, allBags),
+	]);
 	const places = docs.map((doc): DailyJobPlace => {
 		const data = (doc.data ?? {}) as PlaceData;
 		return {
-			bags: withSlugs(data.dailyJobs ?? [], slugs),
+			bags: withRewardItems(withSlugs(data.dailyJobs ?? [], slugs), art),
 			key: doc.key,
 			name: doc.name,
 			slug: doc.slug,

@@ -2,8 +2,12 @@ import {
 	DAILY_RESET_UTC_HOUR,
 	type DailyJobList,
 	type DailyJobPlace,
+	type DailyJobReward,
+	type DailyJobRewardGroup,
 	gameDay,
+	groupRewards,
 	nextGameReset,
+	rewardLine,
 } from "@mocodb/game-data/daily-jobs";
 
 import type { Stage } from "./model";
@@ -102,6 +106,50 @@ export function placesOnStage(
 	return list.places.filter(
 		(place) => here.has(place.slug) && place.bags.length > 0
 	);
+}
+
+/**
+ * A place's rewards, one entry per item. Uses the API's items with icons;
+ * an older API answer without them gives the same items from the text lines.
+ */
+export const placeRewards = (
+	place: Pick<DailyJobPlace, "bags">
+): DailyJobRewardGroup[] =>
+	groupRewards(
+		place.bags.flatMap(
+			(bag): DailyJobReward[] =>
+				bag.rewardItems ?? bag.rewards.map((line) => rewardLine(line))
+		)
+	);
+
+const whole = new Intl.NumberFormat("en");
+const compact = new Intl.NumberFormat("en", { notation: "compact" });
+
+/** "a, b or c" */
+const either = (words: string[]): string =>
+	words.length > 1
+		? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`
+		: (words[0] ?? "");
+
+/** Amounts on the chip: "×5", "×3/10", and for XP "2K" or "1K-10K". */
+export function rewardAmounts(
+	reward: Pick<DailyJobRewardGroup, "amounts" | "xp">
+): string {
+	const { amounts } = reward;
+	if (reward.xp) {
+		const low = compact.format(amounts[0] ?? 0);
+		const high = compact.format(amounts.at(-1) ?? 0);
+		return low === high ? low : `${low}-${high}`;
+	}
+	return `×${amounts.join("/")}`;
+}
+
+/** Full words for the tooltip and screen readers: "3 or 10 x Charged Dodge Upgrade Core". */
+export function rewardLabel(
+	reward: Pick<DailyJobRewardGroup, "amounts" | "name" | "xp">
+): string {
+	const amounts = either(reward.amounts.map((amount) => whole.format(amount)));
+	return reward.xp ? `${amounts} XP` : `${amounts} x ${reward.name}`;
 }
 
 /** GET /api/daily-jobs as the checklist reads it; anything else reads as no jobs. */

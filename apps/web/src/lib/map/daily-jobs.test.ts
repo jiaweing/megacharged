@@ -10,8 +10,11 @@ import {
 	dailyCheckId,
 	NO_CHECKS,
 	parseChecks,
+	placeRewards,
 	placesOnStage,
 	readDailyJobs,
+	rewardAmounts,
+	rewardLabel,
 	toggleCheck,
 	untilReset,
 } from "./daily-jobs";
@@ -112,9 +115,9 @@ describe("places on a map", () => {
 	jobs.places[2] = { ...jobs.places[2], bags: [] } as DailyJobPlace;
 
 	test("an area map shows its own area only", () => {
-		expect(
-			placesOnStage(jobs, { param: "forest" }).map((p) => p.slug)
-		).toEqual(["forest"]);
+		expect(placesOnStage(jobs, { param: "forest" }).map((p) => p.slug)).toEqual(
+			["forest"]
+		);
 		expect(placesOnStage(jobs, { param: "rift:forest" })).toEqual([]);
 	});
 
@@ -129,7 +132,53 @@ describe("places on a map", () => {
 	test("an odd answer reads as no jobs", () => {
 		expect(readDailyJobs(undefined)).toEqual({ places: [], resetUtcHour: 9 });
 		expect(
-			readDailyJobs({ places: [{ bags: [], slug: "a" }, { nope: 1 }], resetUtcHour: 7 })
+			readDailyJobs({
+				places: [{ bags: [], slug: "a" }, { nope: 1 }],
+				resetUtcHour: 7,
+			})
 		).toEqual({ places: [{ bags: [], slug: "a" } as never], resetUtcHour: 7 });
+	});
+});
+
+describe("rewards", () => {
+	test("an older answer without items still groups the text lines", () => {
+		const groups = placeRewards({
+			bags: [
+				{
+					id: "1/1",
+					jobs: [],
+					pick: 1,
+					rewards: [
+						"3000 XP",
+						"3 x Semi-Charged Dodge Upgrade Core",
+						"1000 XP",
+					],
+				},
+				{
+					id: "1/2",
+					jobs: [],
+					pick: 1,
+					rewards: ["10 x Semi-Charged Dodge Upgrade Core", "3000 XP"],
+				},
+			],
+		});
+		expect(groups.map((group) => [group.name, group.amounts])).toEqual([
+			["XP", [1000, 3000]],
+			["Semi-Charged Dodge Upgrade Core", [3, 10]],
+		]);
+	});
+
+	test("chips write short amounts and labels write them out", () => {
+		const xp = { amounts: [1000, 2000, 10_000], name: "XP", xp: true };
+		expect(rewardAmounts(xp)).toBe("1K-10K");
+		expect(rewardAmounts({ amounts: [2000], xp: true })).toBe("2K");
+		expect(rewardLabel(xp)).toBe("1,000, 2,000 or 10,000 XP");
+		const core = {
+			amounts: [3, 10],
+			name: "Semi-Charged Dodge Upgrade Core",
+			xp: false,
+		};
+		expect(rewardAmounts(core)).toBe("×3/10");
+		expect(rewardLabel(core)).toBe("3 or 10 x Semi-Charged Dodge Upgrade Core");
 	});
 });

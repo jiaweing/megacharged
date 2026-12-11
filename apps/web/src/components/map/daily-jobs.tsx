@@ -3,6 +3,7 @@
 import {
 	type DailyJobList,
 	type DailyJobPlace,
+	type DailyJobRewardGroup,
 	type DailyJobTarget,
 	placeJobs,
 } from "@mocodb/game-data/daily-jobs";
@@ -12,6 +13,7 @@ import { CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 
+import { assetUrl } from "@/lib/asset";
 import { entityHref } from "@/lib/kind-style";
 import { localStore } from "@/lib/local-store";
 import {
@@ -22,8 +24,11 @@ import {
 	dailyCheckId,
 	NO_CHECKS,
 	parseChecks,
+	placeRewards,
 	placesOnStage,
 	readDailyJobs,
+	rewardAmounts,
+	rewardLabel,
 	toggleCheck,
 	untilReset,
 } from "@/lib/map/daily-jobs";
@@ -87,6 +92,58 @@ function Target({ target }: { target: DailyJobTarget }) {
 	);
 }
 
+/**
+ * One reward item: its game icon and the amounts it comes in ("×3/10",
+ * "1K-10K" for XP). Upgrade cores open their page. The full name is in the
+ * tooltip and for screen readers.
+ */
+function RewardChip({ reward }: { reward: DailyJobRewardGroup }) {
+	const label = rewardLabel(reward);
+	const icon = reward.iconUrl ? assetUrl(reward.iconUrl) : undefined;
+	const body = (
+		<>
+			{icon ? (
+				// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+				<img
+					alt=""
+					className="size-6 shrink-0 object-contain"
+					decoding="async"
+					height={24}
+					loading="lazy"
+					src={icon}
+					width={24}
+				/>
+			) : (
+				<span className="font-bold text-foreground">{reward.name}</span>
+			)}
+			<span className="font-bold font-label text-foreground tabular-nums">
+				{rewardAmounts(reward)}
+			</span>
+			<span className="sr-only">{label}</span>
+		</>
+	);
+	const chip =
+		"flex items-center gap-1 rounded-lg bg-card py-0.5 pr-2 pl-1 text-xs outline-none";
+	return (
+		<li title={label}>
+			{reward.record ? (
+				<Link
+					aria-label={label}
+					className={cn(
+						chip,
+						"hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+					)}
+					href={entityHref(reward.record.kind, reward.record.slug)}
+				>
+					{body}
+				</Link>
+			) : (
+				<span className={cn(chip, !icon && "pl-2")}>{body}</span>
+			)}
+		</li>
+	);
+}
+
 function Place({
 	done,
 	onToggle,
@@ -101,7 +158,7 @@ function Place({
 		done.includes(dailyCheckId(place.slug, job.id))
 	).length;
 	const picks = place.bags.reduce((sum, bag) => sum + bag.pick, 0);
-	const rewards = [...new Set(place.bags.flatMap((bag) => bag.rewards))];
+	const rewards = placeRewards(place);
 	return (
 		<li className="flex flex-col gap-1.5">
 			<h4 className="flex items-baseline justify-between gap-2 px-1 font-black font-heading text-sm uppercase leading-tight tracking-tight">
@@ -115,10 +172,13 @@ function Place({
 					const checkId = dailyCheckId(place.slug, id);
 					const on = done.includes(checkId);
 					return (
-						<li className="flex items-start gap-2.5 rounded-lg bg-card px-2 py-1.5" key={id}>
+						<li
+							className="flex items-start gap-2.5 rounded-lg bg-card px-2 py-1.5"
+							key={id}
+						>
 							<button
-								aria-checked={on}
 								aria-label={job.text}
+								aria-pressed={on}
 								className={cn(
 									"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
 									on
@@ -126,7 +186,6 @@ function Place({
 										: "border-muted-foreground/50"
 								)}
 								onClick={() => onToggle(checkId)}
-								role="checkbox"
 								type="button"
 							>
 								{on ? <CheckIcon className="size-3.5 stroke-4" /> : null}
@@ -153,9 +212,16 @@ function Place({
 				})}
 			</ul>
 			{rewards.length > 0 ? (
-				<p className="px-1 text-muted-foreground text-xs">
-					Rewards: {rewards.join(", ")}
-				</p>
+				<div className="flex flex-col gap-1 px-1">
+					<h5 className="font-black font-heading text-[0.65rem] text-muted-foreground uppercase tracking-wider">
+						Rewards
+					</h5>
+					<ul className="flex flex-wrap gap-1">
+						{rewards.map((reward) => (
+							<RewardChip key={reward.name} reward={reward} />
+						))}
+					</ul>
+				</div>
 			) : null}
 			{ticked > 0 ? (
 				<p className="px-1 font-bold text-muted-foreground text-xs">
@@ -171,7 +237,11 @@ function Place({
  * the jobs it draws a day, what each asks for and who drops it. Ticks stay in
  * the browser until the jobs turn over. Nothing shows when the map has no jobs.
  */
-export function DailyJobs({ stage }: { stage: Pick<Stage, "param" | "places"> }) {
+export function DailyJobs({
+	stage,
+}: {
+	stage: Pick<Stage, "param" | "places">;
+}) {
 	const answer = useApiValue(answers, PATH, readDailyJobs);
 	const now = useNow();
 	const checks = useSyncExternalStore(

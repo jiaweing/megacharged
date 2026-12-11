@@ -83,8 +83,11 @@ export const CURRENCY_TYPES = new Set([
 	"ClassToken",
 	"Resource",
 ]);
-/** Of type Resource only coins are a currency; the rest are monster drops. */
-export const CURRENCY_RESOURCES = new Set(["Coin"]);
+/**
+ * Of type Resource only coins and Merch Credits (SkinToken, a daily job
+ * reward) are currencies; the rest are monster drops.
+ */
+export const CURRENCY_RESOURCES = new Set(["Coin", "SkinToken"]);
 
 export const isCurrency = (name: string, type: string | undefined): boolean =>
 	type === "Resource"
