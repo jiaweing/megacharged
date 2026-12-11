@@ -31,7 +31,8 @@ import {
 import { failure, PREFAB_EXT, type WantedModel, wantedModels } from "./wanted";
 
 /**
- * Converts the 3D models of the game's monsters and bosses into web models
+ * Converts the 3D models of the game's monsters, bosses and player gear
+ * (weapons, gadgets, passives, upgrade cores) into web models
  * in `<data>/art/files` (next to the pictures, named by content hash) and
  * writes `<data>/art/models.json`. Only the converted files are kept; the
  * game's own files stay in temporary folders that are removed at the end.
@@ -104,6 +105,7 @@ export async function extractModels(
 		createdAt: new Date().toISOString(),
 		failures: [],
 		gameVersion: data.manifest.gameVersion,
+		gear: {},
 		models: {},
 		tools: {
 			astcenc: astcencVersion(astcenc),
@@ -115,7 +117,7 @@ export async function extractModels(
 	};
 	const byModel = wantedModels(source, data, manifest, only);
 	log(
-		`${Object.keys(manifest.characters).length} characters on ${byModel.size} models, ${manifest.unresolved.length} without a rig`
+		`${Object.keys(manifest.characters).length} characters and ${Object.keys(manifest.gear ?? {}).length} gear on ${byModel.size} models, ${manifest.unresolved.length} without a rig`
 	);
 
 	const work = mkdtempSync(join(tmpdir(), "mocodb-models-"));
@@ -165,9 +167,11 @@ export async function extractModels(
 	} finally {
 		rmSync(work, { force: true, recursive: true });
 	}
-	for (const [character, model] of Object.entries(manifest.characters)) {
-		if (!manifest.models[model]) {
-			delete manifest.characters[character];
+	for (const links of [manifest.characters, manifest.gear ?? {}]) {
+		for (const [name, model] of Object.entries(links)) {
+			if (!manifest.models[model]) {
+				delete links[name];
+			}
 		}
 	}
 	log(`${Object.keys(manifest.models).length} models written`);

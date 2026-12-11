@@ -23,6 +23,7 @@ import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
 import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
+import { GEAR_RECORD_KINDS } from "./gear";
 import type { ExtractedData } from "./load";
 import { BATTLE_SCENES } from "./scene-release";
 
@@ -210,18 +211,30 @@ export function requireModelManifest(
 }
 
 /**
- * The 3D model of a monster, boss or event: the model of its first character
- * (characters.csv row, in the record's variant order) that has one.
+ * The 3D model of a record: for a monster, boss or event the model of its
+ * first character (characters.csv row, in the record's variant order) that
+ * has one; for player gear the model of its gear.csv row.
  */
 export function modelOf(
 	models: ModelManifest | undefined,
 	entity: DraftEntity
 ): StoredModel | undefined {
-	if (!(models && CREATURE_KINDS.has(entity.kind))) {
+	if (!models) {
 		return;
 	}
-	for (const character of creatureCharacters(entity)) {
-		const model = models.models[models.characters[character] ?? ""];
+	let names: string[] = [];
+	let links: Record<string, string> = {};
+	if (CREATURE_KINDS.has(entity.kind)) {
+		names = creatureCharacters(entity);
+		links = models.characters;
+	} else if (GEAR_RECORD_KINDS.has(entity.kind)) {
+		names = [entity.key];
+		links = models.gear ?? {};
+	}
+	for (const name of names) {
+		const model = Object.hasOwn(links, name)
+			? models.models[links[name] ?? ""]
+			: undefined;
 		if (model) {
 			return {
 				animated: model.animated,

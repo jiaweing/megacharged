@@ -38,9 +38,18 @@ export interface ModelManifest {
 	 */
 	failures: { error: string; item: string }[];
 	gameVersion: string;
-	/** By prefab name (characters.csv GraphicsAsset without "sc3d/pf_"). */
+	/**
+	 * Player gear (gear.csv row name of a weapon, gadget, passive or upgrade
+	 * core) to model name. Missing in a manifest written before gear had
+	 * models.
+	 */
+	gear?: Record<string, string>;
+	/**
+	 * By prefab name (characters.csv or gear.csv GraphicsAsset without
+	 * "sc3d/pf_").
+	 */
 	models: Record<string, ModelEntry>;
 	tools: Record<string, string>;
-	/** Characters whose prefab has no rig file that the naming finds. */
+	/** Characters and gear rows whose prefab has no rig file that the naming finds. */
 	unresolved: string[];
 }

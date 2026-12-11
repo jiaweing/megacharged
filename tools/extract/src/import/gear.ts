@@ -121,12 +121,16 @@ interface GearItem extends NamedItem {
 	kind: EntityKind;
 }
 
+/** The record kind of a gear.csv row, or undefined when it is no player gear. */
+export const playerGearKind = (row: CsvRow): EntityKind | undefined =>
+	row.ForPlayer === true ? GEAR_KINDS[str(row.Type) ?? ""] : undefined;
+
 function readGear(data: ExtractedData): GearItem[] {
 	const items: GearItem[] = [];
 	for (const entry of data.table(GEAR).entries) {
 		const row = entry.rows[0] ?? {};
-		const kind = GEAR_KINDS[str(row.Type) ?? ""];
-		if (!kind || row.ForPlayer !== true) {
+		const kind = playerGearKind(row);
+		if (!kind) {
 			continue;
 		}
 		const name = data.text(row.TID);

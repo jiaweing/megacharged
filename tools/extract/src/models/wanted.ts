@@ -1,16 +1,19 @@
 import type { ApkSource } from "../apk-source";
 import { CHARACTERS } from "../import/characters";
+import { GEAR } from "../import/creatures";
+import { playerGearKind } from "../import/gear";
 import { type ExtractedData, str } from "../import/load";
 import { ASSET_LIST, idKind, readAssetIds } from "./asset-ids";
 import { type GraphOutput, readGraph } from "./graph";
 import type { ModelManifest } from "./manifest";
 import { readPrefab } from "./prefab";
-import { type ModelFiles, modelFiles } from "./resolve";
+import { type ModelFiles, modelFiles, prefabStem } from "./resolve";
 import { type PrefabVariant, prefabVariant } from "./variant";
 
 /**
  * Which models the models step makes: one per monster and boss prefab of
- * characters.csv, with the rig and texture slots the prefab names.
+ * characters.csv and per player gear prefab of gear.csv, with the rig and
+ * texture slots the prefab names.
  */
 
 export const PREFAB_EXT = ".scene_bin";
@@ -74,7 +77,27 @@ function variantReader(
 	};
 }
 
-/** The files of every wanted prefab; fills `characters` and `unresolved`. */
+/**
+ * Player gear (weapons, gadgets, passives, upgrade cores) with its prefab, in
+ * table order.
+ */
+function gearPrefabs(data: ExtractedData): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const entry of data.table(GEAR).entries) {
+		const [row] = entry.rows;
+		const asset = str(row?.GraphicsAsset);
+		if (row && asset && playerGearKind(row)) {
+			out.set(entry.name, asset);
+		}
+	}
+	return out;
+}
+
+/**
+ * The files of every wanted prefab; fills `characters`, `gear` and
+ * `unresolved`. Gear is shown still: the clips next to a weapon's rig are
+ * the moves of the player who holds it, so no idle clip is copied onto it.
+ */
 export function wantedModels(
 	source: ApkSource,
 	data: ExtractedData,
@@ -84,22 +107,41 @@ export function wantedModels(
 	const has = (path: string) => source.hasAsset(path);
 	const variantOf = variantReader(source, manifest);
 	const byModel = new Map<string, WantedModel>();
-	for (const [character, prefab] of creaturePrefabs(data)) {
-		if (only && !only.has(character)) {
-			continue;
+	const want = (
+		name: string,
+		prefab: string,
+		links: Record<string, string>,
+		still: boolean
+	) => {
+		if (only && !only.has(name)) {
+			return;
+		}
+		if (byModel.has(prefabStem(prefab))) {
+			links[name] = prefabStem(prefab);
+			return;
 		}
 		const variant = variantOf(prefab);
-		const files = modelFiles(prefab, has, variant?.rig);
-		if (!files) {
-			manifest.unresolved.push(character);
-			continue;
+		const found = modelFiles(prefab, has, variant?.rig);
+		if (!found) {
+			manifest.unresolved.push(name);
+			return;
 		}
-		manifest.characters[character] = files.prefab;
+		const { idle, ...files } = found;
+		links[name] = files.prefab;
 		byModel.set(files.prefab, {
 			...files,
+			...(idle && !still ? { idle } : {}),
 			prefabAsset: prefab,
 			...(variant ? { variant } : {}),
 		});
+	};
+	for (const [character, prefab] of creaturePrefabs(data)) {
+		want(character, prefab, manifest.characters, false);
 	}
+	const gear: Record<string, string> = {};
+	for (const [row, prefab] of gearPrefabs(data)) {
+		want(row, prefab, gear, true);
+	}
+	manifest.gear = gear;
 	return byModel;
 }
