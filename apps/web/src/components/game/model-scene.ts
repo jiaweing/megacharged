@@ -5,9 +5,10 @@ import {
 	createRenderer,
 	disposeStage,
 	fitChaosScreen,
-	fitView,
+	fitTurns,
 	loadModel,
 	stageModel,
+	turnDistance,
 } from "./model-stage";
 
 /**
@@ -33,6 +34,8 @@ const TURN_SPEED = 0.6;
 const MAX_PIXEL_RATIO = 2;
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2;
+/** A change of distance smaller than this share is rounding, not a zoom. */
+const ZOOM_SLACK = 1e-4;
 
 export async function mountModel(
 	host: HTMLElement,
@@ -60,23 +63,37 @@ export async function mountModel(
 	controls.autoRotate = options.motion;
 	controls.autoRotateSpeed = TURN_SPEED;
 	controls.target.copy(center);
-	controls.minDistance = distance * MIN_ZOOM;
-	controls.maxDistance = distance * MAX_ZOOM;
 	controls.update();
 
+	/** Fitted distances per turn (model-stage.ts fitTurns). */
+	let fits = [distance];
+	/** The visitor's own zoom on top of the fit (1 is fitted). */
+	let zoom = 1;
+	/** The distance the camera was last put at. */
+	let placed = distance;
+
 	/**
-	 * Fits the model to the viewer's shape (model-stage.ts fitView), keeping
-	 * the angle it is turned to.
+	 * Puts the camera at the fitted distance for the angle it is turned to,
+	 * so the model fills the view from every side. A wheel or pinch zoom
+	 * since the last frame is kept as the visitor's own zoom.
 	 */
+	const follow = () => {
+		const now = camera.position.distanceTo(center);
+		if (Math.abs(now / placed - 1) > ZOOM_SLACK) {
+			zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (zoom * now) / placed));
+		}
+		placed = turnDistance(fits, controls.getAzimuthalAngle()) * zoom;
+		camera.position.sub(center).setLength(placed).add(center);
+	};
+
+	/** Fits the model to the viewer's shape, keeping its turn and zoom. */
 	const resize = () => {
 		const { clientHeight, clientWidth } = host;
 		if (clientWidth > 0 && clientHeight > 0) {
 			renderer.setSize(clientWidth, clientHeight, false);
-			const fitted = fitView(stage, clientWidth / clientHeight);
-			camera.position.sub(center).setLength(fitted).add(center);
-			controls.minDistance = fitted * MIN_ZOOM;
-			controls.maxDistance = fitted * MAX_ZOOM;
-			controls.update();
+			fits = fitTurns(stage, clientWidth / clientHeight);
+			placed = camera.position.distanceTo(center);
+			follow();
 			fitChaosScreen(stage, renderer);
 		}
 	};
@@ -96,6 +113,7 @@ export async function mountModel(
 			}
 		}
 		controls.update(timer.getDelta());
+		follow();
 		renderer.render(scene, camera);
 	};
 	renderer.setAnimationLoop(tick);

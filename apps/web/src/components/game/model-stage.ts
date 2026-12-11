@@ -3,6 +3,7 @@ import {
 	Bone,
 	Box3,
 	Matrix4,
+	type Mesh,
 	type Object3D,
 	PerspectiveCamera,
 	Scene,
@@ -49,8 +50,8 @@ export const FIELD_OF_VIEW = GAME_FIELD_OF_VIEW;
 const CAMERA_LIFT = 0.18;
 /** Share of the view the model's box fills. */
 const FILL = 0.9;
-/** Camera angles checked so a turning model never leaves a wide view. */
-const TURNS = 12;
+/** Camera angles fitted, so the view follows the model as it turns. */
+const TURNS = 24;
 /** A view this close to square frames the model as its still does. */
 const SQUARE = 0.05;
 /** Refinements of the camera distance; the third is within a pixel. */
@@ -75,6 +76,8 @@ export interface StagedModel {
 	distance: number;
 	/** Idle clip player; undefined for a model without a clip. */
 	mixer?: AnimationMixer;
+	/** Points of the posed model's surface, which the live viewer fits. */
+	points: Vector3[];
 	root: Object3D;
 	scene: Scene;
 }
@@ -168,26 +171,65 @@ const placeCamera = (
 	camera.updateMatrixWorld(true);
 };
 
-/** How far out of the square view (1 is its edge) the box's corners reach. */
-function reach(box: Box3, camera: PerspectiveCamera): number {
-	let widest = 0;
+/** The box's eight corners. */
+function corners(box: Box3): Vector3[] {
+	const points: Vector3[] = [];
 	for (const x of [box.min.x, box.max.x]) {
 		for (const y of [box.min.y, box.max.y]) {
 			for (const z of [box.min.z, box.max.z]) {
-				const corner = new Vector3(x, y, z).project(camera);
-				widest = Math.max(widest, Math.abs(corner.x), Math.abs(corner.y));
+				points.push(new Vector3(x, y, z));
 			}
 		}
+	}
+	return points;
+}
+
+/**
+ * Up to this many of each mesh's posed points are kept for the live
+ * viewer's fit; enough for the outline to be within a pixel or two.
+ */
+const OUTLINE_POINTS = 1500;
+
+/**
+ * Points of the posed model's surface, skinning included. A long or
+ * sprawling model (a chaos hound with its tail) fills only part of its box
+ * from most angles, so the live viewer fits these instead of the box.
+ */
+function outline(root: Object3D): Vector3[] {
+	const points: Vector3[] = [];
+	root.traverse((node) => {
+		const mesh = node as Partial<Mesh>;
+		const position = mesh.geometry?.getAttribute("position");
+		if (!(mesh.isMesh && position)) {
+			return;
+		}
+		const step = Math.max(1, Math.ceil(position.count / OUTLINE_POINTS));
+		for (let index = 0; index < position.count; index += step) {
+			const point = (mesh as Mesh).getVertexPosition(index, new Vector3());
+			points.push(point.applyMatrix4(node.matrixWorld));
+		}
+	});
+	return points;
+}
+
+/** How far out of the view (1 is its edge) the points reach. */
+function reach(points: readonly Vector3[], camera: PerspectiveCamera): number {
+	let widest = 0;
+	const seen = new Vector3();
+	for (const point of points) {
+		seen.copy(point).project(camera);
+		widest = Math.max(widest, Math.abs(seen.x), Math.abs(seen.y));
 	}
 	return widest;
 }
 
 /**
- * Distance at which the box's corners, seen from `angle`, reach `fill` of
- * the camera's view (its aspect included). Moves the camera.
+ * Distance at which the points, seen from `angle`, reach `fill` of the
+ * camera's view (its aspect included). Moves the camera.
  */
 function fitAt(
 	box: Box3,
+	points: readonly Vector3[],
 	camera: PerspectiveCamera,
 	angle: number,
 	fill: number
@@ -198,7 +240,7 @@ function fitAt(
 	let distance = radius / Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 	for (let step = 0; step < FIT_STEPS; step += 1) {
 		placeCamera(camera, center, distance, angle);
-		distance *= reach(box, camera) / fill;
+		distance *= reach(points, camera) / fill;
 	}
 	return distance;
 }
@@ -213,33 +255,42 @@ function frame(
 	camera: PerspectiveCamera
 ): { center: Vector3; distance: number } {
 	const center = box.getCenter(new Vector3());
-	const distance = fitAt(box, camera, START_ANGLE, FILL);
+	const distance = fitAt(box, corners(box), camera, START_ANGLE, FILL);
 	placeCamera(camera, center, distance);
 	return { center, distance };
 }
 
 /**
- * The camera distance for a view of this aspect (width over height), by the
- * same rule as the still: the box fills FILL of the view from the start
- * angle, so a long model in a wide viewer fills its height like a tall one.
- * In a view that is not square, the distance also keeps the box inside the
- * view at every angle the model turns to. A near square view keeps the
- * still's framing, so the live model replaces its still without a jump.
- * Sets the camera's aspect; leaves its place to the caller.
+ * Camera distances for a view of this aspect (width over height), one per
+ * turn of the model, the first facing it head on: at each the model itself
+ * (its outline, not its box) fills FILL of the view, so a long model fills
+ * its viewer like a tall one from every side, and turnDistance follows them
+ * as it turns. A near square view keeps the still's one distance, so the
+ * live model replaces its still without a jump. Sets the camera's aspect;
+ * leaves its place to the caller.
  */
-export function fitView(stage: StagedModel, aspect: number): number {
+export function fitTurns(stage: StagedModel, aspect: number): number[] {
 	stage.camera.aspect = aspect;
 	stage.camera.updateProjectionMatrix();
 	if (Math.abs(aspect - 1) < SQUARE) {
-		return stage.distance;
+		return [stage.distance];
 	}
 	const probe = new PerspectiveCamera(FIELD_OF_VIEW, aspect);
-	let distance = fitAt(stage.box, probe, START_ANGLE, FILL);
-	for (let turn = 1; turn < TURNS; turn += 1) {
-		const angle = START_ANGLE + (turn * 2 * Math.PI) / TURNS;
-		distance = Math.max(distance, fitAt(stage.box, probe, angle, 1));
-	}
-	return distance;
+	const { box, points } = stage;
+	return Array.from({ length: TURNS }, (_, turn) =>
+		fitAt(box, points, probe, (turn * 2 * Math.PI) / TURNS, FILL)
+	);
+}
+
+/** The fitted distance at a turn angle, between the two nearest fits. */
+export function turnDistance(fits: readonly number[], angle: number): number {
+	const count = fits.length;
+	const at = ((((angle / (2 * Math.PI)) * count) % count) + count) % count;
+	const low = Math.floor(at) % count;
+	const share = at - Math.floor(at);
+	const from = fits[low] ?? 0;
+	const to = fits[(low + 1) % count] ?? from;
+	return from + (to - from) * share;
 }
 
 /** Tells the chaos skin how tall the drawing buffer is. */
@@ -289,7 +340,11 @@ export async function stageModel(
 	root.updateMatrixWorld(true);
 	const box = new Box3().setFromObject(root, true);
 	const framed = frame(box, camera);
-	const stage = { box, camera, chaos, mixer, root, scene, ...framed };
+	const points = outline(root);
+	if (points.length === 0) {
+		points.push(...corners(box));
+	}
+	const stage = { box, camera, chaos, mixer, points, root, scene, ...framed };
 	if (chaos) {
 		chaos.ground.value = box.min.y;
 		fitChaosScreen(stage, renderer);
