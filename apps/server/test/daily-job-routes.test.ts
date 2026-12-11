@@ -5,7 +5,11 @@ import {
 	GameVersionModel,
 } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
-import type { DailyJobBag, DailyJobList } from "@mocodb/game-data/daily-jobs";
+import type {
+	DailyJobBag,
+	DailyJobList,
+	DailyJobReward,
+} from "@mocodb/game-data/daily-jobs";
 import type { EntityRef } from "@mocodb/game-data/entity";
 import { Hono } from "hono";
 
@@ -22,7 +26,11 @@ const OLD = "5.0.0";
 const NEW = "5.1.0";
 const CAMPAIGN: EntityRef = { key: "Campaign_1", kind: "campaign" };
 
-const pool = (id: string, resource: string): DailyJobBag => ({
+const pool = (
+	id: string,
+	resource: string,
+	rewards = ["2000 XP"]
+): DailyJobBag => ({
 	id,
 	jobs: [
 		{
@@ -32,8 +40,22 @@ const pool = (id: string, resource: string): DailyJobBag => ({
 		},
 	],
 	pick: 1,
-	rewards: ["2000 XP"],
+	rewards,
 });
+
+const XP_REWARD: DailyJobReward = {
+	amount: 2000,
+	name: "XP",
+	text: "2000 XP",
+	xp: true,
+};
+const CORE_REWARDS = ["2000 XP", "3 x Dodge Core", "1 x Ghost Core"];
+
+/** A bag as the API answers it: each reward line also as an item. */
+const answered = (
+	bag: DailyJobBag,
+	rewardItems: DailyJobReward[] = [XP_REWARD]
+): DailyJobBag => ({ ...bag, rewardItems });
 
 const place = (
 	version: string,
@@ -53,7 +75,12 @@ const NEW_RECORDS = [
 		pool("24/3", "Brow"),
 		pool("25/0", "Scale"),
 	]),
+	place(NEW, "c01_m04_Cliffs", "Windy Cliffs", [
+		pool("30/1", "Claw", CORE_REWARDS),
+	]),
 	place(NEW, "c01_m01_Village", "Shrine Village"),
+	shown(NEW, "upgradeCore", "DodgeCore", "Dodge Core"),
+	{ ...shown(NEW, "upgradeCore", "GhostCore", "Ghost Core"), released: false },
 	{
 		...place(NEW, `c01_m09_${HIDDEN_WORD}`, `${HIDDEN_WORD} Hollow`, [
 			pool("1/0", HIDDEN_WORD),
@@ -93,15 +120,31 @@ test("released areas with pools, in map order, with the reset hour", async () =>
 	expect(list.places.map((item) => item.name)).toEqual([
 		"Temple's Edge",
 		"Overgrown Ruins",
+		"Windy Cliffs",
 	]);
 	expect(list.places[0]).toEqual({
-		bags: [pool("24/3", "Brow"), pool("25/0", "Scale")],
+		bags: [answered(pool("24/3", "Brow")), answered(pool("25/0", "Scale"))],
 		campaign: CAMPAIGN,
 		key: "c01_m02_Temple",
 		name: "Temple's Edge",
 		slug: "temples-edge",
 	});
 	expect(JSON.stringify(list)).not.toContain(HIDDEN_WORD);
+});
+
+test("a reward line naming a released core links its record, never an unreleased one", async () => {
+	const list = await getJson("/daily-jobs");
+	expect(list.places[2]?.bags[0]?.rewardItems).toEqual([
+		XP_REWARD,
+		{
+			amount: 3,
+			name: "Dodge Core",
+			record: { key: "DodgeCore", kind: "upgradeCore", slug: "dodge-core" },
+			text: "3 x Dodge Core",
+			xp: false,
+		},
+		{ amount: 1, name: "Ghost Core", text: "1 x Ghost Core", xp: false },
+	]);
 });
 
 test("an import from before daily jobs were read has no places", async () => {
