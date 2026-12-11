@@ -5,6 +5,7 @@ import type { QuestlineData } from "@mocodb/game-data/entity";
 import type { StoryQuestData } from "@mocodb/game-data/story-quest";
 import { MapPinIcon } from "lucide-react";
 
+import { questWords, stepObjectives } from "@/lib/game/quest-words";
 import { chatText, stepJobs } from "@/lib/game/story-quest";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
 import type { EntryLink } from "@/lib/map/model";
@@ -50,21 +51,23 @@ export function QuestSteps({
 									<p className="whitespace-pre-line font-medium text-foreground text-sm/snug">
 										{step.text}
 									</p>
-									{step.objectives?.length ? (
+									{stepObjectives(step.text ?? "", step.objectives).length ? (
 										<ul className="flex flex-col gap-0.5">
-											{step.objectives.map((objective) => (
-												<li
-													className="font-label font-medium text-muted-foreground text-xs/snug"
-													key={objective}
-												>
-													{objective}
-												</li>
-											))}
+											{stepObjectives(step.text ?? "", step.objectives).map(
+												(objective) => (
+													<li
+														className="font-label font-medium text-muted-foreground text-xs/snug"
+														key={objective}
+													>
+														{objective}
+													</li>
+												)
+											)}
 										</ul>
 									) : null}
 									{step.reward ? (
 										<p className="font-bold font-label text-count text-xs">
-											Reward {step.reward}
+											Reward {questWords(step.reward)}
 										</p>
 									) : null}
 								</div>

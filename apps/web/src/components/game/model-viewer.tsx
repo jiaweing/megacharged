@@ -11,7 +11,8 @@ import { canShow3d, prefersReducedMotion } from "./model-support";
  * The 3D model of a record in the record's hero, for any kind that has one.
  * The picture passed as `children` (the model's still, else the 2D art)
  * shows first and stays when 3D is not a good idea (model-support.ts) or
- * the model fails to load.
+ * the model fails to load. The model stands in the stage above a strip
+ * for its "Drag to turn" label, so the label never sits on the model.
  * three.js and the model are fetched only once the tile is near the screen.
  */
 
@@ -92,7 +93,9 @@ export function ModelViewer({
 			<div
 				aria-hidden={status === "ready"}
 				className={cn(
-					"absolute inset-0 flex items-center justify-center transition-opacity duration-300 motion-reduce:transition-none",
+					"absolute inset-x-0 top-0 flex items-center justify-center transition-opacity duration-300 motion-reduce:transition-none",
+					// Without 3D there is no label, so the picture takes the whole stage.
+					status === "picture" ? "bottom-0" : "bottom-9",
 					status === "ready" ? "opacity-0" : "opacity-100"
 				)}
 			>
@@ -100,7 +103,7 @@ export function ModelViewer({
 			</div>
 			<div
 				className={cn(
-					"absolute inset-0 cursor-grab active:cursor-grabbing",
+					"absolute inset-x-0 top-0 bottom-9 cursor-grab active:cursor-grabbing",
 					status === "ready" ? "opacity-100" : "pointer-events-none opacity-0"
 				)}
 				ref={host}

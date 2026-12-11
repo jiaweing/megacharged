@@ -14,7 +14,8 @@
  * - On the row and card: data-kind (boss, monster, ...), data-record
  *   ("kind:slug"), data-selected and aria-current="true" on the selected one.
  * - On .moco-record-media: data-media (still, art, sign), data-live (off,
- *   loading, on; stills only), data-loaded (the still has loaded).
+ *   loading, on; stills only), data-loaded (the still has loaded),
+ *   data-chaos (a chaos variant's still).
  * - Variables: --record-card-min (narrowest grid card), --record-swap
  *   (duration of the still to live fade), --record-blur-radius and
  *   --record-blur-opacity (the loading blur), and per card, set inline,
@@ -49,16 +50,25 @@
 	.moco-record-media[data-loaded]::before {
 		opacity: 0;
 	}
-	/* A soft glow of the model's own colour behind it, as a game's item tiles have. */
+	/*
+	 * A low glow of the model's own colour behind it, as a game's item tiles
+	 * have; it fades out before the tile's edge. A chaos model (data-chaos) is
+	 * as magenta as its glow, so its glow is a darker shade, which keeps the
+	 * model's outline readable.
+	 */
 	.moco-record-media[data-media="still"] {
+		--record-glow: var(--record-still-color, transparent);
 		background-image: radial-gradient(
-			circle at 50% 58%,
-			color-mix(
-				in oklab,
-				var(--record-still-color, transparent) 38%,
-				transparent
-			),
-			transparent 68%
+			circle closest-side at 50% 50%,
+			color-mix(in oklab, var(--record-glow) 22%, transparent),
+			transparent
+		);
+	}
+	.moco-record-media[data-media="still"][data-chaos] {
+		--record-glow: color-mix(
+			in oklab,
+			var(--record-still-color, transparent) 45%,
+			black
 		);
 	}
 	.moco-record-still,

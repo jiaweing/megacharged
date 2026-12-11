@@ -23,6 +23,13 @@ import type { LiveModel } from "./use-live-model";
  * Design hooks are in packages/ui/src/styles/records.css.
  */
 
+/** A chaos variant, drawn in the game's magenta chaos skin. */
+const CHAOS_NAME = /^chaos /i;
+
+/** The data-chaos hook, set only on a chaos variant's still. */
+const chaosHook = (still: boolean, name: string) =>
+	still && CHAOS_NAME.test(name) ? "" : undefined;
+
 const withoutModel = (record: RecordItem): RecordPicture =>
 	recordPicture({
 		...record,
@@ -89,6 +96,7 @@ export function RecordMedia({
 				"moco-record-media relative isolate flex aspect-square shrink-0 items-center justify-center overflow-hidden bg-moco-night shadow-[inset_0_-3px_0_rgb(0_0_0/35%)]",
 				className
 			)}
+			data-chaos={chaosHook(Boolean(still), record.name)}
 			data-live={still ? live.state : undefined}
 			data-loaded={still && loaded ? "" : undefined}
 			data-media={picture.kind}
