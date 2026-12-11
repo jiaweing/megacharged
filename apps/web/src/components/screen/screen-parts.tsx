@@ -303,6 +303,7 @@ export function PanelAside({
 						<Link
 							className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
 							href={BRAND_PATH}
+							prefetch={false}
 						>
 							Brand kit
 						</Link>
