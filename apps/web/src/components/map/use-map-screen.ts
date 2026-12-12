@@ -221,6 +221,7 @@ export function useMapScreen({
 		home: stage.param === atlas.defaultArea,
 		marker: selectedId,
 		pathname,
+		paused: pending,
 		record: route.view === "record",
 		view,
 	});

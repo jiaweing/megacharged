@@ -23,6 +23,7 @@ export function useAddressSync({
 	home,
 	marker,
 	pathname,
+	paused = false,
 	record,
 	view,
 }: {
@@ -34,12 +35,22 @@ export function useAddressSync({
 	marker?: string;
 	/** The router's path: runs the sync again once the router has a new one. */
 	pathname: string;
+	/**
+	 * A page change is on its way. Writing the address now would replace the
+	 * one it goes to: the router follows `replaceState`, so the page change
+	 * is dropped. On a phone a record's sheet moves the map at once, which
+	 * used to cancel every search pick of another map.
+	 */
+	paused?: boolean;
 	/** A record is open: its address always names the map. */
 	record: boolean;
 	view?: ViewState;
 }) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `pathname` runs this again once the router has the new path
 	useEffect(() => {
+		if (paused) {
+			return;
+		}
 		const untouched = !(focus || marker || view) && home && !record;
 		const query = untouched
 			? ""
@@ -59,7 +70,7 @@ export function useAddressSync({
 		if (url !== `${path}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [area, focus, home, marker, pathname, record, view]);
+	}, [area, focus, home, marker, pathname, paused, record, view]);
 }
 
 /** A panel opened without a page load still names the browser tab. */
