@@ -7,9 +7,10 @@ import type { AreaData, CharacterLink } from "@mocodb/game-data/entity";
 import { plainGameText } from "@mocodb/game-data/text";
 
 import { LOOT_PROFILES } from "../art/wanted";
+import type { CsvRow } from "../csv";
 import { CHARACTERS, characterGroup, characterLink } from "./characters";
 import { type DraftEntity, refKey, rehash } from "./entity-factory";
-import { type ExtractedData, str } from "./load";
+import { type ExtractedData, num, str } from "./load";
 import type { ScriptObjective, ScriptReward } from "./quest-script";
 import { QuestText } from "./quest-text";
 import { areasByMap } from "./quests";
@@ -21,7 +22,6 @@ import { areasByMap } from "./quests";
  */
 
 const QUEST_BAG = "questBag";
-const CREATURE_KINDS = new Set(["boss", "event", "monster"]);
 
 interface ScriptJob {
 	journalMsg?: string;
@@ -37,13 +37,22 @@ interface ScriptBag {
 }
 
 interface JobContext {
-	/** "kind:key" of the released monster, boss and event records. */
+	/** "kind:key" of the released records, for the drops' links. */
 	creatures: Set<string>;
 	data: ExtractedData;
 	/** Characters that drop each resource, in characters.csv order. */
 	droppers: Map<string, string[]>;
 	text: QuestText;
 }
+
+/**
+ * Whether a loot_profiles.csv row drops its resource: a guaranteed row or a
+ * weighted pull. The game's "NoDrop" profiles (such as
+ * DragonlingFriendlySoldierNoDrop_NPCBF) name a resource with neither, so
+ * nothing drops.
+ */
+export const lootRowDrops = (row: CsvRow): boolean =>
+	row.Guaranteed === true || (num(row.Weight) ?? 0) > 0;
 
 /** For every resource, the characters whose loot profile drops it. */
 function droppersByResource(data: ExtractedData): Map<string, string[]> {
@@ -53,7 +62,7 @@ function droppersByResource(data: ExtractedData): Map<string, string[]> {
 		const profile = str(entry.rows[0]?.LootProfile);
 		for (const row of profiles.get(profile)?.rows ?? []) {
 			const resource = str(row.Resources);
-			if (!resource) {
+			if (!(resource && lootRowDrops(row))) {
 				continue;
 			}
 			const list = droppers.get(resource) ?? [];
@@ -67,21 +76,25 @@ function droppersByResource(data: ExtractedData): Map<string, string[]> {
 }
 
 /**
- * One link per released monster, boss or event record that drops
- * `resource`. Characters without a released record (test and unused rows,
- * such as a plain "Monster") are left out: nobody meets them in the game.
+ * The characters that drop `resource`, once per record: a link per released
+ * monster, boss or event record, and by English name alone the ones of a
+ * kind the site keeps no records of (the friendly Plump Spirits that drop
+ * the Soldier Mask). A monster, boss or event without a released record
+ * (test and unused rows, such as a plain "Monster") is left out: nobody
+ * meets it in the game.
  */
 function sources(ctx: JobContext, resource: string): CharacterLink[] {
 	const seen = new Set<string>();
 	const links: CharacterLink[] = [];
 	for (const character of ctx.droppers.get(resource) ?? []) {
 		const group = characterGroup(ctx.data, character);
-		if (!group || seen.has(refKey(group))) {
+		const link = characterLink(ctx.data, character, ctx.creatures);
+		const id = group ? refKey(group) : link.name && `name:${link.name}`;
+		if (!id || seen.has(id)) {
 			continue;
 		}
-		seen.add(refKey(group));
-		const link = characterLink(ctx.data, character, ctx.creatures);
-		if (link.ref) {
+		seen.add(id);
+		if (link.ref || !group) {
 			links.push(link);
 		}
 	}
@@ -185,9 +198,7 @@ export function addDailyJobs(
 	);
 	const ctx: JobContext = {
 		creatures: new Set(
-			entities
-				.filter((entity) => CREATURE_KINDS.has(entity.kind) && entity.released)
-				.map(refKey)
+			entities.filter((entity) => entity.released).map(refKey)
 		),
 		data,
 		droppers: droppersByResource(data),

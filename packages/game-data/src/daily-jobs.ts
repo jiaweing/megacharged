@@ -10,7 +10,9 @@ import type { CharacterLink, EntityRef } from "./entity";
 
 /**
  * A monster, boss or event that drops a job's item. The import stores the
- * link; GET /api/daily-jobs adds the record's `slug`.
+ * link; GET /api/daily-jobs adds the record's `slug`. A character of a kind
+ * the site keeps no records of (the friendly Plump Spirits) has only its
+ * `name`, no `ref`.
  */
 export interface DailyJobSource extends CharacterLink {
 	/**
@@ -35,8 +37,10 @@ export interface DailyJobTarget {
 	name: string;
 	/**
 	 * The released monster, boss and event records whose loot profile drops
-	 * the item (characters.LootProfile, loot_profiles.Resources), once each.
-	 * Empty when no released record drops it (a gathered item).
+	 * the item (characters.LootProfile, loot_profiles.Resources of a
+	 * Guaranteed or weighted row), once each, and by name the characters
+	 * without a record kind that drop it. Empty when nobody drops it (a
+	 * gathered item).
 	 */
 	sources: DailyJobSource[];
 }

@@ -89,7 +89,10 @@ const built = buildImport(
 			loot_profiles: [
 				{
 					name: "GrubLoot",
-					rows: [{ Resources: "Coin" }, { Resources: "GrubFang" }],
+					rows: [
+						{ Guaranteed: true, Resources: "Coin" },
+						{ Guaranteed: true, Resources: "GrubFang" },
+					],
 				},
 			],
 			resources: [

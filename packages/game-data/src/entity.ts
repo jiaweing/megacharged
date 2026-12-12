@@ -135,8 +135,9 @@ export interface CharacterLink {
 	name?: string;
 	/**
 	 * The monster, boss or event record of the character, when the import
-	 * has one (a character that no map spawns has none). The API drops the
-	 * whole link when that record is not released.
+	 * has one (a character that no map spawns, or of a kind the site keeps
+	 * no records of, has none). The API drops the whole link when that record
+	 * is not released.
 	 */
 	ref?: EntityRef;
 }

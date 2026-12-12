@@ -107,8 +107,9 @@ async function itemIcons(gameVersion: string): Promise<Map<string, string>> {
 }
 
 /**
- * The bags with each source's slug and picture, and each item's icon; a
- * source without a released record is left out.
+ * The bags with each source's slug and picture, and each item's icon. A
+ * source of a kind the site keeps no records of (no `ref`) stays as its name;
+ * one whose record is not released is left out.
  */
 const withRecords = (
 	bags: DailyJobBag[],
@@ -125,9 +126,10 @@ const withRecords = (
 					...target,
 					...(iconUrl ? { iconUrl } : {}),
 					sources: target.sources.flatMap((source): DailyJobSource[] => {
-						const record = source.ref
-							? records.get(refId(source.ref))
-							: undefined;
+						if (!source.ref) {
+							return source.name ? [source] : [];
+						}
+						const record = records.get(refId(source.ref));
 						return record ? [{ ...source, ...record }] : [];
 					}),
 				};

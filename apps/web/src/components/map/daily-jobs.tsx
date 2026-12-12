@@ -37,19 +37,32 @@ import type { Stage } from "@/lib/map/model";
 
 import type { DailyJobsState } from "./use-daily-jobs";
 
-/** "20 Snoutter Brow from Snoutter, Big Snoutter": the sources link to their pages. */
+/** One source of a job's item: its page when it has one. */
+interface SourceName {
+	href?: ReturnType<typeof entityHref>;
+	key: string;
+	name: string;
+}
+
+/**
+ * "20 Snoutter Brow from Snoutter, Big Snoutter": the sources with a page
+ * link to it, the others (the friendly Plump Spirits) are their name.
+ */
 function Target({ target }: { target: DailyJobTarget }) {
-	const linked = target.sources.flatMap((source) =>
-		source.ref && source.slug
-			? [
-					{
-						href: entityHref(source.ref.kind, source.slug),
-						key: source.character,
-						name: source.name ?? source.character,
-					},
-				]
-			: []
-	);
+	const linked = target.sources.flatMap((source): SourceName[] => {
+		if (source.ref && source.slug) {
+			return [
+				{
+					href: entityHref(source.ref.kind, source.slug),
+					key: source.character,
+					name: source.name ?? source.character,
+				},
+			];
+		}
+		return !source.ref && source.name
+			? [{ key: source.character, name: source.name }]
+			: [];
+	});
 	return (
 		<li className="flex items-start gap-1.5 text-muted-foreground text-xs leading-snug">
 			{target.iconUrl ? (
@@ -72,12 +85,16 @@ function Target({ target }: { target: DailyJobTarget }) {
 				{linked.map((source, i) => (
 					<Fragment key={source.key}>
 						{i > 0 ? ", " : null}
-						<Link
-							className="rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-							href={source.href}
-						>
-							{source.name}
-						</Link>
+						{source.href ? (
+							<Link
+								className="rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+								href={source.href}
+							>
+								{source.name}
+							</Link>
+						) : (
+							<span className="font-bold text-foreground">{source.name}</span>
+						)}
 					</Fragment>
 				))}
 			</span>
