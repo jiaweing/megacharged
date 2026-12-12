@@ -9,8 +9,26 @@ export const ZONES = "csv_logic/zones";
 
 const MONSTER_TYPES = new Set(["Normal", "Strong"]);
 const BOSS_TYPE = "Boss";
+/**
+ * Character types of the game's friendlies (TID_BESTIARY_FRIENDLY_GROUP_HEADER):
+ * spirits, researchers, cats and the other characters a player escorts,
+ * protects, rescues or fights beside. They drop materials (a Plump Spirit
+ * drops the Soldier Mask). NeutralFriend is left out: its rows are props and
+ * speech lines ("So hungry... please... berries!"), not characters.
+ */
+export const FRIENDLY_TYPES = new Set([
+	"Escort",
+	"HealUpNpc",
+	"PrisonerNpc",
+	"Protect",
+	"ProtectAntenna",
+	"ProtectAntennaInstant",
+	"ProtectStationary",
+	"RunningNpc",
+	"Soldier",
+]);
 
-type CreatureKind = "boss" | "event" | "monster";
+type CreatureKind = "boss" | "event" | "friendly" | "monster";
 
 interface Named {
 	kind: CreatureKind;
@@ -19,13 +37,8 @@ interface Named {
 	tid: string;
 }
 
-/** Kind, name text key and English name of one characters.csv row. */
-function named(data: ExtractedData, row: CsvRow): Named | undefined {
-	const eventTid = str(row.EventTID);
-	const eventName = data.text(eventTid);
-	if (eventTid && eventName) {
-		return { kind: "event", name: eventName, tid: eventTid };
-	}
+/** Kind, name text key and English name of a characters.csv row by its own name (TID). */
+function ownNamed(data: ExtractedData, row: CsvRow): Named | undefined {
 	const tid = str(row.TID);
 	const name = data.text(tid);
 	if (!(tid && name)) {
@@ -35,7 +48,30 @@ function named(data: ExtractedData, row: CsvRow): Named | undefined {
 	if (type === BOSS_TYPE) {
 		return { kind: "boss", name, tid };
 	}
-	return MONSTER_TYPES.has(type) ? { kind: "monster", name, tid } : undefined;
+	if (MONSTER_TYPES.has(type)) {
+		return { kind: "monster", name, tid };
+	}
+	return FRIENDLY_TYPES.has(type) ? { kind: "friendly", name, tid } : undefined;
+}
+
+const sameName = (a: string, b: string): boolean =>
+	displayName(a).toLowerCase() === displayName(b).toLowerCase();
+
+/**
+ * Kind, name text key and English name of one characters.csv row: its map
+ * event (EventTID) when it starts one, else its own name. A friendly whose
+ * event has its own name (ne.co) is one record, the friendly.
+ */
+function named(data: ExtractedData, row: CsvRow): Named | undefined {
+	const own = ownNamed(data, row);
+	const eventTid = str(row.EventTID);
+	const eventName = data.text(eventTid);
+	if (eventTid && eventName) {
+		return own?.kind === "friendly" && sameName(own.name, eventName)
+			? own
+			: { kind: "event", name: eventName, tid: eventTid };
+	}
+	return own;
 }
 
 const nameId = ({ kind, name }: Named): string =>
@@ -43,15 +79,20 @@ const nameId = ({ kind, name }: Named): string =>
 
 const keysByName = new WeakMap<ExtractedData, Map<string, string>>();
 
-/** For every kind and English name, the first name text key in characters.csv order. */
+/**
+ * For every kind and English name, the first name text key in characters.csv
+ * order. Friendlies count by their own name also where they start an event.
+ */
 function canonicalKeys(data: ExtractedData): Map<string, string> {
 	let keys = keysByName.get(data);
 	if (!keys) {
 		keys = new Map();
 		for (const entry of data.table(CHARACTERS).entries) {
-			const found = named(data, entry.rows[0] ?? {});
-			if (found && !keys.has(nameId(found))) {
-				keys.set(nameId(found), found.tid);
+			const row = entry.rows[0] ?? {};
+			for (const found of [named(data, row), ownNamed(data, row)]) {
+				if (found && !keys.has(nameId(found))) {
+					keys.set(nameId(found), found.tid);
+				}
 			}
 		}
 		keysByName.set(data, keys);
@@ -81,6 +122,26 @@ export function characterGroup(
 	};
 }
 
+/**
+ * The friendly a character is by its own name, when its map group is an
+ * event: the spirits of "Spirit Frenzy!" and the researchers of "Heavy
+ * Research" are friendlies too, with a record of their own.
+ */
+export function friendlyGroup(
+	data: ExtractedData,
+	character: string | undefined
+): EntityRef | undefined {
+	const row = data.table(CHARACTERS).row(character);
+	const own = row ? ownNamed(data, row) : undefined;
+	if (own?.kind !== "friendly") {
+		return;
+	}
+	return {
+		key: canonicalKeys(data).get(nameId(own)) ?? own.tid,
+		kind: "friendly",
+	};
+}
+
 /** Character spawned by a zone row of zones.csv. */
 export const zoneCharacter = (
 	data: ExtractedData,
@@ -91,8 +152,8 @@ export const zoneCharacter = (
  * A character that another table names (a random event, a quest's monster
  * condition, a chat character), with its English name: the map event name
  * first, then its own. It links its record only when the build has one;
- * `records` holds the "kind:key" of the build's monster, boss and event
- * records.
+ * `records` holds the "kind:key" of the build's monster, boss, event and
+ * friendly records; an event with no record links its friendly.
  */
 export function characterLink(
 	data: ExtractedData,
@@ -101,13 +162,16 @@ export function characterLink(
 ): CharacterLink {
 	const row = data.table(CHARACTERS).row(character);
 	const text = data.text(row?.EventTID) ?? data.text(row?.TID);
-	const group = characterGroup(data, character);
 	const link: CharacterLink = { character };
 	if (text) {
 		link.name = displayName(text);
 	}
-	if (group && records.has(`${group.kind}:${group.key}`)) {
-		link.ref = group;
+	const ref = [
+		characterGroup(data, character),
+		friendlyGroup(data, character),
+	].find((group) => group && records.has(`${group.kind}:${group.key}`));
+	if (ref) {
+		link.ref = ref;
 	}
 	return link;
 }

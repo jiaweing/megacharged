@@ -285,6 +285,7 @@ async function importStageOf(entity: EntityDetail): Promise<Stage | null> {
 			campaignBoss: map.legend.campaignBoss,
 			chaosFog: map.legend.chaosFog,
 			event: map.legend.event,
+			friendly: map.legend.friendly,
 			monster: map.legend.monster,
 			...LANDMARK_NAMES,
 			...zoneNames(map.legend.chaosFog),

@@ -2,7 +2,7 @@ import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ApkSource } from "../apk-source";
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { CsvRow } from "../csv";
-import { CHARACTERS } from "../import/characters";
+import { CHARACTERS, FRIENDLY_TYPES } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
 import { type ExtractedData, str } from "../import/load";
@@ -34,10 +34,10 @@ export interface WantedModel extends ModelFiles {
 	variant?: PrefabVariant;
 }
 
-/** characters.csv types that become monster and boss records. */
-const CREATURE_TYPES = new Set(["Boss", "Normal", "Strong"]);
+/** characters.csv types that become monster, boss and friendly records. */
+const CREATURE_TYPES = new Set(["Boss", "Normal", "Strong", ...FRIENDLY_TYPES]);
 
-/** Monster and boss characters with their prefab, in table order. */
+/** Monster, boss and friendly characters with their prefab, in table order. */
 function creaturePrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	for (const entry of data.table(CHARACTERS).entries) {

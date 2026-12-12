@@ -8,10 +8,12 @@ import type {
 } from "@mocodb/game-data/entity";
 
 import type { SpawnRecord } from "./areas";
+import { bestiaryText } from "./bestiary";
 import { CHARACTERS } from "./characters";
 import {
 	type DraftEntity,
 	draftEntity,
+	type Release,
 	refKey,
 	statsFrom,
 } from "./entity-factory";
@@ -63,13 +65,16 @@ function groupSpawns(spawns: SpawnRecord[]): Map<string, Group> {
 function spawnSites(records: SpawnRecord[]): SpawnSite[] {
 	const sites = new Map<string, SpawnSite>();
 	for (const record of records) {
-		const id = `${refKey(record.area)}|${record.zone}|${record.encounter}`;
-		const site = sites.get(id) ?? {
+		const id = `${refKey(record.area)}|${record.zone}|${record.encounter}|${record.randomEvent ?? false}`;
+		const site: SpawnSite = sites.get(id) ?? {
 			area: record.area,
 			encounter: record.encounter,
 			placements: 0,
 			zone: record.zone,
 		};
+		if (record.randomEvent) {
+			site.randomEvent = true;
+		}
 		// A key swatch keeps the site listed but is no place on the map.
 		site.placements += record.unplaced ? 0 : 1;
 		sites.set(id, site);
@@ -87,7 +92,34 @@ const mostCommon = (values: string[]): string | undefined => {
 	)[0]?.[0];
 };
 
-/** Monsters, bosses and map events: every creature group that some map spawns. */
+/**
+ * Search words of a name without its dots and dashes, so "neco" finds
+ * "ne.co" and "tacticat" finds "mo.co Tacti-cat".
+ */
+const PUNCTUATION = /[.\-'’]/g;
+const plainName = (name: string): string => name.replace(PUNCTUATION, "");
+
+/**
+ * A creature is released when a released area, rift or dojo places it with
+ * a zone, or else rolls it as a random map event (the Sniffers).
+ */
+function releaseOf(released: SpawnRecord[]): Release {
+	if (released.some((record) => !record.randomEvent)) {
+		return {
+			released: true,
+			rule: "spawned by a zone on a released area, rift or dojo map",
+		};
+	}
+	if (released.length > 0) {
+		return {
+			released: true,
+			rule: "a random event of a released area, rift or dojo (battle_scenes.RandomEvent1-6)",
+		};
+	}
+	return { released: false, rule: "hidden: only spawned on unreleased maps" };
+}
+
+/** Monsters, bosses, map events and friendlies: every creature group that some map spawns. */
 export function buildCreatures(
 	data: ExtractedData,
 	spawns: SpawnRecord[]
@@ -95,13 +127,7 @@ export function buildCreatures(
 	const entities: DraftEntity[] = [];
 	for (const { ref, records } of groupSpawns(spawns).values()) {
 		const released = records.filter((record) => record.areaReleased);
-		const release =
-			released.length > 0
-				? {
-						released: true,
-						rule: "spawned by a zone on a released area, rift or dojo map",
-					}
-				: { released: false, rule: "hidden: only spawned on unreleased maps" };
+		const release = releaseOf(released);
 		const shown = released.length > 0 ? released : records;
 		const characters = [
 			...new Set(shown.map((record) => record.character)),
@@ -114,8 +140,12 @@ export function buildCreatures(
 		const areaRefs = [
 			...new Map(sites.map((site) => [refKey(site.area), site.area])).values(),
 		];
-		const keywords = [...characters, ...sites.map((site) => site.zone)];
 		const name = data.text(ref.key) ?? ref.key;
+		const keywords = [
+			...characters,
+			...sites.map((site) => site.zone),
+			plainName(name),
+		];
 		if (ref.kind === "event") {
 			const eventData: EventData = { character: main, spawns: sites };
 			entities.push(
@@ -141,9 +171,16 @@ export function buildCreatures(
 			stats: variantStats(data, character),
 		}));
 		const creature: CreatureData = { spawns: sites, variants };
+		const bestiary =
+			ref.kind === "friendly" ? bestiaryText(data, characters) : undefined;
+		if (bestiary?.scientificName) {
+			keywords.push(bestiary.scientificName);
+		}
 		entities.push(
 			draftEntity({
 				data: creature,
+				description: bestiary?.description,
+				descriptionKey: bestiary?.descriptionKey,
 				gameVersion: data.manifest.gameVersion,
 				key: ref.key,
 				keywords,

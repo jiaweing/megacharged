@@ -20,7 +20,7 @@ import {
 import { type ExtractedData, num, str, type WorldFile } from "./load";
 import { withoutLooseGround } from "./loose-ground";
 import { buildSceneMarkers, legendFor, type SpawnFound } from "./markers";
-import { riftDetails } from "./rift-details";
+import { randomEventSpawns, riftDetails } from "./rift-details";
 import { type NamedItem, resolveSameNames } from "./same-names";
 import { sceneKind } from "./scene-kind";
 import { objectiveLines, type SceneNaming, sceneName } from "./scene-names";
@@ -196,7 +196,10 @@ function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 				ctx.legend
 			)
 		: undefined;
-	for (const spawn of markers?.spawns ?? []) {
+	for (const spawn of [
+		...(markers?.spawns ?? []),
+		...randomEventSpawns(data, row),
+	]) {
 		build.spawns.push({ ...spawn, area: ref, areaReleased: release.released });
 	}
 	const image = release.released && map ? data.mapImage(mapName) : undefined;

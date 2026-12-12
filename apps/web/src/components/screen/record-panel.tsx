@@ -21,6 +21,7 @@ import type { AtlasCampaign, Stage } from "@/lib/map/model";
 import type { EntityStatus } from "@/lib/screen/use-entity";
 
 import { PLAIN_NOTE } from "./panel-styles";
+import { RecordDrops } from "./record-drops";
 import { Numbers, type RecordActions } from "./record-bits";
 import { Places, Variants } from "./record-creature";
 import { GearLevels } from "./record-gear";
@@ -256,6 +257,7 @@ function KindSections({
 					<Variants entity={entity} />
 				</>
 			) : null}
+			<RecordDrops actions={actions} entity={entity} />
 			<RecordTargets entity={entity} />
 			{PLACES.includes(kind) ? (
 				<Residents actions={actions} entity={entity} stage={stage} />

@@ -5,6 +5,7 @@ import {
 	type DailyJobPlace,
 	type DailyJobReward,
 	type DailyJobRewardGroup,
+	type DailyJobTarget,
 	gameDay,
 	groupRewards,
 	nextGameReset,
@@ -313,15 +314,28 @@ export function jobsDropping(
 	list: Pick<DailyJobList, "places">,
 	ref: JobRecordRef
 ): DropJobs[] {
+	return jobsWhere(list, (target) =>
+		target.sources.some((source) =>
+			sameRecord(ref, { kind: source.ref?.kind, slug: source.slug })
+		)
+	);
+}
+
+/** The areas whose daily jobs ask for the item `itemKey` (a material's resources row), with those jobs. */
+export function jobsAsking(
+	list: Pick<DailyJobList, "places">,
+	itemKey: string
+): DropJobs[] {
+	return jobsWhere(list, (target) => target.key === itemKey);
+}
+
+function jobsWhere(
+	list: Pick<DailyJobList, "places">,
+	wanted: (target: DailyJobTarget) => boolean
+): DropJobs[] {
 	return list.places.flatMap((place) => {
 		const jobs = placeJobs(place)
-			.filter(({ job }) =>
-				job.targets.some((target) =>
-					target.sources.some((source) =>
-						sameRecord(ref, { kind: source.ref?.kind, slug: source.slug })
-					)
-				)
-			)
+			.filter(({ job }) => job.targets.some(wanted))
 			.map(({ job }) => job.text);
 		const unique = [...new Set(jobs)];
 		return unique.length > 0

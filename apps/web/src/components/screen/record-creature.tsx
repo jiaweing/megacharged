@@ -106,7 +106,9 @@ export function Places({
 										!active && "text-count"
 									)}
 								>
-									{number.format(target.total)}
+									{target.sites.every((site) => site.randomEvent)
+										? "Random event"
+										: number.format(target.total)}
 								</span>
 							</button>
 						</li>

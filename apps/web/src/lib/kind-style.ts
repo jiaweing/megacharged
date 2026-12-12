@@ -10,7 +10,9 @@ import {
 	CpuIcon,
 	DumbbellIcon,
 	FlagIcon,
+	GemIcon,
 	GlobeIcon,
+	HeartHandshakeIcon,
 	type LucideIcon,
 	MapPinnedIcon,
 	OrbitIcon,
@@ -74,7 +76,17 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	),
 	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
+	friendly: style(
+		"mint",
+		HeartHandshakeIcon,
+		"Spirits, researchers and other friends you protect, escort or fight beside."
+	),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
+	material: style(
+		"amber",
+		GemIcon,
+		"Materials creatures drop, and who drops them."
+	),
 	monster: style("chaos", PawPrintIcon, "Every chaos monster and its stats."),
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
 	questline: style("chaos", ScrollTextIcon, "Questlines step by step."),
@@ -98,6 +110,8 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 export const SHELF_ORDER: EntityKind[] = [
 	"boss",
 	"monster",
+	"friendly",
+	"material",
 	"area",
 	"rift",
 	"dojo",

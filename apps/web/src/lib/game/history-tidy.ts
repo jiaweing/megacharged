@@ -145,7 +145,12 @@ function released(id: string, linked: LinkedRefs): ShownValue | undefined {
 
 /** Places with a map of their own; a world's map is its areas'. */
 const PLACE_KINDS: readonly EntityKind[] = ["area", "rift", "dojo"];
-const CREATURE_KINDS: readonly EntityKind[] = ["monster", "boss", "event"];
+const CREATURE_KINDS: readonly EntityKind[] = [
+	"monster",
+	"boss",
+	"event",
+	"friendly",
+];
 const GEAR_KINDS: readonly EntityKind[] = [
 	"weapon",
 	"gadget",
@@ -155,6 +160,8 @@ const GEAR_KINDS: readonly EntityKind[] = [
 
 /** Fields inside `data` that are bookkeeping, or repeat a stat the record shows. */
 const HIDDEN_DATA = new Set([
+	"droppedBy",
+	"drops",
 	"dungeonSet",
 	"estimatedXpLevelReg",
 	"gameMode",

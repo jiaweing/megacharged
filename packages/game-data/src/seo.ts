@@ -4,6 +4,7 @@ import type {
 	CreatureData,
 	EntityRef,
 	EventData,
+	MaterialData,
 	ResolvedRef,
 	RiftData,
 	Stat,
@@ -183,12 +184,35 @@ const creature: Describer = (record) => {
 		record,
 		(data.spawns ?? []).map((spawn) => spawn.area)
 	);
-	const label =
-		record.kind === "event" ? "event enemy" : KIND_INFO[record.kind].label;
+	const label = CREATURE_LABELS[record.kind] ?? KIND_INFO[record.kind].label;
 	return [
 		`${record.name} is ${withArticle(label)} in mo.co${health === undefined ? "" : ` with ${number(health)} health`}.`,
+		record.kind === "friendly" && record.description
+			? sentence(record.description)
+			: undefined,
 		listSentence("Found in ", places),
+		listSentence("Drops ", linkedNames(record, data.drops ?? [])),
 		gearLike(record.stats, ["Health"]),
+	];
+};
+
+/** How a creature page names its kind when the kind label alone reads oddly. */
+const CREATURE_LABELS: Partial<Record<EntityKind, string>> = {
+	event: "event enemy",
+	friendly: "friendly character",
+};
+
+/** "Soldier Mask is a rare material in mo.co, dropped by Plump Spirit." */
+const material: Describer = (record) => {
+	const data = record.data as Partial<MaterialData>;
+	const rarity = record.stats.find((stat) => stat.label === "Rarity")?.value;
+	const what =
+		typeof rarity === "string" && rarity !== "None"
+			? `${withArticle(rarity.toLowerCase())} material`
+			: "a material";
+	return [
+		`${record.name} is ${what} in mo.co.`,
+		listSentence("Dropped by ", linkedNames(record, data.droppedBy ?? [])),
 	];
 };
 
@@ -368,7 +392,9 @@ const DESCRIBERS: Record<EntityKind, Describer> = {
 	campaign,
 	dojo: rift,
 	event: creature,
+	friendly: creature,
 	gadget: gear,
+	material,
 	monster: creature,
 	passive: gear,
 	questline,

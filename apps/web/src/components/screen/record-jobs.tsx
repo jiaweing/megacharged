@@ -9,6 +9,7 @@ import { useDailyJobList } from "@/components/map/use-daily-jobs";
 import {
 	areaJobs,
 	areasRewarding,
+	jobsAsking,
 	jobsDropping,
 	rewardAmounts,
 } from "@/lib/map/daily-jobs";
@@ -17,9 +18,9 @@ import { CREATURES } from "@/lib/map/entry-links";
 import { type RecordActions, Section } from "./record-bits";
 
 /**
- * Where a record meets the daily jobs: the jobs that ask for what a monster,
- * boss or event drops, the areas whose jobs give an upgrade core, and an
- * area's own jobs. Each row opens that area's map with its jobs in the
+ * Where a record meets the daily jobs: the jobs that ask for a material or
+ * for what a monster, boss, event or friendly drops, the areas whose jobs
+ * give an upgrade core, and an area's own jobs. Each row opens that area's map with its jobs in the
  * panel's Jobs tab, the one place to tick them off. Records with no part in
  * the jobs show nothing.
  */
@@ -59,7 +60,12 @@ function JobRow({
 	);
 }
 
-const JOB_KINDS: readonly EntityKind[] = [...CREATURES, "upgradeCore", "area"];
+const JOB_KINDS: readonly EntityKind[] = [
+	...CREATURES,
+	"material",
+	"upgradeCore",
+	"area",
+];
 
 /** Only kinds that can be part of a job ask for the jobs. */
 export function RecordJobs(props: {
@@ -115,7 +121,10 @@ function JobLinks({
 		) : null;
 	}
 
-	const areas = jobsDropping(list, ref);
+	const areas =
+		entity.kind === "material"
+			? jobsAsking(list, entity.key)
+			: jobsDropping(list, ref);
 	return areas.length > 0 ? (
 		<Section title="Daily jobs">
 			<ul className="flex flex-col gap-1">

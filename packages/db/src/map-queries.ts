@@ -17,7 +17,12 @@ import { GameEntityModel } from "./models/game.model";
  * queries of game-queries.ts.
  */
 
-const SPAWNING_KINDS = new Set<EntityKind>(["monster", "boss", "event"]);
+const SPAWNING_KINDS = new Set<EntityKind>([
+	"monster",
+	"boss",
+	"event",
+	"friendly",
+]);
 const refId = (ref: EntityRef): string => `${ref.kind}:${ref.key}`;
 
 /** Every marker of one released area, rift or dojo, without stats and bounds. */

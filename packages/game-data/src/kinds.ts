@@ -14,6 +14,8 @@ export const ENTITY_KINDS = [
 	"questline",
 	"storyQuest",
 	"event",
+	"friendly",
+	"material",
 ] as const;
 
 export type EntityKind = (typeof ENTITY_KINDS)[number];
@@ -33,7 +35,9 @@ export const KIND_INFO: Record<EntityKind, KindInfo> = {
 	campaign: { label: "Campaign", path: "campaigns", plural: "Campaigns" },
 	dojo: { label: "Dojo", path: "dojos", plural: "Dojos" },
 	event: { label: "Event", path: "events", plural: "Events" },
+	friendly: { label: "Friendly", path: "friendlies", plural: "Friendlies" },
 	gadget: { label: "Gadget", path: "gadgets", plural: "Gadgets" },
+	material: { label: "Material", path: "materials", plural: "Materials" },
 	monster: { label: "Monster", path: "monsters", plural: "Monsters" },
 	passive: { label: "Passive", path: "passives", plural: "Passives" },
 	questline: { label: "Questline", path: "quests", plural: "Questlines" },

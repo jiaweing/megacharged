@@ -4,6 +4,7 @@ import {
 	CloudFogIcon,
 	CrownIcon,
 	GiftIcon,
+	HeartHandshakeIcon,
 	type LucideIcon,
 	MapPinIcon,
 	OrbitIcon,
@@ -88,6 +89,14 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
 		glyph: CloudFogIcon,
 		ink: "var(--zone-fog-ink)",
 		plural: "Chaos fog areas",
+	},
+	// The game's friendly green (#14d000) is already Quests here, so
+	// friendlies take a lighter shade of it.
+	friendly: {
+		color: "#8fe36b",
+		glyph: HeartHandshakeIcon,
+		ink: "#0d0e10",
+		plural: "Friendlies",
 	},
 	landmark: {
 		color: "#238ceb",

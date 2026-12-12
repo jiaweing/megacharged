@@ -45,6 +45,7 @@ const LEGEND: Record<MarkerLayer, string> = {
 	campaignBoss: "Campaign boss",
 	chaosFog: "Chaos fog",
 	event: "Event",
+	friendly: "Friendly",
 	monster: "Monster",
 	poi: "Point of interest",
 };

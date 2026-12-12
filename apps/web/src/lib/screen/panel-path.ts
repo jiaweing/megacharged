@@ -98,7 +98,11 @@ export const KIND_GROUPS = [
 		kinds: ["world", "area", "rift", "dojo", "campaign"],
 		label: "Places",
 	},
-	{ id: "creatures", kinds: ["boss", "monster"], label: "Creatures" },
+	{
+		id: "creatures",
+		kinds: ["boss", "monster", "friendly"],
+		label: "Creatures",
+	},
 	{
 		id: "gear",
 		kinds: ["weapon", "gadget", "passive", "upgradeCore"],
@@ -109,6 +113,7 @@ export const KIND_GROUPS = [
 		kinds: ["questline", "storyQuest", "event"],
 		label: "Story",
 	},
+	{ id: "items", kinds: ["material"], label: "Items" },
 	{ id: "cosmetics", kinds: ["weaponSkin"], label: "Cosmetics" },
 ] as const satisfies readonly {
 	id: string;

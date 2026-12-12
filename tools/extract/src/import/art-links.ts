@@ -40,10 +40,11 @@ import { BATTLE_SCENES } from "./scene-release";
  * - gear: the IconAsset of its gear.csv row;
  * - areas and rifts: the IconAsset of their battle_scenes.csv row (scenic
  *   cover) and the map base of their map;
- * - monsters, bosses, events: the icon of the item their character drops
+ * - monsters, bosses, events, friendlies: the icon of the item their character drops
  *   (characters.LootProfile, loot_profiles.Resources, resources.IconAsset);
  *   chaos monsters drop nothing with a picture and take their base
  *   monster's icon with the chaos sign instead (chaos.ts);
+ * - materials: the IconAsset of their resources.csv row;
  * - worlds: the world icon and art named after the world (WORLD_ART).
  */
 
@@ -155,7 +156,8 @@ function artOf(
 		}
 		case "monster":
 		case "boss":
-		case "event": {
+		case "event":
+		case "friendly": {
 			const characters = creatureCharacters(entity);
 			const icon = characters
 				.map((character) => dropIcon(data, character))
@@ -166,6 +168,14 @@ function artOf(
 					image(manifest, "icon", icon),
 			};
 		}
+		case "material":
+			return {
+				icon: image(
+					manifest,
+					"icon",
+					spriteRef(data.table(RESOURCES).row(entity.key)?.IconAsset)
+				),
+			};
 		case "world": {
 			const named = WORLD_ART[entity.key];
 			return named
@@ -256,7 +266,7 @@ export function modelOf(
 	}
 }
 
-const CREATURE_KINDS = new Set(["monster", "boss", "event"]);
+const CREATURE_KINDS = new Set(["monster", "boss", "event", "friendly"]);
 
 /** Sets `art` on every entity that has some. */
 export function linkEntityArt(

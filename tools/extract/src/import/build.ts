@@ -1,10 +1,11 @@
 import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
-import { addDailyJobs } from "./daily-jobs";
+import { addDailyJobs, jobItemKeys } from "./daily-jobs";
 import { type DraftEntity, refKey } from "./entity-factory";
 import { buildGear } from "./gear";
 import { holdNewRecords } from "./hold";
 import type { ExtractedData } from "./load";
+import { addDrops, buildMaterials } from "./materials";
 import { buildQuestlines } from "./quests";
 import { buildStoryQuests } from "./story-quests";
 import { buildWeaponSkins } from "./weapon-skins";
@@ -55,6 +56,8 @@ export function buildImport(
 	];
 	entities.push(...buildWeaponSkins(data, entities));
 	addDailyJobs(data, entities);
+	addDrops(data, entities);
+	entities.push(...buildMaterials(data, entities, jobItemKeys(entities)));
 	entities.push(...buildQuestlines(data, entities));
 	entities.push(...buildStoryQuests(data, entities));
 	const seen = new Set<string>();

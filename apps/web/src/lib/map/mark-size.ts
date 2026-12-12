@@ -15,6 +15,7 @@ export const PIN_PX: Record<Category, number> = {
 	chest: 32,
 	event: 36,
 	fogArea: 36,
+	friendly: 36,
 	landmark: 30,
 	monster: 36,
 	quest: 32,

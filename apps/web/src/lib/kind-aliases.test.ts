@@ -53,8 +53,18 @@ describe("kindAliasRedirects", () => {
 
 describe("movedPageRedirects", () => {
 	test("sends /map to the home page with a temporary redirect", () => {
-		expect(movedPageRedirects()).toEqual([
-			{ destination: "/", permanent: false, source: "/map" },
-		]);
+		expect(movedPageRedirects()).toContainEqual({
+			destination: "/",
+			permanent: false,
+			source: "/map",
+		});
+	});
+
+	test("sends the old ne.co event page to its friendly page for good", () => {
+		expect(movedPageRedirects()).toContainEqual({
+			destination: "/db/friendlies/neco",
+			permanent: true,
+			source: "/db/events/neco",
+		});
 	});
 });

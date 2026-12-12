@@ -13,7 +13,9 @@ export const KIND_ALIASES: Readonly<Record<string, string>> = {
 	campaign: "campaigns",
 	dojo: "dojos",
 	event: "events",
+	friendly: "friendlies",
 	gadget: "gadgets",
+	material: "materials",
 	monster: "monsters",
 	passive: "passives",
 	quest: "quests",
@@ -45,4 +47,11 @@ export const kindAliasRedirects = () =>
  */
 export const movedPageRedirects = () => [
 	{ destination: "/", permanent: false, source: "/map" },
+	// ne.co was filed as an event (its own SO CUTE event text) until the
+	// friendlies came in on 12 Dec 2026; it is a friendly cat.
+	{
+		destination: "/db/friendlies/neco",
+		permanent: true,
+		source: "/db/events/neco",
+	},
 ];

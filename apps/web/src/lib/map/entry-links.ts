@@ -14,7 +14,7 @@ import {
 } from "@mocodb/game-data/story-quest";
 import { type EntryLink as MarkerLink, mapHref } from "@/lib/map/model";
 
-export const CREATURES: EntityKind[] = ["monster", "boss", "event"];
+export const CREATURES: EntityKind[] = ["monster", "boss", "event", "friendly"];
 export const PLACES: EntityKind[] = ["area", "rift", "dojo"];
 export const GEAR: EntityKind[] = [
 	"weapon",

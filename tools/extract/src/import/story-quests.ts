@@ -29,7 +29,7 @@ export const MAIN_QUESTS = "csv_logic/main_quests";
 export const MAIN_QUEST_STEPS = "csv_logic/main_quest_steps";
 export const MAIN_QUEST_STEP_QUESTS = "csv_logic/main_quest_step_quests";
 
-const CREATURE_KINDS = new Set(["monster", "boss", "event"]);
+const CREATURE_KINDS = new Set(["monster", "boss", "event", "friendly"]);
 const QUEST_STAT_COLUMNS = ["XpLevelReq", "Season"] as const;
 const QUEST_STAT_LABELS = { XpLevelReq: "XP level needed" } as const;
 

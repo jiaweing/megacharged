@@ -24,6 +24,7 @@ const area = (param: string, width: number, height: number): Stage => ({
 		chaosFog: "Chaos fog",
 		chest: "Chest",
 		event: "Event",
+		friendly: "Friendly",
 		fogArea: "Chaos fog area",
 		landmark: "Landmark",
 		monster: "Monster",

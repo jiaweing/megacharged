@@ -41,6 +41,7 @@ export const MARKER_LAYERS = [
 	"campaignBoss",
 	"chaosFog",
 	"event",
+	"friendly",
 	"poi",
 ] as const;
 export type MarkerLayer = (typeof MARKER_LAYERS)[number];
@@ -280,6 +281,12 @@ export interface SpawnSite {
 	encounter: boolean;
 	/** Painted places of the zone on the map; 0 when it has only an unplaced marker. */
 	placements: number;
+	/**
+	 * The scene rolls it as a random map event (battle_scenes.RandomEvent1
+	 * to RandomEvent6, such as "SO MANY SNIFFERS!" in Mean Streets): no zone
+	 * places it, so `zone` is empty and `placements` 0.
+	 */
+	randomEvent?: true;
 	zone: string;
 }
 
@@ -290,8 +297,24 @@ export interface CharacterVariant {
 }
 
 export interface CreatureData {
+	/**
+	 * Materials its characters drop (characters.LootProfile, loot_profiles
+	 * Resources): material records, in loot profile order. Absent when it
+	 * drops none.
+	 */
+	drops?: EntityRef[];
 	spawns: SpawnSite[];
 	variants: CharacterVariant[];
+}
+
+/**
+ * A material: a resources.csv item of type Resource that monsters, bosses or
+ * friendlies drop and daily jobs ask for (a Plump Spirit drops the Soldier
+ * Mask). Currencies such as coins are not materials.
+ */
+export interface MaterialData {
+	/** Released and hidden creature records whose characters drop it, by name. */
+	droppedBy: EntityRef[];
 }
 
 export interface GearData {
@@ -342,6 +365,8 @@ export interface QuestlineData {
 
 export interface EventData {
 	character: string;
+	/** Materials its character drops, as on CreatureData. */
+	drops?: EntityRef[];
 	spawns: SpawnSite[];
 }
 
@@ -356,6 +381,7 @@ export type EntityData =
 	| QuestlineDetails
 	| StoryQuestData
 	| EventData
+	| MaterialData
 	| { areas: EntityRef[] };
 
 export interface GameEntity {

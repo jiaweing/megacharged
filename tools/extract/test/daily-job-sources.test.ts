@@ -10,7 +10,7 @@ import { area, entry, writeExtract } from "./import-fixtures";
 /*
  * Who a daily job's item comes from, with the 14.4.0 rows of the Soldier Mask
  * job of the Hall Of Idols: the friendly Plump Spirits drop it (a "Soldier"
- * character, which the site keeps no record of), the Enormous Spirit names it
+ * character with a friendly record), the Enormous Spirit names it
  * in a "NoDrop" profile, and the HUGE Papa boss names the Fiery Tooth in one.
  */
 
@@ -158,13 +158,17 @@ const targets = (): DailyJobTarget[] => {
 const target = (key: string) => targets().find((t) => t.key === key);
 
 describe("who a daily job's item comes from", () => {
-	test("the Soldier Mask comes from the Plump Spirits, by name without a page", () => {
+	test("the Soldier Mask comes from the Plump Spirits, linked to their friendly page", () => {
 		expect(target("GoblinFriendlySoldier")).toEqual({
 			amount: 20,
 			key: "GoblinFriendlySoldier",
 			name: "Soldier Mask",
 			sources: [
-				{ character: "DragonlingFriendlySoldier", name: "Plump Spirit" },
+				{
+					character: "DragonlingFriendlySoldier",
+					name: "Plump Spirit",
+					ref: { key: "TID_SOLDIER", kind: "friendly" },
+				},
 			],
 		});
 	});

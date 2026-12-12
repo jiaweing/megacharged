@@ -193,7 +193,13 @@ describe("battle details", () => {
 				name: "Grub",
 				ref: { key: "TID_GRUB", kind: "monster" },
 			},
-			{ chance: 500, character: "LootBot", name: "Reboot the bots" },
+			{
+				chance: 500,
+				character: "LootBot",
+				name: "Reboot the bots",
+				ref: { key: "TID_LOOT_EVENT", kind: "event" },
+			},
+			// A slot without a chance is not proven to roll, so Luna gets no link.
 			{ character: "Luna", name: "Luna" },
 		]);
 	});
@@ -209,8 +215,9 @@ describe("battle details", () => {
 		expect("randomEvents" in find("W01_FIELD").data).toBe(false);
 	});
 
-	test("monsters spawned in a dojo point at the dojo", () => {
+	test("monsters spawned in a dojo point at the dojo, and a rift that rolls them as a random event points at the rift", () => {
 		expect(find("TID_GRUB").refs).toEqual([
+			{ key: "W01_DG_PIT", kind: "rift" },
 			{ key: "W00_DG_DOJO_CAGE", kind: "dojo" },
 		]);
 	});

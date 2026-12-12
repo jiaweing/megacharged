@@ -7,7 +7,7 @@ import type {
 } from "@mocodb/game-data/entity";
 
 import type { CsvRow } from "../csv";
-import { characterLink } from "./characters";
+import { characterGroup, characterLink, friendlyGroup } from "./characters";
 import { defined } from "./entity-factory";
 import { type ExtractedData, num, str } from "./load";
 import type { SpawnFound } from "./markers";
@@ -54,6 +54,48 @@ function randomEvents(
 		);
 	}
 	return events;
+}
+
+/**
+ * The random map events a scene rolls (RandomEvent1 to RandomEvent6 of its
+ * battle_scenes.csv row, areas included): one spawn per creature record of
+ * each event character, its event and, for a friendly that starts it (the
+ * mo.co Sniffer of "SO MANY SNIFFERS!"), the friendly as well. A slot whose
+ * chance is 0 never rolls and is left out.
+ */
+export function randomEventSpawns(
+	data: ExtractedData,
+	row: CsvRow
+): SpawnFound[] {
+	const spawns: SpawnFound[] = [];
+	for (const slot of RANDOM_EVENT_SLOTS) {
+		const character = str(row[`RandomEvent${slot}`]);
+		// Only a slot with a chance above 0 is proven to roll in the game.
+		if (!character || !((num(row[`RandomEvent${slot}Chance`]) ?? 0) > 0)) {
+			continue;
+		}
+		const groups = [
+			characterGroup(data, character),
+			friendlyGroup(data, character),
+		].filter((group): group is EntityRef => group !== undefined);
+		const seen = new Set<string>();
+		for (const group of groups) {
+			const id = `${group.kind}:${group.key}`;
+			if (seen.has(id)) {
+				continue;
+			}
+			seen.add(id);
+			spawns.push({
+				character,
+				encounter: false,
+				group,
+				randomEvent: true,
+				unplaced: true,
+				zone: "",
+			});
+		}
+	}
+	return spawns;
 }
 
 /** Distinct creature records of one kind among a map's spawns, in map order. */

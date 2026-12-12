@@ -96,6 +96,7 @@ export const CLUSTER_RULES = {
  *    TELEPORT, mo.co Stations); broken and shut ones after the working ones.
  * 40 events and Chaos Fog entries: timed things to go to.
  * 50 monsters: many spawns, each name repeats across the map.
+ * 55 friendlies (spirits, researchers): fewer than monsters, and you go to them.
  * 60 zone names: an area's name can move anywhere inside it, so it gives
  *    way to the pins' names.
  * 70 traders, viewpoints, people and interaction points.
@@ -136,6 +137,15 @@ export const MARKER_TYPES = {
 		ownIcon: true,
 		rank: 40,
 		signs: ["event-moco"],
+	},
+	// Spirits, researchers and other friends: the game draws them in its
+	// friendly green (map_dots FRIENDLY) and has no map sign of their own.
+	friendly: {
+		cat: "friendly",
+		cluster: CLUSTER_RULES.point,
+		ownIcon: true,
+		rank: 55,
+		signs: ["npc"],
 	},
 	fastTravel: {
 		cat: "travel",
@@ -280,6 +290,7 @@ const CATEGORY_LEAD = {
 	chest: "chest",
 	event: "event",
 	fogArea: "fogArea",
+	friendly: "friendly",
 	landmark: "npc",
 	monster: "monster",
 	quest: "questGiver",
@@ -322,6 +333,7 @@ export const categorySigns = (
 export const KIND_TYPE: Partial<Record<EntityKind, MarkerType>> = {
 	boss: "boss",
 	event: "event",
+	friendly: "friendly",
 	monster: "monster",
 };
 

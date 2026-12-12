@@ -1,7 +1,7 @@
 import type { Stat } from "../entity";
 import type { EntityKind } from "../kinds";
 import { CAMPAIGN_RULES, QUEST_RULES } from "./count-rules";
-import { CREATURE_RULES } from "./creature-rules";
+import { CREATURE_RULES, MATERIAL_RULES } from "./creature-rules";
 import { GEAR_RULES } from "./gear-rules";
 import { SCENE_RULES, ZONE_RULES } from "./place-rules";
 import type { KeptRule, StatPlace, StatRule, StatValue } from "./rule";
@@ -13,6 +13,7 @@ import type { KeptRule, StatPlace, StatRule, StatValue } from "./rule";
  */
 export const STAT_RULES: readonly StatRule[] = [
 	...CREATURE_RULES,
+	...MATERIAL_RULES,
 	...GEAR_RULES,
 	...SCENE_RULES,
 	...ZONE_RULES,

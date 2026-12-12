@@ -1,9 +1,14 @@
 import type { EntityKind } from "../kinds";
-import { amount, healthShare, msAsSeconds, yesNo } from "./format";
+import { amount, asText, healthShare, msAsSeconds, yesNo } from "./format";
 import { dropped, kept, type StatRule } from "./rule";
 import { notSentinel } from "./shows";
 
-const CREATURES: readonly EntityKind[] = ["monster", "boss", "event"];
+const CREATURES: readonly EntityKind[] = [
+	"monster",
+	"boss",
+	"event",
+	"friendly",
+];
 
 /**
  * characters.csv columns and the weapon skill of a monster, boss or map event
@@ -64,6 +69,11 @@ export const CREATURE_RULES: StatRule[] = [
 	}),
 	dropped(
 		"characters.ImmuneToStun",
+		["friendly"],
+		"Hunters do not fight friendlies, so whether a stun stops one says nothing to a player."
+	),
+	dropped(
+		"characters.ImmuneToStun",
 		["boss"],
 		'The game says "Bosses are immune to stuns" (TID_DEATH_HINT_5) for every boss, but the column is set on only 11 of 83, so showing it would suggest the others can be stunned.'
 	),
@@ -87,4 +97,31 @@ export const CREATURE_RULES: StatRule[] = [
 		CREATURES,
 		"Reach in game units (30 to 12000) with no unit the game shows for monsters."
 	),
+];
+
+/**
+ * resources.csv columns of a material, a monster or friendly drop that
+ * daily jobs ask for (tools/extract/src/import/materials.ts).
+ */
+/** resources.MaxStorageCount of a material a hunter can hold without limit. */
+const NO_LIMIT = 100_000;
+
+export const MATERIAL_RULES: StatRule[] = [
+	kept("resources.Rarity", ["material"], {
+		format: asText,
+		label: "Rarity",
+		reason:
+			"Common, Rare or Epic as the resources table writes it; the game colours a material's icon by it.",
+		unit: "rarity",
+	}),
+	kept("resources.MaxStorageCount", ["material"], {
+		format: amount,
+		hint: "Most of it a hunter can hold at once.",
+		label: "Max storage",
+		reason:
+			"How many of the material a hunter can keep (1 to 100 on released materials). The table writes 100000 on 4 rows for no limit; those are not shown.",
+		shows: (value) => typeof value === "number" && value < NO_LIMIT,
+		sortLabel: "Most storage",
+		unit: "items",
+	}),
 ];

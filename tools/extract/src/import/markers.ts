@@ -8,7 +8,12 @@ import type {
 import type { Ring } from "@mocodb/game-data/geometry/ring";
 import { isNotLiveKey } from "@mocodb/game-data/release";
 import { displayName } from "@mocodb/game-data/text";
-import { characterGroup, ZONES, zoneCharacter } from "./characters";
+import {
+	characterGroup,
+	friendlyGroup,
+	ZONES,
+	zoneCharacter,
+} from "./characters";
 import { statsFrom } from "./entity-factory";
 import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
@@ -40,6 +45,7 @@ export const LEGEND_TIDS: Record<MarkerLayer, string[]> = {
 	campaignBoss: ["TID_PORTAL_WORLD_TYPE_CAMPAIGN", "TID_MAP_LEGEND_BOSS"],
 	chaosFog: ["TID_MSL_ENCOUNTER_BANNER_NAME"],
 	event: ["TID_MAP_LEGEND_MOCO_EVENT_TARGET"],
+	friendly: ["TID_MAP_LEGEND_FRIENDLY"],
 	monster: ["TID_MAP_LEGEND_ENEMY"],
 	poi: ["TID_MAP_LEGEND_NEW_LOCATION_MARKER"],
 };
@@ -57,11 +63,13 @@ export const legendFor = (data: ExtractedData): Record<MarkerLayer, string> => {
 	return legend;
 };
 
-/** One monster, boss or event spawn found on a map, used for the creature pages. */
+/** One monster, boss, event or friendly spawn found on a map, used for the creature pages. */
 export interface SpawnFound {
 	character: string;
 	encounter: boolean;
 	group: EntityRef;
+	/** A random map event of the scene (rift-details.ts randomEventSpawns), not a zone. */
+	randomEvent?: true;
 	/** Only a key swatch of the zone is painted: listed, not a placement. */
 	unplaced?: true;
 	zone: string;
@@ -77,8 +85,8 @@ const shapedOutline = (outline: Ring[] | undefined): Ring[] | undefined =>
 		: undefined;
 
 const layerFor = (group: EntityRef, campaign: boolean): MarkerLayer => {
-	if (group.kind === "event") {
-		return "event";
+	if (group.kind === "event" || group.kind === "friendly") {
+		return group.kind;
 	}
 	if (group.kind === "boss") {
 		return campaign ? "campaignBoss" : "boss";
@@ -109,6 +117,14 @@ export function buildSceneMarkers(
 			]
 		) ?? character;
 
+	// An event's friendly (a spirit of "Spirit Frenzy!") is listed on its own
+	// record as well; the map keeps the one event marker.
+	const spawnGroups = (group: EntityRef, character: string): EntityRef[] => {
+		const friend =
+			group.kind === "event" ? friendlyGroup(data, character) : undefined;
+		return friend ? [group, friend] : [group];
+	};
+
 	const swatches = planKeySwatches(data, map);
 	map.zones.forEach((placement, index) => {
 		const character = zoneCharacter(data, placement.zone);
@@ -117,13 +133,15 @@ export function buildSceneMarkers(
 			return;
 		}
 		const unplaced = swatches.unplaced.has(index) ? true : undefined;
-		spawns.push({
-			character,
-			encounter: false,
-			group,
-			unplaced,
-			zone: placement.zone,
-		});
+		for (const found of spawnGroups(group, character)) {
+			spawns.push({
+				character,
+				encounter: false,
+				group: found,
+				unplaced,
+				zone: placement.zone,
+			});
+		}
 		markers.push({
 			bounds:
 				placement.tiles > 1 && !unplaced
@@ -187,7 +205,14 @@ export function buildSceneMarkers(
 			if (!(group && character && spawner.zone)) {
 				return;
 			}
-			spawns.push({ character, encounter: true, group, zone: spawner.zone });
+			for (const found of spawnGroups(group, character)) {
+				spawns.push({
+					character,
+					encounter: true,
+					group: found,
+					zone: spawner.zone,
+				});
+			}
 			if (
 				group.kind !== "boss" ||
 				typeof spawner.x !== "number" ||

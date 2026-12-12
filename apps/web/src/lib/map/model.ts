@@ -21,6 +21,7 @@ export const CATEGORIES = [
 	"campaignBoss",
 	"monster",
 	"event",
+	"friendly",
 	"chaosFog",
 	"rift",
 	"chest",
