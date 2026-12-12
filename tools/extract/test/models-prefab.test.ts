@@ -15,7 +15,7 @@ import { fixture } from "./helpers";
  * material with a diffuse texture, and found the rig and one graph by name.
  * The prefab says exactly which graph output goes in which slot of which
  * material, and which rig it draws, by asset id. Fixtures are real 14.4.0
- * files: four prefabs, Bone Smasher's texture graph and the asset list rows
+ * files: six prefabs, Bone Smasher's texture graph and the asset list rows
  * of the rigs and graphs they name.
  */
 
@@ -191,6 +191,44 @@ describe("prefab", () => {
 			"sc3d/dragonling_dungeonbossmelee_chaos_rig.glb"
 		);
 		expect(prefab.materials).toEqual([]);
+	});
+
+	test("the Pyro prefabs name their rig after a two byte field (BA 2E D3 03)", () => {
+		const flamer = readPrefab(bytes("pf_flamethrower.scene_bin"), kindOf);
+		const flamerRig = ids.get(flamer.rig ?? "")?.path;
+		expect(flamerRig).toBe("sc3d/flamethrower_geo_rig.glb");
+		expect(flamer.materials).toEqual([]);
+		const flamerFiles = [
+			"sc3d/flamethrower_geo_rig.glb",
+			"sc3d/flamethrower_geo_rig_highres.glb",
+		];
+		expect(
+			modelFiles(
+				"sc3d/pf_flamethrower",
+				(path) => flamerFiles.includes(path),
+				flamerRig
+			)?.rig
+		).toBe("sc3d/flamethrower_geo_rig_highres.glb");
+
+		const sparky = readPrefab(
+			bytes("pf_w0016_sparky_weapon_epic_01_a.scene_bin"),
+			kindOf
+		);
+		expect(ids.get(sparky.rig ?? "")?.path).toBe(
+			"sc3d/w0016_sparky_weapon_epic_01.glb"
+		);
+		expect(sparky.materials.map((m) => m.names)).toEqual([
+			["sparky_passive_mat"],
+			["sparky_aggressive_mat"],
+		]);
+	});
+
+	test("a rig id behind any other field is not taken", () => {
+		const whole = bytes("pf_flamethrower.scene_bin");
+		const odd = whole.slice();
+		// D3 03 becomes 53 03: no top bit on the first byte, so no field.
+		odd[0x60] = 0x53;
+		expect(readPrefab(odd, kindOf).rig).toBeUndefined();
 	});
 
 	test("a chaos rig with no clips of its own plays its base model's idle", () => {

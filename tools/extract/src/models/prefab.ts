@@ -7,7 +7,9 @@
  *
  * The file is a binary scene whose full layout is not published. What this
  * reads was worked out from the 14.4.0 prefabs and is checked as it goes:
- * - The rig: the bytes BA 2E 02, then the id of a rig.
+ * - The rig: the bytes BA 2E, a field of one byte (02) or two (the first
+ *   with its top bit set: D3 03 on the Pyro skins pf_flamethrower and
+ *   pf_w0016_sparky_weapon_epic_01_a), then the id of a rig.
  * - Material settings: one block per group of materials, starting BB 2E.
  *   After one to four flag bytes come the material names (a count byte,
  *   then per name a big endian u32 length and the text; the name
@@ -27,7 +29,9 @@ const MAX_FLAG_BYTES = 4;
 const MAX_NAMES = 32;
 const MAX_NAME_BYTES = 128;
 const MAX_SETTING_BYTES = 512;
-const RIG_TAG = [0xba, 0x2e, 0x02] as const;
+const RIG_TAG = [0xba, 0x2e] as const;
+const RIG_FIELD = 0x02;
+const MORE_BIT = 0x80;
 const BLOCK_TAG = [0xbb, 0x2e] as const;
 const SLOTS_TAG = [0x84, 0x01, 0x00, 0x00, 0x00, 0x00] as const;
 const PRINTABLE = /^[\x21-\x7e]+$/;
@@ -197,6 +201,23 @@ function readBlock(
 	};
 }
 
+/** Where the rig id starts after BA 2E: past its one or two byte field. */
+function rigIdStart(bytes: Uint8Array, field: number): number | undefined {
+	const first = bytes[field];
+	if (first === RIG_FIELD) {
+		return field + 1;
+	}
+	const second = bytes[field + 1];
+	if (
+		first !== undefined &&
+		second !== undefined &&
+		first >= MORE_BIT &&
+		second < MORE_BIT
+	) {
+		return field + 2;
+	}
+}
+
 /**
  * Reads a prefab. `kindOf` tells rig and texture graph ids apart (from the
  * game's asset list); the parser follows no id it does not know.
@@ -217,10 +238,11 @@ export function readPrefab(
 		at >= 0 && !rig;
 		at = find(bytes, RIG_TAG, at + 1)
 	) {
-		const id = idAt(bytes, at + RIG_TAG.length);
-		if (id && kindOf(id) === "rig") {
+		const start = rigIdStart(bytes, at + RIG_TAG.length);
+		const id = start === undefined ? undefined : idAt(bytes, start);
+		if (start !== undefined && id && kindOf(id) === "rig") {
 			rig = id;
-			pos = at + RIG_TAG.length + UUID_BYTES;
+			pos = start + UUID_BYTES;
 		}
 	}
 	const materials: PrefabMaterial[] = [];
