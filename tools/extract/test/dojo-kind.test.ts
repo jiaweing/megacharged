@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { RiftData } from "@mocodb/game-data/entity";
 
+import { EMPTY_DOJO_RULE } from "../src/import/areas";
 import { buildImport } from "../src/import/build";
 import type { DraftEntity } from "../src/import/entity-factory";
 import { area, entry, rift, writeExtract } from "./import-fixtures";
@@ -26,6 +27,7 @@ const built = buildImport(
 		maps: {
 			w00_dg_dojo_cage: { zones: ["z_grub", "z_king", "z_grub"] },
 			w00_ring: { zones: [] },
+			w00_solo_dg01: { zones: ["z_king"] },
 		},
 		tables: {
 			battle_scenes: [
@@ -142,6 +144,15 @@ describe("dojo rule", () => {
 		expect(find("W00_SOLO_DG01").released).toBe(true);
 		expect(find("W00_SOLO_DG02").released).toBe(false);
 		expect(find("W00_SOLO_DG02").releaseRule).toContain("Disabled");
+	});
+
+	test("a dojo with nothing to fight is hidden", () => {
+		expect(find("W00_RING").released).toBe(false);
+		expect(find("W00_RING").releaseRule).toBe(EMPTY_DOJO_RULE);
+		expect(find("MocoGym").refs).not.toContainEqual({
+			key: "W00_RING",
+			kind: "dojo",
+		});
 	});
 
 	test("a world lists its released dojos", () => {

@@ -59,7 +59,7 @@ export interface UiArtDraft {
  * The UI art names differ from the WorldType keys: the art uses the world's
  * theme (bug, dragon, moco). Loading screens use the WorldType name itself.
  */
-export const WORLD_ART: Record<string, { cover: string; icon: string }> = {
+export const WORLD_ART: Record<string, { cover: string; icon?: string }> = {
 	Beetle: { cover: "ui.sc#world_image_bug", icon: "ui.sc#icon_world_bug" },
 	Cat: { cover: "ui.sc#world_image_cat", icon: "ui.sc#icon_world_cat" },
 	Dragonling: {
@@ -67,7 +67,20 @@ export const WORLD_ART: Record<string, { cover: string; icon: string }> = {
 		icon: "ui.sc#icon_world_dragon",
 	},
 	Homeworld: { cover: "ui.sc#world_image_moco", icon: "ui.sc#icon_world_moco" },
+	/**
+	 * The dojos' world has no world icon or world image in the UI; the game
+	 * shows its own dojo loading screen when a dojo opens.
+	 */
+	MocoGym: { cover: "loading_screens.sc#loading_screen_dojo_01" },
 };
+
+/**
+ * The game's prefab of the invasion portals: an effect with no mesh, so its
+ * model is empty (0 triangles) and the portals drop nothing with a picture.
+ */
+const PORTAL_PREFAB_MODEL = "invasionportal";
+/** The map's glyph of the invasion portal events, the game's picture of a portal. */
+const PORTAL_ICON = "ui.sc#icon_map_event_invasion_portals";
 
 export function loadArtManifest(dataDir: string): ArtManifest | undefined {
 	const path = join(dataDir, ART_DIR, "manifest.json");
@@ -181,7 +194,7 @@ function artOf(
 			return named
 				? {
 						cover: image(manifest, "cover", named.cover),
-						icon: image(manifest, "icon", named.icon),
+						icon: named.icon ? image(manifest, "icon", named.icon) : undefined,
 					}
 				: undefined;
 		}
@@ -264,17 +277,35 @@ export function recordCharacters(entity: Pick<DraftEntity, "data">): string[] {
  * The 3D model of a record: for player gear the model of its gear.csv row;
  * for a weapon skin or its golden variant the model made for its key; for
  * any other record the model of its first character (recordCharacters) that
- * has one.
+ * has one. A model with no triangles (an effect-only prefab) would show an
+ * empty 3D viewer, so it is never linked.
  */
 export function modelOf(
 	models: ModelManifest | undefined,
 	entity: DraftEntity
 ): StoredModel | undefined {
-	if (!models) {
-		return;
+	for (const name of linkedModels(models, entity)) {
+		const model = models?.models[name];
+		if (model && model.triangles !== 0) {
+			return {
+				animated: model.animated,
+				bytes: model.bytes,
+				file: model.file,
+			};
+		}
 	}
-	let names: string[] = [];
-	let links: Record<string, string> = {};
+}
+
+/** The model names a record links to, in modelOf's order, empty ones too. */
+function linkedModels(
+	models: ModelManifest | undefined,
+	entity: DraftEntity
+): string[] {
+	if (!models) {
+		return [];
+	}
+	let names: string[];
+	let links: Record<string, string>;
 	if (GEAR_RECORD_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.gear ?? {};
@@ -285,19 +316,28 @@ export function modelOf(
 		names = recordCharacters(entity);
 		links = models.characters;
 	}
-	for (const name of names) {
-		const model = Object.hasOwn(links, name)
-			? models.models[links[name] ?? ""]
-			: undefined;
-		if (model) {
-			return {
-				animated: model.animated,
-				bytes: model.bytes,
-				file: model.file,
-			};
-		}
-	}
+	return names
+		.filter((name) => Object.hasOwn(links, name))
+		.map((name) => links[name] ?? "")
+		.filter((name) => Object.hasOwn(models.models, name));
 }
+
+/**
+ * The portal glyph for a creature record with no icon of its own whose
+ * characters use the game's invasion portal prefab.
+ */
+function portalIcon(
+	manifest: ArtManifest,
+	entity: DraftEntity,
+	models: ModelManifest | undefined
+): StoredArtImage | undefined {
+	return CREATURE_ART_KINDS.has(entity.kind) &&
+		linkedModels(models, entity).includes(PORTAL_PREFAB_MODEL)
+		? image(manifest, "ui", PORTAL_ICON)
+		: undefined;
+}
+
+const CREATURE_ART_KINDS = new Set(["monster", "boss", "event", "friendly"]);
 
 /** Sets `art` on every entity that has some. */
 export function linkEntityArt(
@@ -307,8 +347,10 @@ export function linkEntityArt(
 	models?: ModelManifest
 ): void {
 	for (const entity of entities) {
+		const own = artOf(data, manifest, entity);
 		const art = clean({
-			...artOf(data, manifest, entity),
+			...own,
+			icon: own?.icon ?? portalIcon(manifest, entity, models),
 			model: modelOf(models, entity),
 		});
 		if (art) {

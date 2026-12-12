@@ -178,10 +178,28 @@ interface MappedScene {
 	spawns: SpawnFound[];
 }
 
+export const EMPTY_DOJO_RULE =
+	"hidden: a dojo with nothing to fight (no monster, boss or event on its map or in its random events)";
+
+/**
+ * True for a dojo that its own flags release but whose map spawns nothing
+ * and that has no random events: the game data's unfinished weapon dojos
+ * (Technofists3, Vibestaff4), whose names are still the scene code. The
+ * release allowlist still wins.
+ */
+export const emptyDojo = (
+	scene: Pick<Scene, "kind" | "release">,
+	spawns: number
+): boolean =>
+	scene.kind === "dojo" &&
+	spawns === 0 &&
+	scene.release.released &&
+	scene.release.rule !== "release allowlist";
+
 /** Reads the map of one area, rift or dojo and keeps its image and spawns. */
 function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 	const { data, build } = ctx;
-	const { campaignWorld, kind, mapName, release, row } = scene;
+	const { campaignWorld, kind, mapName, row } = scene;
 	const ref: EntityRef = { key: scene.key, kind };
 	const map = data.map(mapName);
 	if (map) {
@@ -196,10 +214,12 @@ function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 				ctx.legend
 			)
 		: undefined;
-	for (const spawn of [
-		...(markers?.spawns ?? []),
-		...randomEventSpawns(data, row),
-	]) {
+	const found = [...(markers?.spawns ?? []), ...randomEventSpawns(data, row)];
+	if (emptyDojo(scene, found.length)) {
+		scene.release = { released: false, rule: EMPTY_DOJO_RULE };
+	}
+	const { release } = scene;
+	for (const spawn of found) {
 		build.spawns.push({ ...spawn, area: ref, areaReleased: release.released });
 	}
 	const image = release.released && map ? data.mapImage(mapName) : undefined;
