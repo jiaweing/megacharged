@@ -147,6 +147,7 @@ export async function extractModels(
 					overrides: overridesOf(files.variant, decodeGraphTexture),
 					readTexture,
 					rig,
+					turn: files.turn,
 				});
 				manifest.models[model] = {
 					animated: converted.animated,

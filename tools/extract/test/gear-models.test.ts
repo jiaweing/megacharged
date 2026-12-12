@@ -3,7 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { modelOf } from "../src/import/art-links";
 import { playerGearKind } from "../src/import/gear";
 import type { ModelEntry, ModelManifest } from "../src/models/manifest";
-import { gearModelPrefab, SKIPPED_GEAR_PREFABS } from "../src/models/wanted";
+import {
+	GEAR_TURNS,
+	gearModelPrefab,
+	SKIPPED_GEAR_PREFABS,
+} from "../src/models/wanted";
 import { draftRecords } from "./art-link-fixtures";
 
 /* 3D models of player gear: which rows want one, and how records get it. */
@@ -116,6 +120,28 @@ describe("gearModelPrefab", () => {
 		for (const [stem, reason] of Object.entries(SKIPPED_GEAR_PREFABS)) {
 			expect(reason.length).toBeGreaterThan(0);
 			expect(gearModelPrefab(row("Skill", `sc3d/pf_${stem}`))).toBeUndefined();
+		}
+	});
+
+	test("the Boombox and Revitalizing Mist get their model; the stand-in sticker does not", () => {
+		expect(gearModelPrefab(row("Skill", "sc3d/pf_boombox"))).toBe(
+			"sc3d/pf_boombox"
+		);
+		expect(gearModelPrefab(row("Skill", "sc3d/pf_single_heal"))).toBe(
+			"sc3d/pf_single_heal"
+		);
+		expect(
+			gearModelPrefab(row("Skill", "sc3d/pf_really_cool_sticker"))
+		).toBeUndefined();
+	});
+});
+
+describe("GEAR_TURNS", () => {
+	test("turns only gear that gets a model, by whole quarter turns", () => {
+		for (const [stem, turn] of Object.entries(GEAR_TURNS)) {
+			expect(Number.isInteger(turn) && turn !== 0).toBe(true);
+			expect(Math.abs(turn)).toBeLessThan(4);
+			expect(Object.hasOwn(SKIPPED_GEAR_PREFABS, stem)).toBe(false);
 		}
 	});
 });

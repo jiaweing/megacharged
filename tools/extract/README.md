@@ -69,6 +69,9 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   would not show which item it is. `SKIPPED_GEAR_PREFABS`
   (`src/models/wanted.ts`) lists the weapon and gadget prefabs that convert
   but do not draw as their item, with why; those records keep their 2D art.
+  `GEAR_TURNS` (same file) gives gear that lies on its side in the game (the
+  Boombox, the Revitalizing Mist) quarter turns about the up axis, so the
+  site's start angle shows the side the game's icon shows.
 - The prefab (`sc3d/pf_*.scene_bin`, `src/models/prefab.ts`) names its rig
   and, per material, the texture graph outputs that fill the material's
   texture slots (base colour, glow, metal and roughness, opacity), all by

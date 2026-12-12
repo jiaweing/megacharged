@@ -33,6 +33,8 @@ export interface WantedModel extends ModelFiles {
 	/** "gear" for a weapon or gadget, which the site lights as the game's gear screen does. */
 	look?: "gear";
 	prefabAsset: string;
+	/** Quarter turns about the up axis (convert.ts), from GEAR_TURNS. */
+	turn?: number;
 	variant?: PrefabVariant;
 }
 
@@ -115,12 +117,25 @@ const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set([
  * item, with why; their records keep their 2D art.
  */
 export const SKIPPED_GEAR_PREFABS: Readonly<Record<string, string>> = {
-	boombox:
-		"draws almost all white, while its texture and icon are a cyan speaker",
 	really_cool_sticker:
 		"the game's stand-in prefab of unfinished gear: a flat sticker, drawn as a white sheet",
-	single_heal:
-		"draws almost all white, while its texture and icon are a green bottle",
+};
+
+/**
+ * Gear prefabs (by stem) that lie on their side in the game's world, so the
+ * site's start angle (model-stage.ts) would show an end of them: quarter
+ * turns about the up axis (positive turns counterclockwise seen from above)
+ * that bring the side the game's icon shows toward the camera. Their colours
+ * are the game's own (one uber material with its base colour texture);
+ * unturned, the Boombox shows its light grey handle and the Revitalizing
+ * Mist the white cap of its spray head, which the gear screen's light draws
+ * almost white.
+ */
+export const GEAR_TURNS: Readonly<Record<string, number>> = {
+	/** The speaker side, as on the Boombox icon. */
+	boombox: -1,
+	/** The bottle with its arrow and the red trigger, as on the Revitalizing Mist icon. */
+	single_heal: 1,
 };
 
 /**
@@ -208,11 +223,16 @@ export function wantedModels(
 			return;
 		}
 		const { idle, ...files } = found;
+		const turn =
+			still && Object.hasOwn(GEAR_TURNS, files.prefab)
+				? GEAR_TURNS[files.prefab]
+				: undefined;
 		links[name] = modelName(files.prefab);
 		byModel.set(modelName(files.prefab), {
 			...files,
 			...(idle && !still ? { idle } : {}),
 			...(still ? { look: "gear" as const } : {}),
+			...(turn ? { turn } : {}),
 			...(golden ? { golden: true as const } : {}),
 			prefabAsset: prefab,
 			...(variant ? { variant } : {}),
