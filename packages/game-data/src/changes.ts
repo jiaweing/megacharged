@@ -38,7 +38,7 @@ const releasedOnly = (
 	);
 
 /** The released ids (kind and key) that public views check references against. */
-const releasedIds = (records: Map<string, ChangeSource>): ReleasedIds =>
+const releasedIds = (records: Map<string, ChangeSource>): Set<string> =>
 	new Set(
 		[...records.values()].map((record) => refId(record.kind, record.key))
 	);
@@ -48,7 +48,7 @@ const readKinds = (records: readonly ChangeSource[]): Set<string> =>
 	new Set(records.map((record) => record.kind));
 
 /** The ids of `ids` whose kind is in `kinds`: the refs both sides can compare. */
-const ofKinds = (ids: ReleasedIds, kinds: Set<string>): ReleasedIds =>
+const ofKinds = (ids: Set<string>, kinds: Set<string>): ReleasedIds =>
 	new Set([...ids].filter((id) => kinds.has(id.slice(0, id.indexOf(":")))));
 
 /** A list that appeared or went empty only because its refs were all dropped. */

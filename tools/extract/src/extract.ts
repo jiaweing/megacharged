@@ -99,7 +99,10 @@ export function extractCosmetics({ source, out, manifest }: Context): void {
 		);
 		manifest.tables.push(COSMETICS_TABLE);
 	} catch (error) {
-		manifest.failures.push({ error: (error as Error).message, file: ASSET_LIST });
+		manifest.failures.push({
+			error: (error as Error).message,
+			file: ASSET_LIST,
+		});
 	}
 }
 

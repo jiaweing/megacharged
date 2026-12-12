@@ -229,7 +229,7 @@ test("with bothReadOnly, a kind one version has no record of is not compared", (
 });
 
 test("with bothReadOnly, refs to a kind the older version never read are not a change", () => {
-	const skin = { kind: "weaponSkin" as const, key: "cos_sword_01" };
+	const skin = { key: "cos_sword_01", kind: "weaponSkin" as const };
 	const changes = computeChanges(
 		{
 			gameVersion: NEW,
@@ -247,7 +247,7 @@ test("with bothReadOnly, refs to a kind the older version never read are not a c
 });
 
 test("without bothReadOnly, a new list of refs is a change", () => {
-	const skin = { kind: "weaponSkin" as const, key: "cos_sword_01" };
+	const skin = { key: "cos_sword_01", kind: "weaponSkin" as const };
 	const changes = computeChanges(
 		{
 			gameVersion: NEW,

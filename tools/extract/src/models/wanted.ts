@@ -1,16 +1,12 @@
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ApkSource } from "../apk-source";
-import type { CsvRow } from "../csv";
 import { COSMETICS_TABLE } from "../cosmetics";
+import type { CsvRow } from "../csv";
 import { CHARACTERS } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
 import { type ExtractedData, str } from "../import/load";
-import {
-	goldenKey,
-	isWeaponSkin,
-	skinRelease,
-} from "../import/weapon-skins";
+import { goldenKey, isWeaponSkin, skinRelease } from "../import/weapon-skins";
 import { ASSET_LIST, idKind, readAssetIds } from "./asset-ids";
 import { type GraphOutput, readGraph } from "./graph";
 import type { ModelManifest } from "./manifest";
@@ -29,11 +25,11 @@ export const PREFAB_EXT = ".scene_bin";
 
 /** A prefab's files with its variant (rig and texture slots), when it reads. */
 export interface WantedModel extends ModelFiles {
+	/** The golden variant of a weapon skin: the gold chaos look on every material. */
+	golden?: true;
 	/** characters.csv GraphicsAsset ("sc3d/pf_<prefab>"). */
 	/** "gear" for a weapon or gadget, which the site lights as the game's gear screen does. */
 	look?: "gear";
-	/** The golden variant of a weapon skin: the gold chaos look on every material. */
-	golden?: true;
 	prefabAsset: string;
 	variant?: PrefabVariant;
 }

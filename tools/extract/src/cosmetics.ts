@@ -30,9 +30,7 @@ const ITEM_PATH = /^sc3d\/(cos_[\w-]+)$/;
 /** The prefab path of an asset id, when the id names one. */
 type PrefabOf = (uuid: string) => string | undefined;
 
-const plainValue = (
-	value: unknown
-): string | number | boolean | undefined => {
+const plainValue = (value: unknown): string | number | boolean | undefined => {
 	if (typeof value === "boolean") {
 		return value;
 	}
@@ -106,16 +104,17 @@ export function readCosmetics(list: Uint8Array): TableEntry[] {
 			)
 			.all(COSMETIC_TYPE) as { data: unknown; path: unknown }[];
 		if (rows.length > MAX_ITEMS) {
-			throw new Error(
-				`${ASSET_LIST} lists more than ${MAX_ITEMS} cosmetics`
-			);
+			throw new Error(`${ASSET_LIST} lists more than ${MAX_ITEMS} cosmetics`);
 		}
 		const out: TableEntry[] = [];
 		const decoder = new TextDecoder();
 		for (const { data, path } of rows) {
 			const name =
 				typeof path === "string" ? ITEM_PATH.exec(path)?.[1] : undefined;
-			if (!(name && data instanceof Uint8Array) || data.length > MAX_ITEM_BYTES) {
+			if (
+				!(name && data instanceof Uint8Array) ||
+				data.length > MAX_ITEM_BYTES
+			) {
 				continue;
 			}
 			let json: unknown;

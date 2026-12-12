@@ -31,29 +31,40 @@ const data = writeExtract({
 	},
 	tables: {
 		gear: [
-			entry("Sword", { ForPlayer: true, GraphicsAsset: "pf_sword", Type: "Weapon" }),
-			entry("SwordKit", { ForPlayer: true, GraphicsAsset: "pf_sword", Type: "Weapon" }),
+			entry("Sword", {
+				ForPlayer: true,
+				GraphicsAsset: "pf_sword",
+				Type: "Weapon",
+			}),
+			entry("SwordKit", {
+				ForPlayer: true,
+				GraphicsAsset: "pf_sword",
+				Type: "Weapon",
+			}),
 		],
 	},
 });
 writeFileSync(
 	join(data.dir, "tables", `${COSMETICS_TABLE}.json`),
 	JSON.stringify([
-		skin("cos_weaponskin_01_sword", { TID: "TID_DEFAULT", group: "cos_sword" }),
+		skin("cos_weaponskin_01_sword", { group: "cos_sword", TID: "TID_DEFAULT" }),
 		skin("cos_bat_epic", {
-			TID: "TID_BAT",
 			collection: "SEAMONSTERS",
 			group: "cos_sword",
 			rarity: 1,
+			TID: "TID_BAT",
 		}),
-		skin("cos_kit_skin", { TID: "TID_KIT", gearName: "SwordKit" }),
+		skin("cos_kit_skin", { gearName: "SwordKit", TID: "TID_KIT" }),
 		skin("cos_secret_bat", {
-			TID: "TID_SECRET",
 			enabledForPlayers: false,
 			group: "cos_sword",
+			TID: "TID_SECRET",
 		}),
 		skin("cos_no_text", { group: "cos_sword" }),
-		{ name: "cos_hat", rows: [{ TID: "TID_HAT", enabledForPlayers: true, slot: 1 }] },
+		{
+			name: "cos_hat",
+			rows: [{ enabledForPlayers: true, slot: 1, TID: "TID_HAT" }],
+		},
 	])
 );
 
@@ -80,30 +91,33 @@ describe("buildWeaponSkins", () => {
 	});
 
 	test("links a skin to its weapon by group or by the kit weapon's prefab", () => {
-		const bat = byKey.get("cos_bat_epic")?.data as WeaponSkinData;
-		expect(bat.weapon).toEqual({ key: "Sword", kind: "weapon" });
-		expect(bat.rarity).toBe("Epic");
-		expect(bat.collection).toBe("Seamonsters");
-		expect(bat.goldenVariant).toEqual({
+		const bat = byKey.get("cos_bat_epic")?.data as WeaponSkinData | undefined;
+		expect(bat?.weapon).toEqual({ key: "Sword", kind: "weapon" });
+		expect(bat?.rarity).toBe("Epic");
+		expect(bat?.collection).toBe("Seamonsters");
+		expect(bat?.goldenVariant).toEqual({
 			key: goldenKey("cos_bat_epic"),
 			kind: "weaponSkin",
 		});
-		const kit = byKey.get("cos_kit_skin")?.data as WeaponSkinData;
-		expect(kit.weapon).toEqual({ key: "Sword", kind: "weapon" });
-		expect(kit.rarity).toBe("Basic");
+		const kit = byKey.get("cos_kit_skin")?.data as WeaponSkinData | undefined;
+		expect(kit?.weapon).toEqual({ key: "Sword", kind: "weapon" });
+		expect(kit?.rarity).toBe("Basic");
 	});
 
 	test("a golden record points back to its skin", () => {
 		const golden = byKey.get(goldenKey("cos_bat_epic"));
 		expect(golden?.name).toBe("Kraken Bat (Golden)");
-		expect((golden?.data as WeaponSkinData).golden).toBe(true);
-		expect((golden?.data as WeaponSkinData).base).toEqual({
+		const goldenData = golden?.data as WeaponSkinData | undefined;
+		expect(goldenData?.golden).toBe(true);
+		expect(goldenData?.base).toEqual({
 			key: "cos_bat_epic",
 			kind: "weaponSkin",
 		});
 		const plainGolden = byKey.get(goldenKey("cos_weaponskin_01_sword"));
 		expect(plainGolden?.name).toBe("Sword (Golden)");
-		expect((plainGolden?.data as WeaponSkinData).base).toBeUndefined();
+		const plainData = plainGolden?.data as WeaponSkinData | undefined;
+		expect(plainData?.golden).toBe(true);
+		expect(plainData?.base).toBeUndefined();
 	});
 
 	test("hides skins not enabled for players or without an English name", () => {
@@ -136,7 +150,9 @@ describe("skin helpers", () => {
 	});
 
 	test("skinRelease names every reason a skin is hidden", () => {
-		expect(skinRelease("cos_bat", { enabledForPlayers: true }, true).released).toBe(true);
+		expect(
+			skinRelease("cos_bat", { enabledForPlayers: true }, true).released
+		).toBe(true);
 		expect(skinRelease("cos_bat", {}, false).rule).toBe(
 			"hidden: not enabled for players, no English name"
 		);

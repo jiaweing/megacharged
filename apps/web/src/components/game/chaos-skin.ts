@@ -114,7 +114,9 @@ let gold: Promise<Texture> | undefined;
  * the page uses it.
  */
 export async function loadChaosDots(root: Object3D): Promise<ChaosDots> {
-	const modes = new Set(chaosMaterials(root).map(([, extras]) => extras.projMode));
+	const modes = new Set(
+		chaosMaterials(root).map(([, extras]) => extras.projMode)
+	);
 	const golden = modes.has(GOLD_MODE);
 	const starry = [...modes].some((mode) => mode !== GOLD_MODE);
 	if (starry) {

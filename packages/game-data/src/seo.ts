@@ -279,7 +279,9 @@ const weaponSkin: Describer = (record) => {
 		? "the golden variant of a weapon skin"
 		: `${withArticle(data.rarity)} weapon skin`;
 	const forWeapon = weapon ? ` for ${weapon}` : "";
-	const from = data.collection ? `, from the ${data.collection} collection` : "";
+	const from = data.collection
+		? `, from the ${data.collection} collection`
+		: "";
 	return [`${record.name} is ${what}${forWeapon} in mo.co${from}.`];
 };
 

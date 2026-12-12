@@ -123,7 +123,10 @@ function weaponFinder(
 		}
 		const kit = str(row.gearName);
 		const prefab = kit ? str(gear.row(kit)?.GraphicsAsset) : undefined;
-		return (kit && byLowerKey.get(kit.toLowerCase())) || (prefab ? byPrefab.get(prefab) : undefined);
+		return (
+			(kit && byLowerKey.get(kit.toLowerCase())) ||
+			(prefab ? byPrefab.get(prefab) : undefined)
+		);
 	};
 }
 
@@ -161,7 +164,10 @@ export function buildWeaponSkins(
 	resolveSameNames(items);
 	const gameVersion = data.manifest.gameVersion;
 	const out: DraftEntity[] = [];
-	const skinsOf = new Map<DraftEntity, { golden: EntityRef[]; plain: EntityRef[] }>();
+	const skinsOf = new Map<
+		DraftEntity,
+		{ golden: EntityRef[]; plain: EntityRef[] }
+	>();
 	const listOf = (weapon: DraftEntity) => {
 		let lists = skinsOf.get(weapon);
 		if (!lists) {
@@ -176,7 +182,9 @@ export function buildWeaponSkins(
 		const rarity = RARITY[num(row.rarity) ?? 0] ?? BASIC;
 		const collection = str(row.collection);
 		const common = {
-			...(collection && !isDefault ? { collection: displayName(collection) } : {}),
+			...(collection && !isDefault
+				? { collection: displayName(collection) }
+				: {}),
 			rarity,
 			...(weapon ? { weapon: refOf(weapon) } : {}),
 			weaponName: weapon?.name ?? (isDefault ? item.name : undefined),
@@ -196,7 +204,10 @@ export function buildWeaponSkins(
 			name: `${item.name} (Golden)`,
 			nameKey: str(row.TID),
 			release: item.release.released
-				? { released: true, rule: `golden variant of a released skin (${RELEASED_RULE})` }
+				? {
+						released: true,
+						rule: `golden variant of a released skin (${RELEASED_RULE})`,
+					}
 				: item.release,
 		});
 		if (!isDefault) {
