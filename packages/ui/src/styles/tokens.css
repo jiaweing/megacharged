@@ -12,8 +12,11 @@
  * official mo.co fan kit (fankit.supercell.com/d/jJRTUnSYjjVX/font, file
  * moco_fonts.zip), used under the Fan Content Policy. Jia Wei chose it on
  * 6 Dec 2026. The policy says Supercell assets can't be modified, so the
- * files in ../fonts/moco-sans are the kit's OTF files byte for byte: no
- * subsetting, renaming of glyphs or conversion. The fan notice stays on every
+ * files are the kit's OTF files byte for byte: no subsetting, renaming of
+ * glyphs or conversion. They are served from the web app's
+ * public/fonts/moco-sans, which the public repo leaves out (the font is not
+ * under its licence): there, and wherever the files are missing, the titles
+ * fall back to Golos Text in the stacks below. The fan notice stays on every
  * page, and our wordmark stays in our own type (Golos Text, SIL Open Font
  * License), never in mocoSans.
  */
@@ -26,28 +29,28 @@
 	font-style: normal;
 	font-weight: 400;
 	font-display: swap;
-	src: url("../fonts/moco-sans/mocoSans-Regular.otf") format("opentype");
+	src: url("/fonts/moco-sans/mocoSans-Regular.otf") format("opentype");
 }
 @font-face {
 	font-family: "mocoSans";
 	font-style: italic;
 	font-weight: 400;
 	font-display: swap;
-	src: url("../fonts/moco-sans/mocoSans-RegularItalic.otf") format("opentype");
+	src: url("/fonts/moco-sans/mocoSans-RegularItalic.otf") format("opentype");
 }
 @font-face {
 	font-family: "mocoSans";
 	font-style: normal;
 	font-weight: 700;
 	font-display: swap;
-	src: url("../fonts/moco-sans/mocoSans-Bold.otf") format("opentype");
+	src: url("/fonts/moco-sans/mocoSans-Bold.otf") format("opentype");
 }
 @font-face {
 	font-family: "mocoSans";
 	font-style: italic;
 	font-weight: 700;
 	font-display: swap;
-	src: url("../fonts/moco-sans/mocoSans-BoldItalic.otf") format("opentype");
+	src: url("/fonts/moco-sans/mocoSans-BoldItalic.otf") format("opentype");
 }
 
 /* Titles, buttons and labels: always mocoSans Black Italic. The face covers
@@ -59,7 +62,7 @@
 	font-style: italic;
 	font-weight: 100 900;
 	font-display: swap;
-	src: url("../fonts/moco-sans/mocoSans-BlackItalic.otf") format("opentype");
+	src: url("/fonts/moco-sans/mocoSans-BlackItalic.otf") format("opentype");
 }
 
 :root {

@@ -26,7 +26,6 @@ import {
 	type StoryLink,
 	type StoryPart,
 } from "./story";
-import { fillStoryLayout, storyLayout } from "./story-layout";
 import { flipBoxes, flipStage } from "./story-shift";
 
 /**
@@ -106,12 +105,9 @@ function toWorld(world: EntityDetail): AtlasWorld {
 	};
 }
 
-/** A campaign's data, with what an older import left out of its layout filled in (./story-layout.ts). */
+/** A campaign's data: the import sends each area's ground, name spot and story step, and each link's gates. */
 const campaignData = (campaign: EntityDetail): CampaignData =>
-	fillStoryLayout(
-		campaign.data as CampaignData,
-		storyLayout(campaign.gameVersion, campaign.slug)
-	);
+	campaign.data as CampaignData;
 
 function toCampaign(campaign: EntityDetail): AtlasCampaign {
 	const data = campaignData(campaign);

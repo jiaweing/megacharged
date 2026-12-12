@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
+
+import { ogFonts } from "@/lib/og-fonts";
 
 /*
  * The share card, in the site's game look: our own mark and name, what the
@@ -22,25 +22,9 @@ export const contentType = "image/png";
 const MARK_GLYPH =
 	"M34.92 9.57C25.4 11.04 17.72 20.88 10.91 40.31C24.55 26.21 32.23 16.38 34.92 9.57ZM46.34 13.8C35.6 16.83 25.75 29.44 15.56 53.2C32.58 34.77 42.43 22.16 46.34 13.8ZM53.2 23.86C43.68 25.33 36 35.16 29.19 54.59C42.83 40.5 50.51 30.66 53.2 23.86Z";
 
-// The card is drawn once at build time, so the build does not need to trace
-// these files into the server output.
-const file = (path: string) =>
-	readFile(
-		/* turbopackIgnore: true */ join(
-			/* turbopackIgnore: true */ process.cwd(),
-			path
-		)
-	);
-
-/** The game font files live in the ui package, used as given. */
-const MOCO_SANS = "../../packages/ui/src/fonts/moco-sans";
-
+// The card is drawn once at build time, with the fonts of ../lib/og-fonts.ts.
 export default async function OpenGraphImage() {
-	const [golos, mocoBlackItalic, mocoBold] = await Promise.all([
-		file("assets/og/golos-text-900.woff"),
-		file(`${MOCO_SANS}/mocoSans-BlackItalic.otf`),
-		file(`${MOCO_SANS}/mocoSans-Bold.otf`),
-	]);
+	const fonts = await ogFonts();
 
 	return new ImageResponse(
 		<div
@@ -155,16 +139,7 @@ export default async function OpenGraphImage() {
 		</div>,
 		{
 			...size,
-			fonts: [
-				{ data: golos, name: "Golos Text", style: "normal", weight: 900 },
-				{
-					data: mocoBlackItalic,
-					name: "mocoSans",
-					style: "italic",
-					weight: 900,
-				},
-				{ data: mocoBold, name: "mocoSans", style: "normal", weight: 700 },
-			],
+			fonts,
 		}
 	);
 }

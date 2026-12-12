@@ -1,115 +1,87 @@
-<img src="apps/web/public/favicon/favicon.svg" width="72" height="72" alt="Megacharged mark">
+<p align="center">
+  <img src=".github/assets/megacharged-banner.png" alt="Megacharged, the unofficial mo.co field guide" width="100%">
+</p>
 
 # Megacharged
 
-The unofficial mo.co field guide, live at [mc.jiaweing.com](https://mc.jiaweing.com).
+An unofficial map and database for mo.co, built from the game's released files. Live at **[mc.jiaweing.com](https://mc.jiaweing.com)**.
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Hono, and more.
+<p align="center">
+  <img src=".github/assets/screenshot-desktop.png" alt="The Dragonling World map with the Squid Blades record open, on desktop" width="100%">
+</p>
+<p align="center">
+  <img src=".github/assets/screenshot-phone-map.png" alt="The map legend on a phone" width="36%">
+  &nbsp;
+  <img src=".github/assets/screenshot-phone-boss.png" alt="The Chaos Smasher record on a phone" width="36%">
+</p>
 
 ## Features
 
-- **TypeScript** - For type safety and improved developer experience
-- **Next.js** - Full-stack React framework
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Hono** - Lightweight, performant server framework
-- **Bun** - Runtime environment
-- **Mongoose** - TypeScript-first ORM
-- **MongoDB** - Database engine
-- **Authentication** - Better-Auth
-- **Biome** - Linting and formatting
-- **Husky** - Git hooks for code quality
-- **PWA** - Progressive Web App support
-- **Turborepo** - Optimized monorepo build system
+- **Maps** of every area with its bosses, monsters, events, chests, chaos fog and quest spots, spawn timers, a legend to show or hide each kind, and a link for every view.
+- **Campaign map** of Dragonling World: each area's ground, its step in the story and the teleport gates between areas.
+- **Records** for every boss, monster, area, rift, dojo, weapon, gadget, passive, upgrade core and weapon skin, with stats and where to find them.
+- **3D models** of bosses, monsters and gear, converted from the game's own models, golden skins included.
+- **Daily jobs** checklist for the campaign areas.
+- **Search** across bosses, places and gear.
+- **Game versions**: what each update changed, and the history of every record.
+- Phone and desktop, light and dark, installable as an app.
 
-## Getting Started
+## Tech stack
 
-First, install the dependencies:
+- [Bun](https://bun.sh) workspaces and [Turborepo](https://turborepo.com)
+- `apps/web`: [Next.js](https://nextjs.org) 16, React 19, Tailwind CSS 4, [three.js](https://threejs.org) for the models
+- `apps/server`: [Hono](https://hono.dev) game API on Bun, MongoDB through Mongoose
+- `packages/game-data`: record types and logic shared by the site and the import; `packages/ui`: components and theme
+- `tools/extract`: reads the game's APK and imports it into the database
+- [Biome](https://biomejs.dev) through Ultracite, `bun test`
 
-```bash
+## Run it locally
+
+The web app can run against the live game API, so no database or game files are needed.
+
+```sh
 bun install
+cat > apps/web/.env <<'EOF'
+NEXT_PUBLIC_SERVER_URL=http://localhost:3001/live-api
+API_INTERNAL_URL=https://mocodb-api.titan.tf
+EOF
+bun run dev:web
 ```
 
-## Database Setup
+Open http://localhost:3001. In development the web server passes `/live-api` on to the live API, so the browser stays on one origin.
 
-This project uses MongoDB with Mongoose.
+Checks, the same ones CI runs:
 
-1. Make sure you have MongoDB set up.
-2. Update your `apps/server/.env` file with your MongoDB connection URI.
-
-Then, run the development server:
-
-```bash
-bun run dev
+```sh
+bun run check-types
+bun run test
+bunx turbo run build -F web
+bun run check   # lint and format (bun run fix applies the fixes)
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
+## How the data is built
 
-## UI Customization
+No game files are stored in this repo. The import reads a released mo.co APK and fills the MongoDB database the API serves:
 
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
+1. `tools/extract/run.ts` checks the APK's signature and writes the game's tables, texts, worlds and maps to a folder.
+2. `tools/extract/art.ts` cuts the icons, covers and map art from the game's sprite sheets into WebP files.
+3. `tools/extract/models.ts` converts the 3D models of bosses, monsters and gear into GLB files.
+4. `tools/extract/import.ts` builds the records, links the art and writes one game version to the database. Older versions stay for the change lists and record history.
 
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
+On a new game version, `tools/extract/update.ts` finds it in the store, extracts it and publishes it without a gap. [tools/extract/README.md](tools/extract/README.md) has every command and option.
 
-### Add more shared components
+The game font (mocoSans, from Supercell's mo.co fan kit) and the slices of real game data some tests use are not in this repo; [scripts/public/exclude.txt](scripts/public/exclude.txt) lists them. Without the font the titles are set in Golos Text. To see them as on the site, put the OTF files from the kit's `moco_fonts.zip` in `apps/web/public/fonts/moco-sans/`.
 
-Run this from the project root to add more primitives to the shared UI package:
+## Contributing
 
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
-```
+Issues and pull requests are welcome. Run the checks above before you open a pull request.
 
-Import shared components like this:
+This repo is a copy of a private one that also holds the game files, synced every hour. An accepted pull request is applied there with you as its author and comes back here with the next sync.
 
-```tsx
-import { Button } from "@mocodb/ui/components/button";
-```
+Megacharged has no accounts and no sign-in, and that stays so.
 
-### Add app-specific blocks
+## License
 
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
+The code is [MIT](LICENSE).
 
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Git Hooks and Formatting
-
-- Initialize hooks: `bun run prepare`
-- Run checks: `bun run check`
-
-## Project Structure
-
-```
-mocodb/
-├── apps/
-│   ├── web/         # Frontend application (Next.js)
-│   └── server/      # Backend API (Hono)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── auth/        # Authentication configuration & logic
-│   ├── config/      # Shared TypeScript config
-│   ├── db/          # Database schema & queries
-│   └── game-data/   # Game record types, kinds and the release gate
-└── tools/
-    └── extract/     # Game data extractor and importer
-```
-
-## Available Scripts
-
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run dev:server`: Start only the server
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run check`: Run Biome formatting and linting
-- `cd apps/web && bun run generate-pwa-assets`: Generate PWA assets
+Megacharged is an unofficial fan site, not affiliated with or endorsed by Supercell. mo.co and its names, art, models, maps, data and font belong to Supercell and are not covered by the license. See Supercell's [Fan Content Policy](https://www.supercell.com/fan-content-policy).

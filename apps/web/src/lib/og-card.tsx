@@ -1,6 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
+
+import { ogFonts } from "./og-fonts";
 
 /*
  * The share card, in the site's game look: our own mark and name, a label,
@@ -21,48 +21,7 @@ export const OG_TYPE = "image/png";
 const MARK_GLYPH =
 	"M34.92 9.57C25.4 11.04 17.72 20.88 10.91 40.31C24.55 26.21 32.23 16.38 34.92 9.57ZM46.34 13.8C35.6 16.83 25.75 29.44 15.56 53.2C32.58 34.77 42.43 22.16 46.34 13.8ZM53.2 23.86C43.68 25.33 36 35.16 29.19 54.59C42.83 40.5 50.51 30.66 53.2 23.86Z";
 
-// The server runs from apps/web with the whole repo beside it (next start),
-// so the font files are read from the source tree, not traced into the output.
-const file = (path: string) =>
-	readFile(
-		/* turbopackIgnore: true */ join(
-			/* turbopackIgnore: true */ process.cwd(),
-			path
-		)
-	);
-
-/** The game font files live in the ui package, used as given. */
-const MOCO_SANS = "../../packages/ui/src/fonts/moco-sans";
-
-let fonts: ReturnType<typeof loadFonts> | undefined;
-
-const loadFonts = async () => {
-	const [golos, mocoBlackItalic, mocoBold] = await Promise.all([
-		file("assets/og/golos-text-900.woff"),
-		file(`${MOCO_SANS}/mocoSans-BlackItalic.otf`),
-		file(`${MOCO_SANS}/mocoSans-Bold.otf`),
-	]);
-	return [
-		{
-			data: golos,
-			name: "Golos Text",
-			style: "normal" as const,
-			weight: 900 as const,
-		},
-		{
-			data: mocoBlackItalic,
-			name: "mocoSans",
-			style: "italic" as const,
-			weight: 900 as const,
-		},
-		{
-			data: mocoBold,
-			name: "mocoSans",
-			style: "normal" as const,
-			weight: 700 as const,
-		},
-	];
-};
+let fonts: ReturnType<typeof ogFonts> | undefined;
 
 /** The headline's size: as large as the longest line allows in three lines. */
 export const headlineSize = (lines: readonly string[]): number => {
@@ -104,7 +63,7 @@ export interface ShareCardProps {
 }
 
 export async function shareCard({ accent, chip, lines, note }: ShareCardProps) {
-	fonts ??= loadFonts().catch((error: unknown) => {
+	fonts ??= ogFonts().catch((error: unknown) => {
 		// Try the files again on the next card.
 		fonts = undefined;
 		throw error;

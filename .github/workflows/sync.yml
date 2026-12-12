@@ -1,0 +1,48 @@
+# Keeps the public repo (github.com/jiaweing/megacharged) up to date with the
+# private one the live site builds from. The private repo also holds the game
+# files that are not ours to license; scripts/public/export.sh leaves them out
+# (scripts/public/exclude.txt). Runs every hour in the public repo only, with
+# two deploy keys: read-only on the private repo, write on the public one.
+name: sync
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sync
+jobs:
+  sync:
+    if: github.repository == 'jiaweing/megacharged'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out this repo
+        uses: actions/checkout@v4
+        with:
+          path: public
+          ssh-key: ${{ secrets.PUBLIC_DEPLOY_KEY }}
+      - name: Check out the private repo
+        uses: actions/checkout@v4
+        with:
+          path: upstream
+          repository: jiaweing/mocodb
+          ssh-key: ${{ secrets.UPSTREAM_DEPLOY_KEY }}
+      - name: Copy the public files
+        run: |
+          find public -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          sh upstream/scripts/public/export.sh upstream public
+      - name: Commit and push
+        working-directory: public
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Already up to date"
+            exit 0
+          fi
+          upstream=$(git -C ../upstream rev-parse --short HEAD)
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Sync with the private repo at $upstream"
+          git push origin HEAD:main

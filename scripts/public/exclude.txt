@@ -1,0 +1,28 @@
+# Paths the public repo (github.com/jiaweing/megacharged) leaves out: game
+# files and data from mo.co that are Supercell's and not ours to license, and
+# the tests that need them. They stay in the private repo, which the live site
+# builds from. scripts/public/export.sh reads this list: one path per line,
+# a folder takes everything in it.
+
+# The game font, mocoSans (Supercell's mo.co fan kit). Titles fall back to Golos Text.
+apps/web/public/fonts/moco-sans
+
+# Slices of real 14.4.0 game data, and the map tests that read them.
+apps/web/src/lib/map/fixtures
+apps/web/src/lib/map/campaign-story.test.ts
+apps/web/src/lib/map/label-place.test.ts
+apps/web/src/lib/map/legend.test.ts
+apps/web/src/lib/map/mark-points.test.ts
+apps/web/src/lib/map/marker-types.test.ts
+apps/web/src/lib/map/marks.test.ts
+apps/web/src/lib/map/slice.test.ts
+
+# Files cut from the 14.4.0 APK (maps, tables, texts, 3D scenes), and their tests.
+tools/extract/test/fixtures/campaign-14.4.0
+tools/extract/test/fixtures/chaos-14.4.0
+tools/extract/test/fixtures/models-14.4.0
+tools/extract/test/fixtures/zones-14.4.0.json
+tools/extract/test/campaign-14.4.0.test.ts
+tools/extract/test/chaos-14.4.0.test.ts
+tools/extract/test/models-prefab.test.ts
+tools/extract/test/zones.test.ts

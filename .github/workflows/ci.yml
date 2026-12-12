@@ -1,0 +1,41 @@
+# Checks of the public repo: type check, tests and the web build on every push
+# to main and every pull request. It runs in github.com/jiaweing/megacharged
+# only; the private repo has check.yml.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: github.repository == 'jiaweing/megacharged'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # The server and import tests use a throwaway database on the project's
+    # local MongoDB port (packages/db/src/local.ts).
+    services:
+      mongo:
+        image: mongo:8
+        ports: ["27019:27017"]
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SERVER_URL: http://127.0.0.1:3499
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Type check
+        run: bun run check-types
+      - name: Tests
+        run: bun run test
+      - name: Build, web
+        run: bunx turbo run build -F web
