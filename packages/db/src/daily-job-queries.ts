@@ -51,7 +51,8 @@ async function sourceRecords(
 	for (const bag of bags) {
 		for (const job of bag.jobs) {
 			for (const target of job.targets) {
-				for (const source of target.sources) {
+				const recipient = target.recipient ? [target.recipient] : [];
+				for (const source of [...target.sources, ...recipient]) {
 					if (source.ref) {
 						refs.set(refId(source.ref), source.ref);
 					}
@@ -109,33 +110,40 @@ async function itemIcons(gameVersion: string): Promise<Map<string, string>> {
 /**
  * The bags with each source's slug and picture, and each item's icon. A
  * source of a kind the site keeps no records of (no `ref`) stays as its name;
- * one whose record is not released is left out.
+ * one whose record is not released is left out. So is a recipient (the
+ * Geckorin) whose record is not released.
  */
 const withRecords = (
 	bags: DailyJobBag[],
 	records: Map<string, SourceRecord>,
 	icons: Map<string, string>
-): DailyJobBag[] =>
-	bags.map((bag) => ({
+): DailyJobBag[] => {
+	const resolved = (source: DailyJobSource): DailyJobSource[] => {
+		if (!source.ref) {
+			return source.name ? [source] : [];
+		}
+		const record = records.get(refId(source.ref));
+		return record ? [{ ...source, ...record }] : [];
+	};
+	return bags.map((bag) => ({
 		...bag,
 		jobs: bag.jobs.map((job) => ({
 			...job,
-			targets: job.targets.map((target) => {
+			targets: job.targets.map(({ recipient, ...target }) => {
 				const iconUrl = icons.get(itemArtName(target.key));
+				const shown = recipient
+					? resolved(recipient).find((found) => found.ref)
+					: undefined;
 				return {
 					...target,
 					...(iconUrl ? { iconUrl } : {}),
-					sources: target.sources.flatMap((source): DailyJobSource[] => {
-						if (!source.ref) {
-							return source.name ? [source] : [];
-						}
-						const record = records.get(refId(source.ref));
-						return record ? [{ ...source, ...record }] : [];
-					}),
+					...(shown ? { recipient: shown } : {}),
+					sources: target.sources.flatMap(resolved),
 				};
 			}),
 		})),
 	}));
+};
 
 /** Kinds a reward line can name: gear and upgrade cores have pages and icons. */
 const REWARD_KINDS: EntityKind[] = [

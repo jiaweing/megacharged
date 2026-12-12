@@ -5,6 +5,7 @@ import {
 	type DailyJobPlace,
 	type DailyJobReward,
 	type DailyJobRewardGroup,
+	type DailyJobSource,
 	type DailyJobTarget,
 	gameDay,
 	groupRewards,
@@ -137,11 +138,18 @@ export function resetChecks(
 	};
 }
 
-/** The map groups ("kind:key") of the monsters, bosses and events that drop a job's items. */
+/** The sources of a job's item, then the friendly it is for (the Geckorin). */
+const targetRecords = (target: DailyJobTarget): DailyJobSource[] =>
+	target.recipient ? [...target.sources, target.recipient] : target.sources;
+
+/**
+ * The map groups ("kind:key") of the monsters, bosses and events that drop a
+ * job's items, and of the friendly an item is for (the Geckorin).
+ */
 export const jobGroups = (job: Pick<DailyJob, "targets">): string[] => [
 	...new Set(
 		job.targets.flatMap((target) =>
-			target.sources.flatMap((source) =>
+			targetRecords(target).flatMap((source) =>
 				source.ref ? [`${source.ref.kind}:${source.ref.key}`] : []
 			)
 		)
@@ -307,15 +315,16 @@ const sameRecord = (
 ) => other?.kind === ref.kind && other.slug === ref.slug;
 
 /**
- * The daily jobs that ask for something `ref` drops, by area, in the
- * answer's order. A job is listed once however many of its items it drops.
+ * The daily jobs that ask for something `ref` drops, or bring an item to
+ * `ref` (the Geckorin's berries), by area, in the answer's order. A job is
+ * listed once however many of its items it drops.
  */
 export function jobsDropping(
 	list: Pick<DailyJobList, "places">,
 	ref: JobRecordRef
 ): DropJobs[] {
 	return jobsWhere(list, (target) =>
-		target.sources.some((source) =>
+		targetRecords(target).some((source) =>
 			sameRecord(ref, { kind: source.ref?.kind, slug: source.slug })
 		)
 	);

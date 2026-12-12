@@ -8,7 +8,13 @@ import { plainGameText } from "@mocodb/game-data/text";
 
 import { LOOT_PROFILES } from "../art/wanted";
 import type { CsvRow } from "../csv";
-import { CHARACTERS, characterGroup, characterLink } from "./characters";
+import {
+	CHARACTERS,
+	characterGroup,
+	characterLink,
+	JOB_NAMED_RULE,
+	jobNamedFriendly,
+} from "./characters";
 import { type DraftEntity, refKey, rehash } from "./entity-factory";
 import { type ExtractedData, num, str } from "./load";
 import type { ScriptObjective, ScriptReward } from "./quest-script";
@@ -42,7 +48,32 @@ interface JobContext {
 	data: ExtractedData;
 	/** Characters that drop each resource, in characters.csv order. */
 	droppers: Map<string, string[]>;
+	/** Friendly records by "kind:key", for the job-named ones (the Geckorin). */
+	friendlies: Map<string, DraftEntity>;
 	text: QuestText;
+}
+
+/**
+ * The friendly a daily job names (the Geckorin of "Feed the Geckorin 5
+ * Berry"), as the link of its targets. Its record is released here, as the
+ * job is a daily job of a released area: the game names it nowhere else.
+ */
+function jobRecipient(
+	ctx: JobContext,
+	textKey: string
+): CharacterLink | undefined {
+	const named = jobNamedFriendly(ctx.data, textKey);
+	const ref = named ? characterGroup(ctx.data, named.character) : undefined;
+	const entity = ref ? ctx.friendlies.get(refKey(ref)) : undefined;
+	if (!(named && ref && entity)) {
+		return;
+	}
+	if (!entity.released) {
+		entity.released = true;
+		entity.releaseRule = JOB_NAMED_RULE;
+	}
+	ctx.creatures.add(refKey(ref));
+	return { character: named.character, name: named.name, ref };
 }
 
 /**
@@ -142,9 +173,12 @@ function job(
 	if (!(textKey && english) || targets.length === 0) {
 		return;
 	}
+	const recipient = jobRecipient(ctx, textKey);
 	return {
 		key: uniqueKey(used, textKey),
-		targets,
+		targets: recipient
+			? targets.map((found) => ({ ...found, recipient }))
+			: targets,
 		text: plainGameText(ctx.text.fill(english, objectives)),
 	};
 }
@@ -202,6 +236,11 @@ export function addDailyJobs(
 		),
 		data,
 		droppers: droppersByResource(data),
+		friendlies: new Map(
+			entities
+				.filter((entity) => entity.kind === "friendly")
+				.map((entity) => [refKey(entity), entity])
+		),
 		text: new QuestText(data),
 	};
 	const mapAreas = areasByMap(data);

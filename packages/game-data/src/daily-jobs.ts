@@ -36,6 +36,13 @@ export interface DailyJobTarget {
 	/** English name of the item (resources.TID), else its key. */
 	name: string;
 	/**
+	 * The friendly the job's text says the item is for: the Geckorin of
+	 * "Feed the Geckorin 5 Berry", whom the game names only in that text
+	 * (JOB_NAMED_FRIENDLIES in tools/extract). GET /api/daily-jobs adds its
+	 * `slug` and picture, and leaves it out when its record is not released.
+	 */
+	recipient?: DailyJobSource;
+	/**
 	 * The released monster, boss and event records whose loot profile drops
 	 * the item (characters.LootProfile, loot_profiles.Resources of a
 	 * Guaranteed or weighted row), once each, and by name the characters

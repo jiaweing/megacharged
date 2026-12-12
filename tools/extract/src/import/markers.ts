@@ -11,6 +11,7 @@ import { displayName } from "@mocodb/game-data/text";
 import {
 	characterGroup,
 	friendlyGroup,
+	ownName,
 	ZONES,
 	zoneCharacter,
 } from "./characters";
@@ -111,11 +112,9 @@ export function buildSceneMarkers(
 	const spawns: SpawnFound[] = [];
 	const zones = data.table(ZONES);
 	const nameOf = (group: EntityRef, character: string): string =>
-		data.text(
-			data.table("csv_logic/characters").row(character)?.[
-				group.kind === "event" ? "EventTID" : "TID"
-			]
-		) ?? character;
+		(group.kind === "event"
+			? data.text(data.table("csv_logic/characters").row(character)?.EventTID)
+			: ownName(data, character)) ?? character;
 
 	// An event's friendly (a spirit of "Spirit Frenzy!") is listed on its own
 	// record as well; the map keeps the one event marker.

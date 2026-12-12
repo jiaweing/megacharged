@@ -14,7 +14,8 @@ const BOSS_TYPE = "Boss";
  * spirits, researchers, cats and the other characters a player escorts,
  * protects, rescues or fights beside. They drop materials (a Plump Spirit
  * drops the Soldier Mask). NeutralFriend is left out: its rows are props and
- * speech lines ("So hungry... please... berries!"), not characters.
+ * speech lines ("So hungry... please... berries!"), not characters, except
+ * the ones a daily job names (JOB_NAMED_FRIENDLIES: the Geckorin).
  */
 export const FRIENDLY_TYPES = new Set([
 	"Escort",
@@ -30,6 +31,69 @@ export const FRIENDLY_TYPES = new Set([
 
 type CreatureKind = "boss" | "event" | "friendly" | "monster";
 
+/** A friendly that the game names only in the text of a daily job. */
+export interface JobNamedFriendly {
+	/** characters.csv row. */
+	character: string;
+	/** The daily job's name text key (its questBag `journalMsg`). */
+	job: string;
+	/** The name as the job's English text writes it. */
+	name: string;
+}
+
+/**
+ * Friendlies of the NeutralFriend type that the game names only in a daily
+ * job: the hungry lizard of Sanctum Gardens (DragonlingNpcDeliver_Berry,
+ * prefab sc3d/pf_npc_hungry_lizard), whose own TID is a speech line ("So
+ * hungry... please... berries!"), is the Geckorin of the job "Feed the
+ * Geckorin <AMOUNT> <RESOURCENAME>" that the berries are brought to. Each
+ * is a friendly only while its job's English text still holds its name, and
+ * its record is released only by that job being a daily job of a released
+ * area (addDailyJobs, JOB_NAMED_RULE).
+ */
+export const JOB_NAMED_FRIENDLIES: readonly JobNamedFriendly[] = [
+	{
+		character: "DragonlingNpcDeliver_Berry",
+		job: "TID_c01_m05_quest_2_DailyJob_Spirit_1031_13_5_journal",
+		name: "Geckorin",
+	},
+];
+
+/** Release rule of a friendly that a released daily job names. */
+export const JOB_NAMED_RULE = "named by a daily job of a released area";
+
+/** Release rule of a friendly named by a daily job, until a released area has that job. */
+export const JOB_NAMED_HIDDEN_RULE =
+	"hidden: named only by a daily job that no released area has";
+
+const escapeRegExp = (text: string): string =>
+	text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The entry of `character` whose name its job's English text still holds. */
+function jobNamedEntry(
+	data: ExtractedData,
+	character: string | undefined
+): JobNamedFriendly | undefined {
+	const entry = JOB_NAMED_FRIENDLIES.find(
+		(item) => item.character === character
+	);
+	const text = data.text(entry?.job);
+	return entry &&
+		text &&
+		new RegExp(`\\b${escapeRegExp(entry.name)}\\b`).test(text)
+		? entry
+		: undefined;
+}
+
+/** The friendly a daily job names, by the job's name text key (journalMsg). */
+export function jobNamedFriendly(
+	data: ExtractedData,
+	job: string | undefined
+): JobNamedFriendly | undefined {
+	const entry = JOB_NAMED_FRIENDLIES.find((item) => item.job === job);
+	return jobNamedEntry(data, entry?.character);
+}
+
 interface Named {
 	kind: CreatureKind;
 	/** English name as the game shows it. */
@@ -40,6 +104,10 @@ interface Named {
 /** Kind, name text key and English name of a characters.csv row by its own name (TID). */
 function ownNamed(data: ExtractedData, row: CsvRow): Named | undefined {
 	const tid = str(row.TID);
+	const jobNamed = jobNamedEntry(data, str(row.Name));
+	if (tid && jobNamed) {
+		return { kind: "friendly", name: jobNamed.name, tid };
+	}
 	const name = data.text(tid);
 	if (!(tid && name)) {
 		return;
@@ -142,6 +210,42 @@ export function friendlyGroup(
 	};
 }
 
+/**
+ * English name of a creature record by its group: the name a daily job gives
+ * a job-named friendly (the Geckorin), else the text of its name key.
+ */
+export const groupName = (
+	data: ExtractedData,
+	ref: EntityRef
+): string | undefined => jobNamedGroup(data, ref)?.name ?? data.text(ref.key);
+
+/** The job-named friendly a creature group is (the Geckorin), if any. */
+export function jobNamedGroup(
+	data: ExtractedData,
+	ref: EntityRef
+): JobNamedFriendly | undefined {
+	if (ref.kind !== "friendly") {
+		return;
+	}
+	const characters = data.table(CHARACTERS);
+	return JOB_NAMED_FRIENDLIES.find(
+		(item) =>
+			str(characters.row(item.character)?.TID) === ref.key &&
+			jobNamedEntry(data, item.character)
+	);
+}
+
+/**
+ * English name of a character by its own name: the name a daily job gives a
+ * job-named friendly (the Geckorin), else the text of its TID.
+ */
+export const ownName = (
+	data: ExtractedData,
+	character: string | undefined
+): string | undefined =>
+	jobNamedEntry(data, character)?.name ??
+	data.text(data.table(CHARACTERS).row(character)?.TID);
+
 /** Character spawned by a zone row of zones.csv. */
 export const zoneCharacter = (
 	data: ExtractedData,
@@ -161,7 +265,7 @@ export function characterLink(
 	records: Set<string>
 ): CharacterLink {
 	const row = data.table(CHARACTERS).row(character);
-	const text = data.text(row?.EventTID) ?? data.text(row?.TID);
+	const text = data.text(row?.EventTID) ?? ownName(data, character);
 	const link: CharacterLink = { character };
 	if (text) {
 		link.name = displayName(text);

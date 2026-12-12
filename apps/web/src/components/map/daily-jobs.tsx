@@ -44,11 +44,17 @@ interface SourceName {
 	name: string;
 }
 
+const LINK_CLASS =
+	"rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
+
 /**
  * "20 Snoutter Brow from Snoutter, Big Snoutter": the sources with a page
- * link to it, the others (the friendly Plump Spirits) are their name.
+ * link to it, the others (the friendly Plump Spirits) are their name. An
+ * item the job's text says is for a friendly links it: "5 Berry for
+ * Geckorin".
  */
 function Target({ target }: { target: DailyJobTarget }) {
+	const { recipient } = target;
 	const linked = target.sources.flatMap((source): SourceName[] => {
 		if (source.ref && source.slug) {
 			return [
@@ -86,10 +92,7 @@ function Target({ target }: { target: DailyJobTarget }) {
 					<Fragment key={source.key}>
 						{i > 0 ? ", " : null}
 						{source.href ? (
-							<Link
-								className="rounded-sm font-bold text-heading-accent outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-								href={source.href}
-							>
+							<Link className={LINK_CLASS} href={source.href}>
 								{source.name}
 							</Link>
 						) : (
@@ -97,16 +100,33 @@ function Target({ target }: { target: DailyJobTarget }) {
 						)}
 					</Fragment>
 				))}
+				{recipient?.ref && recipient.slug ? (
+					<>
+						{" for "}
+						<Link
+							className={LINK_CLASS}
+							href={entityHref(recipient.ref.kind, recipient.slug)}
+						>
+							{recipient.name ?? recipient.character}
+						</Link>
+					</>
+				) : null}
 			</span>
 		</li>
 	);
 }
 
-/** The picture of the job's first monster with one, for the card's corner. */
+/**
+ * The picture of the job's first monster with one, else of the friendly
+ * its item is for, for the card's corner.
+ */
 function JobPicture({ targets }: { targets: DailyJobTarget[] }) {
-	const source = targets
-		.flatMap((target) => target.sources)
-		.find((item) => item.imageUrl);
+	const source = [
+		...targets.flatMap((target) => target.sources),
+		...targets.flatMap((target) =>
+			target.recipient ? [target.recipient] : []
+		),
+	].find((item) => item.imageUrl);
 	if (!source?.imageUrl) {
 		return null;
 	}

@@ -9,7 +9,12 @@ import type {
 
 import type { SpawnRecord } from "./areas";
 import { bestiaryText } from "./bestiary";
-import { CHARACTERS } from "./characters";
+import {
+	CHARACTERS,
+	groupName,
+	JOB_NAMED_HIDDEN_RULE,
+	jobNamedGroup,
+} from "./characters";
 import {
 	type DraftEntity,
 	draftEntity,
@@ -127,7 +132,11 @@ export function buildCreatures(
 	const entities: DraftEntity[] = [];
 	for (const { ref, records } of groupSpawns(spawns).values()) {
 		const released = records.filter((record) => record.areaReleased);
-		const release = releaseOf(released);
+		// A friendly the game names only in a daily job (the Geckorin) waits
+		// for that job: addDailyJobs releases it when a released area has it.
+		const release: Release = jobNamedGroup(data, ref)
+			? { released: false, rule: JOB_NAMED_HIDDEN_RULE }
+			: releaseOf(released);
 		const shown = released.length > 0 ? released : records;
 		const characters = [
 			...new Set(shown.map((record) => record.character)),
@@ -140,7 +149,7 @@ export function buildCreatures(
 		const areaRefs = [
 			...new Map(sites.map((site) => [refKey(site.area), site.area])).values(),
 		];
-		const name = data.text(ref.key) ?? ref.key;
+		const name = groupName(data, ref) ?? ref.key;
 		const keywords = [
 			...characters,
 			...sites.map((site) => site.zone),

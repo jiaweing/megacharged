@@ -384,6 +384,42 @@ describe("jobs a record is part of", () => {
 		);
 	});
 
+	test("the friendly a job's item is for lists the job and shows on the map", () => {
+		const feed = {
+			key: "TID_FEED",
+			targets: [
+				{
+					amount: 5,
+					key: "Cargo_Berry",
+					name: "Berry",
+					recipient: {
+						character: "DragonlingNpcDeliver_Berry",
+						name: "Geckorin",
+						ref: { key: "TID_GECKO", kind: "friendly" as const },
+						slug: "geckorin",
+					},
+					sources: [],
+				},
+			],
+			text: "Feed the Geckorin 5 Berry",
+		};
+		const gardens: DailyJobPlace = {
+			bags: [{ id: "3/1", jobs: [feed], pick: 2, rewards: [] }],
+			key: "gardens",
+			name: "Sanctum Gardens",
+			slug: "sanctum-gardens",
+		};
+		expect(
+			jobsDropping(list([gardens]), { kind: "friendly", slug: "geckorin" })
+		).toEqual([
+			{
+				area: { name: "Sanctum Gardens", slug: "sanctum-gardens" },
+				jobs: ["Feed the Geckorin 5 Berry"],
+			},
+		]);
+		expect(jobGroups(feed)).toEqual(["friendly:TID_GECKO"]);
+	});
+
 	test("finds the areas that give an upgrade core, with every amount", () => {
 		expect(
 			areasRewarding(jobs, { kind: "upgradeCore", slug: "dodge-core" })
