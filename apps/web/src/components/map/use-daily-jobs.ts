@@ -127,3 +127,10 @@ export function useDailyJobs(
 		reset: () => write((at) => resetChecks(checksStore.read(), at, ids())),
 	};
 }
+
+/**
+ * Every area's daily jobs, for a record that names the jobs it is part of.
+ * The same answer as the Jobs tab: the API is asked once a page.
+ */
+export const useDailyJobList = (): ApiResult<DailyJobList> =>
+	useApiValue(answers, PATH, readDailyJobs);

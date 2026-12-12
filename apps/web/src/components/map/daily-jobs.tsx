@@ -199,11 +199,13 @@ function MarkButton({
 function Place({
 	marks,
 	onCycle,
+	onOpenPlace,
 	place,
 	stage,
 }: {
 	marks: DayChecks;
 	onCycle: (id: string) => void;
+	onOpenPlace: (place: DailyJobPlace) => void;
 	place: DailyJobPlace;
 	stage: Pick<Stage, "markers" | "param" | "places">;
 }) {
@@ -216,7 +218,14 @@ function Place({
 	return (
 		<li className="flex flex-col gap-1.5">
 			<h4 className="flex flex-col gap-0.5 px-1 font-black font-heading text-sm uppercase leading-tight tracking-tight">
-				<span className="min-w-0 break-words">{place.name}</span>
+				<button
+					className="min-w-0 self-start break-words rounded-md text-left uppercase outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+					onClick={() => onOpenPlace(place)}
+					title={`About ${place.name}`}
+					type="button"
+				>
+					{place.name}
+				</button>
 				<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
 					The game picks {picks} of these {jobs.length} each day
 				</span>
@@ -340,11 +349,14 @@ function OtherAreas({
 export function DailyJobs({
 	jobs,
 	onGo,
+	onOpenPlace,
 	stage,
 }: {
 	jobs: DailyJobsState;
 	/** Opens another area's map. */
 	onGo: (area: string) => void;
+	/** Opens an area's record beside the map. */
+	onOpenPlace: (place: DailyJobPlace) => void;
 	stage: Pick<Stage, "markers" | "param" | "places">;
 }) {
 	const { answer, marks, now, places } = jobs;
@@ -428,6 +440,7 @@ export function DailyJobs({
 						key={place.slug}
 						marks={marks}
 						onCycle={jobs.cycle}
+						onOpenPlace={onOpenPlace}
 						place={place}
 						stage={stage}
 					/>

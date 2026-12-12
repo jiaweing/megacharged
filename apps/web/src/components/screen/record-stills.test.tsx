@@ -212,6 +212,7 @@ describe("residents of an area", () => {
 			createElement(Residents, {
 				actions: {
 					onGo: () => undefined,
+					onJobs: () => undefined,
 					onOpen: () => undefined,
 					onPickGroup: () => undefined,
 				},

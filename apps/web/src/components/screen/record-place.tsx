@@ -59,6 +59,7 @@ export function Residents({
 	const data = dataOf<AreaData>(entity);
 	const links = toLinks(entity);
 	const campaign = data.campaign ? links[refId(data.campaign)] : undefined;
+	const world = data.worldType ? links[`world:${data.worldType}`] : undefined;
 	const stills = stillsOf(entity);
 	const cards = useCardRecords(list.map((group) => group.entry));
 	return (
@@ -130,11 +131,14 @@ export function Residents({
 			) : null}
 			{data.worldType || campaign ? (
 				<Section title="About this place">
-					<dl className="overflow-hidden rounded-xl">
-						{data.worldType ? (
+					{data.worldType && !world ? (
+						<dl className="overflow-hidden rounded-xl">
 							<Fact label="World" value={data.worldType} />
-						) : null}
-					</dl>
+						</dl>
+					) : null}
+					{world ? (
+						<RecordLink link={world} onOpen={actions.onOpen} tag="World" />
+					) : null}
 					{campaign ? (
 						<RecordLink link={campaign} onOpen={actions.onOpen} tag="Part of" />
 					) : null}

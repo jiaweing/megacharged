@@ -21,6 +21,7 @@ export function useAddressSync({
 	area,
 	focus,
 	home,
+	jobs = false,
 	marker,
 	pathname,
 	paused = false,
@@ -32,6 +33,8 @@ export function useAddressSync({
 	focus?: string;
 	/** The open map is the one "/" shows. */
 	home: boolean;
+	/** The panel shows the map's daily jobs: the address keeps it, so a shared link opens them. */
+	jobs?: boolean;
 	marker?: string;
 	/** The router's path: runs the sync again once the router has a new one. */
 	pathname: string;
@@ -51,7 +54,7 @@ export function useAddressSync({
 		if (paused) {
 			return;
 		}
-		const untouched = !(focus || marker || view) && home && !record;
+		const untouched = !(focus || jobs || marker || view) && home && !record;
 		const query = untouched
 			? ""
 			: writeLink({
@@ -60,6 +63,7 @@ export function useAddressSync({
 					marker,
 					// Filters and settings are the reader's own, kept in the browser for every map.
 					off: [],
+					tab: jobs ? "jobs" : undefined,
 					view,
 				});
 		// The path in the address bar, not the router's: right after a panel
@@ -70,7 +74,7 @@ export function useAddressSync({
 		if (url !== `${path}${window.location.search}`) {
 			window.history.replaceState(null, "", url);
 		}
-	}, [area, focus, home, marker, pathname, paused, record, view]);
+	}, [area, focus, home, jobs, marker, pathname, paused, record, view]);
 }
 
 /** A panel opened without a page load still names the browser tab. */

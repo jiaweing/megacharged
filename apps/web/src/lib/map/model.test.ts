@@ -65,3 +65,16 @@ describe("things switched off one by one in a map link", () => {
 		expect(readLink({ a: "tangled-tunnels", xo: "" }).offItems).toBeUndefined();
 	});
 });
+
+describe("the jobs tab in a map link", () => {
+	test("a link opens the map's daily jobs", () => {
+		const query = writeLink({ area: "temples-edge", off: [], tab: "jobs" });
+		expect(query).toBe("a=temples-edge&t=jobs");
+		expect(readLink({ a: "temples-edge", t: "jobs" }).tab).toBe("jobs");
+	});
+
+	test("any other tab in a link opens the legend", () => {
+		expect(readLink({ a: "temples-edge", t: "legend" }).tab).toBeUndefined();
+		expect(readLink({ a: "temples-edge" }).tab).toBeUndefined();
+	});
+});

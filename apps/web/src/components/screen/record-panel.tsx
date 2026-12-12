@@ -25,6 +25,7 @@ import { Numbers, type RecordActions } from "./record-bits";
 import { Places, Variants } from "./record-creature";
 import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
+import { RecordJobs } from "./record-jobs";
 import { PlaceLists, Residents } from "./record-place";
 import { SkinFacts, WeaponSkins } from "./record-skins";
 import { QuestSteps, StoryChat } from "./record-story";
@@ -259,6 +260,7 @@ function KindSections({
 			{PLACES.includes(kind) ? (
 				<Residents actions={actions} entity={entity} stage={stage} />
 			) : null}
+			<RecordJobs actions={actions} entity={entity} />
 			{GEAR.includes(kind) ? <GearLevels entity={entity} /> : null}
 			{kind === "weapon" ? (
 				<WeaponSkins actions={actions} entity={entity} />

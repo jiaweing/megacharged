@@ -6,6 +6,7 @@ import type { NextConfig } from "next";
 
 import { withPwa } from "./pwa.config";
 import { accountRedirects } from "./src/lib/account-routes";
+import { kindAliasRedirects, movedPageRedirects } from "./src/lib/kind-aliases";
 import { retiredPageRedirects } from "./src/lib/retired-pages";
 
 /**
@@ -19,7 +20,12 @@ const LIVE_API = "https://mocodb-api.titan.tf";
 
 const nextConfig: NextConfig = {
 	reactCompiler: true,
-	redirects: async () => [...accountRedirects(), ...retiredPageRedirects()],
+	redirects: async () => [
+		...accountRedirects(),
+		...retiredPageRedirects(),
+		...movedPageRedirects(),
+		...kindAliasRedirects(),
+	],
 	rewrites: async () =>
 		process.env.NODE_ENV === "development"
 			? [{ destination: `${LIVE_API}/:path*`, source: "/live-api/:path*" }]

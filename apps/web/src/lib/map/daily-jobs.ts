@@ -283,3 +283,96 @@ export function readDailyJobs(body: unknown): DailyJobList {
 		resetUtcHour,
 	};
 }
+
+/** A record as the daily jobs name it: its kind and its slug. */
+export interface JobRecordRef {
+	kind: string;
+	slug: string;
+}
+
+/** An area with daily jobs, as a record shows it. */
+export type JobArea = Pick<DailyJobPlace, "name" | "slug">;
+
+/** The jobs of one area that ask for an item a monster, boss or event drops. */
+export interface DropJobs {
+	area: JobArea;
+	/** What each job asks, as the quest journal writes it. */
+	jobs: string[];
+}
+
+const sameRecord = (
+	ref: JobRecordRef,
+	other: { kind?: string; slug?: string } | undefined
+) => other?.kind === ref.kind && other.slug === ref.slug;
+
+/**
+ * The daily jobs that ask for something `ref` drops, by area, in the
+ * answer's order. A job is listed once however many of its items it drops.
+ */
+export function jobsDropping(
+	list: Pick<DailyJobList, "places">,
+	ref: JobRecordRef
+): DropJobs[] {
+	return list.places.flatMap((place) => {
+		const jobs = placeJobs(place)
+			.filter(({ job }) =>
+				job.targets.some((target) =>
+					target.sources.some((source) =>
+						sameRecord(ref, { kind: source.ref?.kind, slug: source.slug })
+					)
+				)
+			)
+			.map(({ job }) => job.text);
+		const unique = [...new Set(jobs)];
+		return unique.length > 0
+			? [{ area: { name: place.name, slug: place.slug }, jobs: unique }]
+			: [];
+	});
+}
+
+/** One area whose daily jobs give an item, with every amount it comes in. */
+export interface RewardArea {
+	amounts: number[];
+	area: JobArea;
+}
+
+/** The areas whose daily jobs give the record `ref` (an upgrade core) as a reward. */
+export function areasRewarding(
+	list: Pick<DailyJobList, "places">,
+	ref: JobRecordRef
+): RewardArea[] {
+	return list.places.flatMap((place) => {
+		const reward = placeRewards(place).find((group) =>
+			sameRecord(ref, group.record)
+		);
+		return reward
+			? [
+					{
+						amounts: reward.amounts,
+						area: { name: place.name, slug: place.slug },
+					},
+				]
+			: [];
+	});
+}
+
+/** An area's daily jobs in short: how many there are and how many are offered a day. */
+export interface AreaJobs {
+	jobs: number;
+	picks: number;
+}
+
+/** The daily jobs of the area `slug`, or undefined when it has none. */
+export function areaJobs(
+	list: Pick<DailyJobList, "places">,
+	slug: string
+): AreaJobs | undefined {
+	const place = list.places.find((item) => item.slug === slug);
+	const jobs = place ? placeJobs(place).length : 0;
+	return place && jobs > 0
+		? {
+				jobs,
+				picks: place.bags.reduce((sum, bag) => sum + bag.pick, 0),
+			}
+		: undefined;
+}

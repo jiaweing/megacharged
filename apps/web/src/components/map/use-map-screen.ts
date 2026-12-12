@@ -143,13 +143,13 @@ export function useMapScreen({
 	const [atlasOpen, setAtlasOpen] = useState(false);
 	const [panelOpen, setPanelOpen] = useState(true);
 	/** Phone: the legend sheet is up. The browse sheet follows the path. */
-	const [legendSheet, setLegendSheet] = useState(false);
+	const [legendSheet, setLegendSheet] = useState(link.tab === "jobs");
 	const [panelStop, setPanelStop] = useState<SheetStop>("half");
 	const [recordStop, setRecordStop] = useState<SheetStop>("half");
 	/** The tab shown while a record is open; else the path decides. */
-	const [recordTab, setRecordTab] = useState<PanelTab>("legend");
+	const [recordTab, setRecordTab] = useState<PanelTab>(link.tab ?? "legend");
 	/** The map's own tab, Legend or Jobs, while no list is open. */
-	const [mapTab, setMapTab] = useState<PanelTab>("legend");
+	const [mapTab, setMapTab] = useState<PanelTab>(link.tab ?? "legend");
 	/** The list to go back to when the open record closes. */
 	const [cameFrom, setCameFrom] = useState<EntityKind | undefined>(undefined);
 	const [nameHint, setNameHint] = useState<string | undefined>(undefined);
@@ -219,6 +219,7 @@ export function useMapScreen({
 		area: stage.param,
 		focus,
 		home: stage.param === atlas.defaultArea,
+		jobs: tab === "jobs",
 		marker: selectedId,
 		pathname,
 		paused: pending,
@@ -418,6 +419,39 @@ export function useMapScreen({
 		}
 	};
 
+	/**
+	 * Opens an area's daily jobs in the panel's Jobs tab, from a record that
+	 * names them. An area on another map opens that map with the tab up. On a
+	 * wide screen the record stays open beside the jobs; on a phone its sheet
+	 * gives way to the panel's, where the jobs are ticked off.
+	 */
+	const openJobs = (area: string) => {
+		setAtlasOpen(false);
+		const onThisMap =
+			area === stage.param ||
+			Boolean(stage.places?.some((place) => place.param === area));
+		if (!onThisMap) {
+			const query = writeLink({ area, off: [], tab: "jobs" });
+			const path = phone
+				? panelPath({ view: "map" })
+				: window.location.pathname;
+			startTransition(() => {
+				router.push(`${path}?${query}` as Route);
+			});
+			return;
+		}
+		setMapTab("jobs");
+		if (phone) {
+			setGoingTo(undefined);
+			show({ view: "map" });
+			setPanelStop("half");
+			setLegendSheet(true);
+			return;
+		}
+		setRecordTab("jobs");
+		setPanelOpen(true);
+	};
+
 	const copyLink = async () => {
 		try {
 			await navigator.clipboard.writeText(window.location.href);
@@ -441,6 +475,7 @@ export function useMapScreen({
 
 	const actions: RecordActions = {
 		onGo: go,
+		onJobs: openJobs,
 		onOpen: (entry) => openRecord(entry),
 		onPickGroup: (group) =>
 			pickGroup(focus === group.id ? undefined : group.id),

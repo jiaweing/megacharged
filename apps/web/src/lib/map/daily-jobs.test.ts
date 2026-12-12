@@ -3,6 +3,8 @@ import type { DailyJobList, DailyJobPlace } from "@mocodb/game-data/daily-jobs";
 
 import { storageKey } from "../local-store";
 import {
+	areaJobs,
+	areasRewarding,
 	checkDay,
 	checksOn,
 	clearShown,
@@ -12,6 +14,7 @@ import {
 	dailyCheckId,
 	jobGroups,
 	jobMarkers,
+	jobsDropping,
 	markOf,
 	NO_CHECKS,
 	parseChecks,
@@ -279,5 +282,126 @@ describe("rewards", () => {
 		};
 		expect(rewardAmounts(core)).toBe("×3/10");
 		expect(rewardLabel(core)).toBe("3 or 10 x Semi-Charged Dodge Upgrade Core");
+	});
+});
+
+describe("jobs a record is part of", () => {
+	const drop = (slug: string, kind = "monster") => ({
+		character: slug,
+		name: slug,
+		ref: { key: slug.toUpperCase(), kind: kind as "monster" },
+		slug,
+	});
+	const temple: DailyJobPlace = {
+		bags: [
+			{
+				id: "24/3",
+				jobs: [
+					{
+						key: "TID_A",
+						targets: [
+							{
+								amount: 20,
+								key: "brow",
+								name: "Brow",
+								sources: [drop("snoutter")],
+							},
+							{
+								amount: 5,
+								key: "fang",
+								name: "Fang",
+								sources: [drop("snoutter")],
+							},
+						],
+						text: "Collect 20 Brow",
+					},
+					{
+						key: "TID_B",
+						targets: [
+							{
+								amount: 1,
+								key: "scale",
+								name: "Scale",
+								sources: [drop("big-red", "boss")],
+							},
+						],
+						text: "Collect 1 Scale",
+					},
+				],
+				pick: 2,
+				rewardItems: [
+					{
+						amount: 1,
+						name: "Dodge Core",
+						record: { key: "DODGE", kind: "upgradeCore", slug: "dodge-core" },
+						text: "1 x Dodge Core",
+						xp: false,
+					},
+					{
+						amount: 3,
+						name: "Dodge Core",
+						record: { key: "DODGE", kind: "upgradeCore", slug: "dodge-core" },
+						text: "3 x Dodge Core",
+						xp: false,
+					},
+					{
+						amount: 5,
+						name: "Merch Credits",
+						text: "5 x Merch Credits",
+						xp: false,
+					},
+				],
+				rewards: [],
+			},
+			{
+				id: "24/4",
+				jobs: [{ key: "TID_C", targets: [], text: "Gather 3 Herbs" }],
+				pick: 1,
+				rewards: [],
+			},
+		],
+		key: "temple",
+		name: "Temple's Edge",
+		slug: "temples-edge",
+	};
+	const jobs = list([temple, place("cave", 2)]);
+
+	test("lists the jobs that ask for what a creature drops, once each", () => {
+		expect(jobsDropping(jobs, { kind: "monster", slug: "snoutter" })).toEqual([
+			{
+				area: { name: "Temple's Edge", slug: "temples-edge" },
+				jobs: ["Collect 20 Brow"],
+			},
+		]);
+	});
+
+	test("matches the kind as well as the slug", () => {
+		expect(jobsDropping(jobs, { kind: "boss", slug: "big-red" })).toHaveLength(
+			1
+		);
+		expect(jobsDropping(jobs, { kind: "monster", slug: "big-red" })).toEqual(
+			[]
+		);
+	});
+
+	test("finds the areas that give an upgrade core, with every amount", () => {
+		expect(
+			areasRewarding(jobs, { kind: "upgradeCore", slug: "dodge-core" })
+		).toEqual([
+			{
+				amounts: [1, 3],
+				area: { name: "Temple's Edge", slug: "temples-edge" },
+			},
+		]);
+		expect(
+			areasRewarding(jobs, { kind: "upgradeCore", slug: "other" })
+		).toEqual([]);
+	});
+
+	test("sums an area's jobs and daily picks", () => {
+		expect(areaJobs(jobs, "temples-edge")).toEqual({ jobs: 3, picks: 3 });
+		expect(areaJobs(jobs, "cave")).toEqual({ jobs: 2, picks: 1 });
+		expect(areaJobs(list([place("empty", 0)]), "empty")).toBeUndefined();
+		expect(areaJobs(jobs, "nowhere")).toBeUndefined();
 	});
 });

@@ -21,6 +21,8 @@ const LEAD_STATS = 4;
 export interface RecordActions {
 	/** Moves the map to a place and, with `focus`, shows only that thing on it. */
 	onGo: (target: { area: string; focus?: string }) => void;
+	/** Opens the map of an area with its daily jobs in the panel's Jobs tab. */
+	onJobs: (area: string) => void;
 	/** Opens another record in this panel. */
 	onOpen: (link: EntryLink) => void;
 	/** Shows only one group of the open map, or everything again. */

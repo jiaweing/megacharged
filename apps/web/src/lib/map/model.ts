@@ -314,6 +314,8 @@ export interface LinkState {
 	off: Category[];
 	/** Things (group ids) switched off one by one inside a category that is on. */
 	offItems?: string[];
+	/** The panel shows the daily jobs of the map ("t=jobs"), not its legend. */
+	tab?: "jobs";
 	view?: ViewState;
 }
 
@@ -355,6 +357,7 @@ export function readLink(query: Query): LinkState {
 		marker: first(query.m) || undefined,
 		off: readCategories(first(query.off)),
 		offItems: readItems(query.xo),
+		tab: first(query.t) === "jobs" ? "jobs" : undefined,
 		view:
 			x !== undefined && y !== undefined && z !== undefined && z > 0
 				? { x, y, z }
@@ -385,6 +388,9 @@ export function writeLink(state: LinkState): string {
 	}
 	if (state.loose && state.loose.length > 0) {
 		params.set("ng", state.loose.join(","));
+	}
+	if (state.tab) {
+		params.set("t", state.tab);
 	}
 	if (state.view) {
 		params.set("x", round(state.view.x, 1));

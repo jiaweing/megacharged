@@ -190,7 +190,19 @@ export function MapApp({
 
 	/** The Jobs tab: this map's daily jobs as a checklist that picks the pins. */
 	const jobsPanel = () => (
-		<DailyJobs jobs={jobs} onGo={(area) => go({ area })} stage={stage} />
+		<DailyJobs
+			jobs={jobs}
+			onGo={(area) => go({ area })}
+			onOpenPlace={(place) =>
+				openRecord({
+					key: place.key,
+					kind: "area",
+					name: place.name,
+					slug: place.slug,
+				})
+			}
+			stage={stage}
+		/>
 	);
 
 	/** What the panel shows for the tab that is open. */
@@ -354,11 +366,9 @@ export function MapApp({
 			stops={["peek", "half"]}
 			title={<Tabs onPick={pickTab} tab={tab} />}
 		>
-			{browsing || tab === "jobs" ? (
-				panelBody(true, "grid-cols-3!", sheetScroll)
-			) : (
-				legend(true)
-			)}
+			{browsing || tab === "jobs"
+				? panelBody(true, "grid-cols-3!", sheetScroll)
+				: legend(true)}
 		</Sheet>
 	);
 
