@@ -28,9 +28,10 @@ export const STILLS_CACHE_DIR = "stills-cache";
  * and every still is drawn again; otherwise a model whose file (content hash)
  * is unchanged keeps its still. Rule 3: a drawing with nothing visible is no
  * still (encode-still.ts MIN_VISIBLE_SHARE). Rule 4: the game's bestiary
- * light, rim, tone curve and camera (game-light.ts).
+ * light, rim, tone curve and camera (game-light.ts). Rule 5: shine and rim
+ * by each material's specularity, rim fading at the feet, sky by height.
  */
-export const STILL_RULE = "4";
+export const STILL_RULE = "5";
 
 export interface StillManifest {
 	createdAt: string;

@@ -83,18 +83,74 @@ async function withAlpha(
 	return out;
 }
 
-/** glTF wants roughness in green and metalness in blue; the game's "mrs" map
- * has metalness in red, roughness in green and specularity in blue. */
-const metalRough = (pixels: Uint8Array): Uint8Array => {
-	const out = new Uint8Array(pixels.length);
-	for (let i = 0; i < pixels.length; i += 4) {
-		out[i] = FULL;
-		out[i + 1] = pixels[i + 1] as number;
-		out[i + 2] = pixels[i] as number;
-		out[i + 3] = FULL;
+/** Which channels of the game's "mrs" map a material reads. */
+interface MrsChannels {
+	metalness: boolean;
+	roughness: boolean;
+	specularity: boolean;
+}
+
+/**
+ * glTF wants roughness in green and metalness in blue; the game's "mrs" map
+ * has metalness in red, roughness in green and specularity in blue.
+ * Specularity goes to red, which glTF leaves unused; the site's game light
+ * reads it there (apps/web/src/components/game/game-light.ts). A channel the
+ * material takes from a plain value is left full, so the glTF factor alone
+ * sets it.
+ */
+export const metalRoughSpecular =
+	(channels: MrsChannels) =>
+	(pixels: Uint8Array): Uint8Array => {
+		const out = new Uint8Array(pixels.length);
+		for (let i = 0; i < pixels.length; i += 4) {
+			out[i] = channels.specularity ? (pixels[i + 2] as number) : FULL;
+			out[i + 1] = channels.roughness ? (pixels[i + 1] as number) : FULL;
+			out[i + 2] = channels.metalness ? (pixels[i] as number) : FULL;
+			out[i + 3] = FULL;
+		}
+		return out;
+	};
+
+/** Same tolerance as gltf-transform's prune: 3 levels over all four channels. */
+const SOLID_SPREAD = 3;
+
+/**
+ * The colour (0 to 1 per channel) of pixels that are all the same within
+ * prune's tolerance, which prune would fold into the glTF factors; else
+ * undefined.
+ */
+export function solidColour(pixels: Uint8Array): number[] | undefined {
+	const low = [FULL, FULL, FULL, FULL];
+	const high = [0, 0, 0, 0];
+	for (let i = 0; i < pixels.length; i += 1) {
+		const channel = i % 4;
+		const value = pixels[i] as number;
+		low[channel] = Math.min(low[channel] as number, value);
+		high[channel] = Math.max(high[channel] as number, value);
 	}
-	return out;
-};
+	const spread = Math.hypot(
+		...high.map((value, channel) => value - (low[channel] as number))
+	);
+	if (pixels.length === 0 || spread > SOLID_SPREAD) {
+		return;
+	}
+	return high.map(
+		(value, channel) => (value + (low[channel] as number)) / 2 / FULL
+	);
+}
+
+/** The game reads specularity from the blue of the vertex colour. */
+const VERTEX_BLUE_SOURCE = 2;
+
+/**
+ * How shiny the game draws a surface (u_specularity or the mrs map's blue):
+ * it scales the surface's shine and its rim light. Kept in the material's
+ * extras as `specularity`; `from` says where the site reads it.
+ */
+export interface GameSpecularity {
+	from: "texture" | "value" | "vertex";
+	value: number;
+}
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -207,26 +263,78 @@ async function applyColor(
 	}
 }
 
+/** A material's metalness, roughness and specularity as the glTF keeps them. */
+interface Surface {
+	metalness: number;
+	roughness: number;
+	specularity: GameSpecularity;
+}
+
+/** The plain values, for the channels that read no map. */
+const plainSurface = (floats: Partial<Record<string, number>>): Surface => ({
+	metalness: clamp01(floats.metalness ?? 0),
+	roughness: clamp01(floats.roughness ?? ROUGHNESS_DEFAULT),
+	specularity:
+		floats.specularitySource === VERTEX_BLUE_SOURCE
+			? { from: "vertex", value: 1 }
+			: { from: "value", value: clamp01(floats.specularity ?? 0) },
+});
+
+/**
+ * Each channel the map holds, as `mapped` gives it: the solid colour of a one
+ * colour map, or 1 with the texture.
+ */
+const mappedSurface = (
+	plain: Surface,
+	channels: MrsChannels,
+	[red, green, blue]: number[],
+	from: GameSpecularity["from"]
+): Surface => ({
+	metalness: channels.metalness ? (blue ?? 1) : plain.metalness,
+	roughness: channels.roughness ? (green ?? 1) : plain.roughness,
+	specularity: channels.specularity
+		? { from, value: red ?? 1 }
+		: plain.specularity,
+});
+
+const MRS_CHANNELS = ["metalness", "roughness", "specularity"] as const;
+
 async function applySurface(
 	material: Material,
 	{ floats, fromTexture, refs, textures }: MaterialParts
 ): Promise<void> {
 	const util = refs.utilTex2D;
-	const metalFromTexture = Boolean(util) && fromTexture("metalness");
-	const roughFromTexture = Boolean(util) && fromTexture("roughness");
-	if (util && (metalFromTexture || roughFromTexture)) {
-		const texture = await textures.texture(
-			`${util.key}:mr`,
-			async () => new Uint8Array(await png(textures.image(util), metalRough))
-		);
-		material.setMetallicRoughnessTexture(texture);
+	const channels: MrsChannels = {
+		metalness: Boolean(util) && fromTexture("metalness"),
+		roughness: Boolean(util) && fromTexture("roughness"),
+		specularity: Boolean(util) && fromTexture("specularity"),
+	};
+	const used = MRS_CHANNELS.filter((channel) => channels[channel]);
+	let surface = plainSurface(floats);
+	if (util && used.length > 0) {
+		const image = textures.image(util);
+		const mrs = metalRoughSpecular(channels)(image.data);
+		const solid = solidColour(mrs);
+		if (solid) {
+			// The same everywhere: plain values instead of a texture, so the
+			// specularity is not lost when prune folds a one colour texture
+			// into the glTF factors, which have no place for it.
+			surface = mappedSurface(surface, channels, solid, "value");
+		} else {
+			const texture = await textures.texture(
+				`${util.key}:mrs-${used.map((channel) => channel[0]).join("")}`,
+				async () => new Uint8Array(await png({ ...image, data: mrs }))
+			);
+			material.setMetallicRoughnessTexture(texture);
+			surface = mappedSurface(surface, channels, [1, 1, 1], "texture");
+		}
 	}
-	material.setMetallicFactor(
-		metalFromTexture ? 1 : clamp01(floats.metalness ?? 0)
-	);
-	material.setRoughnessFactor(
-		roughFromTexture ? 1 : clamp01(floats.roughness ?? ROUGHNESS_DEFAULT)
-	);
+	material.setMetallicFactor(surface.metalness);
+	material.setRoughnessFactor(surface.roughness);
+	material.setExtras({
+		...material.getExtras(),
+		specularity: surface.specularity,
+	});
 }
 
 async function applyEmission(

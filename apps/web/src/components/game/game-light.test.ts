@@ -1,8 +1,20 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { Vector3 } from "three";
+import {
+	BufferGeometry,
+	Mesh,
+	MeshStandardMaterial,
+	ShaderLib,
+	Vector3,
+} from "three";
 
-import { bounceHarmonics, bounceLight, TO_KEY } from "./game-light";
+import {
+	addGameSurface,
+	bounceHarmonics,
+	bounceLight,
+	specularityOf,
+	TO_KEY,
+} from "./game-light";
 
 /** Surfaces facing from straight up to straight down. */
 const FACINGS = [1, 0.5, 0, -0.5, -1].map(
@@ -33,6 +45,43 @@ describe("game light", () => {
 		const front = harmonics.getAt(new Vector3(0, 0, 1), new Vector3());
 		const side = harmonics.getAt(new Vector3(1, 0, 0), new Vector3());
 		expect(front.distanceTo(side)).toBeLessThan(1e-6);
+	});
+
+	test("a material's specularity comes from the models step, else the old full rim", () => {
+		const kept = new MeshStandardMaterial();
+		kept.userData.specularity = { from: "value", value: 0.13 };
+		expect(specularityOf(kept)).toEqual({ from: "value", value: 0.13 });
+		const mapped = new MeshStandardMaterial();
+		mapped.userData.specularity = { from: "texture", value: 1 };
+		expect(specularityOf(mapped)).toEqual({ from: "texture", value: 1 });
+		const odd = new MeshStandardMaterial();
+		odd.userData.specularity = { from: "paint", value: 3 };
+		expect(specularityOf(odd)).toEqual({ from: "value", value: 1 });
+		expect(specularityOf(new MeshStandardMaterial())).toEqual({
+			from: "value",
+			value: 1,
+		});
+	});
+
+	test("each lit material gets its own specularity and the shared feet height", () => {
+		const material = new MeshStandardMaterial();
+		material.userData.specularity = { from: "texture", value: 1 };
+		const root = new Mesh(new BufferGeometry(), material);
+		const surface = addGameSurface(root);
+		expect(material.defines).toHaveProperty("GAME_SPECULAR_MAP");
+		expect(material.customProgramCacheKey()).toBe("game-surface-texture");
+		const shader = {
+			fragmentShader: ShaderLib.physical.fragmentShader,
+			uniforms: {} as Record<string, { value: unknown }>,
+			vertexShader: ShaderLib.physical.vertexShader,
+		};
+		surface.ground.value = -0.5;
+		material.onBeforeCompile(shader as never, undefined as never);
+		expect(shader.uniforms.gameGround).toEqual({ value: -0.5 });
+		expect(shader.uniforms.gameSpecular).toEqual({ value: 1 });
+		expect(shader.vertexShader).toContain("vGameHeight =");
+		expect(shader.fragmentShader).toContain("specularColorBlended *= gameSpec");
+		expect(shader.fragmentShader).toContain("min( gameSpec * 1.5, 1.0 )");
 	});
 
 	test("the bounce light is sky above, mid at the side and ground below", () => {

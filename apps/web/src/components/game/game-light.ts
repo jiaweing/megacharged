@@ -232,44 +232,136 @@ const glslVector = ({ x, y, z }: { x: number; y: number; z: number }) =>
 	`vec3( ${x.toFixed(5)}, ${y.toFixed(5)}, ${z.toFixed(5)} )`;
 const glslColor = ({ b, g, r }: Color) => glslVector({ x: r, y: g, z: b });
 
+/** The sky colour over the mid colour, which the game adds higher up. */
+const SKY_OVER_MID = ZONE.sky.clone().sub(ZONE.mid);
+
+/**
+ * How shiny the game draws a surface, as the models step keeps it in the
+ * material's extras (tools/extract/src/models/materials.ts): a plain value,
+ * the red of the metal and roughness texture, or the blue of the vertex
+ * colour.
+ */
+export interface GameSpecularity {
+	from: "texture" | "value" | "vertex";
+	value: number;
+}
+
+/**
+ * The material's specularity; a model made before it was kept draws at 1,
+ * which is how every surface was drawn then.
+ */
+export function specularityOf(material: Material): GameSpecularity {
+	const kept = material.userData.specularity as
+		| Partial<GameSpecularity>
+		| undefined;
+	const from = kept?.from;
+	const value = kept?.value;
+	if (
+		(from === "texture" || from === "value" || from === "vertex") &&
+		typeof value === "number" &&
+		Number.isFinite(value)
+	) {
+		return { from, value: Math.min(Math.max(value, 0), 1) };
+	}
+	return { from: "value", value: 1 };
+}
+
+const SURFACE_VERTEX_DECLARE = `
+varying float vGameHeight;
+void main() {`;
+
+const SURFACE_VERTEX_BODY = `#include <project_vertex>
+	vGameHeight = ( modelMatrix * vec4( transformed, 1.0 ) ).y;`;
+
+const SURFACE_FRAGMENT_DECLARE = `
+uniform float gameSpecular;
+uniform float gameGround;
+varying float vGameHeight;
+void main() {`;
+
+/** The surface's specularity, read once its metal and roughness are. */
+const SURFACE_SPECULARITY = `#include <metalnessmap_fragment>
+	float gameSpec = gameSpecular;
+	#if defined( GAME_SPECULAR_MAP ) && defined( USE_METALNESSMAP )
+		gameSpec *= texture2D( metalnessMap, vMetalnessMapUv ).r;
+	#endif
+	#if defined( GAME_SPECULAR_VERTEX ) && defined( USE_COLOR )
+		gameSpec *= vColor.b;
+	#endif`;
+
+/** The game scales all of a surface's shine by its specularity. */
+const SURFACE_SHINE = `#include <lights_physical_fragment>
+	material.specularColorBlended *= gameSpec;
+	material.specularF90 *= gameSpec;`;
+
 /**
  * Added to a surface before the tone curve, in camera space:
  *
  * - the wrapped key light: the game lights a surface by
  *   max(0.5 + 2/3 cos, 0), past the edge of the lit side, where three.js
  *   draws max(cos, 0); this adds the rest.
+ * - more of the sky colour higher up: up to 0.8 of it from 0.2 to 5.9 units
+ *   above the feet.
  * - the rim: edges turned away from the rim light glow in its colour, up to
- *   1.6 times.
+ *   1.6 times, on shiny surfaces only (times specularity times 1.5, at most
+ *   1), fading out in the lowest 2/3 of a unit, so a matte body and the feet
+ *   keep their own colour.
  */
 const GAME_SURFACE = `
 	{
+		float gameHeight = vGameHeight - gameGround;
 		float keyFacing = dot( normal, ${glslVector(TO_KEY)} );
 		float keyRest = max( 0.5 + 0.6666667 * keyFacing, 0.0 ) - max( keyFacing, 0.0 );
 		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(ZONE.key)} * keyRest;
+		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(SKY_OVER_MID)}
+			* clamp( gameHeight * 0.14 - 0.03, 0.0, 0.8 );
 		vec3 rimHalf = normalize( ${glslVector(RIM_IN_VIEW)} + normalize( vViewPosition ) );
 		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
+		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
 		gl_FragColor.rgb += ${glslColor(RIM_COLOR)} * rim;
 	}
 	#include <tonemapping_fragment>`;
 
-/** Gives every lit material of a model the game's wrapped key light and rim. */
-export function addGameSurface(root: Object3D): void {
+/** The world height of the model's feet, shared by its materials. */
+export interface GameSurface {
+	ground: { value: number };
+}
+
+/**
+ * Gives every lit material of a model the game's wrapped key light, sky
+ * height, shine and rim; set `ground` to the height of the model's feet.
+ */
+export function addGameSurface(root: Object3D): GameSurface {
+	const surface: GameSurface = { ground: { value: 0 } };
 	root.traverse((node) => {
 		const { material } = node as Partial<{ material: Material | Material[] }>;
 		for (const each of [material ?? []].flat()) {
 			if (!(each as Partial<MeshStandardMaterial>).isMeshStandardMaterial) {
 				continue;
 			}
-			each.onBeforeCompile = (shader) => {
-				shader.fragmentShader = shader.fragmentShader.replace(
-					"#include <tonemapping_fragment>",
-					GAME_SURFACE
-				);
+			const specularity = specularityOf(each);
+			each.defines = {
+				...each.defines,
+				...(specularity.from === "texture" ? { GAME_SPECULAR_MAP: "" } : {}),
+				...(specularity.from === "vertex" ? { GAME_SPECULAR_VERTEX: "" } : {}),
 			};
-			each.customProgramCacheKey = () => "game-surface";
+			each.onBeforeCompile = (shader) => {
+				shader.uniforms.gameSpecular = { value: specularity.value };
+				shader.uniforms.gameGround = surface.ground;
+				shader.vertexShader = shader.vertexShader
+					.replace("void main() {", SURFACE_VERTEX_DECLARE)
+					.replace("#include <project_vertex>", SURFACE_VERTEX_BODY);
+				shader.fragmentShader = shader.fragmentShader
+					.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
+					.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
+					.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
+					.replace("#include <tonemapping_fragment>", GAME_SURFACE);
+			};
+			each.customProgramCacheKey = () => `game-surface-${specularity.from}`;
 			each.needsUpdate = true;
 		}
 	});
+	return surface;
 }
 
 /** Lights a scene the game's way; the key light rides on the camera. */

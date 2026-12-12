@@ -326,7 +326,7 @@ export async function stageModel(
 	addGameLight(renderer, scene, camera);
 	const root = gltf.scene;
 	fillMissingBones(root);
-	addGameSurface(root);
+	const surface = addGameSurface(root);
 	const chaos = hasChaosSkin(root)
 		? addChaosSkin(root, await loadChaosDots())
 		: undefined;
@@ -339,6 +339,7 @@ export async function stageModel(
 	}
 	root.updateMatrixWorld(true);
 	const box = new Box3().setFromObject(root, true);
+	surface.ground.value = box.min.y;
 	const framed = frame(box, camera);
 	const points = outline(root);
 	if (points.length === 0) {

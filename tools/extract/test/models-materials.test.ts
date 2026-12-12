@@ -9,7 +9,11 @@ import sharp from "sharp";
 
 import type { RgbaImage } from "../src/art/image";
 import { convertModel, type MaterialOverride } from "../src/models/convert";
-import type { ScMaterial } from "../src/models/materials";
+import {
+	metalRoughSpecular,
+	type ScMaterial,
+	solidColour,
+} from "../src/models/materials";
 
 /*
  * Glow and plain colours (causes C and D of the model colours work), and the
@@ -334,6 +338,142 @@ test("a glow at scale 0 is off, also for a lit value (the walking prison's cook 
 	expect(byName.get("w01_cookpot_GLSL_MAIN")?.getEmissiveFactor()).toEqual([
 		0, 0, 0,
 	]);
+});
+
+describe("specularity", () => {
+	/** Red, green and blue of the texture's pixel at `x`, `y`. */
+	const pixel = async (
+		image: Uint8Array | null | undefined,
+		[x, y] = [0, 0]
+	): Promise<number[]> => {
+		const { data, info } = await sharp(image ?? new Uint8Array())
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		const at = (y * info.width + x) * info.channels;
+		return [0, 1, 2].map((i) => data[at + i] as number);
+	};
+
+	test("the mrs map's blue goes to red with roughness in green and metalness in blue", () => {
+		const all = { metalness: true, roughness: true, specularity: true };
+		expect([
+			...metalRoughSpecular(all)(new Uint8Array([10, 20, 30, 40])),
+		]).toEqual([30, 20, 10, 255]);
+		const roughOnly = { metalness: false, roughness: true, specularity: false };
+		expect([
+			...metalRoughSpecular(roughOnly)(new Uint8Array([10, 20, 30, 40])),
+		]).toEqual([255, 20, 255, 255]);
+	});
+
+	test("a textured weapon keeps its specularity in the texture's red", async () => {
+		const { byName } = await convertStandIn([
+			{
+				names: ["glsl_weapon"],
+				slots: { utilTex2D: { key: "graph:mrs", read: () => TINTED } },
+			},
+		]);
+		const weapon = byName.get("glsl_weapon");
+		expect(weapon?.getExtras()).toEqual({
+			specularity: { from: "texture", value: 1 },
+		});
+		expect(weapon?.getMetallicFactor()).toBe(1);
+		const [red = 0, green = 0, blue = 0] = await pixel(
+			weapon?.getMetallicRoughnessTexture()?.getImage()
+		);
+		// TINTED is metalness 30, roughness 120, specularity 220.
+		expect(Math.abs(red - 220)).toBeLessThanOrEqual(WEBP_SLACK);
+		expect(Math.abs(green - 120)).toBeLessThanOrEqual(WEBP_SLACK);
+		expect(Math.abs(blue - 30)).toBeLessThanOrEqual(WEBP_SLACK);
+	});
+
+	test("a one colour mrs map becomes plain values, specularity included", async () => {
+		const solid: RgbaImage = {
+			data: new Uint8Array(
+				Array.from({ length: SIDE * SIDE }, () => [51, 102, 204, 255]).flat()
+			),
+			height: SIDE,
+			width: SIDE,
+		};
+		const { byName } = await convertStandIn([
+			{
+				names: ["glsl_weapon"],
+				slots: { utilTex2D: { key: "graph:solid", read: () => solid } },
+			},
+		]);
+		const weapon = byName.get("glsl_weapon");
+		expect(weapon?.getMetallicRoughnessTexture()).toBeNull();
+		expect(weapon?.getMetallicFactor()).toBeCloseTo(0.2, 3);
+		expect(weapon?.getRoughnessFactor()).toBeCloseTo(0.4, 3);
+		const kept = weapon?.getExtras().specularity as {
+			from: string;
+			value: number;
+		};
+		expect(kept.from).toBe("value");
+		expect(kept.value).toBeCloseTo(0.8, 3);
+	});
+
+	test("a plain value, a vertex colour and no value at all each keep their own", async () => {
+		// mechaflora_boss_duoranged body_mat sets specularitySource 0 with a value.
+		const matte: ScMaterial = {
+			name: "glsl_matte",
+			shader: "uber",
+			variables: {
+				floats: {
+					colorSource: 0,
+					metalnessSource: 0,
+					roughness: 0.8,
+					roughnessSource: 0,
+					specularity: 0.13,
+					specularitySource: 0,
+				},
+				floatVectors: { diffuse: [0.5, 0.4, 0.3, 1] },
+			},
+		};
+		// beetle_strongbuffer glsl_horn reads it from the vertex colour's blue.
+		const horn: ScMaterial = {
+			name: "glsl_horn",
+			shader: "uber",
+			variables: {
+				floats: {
+					colorSource: 0,
+					metalnessSource: 0,
+					roughnessSource: 0,
+					specularitySource: 2,
+				},
+				floatVectors: { diffuse: [0.5, 0.4, 0.3, 1] },
+			},
+		};
+		const { byName } = await convertStandIn([], [matte, horn]);
+		expect(byName.get("glsl_matte")?.getExtras()).toEqual({
+			specularity: { from: "value", value: 0.13 },
+		});
+		expect(byName.get("glsl_horn")?.getExtras()).toEqual({
+			specularity: { from: "vertex", value: 1 },
+		});
+		// The slime of REAL_MATERIALS has no map and no value: the game's 0.
+		const { byName: real } = await convertStandIn([]);
+		expect(real.get("glsl_slimeFront")?.getExtras()).toEqual({
+			specularity: { from: "value", value: 0 },
+		});
+	});
+
+	test("a metalness value stays whole when only roughness comes from the map", () => {
+		const pixels = new Uint8Array([200, 90, 60, 255]);
+		const [, , blue] = metalRoughSpecular({
+			metalness: false,
+			roughness: true,
+			specularity: true,
+		})(pixels);
+		expect(blue).toBe(255);
+	});
+
+	test("solidColour folds within prune's spread only", () => {
+		expect(
+			solidColour(new Uint8Array([10, 20, 30, 255, 11, 21, 31, 255]))
+		).toEqual([10.5 / 255, 20.5 / 255, 30.5 / 255, 1]);
+		expect(
+			solidColour(new Uint8Array([10, 20, 30, 255, 20, 20, 30, 255]))
+		).toBeUndefined();
+	});
 });
 
 test("colour and glow keep their rgb where the game texture's alpha is 0 (the shader reads rgb only)", async () => {
