@@ -181,9 +181,10 @@ export function ScreenSearch({
 
 			<div
 				className={cn(
-					"h-9 items-center gap-2 rounded-full px-3 text-white focus-within:ring-2 focus-within:ring-moco-cyan/70 max-md:bg-[#2b2f37] md:flex md:bg-white/10 md:focus-within:bg-white/15",
+					"h-9 items-center gap-2 rounded-full px-3 text-white focus-within:ring-2 focus-within:ring-moco-cyan/70 max-md:bg-moco-night md:flex md:bg-white/10 md:focus-within:bg-white/15",
+					// On a phone the open box takes the top bar's exact place, so no edge of the bar shows under it.
 					open
-						? "flex max-md:fixed max-md:inset-x-2 max-md:top-1.5 max-md:z-50"
+						? "flex max-md:fixed max-md:inset-x-2 max-md:top-2 max-md:z-50 max-md:h-12 max-md:px-4"
 						: "hidden"
 				)}
 			>
