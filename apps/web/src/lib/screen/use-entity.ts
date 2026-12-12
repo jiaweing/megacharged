@@ -3,7 +3,7 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
-import { type ApiStatus, useApiValue } from "./use-api";
+import { type ApiStatus, prefetchApiValue, useApiValue } from "./use-api";
 
 /**
  * One record from the game API, in the browser, for the record panel
@@ -24,6 +24,10 @@ const pathOf = (kind: EntityKind, slug: string): string =>
 	`/api/entities/${kind}/${encodeURIComponent(slug)}`;
 const readEntity = (body: unknown): EntityDetail =>
 	(body as { entity: EntityDetail }).entity;
+
+/** Starts fetching a record the reader is about to open (see prefetchApiValue). */
+export const prefetchEntity = (ref: { kind: EntityKind; slug: string }) =>
+	prefetchApiValue(kept, pathOf(ref.kind, ref.slug), readEntity);
 
 export function useEntity(
 	ref: { kind: EntityKind; slug: string } | undefined,

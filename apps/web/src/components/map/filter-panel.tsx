@@ -176,6 +176,7 @@ export function FilterPanel({
 	offItems = [],
 	onClearFound,
 	onFocus,
+	onPreviewItem,
 	onSetAll,
 	onSetting,
 	onToggle,
@@ -198,6 +199,8 @@ export function FilterPanel({
 	offItems?: readonly string[];
 	onClearFound?: () => void;
 	onFocus: (group: string | undefined) => void;
+	/** The pointer or focus came to a thing's row: its record can start loading. */
+	onPreviewItem?: (group: StageGroup) => void;
 	/** Everything on, or everything off, on every map. */
 	onSetAll: (on: boolean) => void;
 	/** Changes one setting for every map. Without it, the settings are not shown. */
@@ -424,6 +427,9 @@ export function FilterPanel({
 												on={on && !offItems.includes(group.id)}
 												onPick={() =>
 													onFocus(group.id === focus ? undefined : group.id)
+												}
+												onPreview={
+													onPreviewItem ? () => onPreviewItem(group) : undefined
 												}
 												onToggle={() => onToggleItem(group.id)}
 											/>

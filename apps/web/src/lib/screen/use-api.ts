@@ -78,6 +78,29 @@ function sharedRead(path: string): Promise<Answer> {
 	return request;
 }
 
+/**
+ * Starts reading a path into the store before anything asks for it: a
+ * pointer resting on a row that opens a record, so the record shows at once
+ * when it is pressed. A read that fails is left alone; the panel's own read
+ * tries again and shows the error.
+ */
+export function prefetchApiValue<T>(
+	store: ApiStore<T>,
+	path: string,
+	read: (body: unknown) => T
+): void {
+	if (store.has(path) || inFlight.has(path)) {
+		return;
+	}
+	sharedRead(path)
+		.then((answer) => {
+			if (answer.found && !store.has(path)) {
+				store.set(path, read(answer.body));
+			}
+		})
+		.catch(() => undefined);
+}
+
 export function useApiValue<T>(
 	store: ApiStore<T>,
 	/** "/api/..." to read; nothing is fetched while it is undefined. */

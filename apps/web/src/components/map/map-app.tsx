@@ -116,9 +116,11 @@ export function MapApp({
 		pending,
 		phoneSheet,
 		pickGroup,
+		pickItem,
 		pickTab,
 		pins,
 		pressPin,
+		previewItem,
 		record,
 		recordId,
 		recordRef,
@@ -163,7 +165,8 @@ export function MapApp({
 						: undefined
 				}
 				offItems={offItems}
-				onFocus={pickGroup}
+				onFocus={pickItem}
+				onPreviewItem={previewItem}
 				onSetAll={filters.setAll}
 				onToggle={filters.toggleCategory}
 				onToggleItem={toggleItem}

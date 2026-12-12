@@ -19,6 +19,7 @@ import {
 	CATEGORIES,
 	type LinkState,
 	type Stage,
+	type StageGroup,
 	type ViewState,
 	writeLink,
 } from "@/lib/map/model";
@@ -38,7 +39,7 @@ import {
 	placeOf,
 	type RecordRef,
 } from "@/lib/screen/panel-state";
-import { useEntity } from "@/lib/screen/use-entity";
+import { prefetchEntity, useEntity } from "@/lib/screen/use-entity";
 
 import type { Insets, StageHandle } from "./map-stage";
 import { useDailyJobs } from "./use-daily-jobs";
@@ -72,12 +73,21 @@ const stopOf = (
 	return sheet === "record" ? record : panel;
 };
 
-/** The record the address names; the one the page was opened with shows at once. */
-function useOpenRecord(route: PanelRoute, seed?: ScreenSeed) {
-	const recordRef =
-		route.view === "record"
-			? { kind: route.kind, slug: route.slug }
-			: undefined;
+/**
+ * The record the address names; the one the page was opened with shows at
+ * once. `goingTo`: a record of another map, open while that map loads.
+ */
+function useOpenRecord(
+	route: PanelRoute,
+	seed?: ScreenSeed,
+	goingTo?: RecordRef
+) {
+	let recordRef: { kind: EntityKind; slug: string } | undefined;
+	if (goingTo) {
+		recordRef = { kind: goingTo.kind, slug: goingTo.slug };
+	} else if (route.view === "record") {
+		recordRef = { kind: route.kind, slug: route.slug };
+	}
 	const seeded = seed?.entity;
 	const matches = Boolean(
 		recordRef &&
@@ -146,7 +156,19 @@ export function useMapScreen({
 	/** The game version a record was opened from; closing it goes back there. */
 	const [fromVersion, setFromVersion] = useState<string | undefined>(undefined);
 
-	const { record, recordRef } = useOpenRecord(route, seed);
+	/**
+	 * A record of another map, open beside this one while that map loads, so
+	 * a press shows its record at once. Gone once the map has loaded and the
+	 * address names the record.
+	 */
+	const [goingTo, setGoingTo] = useState<RecordRef | undefined>(undefined);
+	useEffect(() => {
+		if (!pending) {
+			setGoingTo(undefined);
+		}
+	}, [pending]);
+
+	const { record, recordRef } = useOpenRecord(route, seed, goingTo);
 	const recordId = recordRef && `${recordRef.kind}:${recordRef.slug}`;
 	const panel = panelOf(route, recordTab, cameFrom);
 	const { browseKind } = panel;
@@ -314,18 +336,64 @@ export function useMapScreen({
 		setRecordStop("half");
 		setLegendSheet(false);
 		if (!inPlace) {
+			setGoingTo(ref);
 			startTransition(() => {
 				router.push(panelPath(target) as Route);
 			});
 			return;
 		}
+		setGoingTo(undefined);
 		show(target);
 		if (group) {
 			pickGroup(group.id);
 		}
 	};
 
+	/**
+	 * A thing pressed in the legend. It shows only its pins, as before, and
+	 * one with a record opens that record beside the map at once, on this map
+	 * with no page load. The record takes the pin card's place. On a phone the
+	 * record rests at its lowest stop, so the picked pins stay in sight.
+	 * Pressing it again shows everything and closes its record.
+	 */
+	const pickItem = (groupId: string | undefined) => {
+		const group = stage.groups.find((item) => item.id === (groupId ?? focus));
+		const entry = group?.entry;
+		if (!(group && entry)) {
+			pickGroup(groupId);
+			return;
+		}
+		const isOpen =
+			recordRef?.kind === entry.kind && recordRef.slug === entry.slug;
+		if (!groupId) {
+			setFocus(undefined);
+			if (isOpen) {
+				show(closeTarget({ browseKind, fromVersion, recordTab }));
+			}
+			return;
+		}
+		if (!isOpen) {
+			setNameHint(group.name);
+			setFromVersion(undefined);
+			setCameFrom(undefined);
+			setRecordTab("legend");
+			setGoingTo(undefined);
+			show({ kind: entry.kind, slug: entry.slug, view: "record" });
+		}
+		setRecordStop(phone ? "peek" : "half");
+		pickGroup(group.id);
+		setSelectedId(undefined);
+	};
+
+	/** The pointer came to a thing in the legend: its record starts loading. */
+	const previewItem = (group: StageGroup) => {
+		if (group.entry) {
+			prefetchEntity(group.entry);
+		}
+	};
+
 	const closeRecord = () => {
+		setGoingTo(undefined);
 		// The map goes back to everything when the record that narrowed it closes.
 		const key = record.entity?.key;
 		if (recordRef && key && focus === `${recordRef.kind}:${key}`) {
@@ -403,9 +471,11 @@ export function useMapScreen({
 		pending,
 		phoneSheet,
 		pickGroup,
+		pickItem,
 		pickTab,
 		pins,
 		pressPin,
+		previewItem,
 		record,
 		recordId,
 		recordRef,

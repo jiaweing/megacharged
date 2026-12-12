@@ -171,20 +171,24 @@ export function CategoryToggle({
 }
 
 /**
- * One thing in a category: the name picks it out on the map ("Only showing"),
- * the switch at the end shows or hides its pins on their own.
+ * One thing in a category: the name picks it out on the map ("Only showing")
+ * and opens its record when it has one, the switch at the end shows or hides
+ * its pins on their own. `onPreview`: the pointer or focus came to the name,
+ * so a record it opens can start loading.
  */
 export function GroupRow({
 	active,
 	group,
 	on,
 	onPick,
+	onPreview,
 	onToggle,
 }: {
 	active: boolean;
 	group: StageGroup;
 	on: boolean;
 	onPick: () => void;
+	onPreview?: () => void;
 	onToggle: () => void;
 }) {
 	return (
@@ -201,6 +205,8 @@ export function GroupRow({
 					!active && "hover:bg-card"
 				)}
 				onClick={onPick}
+				onFocus={onPreview}
+				onPointerEnter={onPreview}
 				title={`Only show ${group.name}`}
 				type="button"
 			>
