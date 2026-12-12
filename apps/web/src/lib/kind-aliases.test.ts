@@ -52,9 +52,9 @@ describe("kindAliasRedirects", () => {
 });
 
 describe("movedPageRedirects", () => {
-	test("sends /map to the home page for good", () => {
+	test("sends /map to the home page with a temporary redirect", () => {
 		expect(movedPageRedirects()).toEqual([
-			{ destination: "/", permanent: true, source: "/map" },
+			{ destination: "/", permanent: false, source: "/map" },
 		]);
 	});
 });

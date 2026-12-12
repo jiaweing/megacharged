@@ -39,9 +39,10 @@ export const kindAliasRedirects = () =>
 	]);
 
 /**
- * The map moved to the home page. A permanent redirect (308) keeps the query
- * string, so an old shared /map?a=temples-edge link opens that same map.
+ * The map moved to the home page. The redirect keeps the query string, so an
+ * old shared /map?a=temples-edge link opens that same map. It stays temporary
+ * (307) because the live box health check expects 307 from /map.
  */
 export const movedPageRedirects = () => [
-	{ destination: "/", permanent: true, source: "/map" },
+	{ destination: "/", permanent: false, source: "/map" },
 ];
