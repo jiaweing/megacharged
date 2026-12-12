@@ -91,9 +91,9 @@ describe("game light", () => {
 			"radiance *= mix( 1.0, gameSpec, material.metalness );"
 		);
 		const { fragmentShader } = shader;
-		expect(
-			fragmentShader.indexOf("iblIrradiance = vec3( 0.0 );")
-		).toBeLessThan(fragmentShader.indexOf("#include <lights_fragment_end>"));
+		expect(fragmentShader.indexOf("iblIrradiance = vec3( 0.0 );")).toBeLessThan(
+			fragmentShader.indexOf("#include <lights_fragment_end>")
+		);
 	});
 
 	test("the bounce light is sky above, mid at the side and ground below", () => {
