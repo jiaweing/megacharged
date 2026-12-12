@@ -231,6 +231,43 @@ describe("map base", () => {
 		const image = renderMapBase(strip([prefab]), paletteFrom(undefined));
 		expect(alphaOf(image, 0, 4)).toBe(255);
 	});
+
+	test("the shadow still reaches the tile under the ground; far tiles stay clear", () => {
+		/* A made-up 9 by 9 map with one block of ground at x 2 to 6, y 2 to 4. */
+		const size = 9;
+		const tileHi = new Uint32Array(size * size).fill(BLOCKED);
+		for (let y = 2; y <= 4; y += 1) {
+			tileHi.fill(0, y * size + 2, y * size + 7);
+		}
+		const image = renderMapBase(
+			{
+				...map,
+				height: size,
+				tileHi,
+				tileLo: new Uint32Array(size * size),
+				width: size,
+			},
+			paletteFrom(undefined)
+		);
+		expect(alphaOf(image, 4, 3)).toBe(255);
+		/* Shadow only: the tile under the ground is part drawn, never solid. */
+		const shadow = alphaOf(image, 4, 5) as number;
+		expect(shadow).toBeGreaterThan(0);
+		expect(shadow).toBeLessThan(255);
+		const P = MAP_PIXELS_PER_TILE;
+		const tileAlpha = (tx: number, ty: number) => {
+			let sum = 0;
+			for (let y = ty * P; y < (ty + 1) * P; y += 1) {
+				for (let x = tx * P; x < (tx + 1) * P; x += 1) {
+					sum += image.data[(y * image.width + x) * 4 + 3] as number;
+				}
+			}
+			return sum;
+		};
+		expect(tileAlpha(4, 7)).toBe(0);
+		expect(tileAlpha(0, 3)).toBe(0);
+		expect(tileAlpha(8, 3)).toBe(0);
+	});
 });
 
 describe("encode", () => {

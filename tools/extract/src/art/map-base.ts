@@ -141,7 +141,37 @@ function field(
 	);
 }
 
-export function renderMapBase(map: MapBin, palette: MapPalette): RgbaImage {
+/**
+ * Marks, for one row of pixels, the tile columns with walkable ground in any
+ * tile row its ground and shadow fields read. Slot c + 1 is column c, so the
+ * column left of the map (-1) and the one right of it stay 0.
+ */
+function markGroundColumns(
+	walk: Float32Array,
+	width: number,
+	height: number,
+	rows: readonly number[],
+	into: Uint8Array
+): void {
+	into.fill(0);
+	for (const row of rows) {
+		if (row < 0 || row >= height) {
+			continue;
+		}
+		for (let x = 0; x < width; x += 1) {
+			if (walk[row * width + x] !== 0) {
+				into[x + 1] = 1;
+			}
+		}
+	}
+}
+
+/** 0/1 tile fields of walkable ground, passages and rims, loose ground left out. */
+function groundFields(map: MapBin): {
+	passage: Float32Array;
+	rim: Float32Array;
+	walk: Float32Array;
+} {
 	const tiles = map.width * map.height;
 	const walk = new Float32Array(tiles);
 	const passage = new Float32Array(tiles);
@@ -163,16 +193,46 @@ export function renderMapBase(map: MapBin, palette: MapPalette): RgbaImage {
 			rim[i] = 0;
 		}
 	});
+	return { passage, rim, walk };
+}
+
+export function renderMapBase(map: MapBin, palette: MapPalette): RgbaImage {
+	const { passage, rim, walk } = groundFields(map);
 	const P = MAP_PIXELS_PER_TILE;
 	const image = emptyImage(map.width * P, map.height * P);
 	const ground = rgbOf(palette.ground);
 	const edge = rgbOf(palette.edge);
 	const water = rgbOf(palette.passage);
 	const shade = rgbOf(palette.shade);
+	/*
+	 * A pixel's ground and shadow fields read 2 by 2 tiles each (see field).
+	 * When none of those tiles is walkable both fields are exactly 0 and the
+	 * pixel stays transparent, so it is skipped before any of the maths. The
+	 * rows and column use the same sums as field, so the output is byte for
+	 * byte the same.
+	 */
+	const columns = new Uint8Array(map.width + 2);
+	let markedRows = "";
 	for (let py = 0; py < image.height; py += 1) {
 		const ty = (py + 0.5) / P;
+		const coverRow = Math.floor(ty - 0.5);
+		const shadowRow = Math.floor(ty - SHADOW_TILES - 0.5);
+		if (markedRows !== `${coverRow} ${shadowRow}`) {
+			markedRows = `${coverRow} ${shadowRow}`;
+			markGroundColumns(
+				walk,
+				map.width,
+				map.height,
+				[coverRow, coverRow + 1, shadowRow, shadowRow + 1],
+				columns
+			);
+		}
 		for (let px = 0; px < image.width; px += 1) {
 			const tx = (px + 0.5) / P;
+			const column = Math.floor(tx - 0.5);
+			if (columns[column + 1] === 0 && columns[column + 2] === 0) {
+				continue;
+			}
 			const cover = field(walk, map.width, map.height, tx, ty);
 			const alpha = smoothstep(0.4, 0.6, cover);
 			const shadow =
