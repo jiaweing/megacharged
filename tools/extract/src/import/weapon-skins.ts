@@ -224,7 +224,10 @@ export function buildWeaponSkins(
 ): DraftEntity[] {
 	const { gameVersion } = data.manifest;
 	const out: DraftEntity[] = [];
-	const lists = new Map<DraftEntity, { golden: EntityRef[]; plain: EntityRef[] }>();
+	const lists = new Map<
+		DraftEntity,
+		{ golden: EntityRef[]; plain: EntityRef[] }
+	>();
 	for (const item of skinItems(data, entities)) {
 		const records = skinRecords(item, gameVersion);
 		out.push(...records);
