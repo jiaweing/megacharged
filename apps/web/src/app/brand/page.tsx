@@ -1,13 +1,12 @@
 import { BRAND_PATH } from "@mocodb/game-data/site";
-import { buttonVariants } from "@mocodb/ui/components/button";
 import { Tag } from "@mocodb/ui/components/tag";
 import { cn } from "@mocodb/ui/lib/utils";
-import { DownloadIcon } from "lucide-react";
 import type { Metadata } from "next";
 
 import { ColourSwatch } from "@/components/brand/colour-swatch";
 import { LogoTile } from "@/components/brand/logo-tile";
 import { UsageNotes } from "@/components/brand/usage-notes";
+import { FileDownloadButton } from "@/components/file-download-button";
 import { PageBand, SectionHead } from "@/components/game/bits";
 import {
 	BRAND_FONTS,
@@ -90,14 +89,14 @@ export default function BrandPage() {
 						unofficial fan site and is not affiliated with Supercell, the makers
 						of mo.co.
 					</p>
-					<a
-						className={buttonVariants({ size: "lg", variant: "cta" })}
-						download={BRAND_ZIP.name}
+					<FileDownloadButton
+						className="bg-white text-moco-night shadow-[0_3px_0_rgb(0_0_0/35%)]"
 						href={BRAND_ZIP.href}
-					>
-						<DownloadIcon aria-hidden="true" data-icon="inline-start" />
-						Download all (zip)
-					</a>
+						label="Download all the logo files as a zip"
+						labels={{ download: "Download all" }}
+						name={BRAND_ZIP.name}
+						size="lg"
+					/>
 				</div>
 			</PageBand>
 

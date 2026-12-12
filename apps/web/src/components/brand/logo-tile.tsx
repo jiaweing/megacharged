@@ -1,8 +1,7 @@
-import { buttonVariants } from "@mocodb/ui/components/button";
 import { cn } from "@mocodb/ui/lib/utils";
-import { DownloadIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { FileDownloadButton } from "@/components/file-download-button";
 import { filesOf, type LogoVariant, svgFile } from "@/lib/brand-kit";
 
 /**
@@ -60,21 +59,16 @@ export function LogoTile({ variant }: { variant: LogoVariant }) {
 				<p className="font-medium text-muted-foreground text-sm/snug">
 					{variant.note}
 				</p>
-				<ul className="mt-auto flex flex-wrap gap-2 pt-2">
-					{filesOf(variant).map((file, index) => (
+				<ul className="mt-auto grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-2 pt-2">
+					{filesOf(variant).map((file) => (
 						<li key={file.name}>
-							<a
-								aria-label={`Download ${variant.name.toLowerCase()} as ${file.label}`}
-								className={buttonVariants({
-									size: "sm",
-									variant: index === 0 ? "default" : "secondary",
-								})}
-								download={file.name}
+							<FileDownloadButton
 								href={file.href}
-							>
-								<DownloadIcon aria-hidden="true" data-icon="inline-start" />
-								{file.label}
-							</a>
+								label={`Download ${variant.name.toLowerCase()} as ${file.label}`}
+								labels={{ download: file.label }}
+								name={file.name}
+								size="sm"
+							/>
 						</li>
 					))}
 				</ul>
