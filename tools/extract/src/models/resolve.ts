@@ -123,6 +123,28 @@ function namedRig(
 	}
 }
 
+/**
+ * The idle clip of the base model a variant rig shares its skeleton with:
+ * "dragonling_dungeonbossmelee_chaos_rig" has no clips of its own and plays
+ * "dragonling_dungeonbossmelee_idle_a". Only generic words ("chaos", "hard")
+ * are dropped, so a clip of some other monster is never taken.
+ */
+function baseIdle(
+	model: string,
+	hasAsset: (path: string) => boolean
+): string | undefined {
+	const named = model.split("_").filter((word) => !GENERIC_WORDS.has(word));
+	for (const candidate of modelCandidates(model)) {
+		const words = candidate.split("_");
+		if (named.every((word) => words.includes(word))) {
+			const idle = idleOf(candidate, hasAsset);
+			if (idle) {
+				return idle;
+			}
+		}
+	}
+}
+
 /** "sc3d/x_rig.glb" to its high resolution form when the APK has it. */
 function highRes(rig: string, hasAsset: (path: string) => boolean): string {
 	const high = rig.replace(GLB_END, "_highres.glb");
@@ -155,7 +177,8 @@ export function modelFiles(
 	return {
 		idle:
 			idleOf(model, hasAsset) ??
-			(named ? idleOf(named.model, hasAsset) : undefined),
+			(named ? idleOf(named.model, hasAsset) : undefined) ??
+			baseIdle(model, hasAsset),
 		model,
 		prefab: prefabStem(graphicsAsset),
 		rig,

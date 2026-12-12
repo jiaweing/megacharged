@@ -193,6 +193,42 @@ describe("prefab", () => {
 		expect(prefab.materials).toEqual([]);
 	});
 
+	test("a chaos rig with no clips of its own plays its base model's idle", () => {
+		const has = (path: string) =>
+			[
+				"sc3d/dragonling_dungeonbossmelee_chaos_rig.glb",
+				"sc3d/dragonling_dungeonbossmelee_chaos_rig_highres.glb",
+				"sc3d/dragonling_dungeonbossmelee_rig_highres.glb",
+				"sc3d/dragonling_dungeonbossmelee_idle_a.glb",
+				"sc3d/dragonling_bossmage_idle_a.glb",
+			].includes(path);
+		expect(
+			modelFiles(
+				"sc3d/pf_dragonling_dungeonbossmelee_chaos",
+				has,
+				"sc3d/dragonling_dungeonbossmelee_chaos_rig.glb"
+			)
+		).toEqual({
+			idle: "sc3d/dragonling_dungeonbossmelee_idle_a.glb",
+			model: "dragonling_dungeonbossmelee_chaos",
+			prefab: "dragonling_dungeonbossmelee_chaos",
+			rig: "sc3d/dragonling_dungeonbossmelee_chaos_rig_highres.glb",
+		});
+		// Another monster's clip is never borrowed.
+		const other = (path: string) =>
+			[
+				"sc3d/dragonling_strongjumper_chaos_rig.glb",
+				"sc3d/dragonling_bossmage_idle_a.glb",
+			].includes(path);
+		expect(
+			modelFiles(
+				"sc3d/pf_dragonling_strongjumper_chaos",
+				other,
+				"sc3d/dragonling_strongjumper_chaos_rig.glb"
+			)?.idle
+		).toBeUndefined();
+	});
+
 	test("a cut or damaged prefab throws, it is never half read", () => {
 		const whole = bytes("pf_dragonling_dungeonbossmelee_guardian.scene_bin");
 		expect(() => readPrefab(whole.subarray(0, 0xb0), kindOf)).toThrow(
