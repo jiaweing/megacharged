@@ -212,13 +212,7 @@ export function bounceHarmonics(
 	return harmonics;
 }
 
-/**
- * Share of the bounce light drawn by the scene's light map instead of the
- * probe: the game adds a fifth of the bounce light to the shine of a surface,
- * which only a light map gives a three.js metal.
- */
-const MAP_SHARE = 0.2;
-/** The light map only varies from top to bottom. */
+/** The reflection map only varies from top to bottom. */
 const MAP_WIDTH = 8;
 const MAP_HEIGHT = 64;
 
@@ -350,6 +344,18 @@ const SURFACE_SHINE = `#include <lights_physical_fragment>
 	material.specularF90 *= gameSpec;`;
 
 /**
+ * The game reflects the whole bounce light on a shiny surface (the uber
+ * shader's reflection term, times specularity; for a metal tinted by its
+ * colour), while the matte share of the bounce light comes from the probe
+ * alone. So the scene's map only feeds reflections: its matte share is
+ * dropped here, and a metal's reflection is scaled by its specularity, which
+ * three.js would otherwise leave at full.
+ */
+const SURFACE_REFLECTION = `#include <lights_fragment_maps>
+	iblIrradiance = vec3( 0.0 );
+	radiance *= mix( 1.0, gameSpec, material.metalness );`;
+
+/**
  * Added to a surface before the tone curve, in camera space:
  *
  * - the wrapped key light: the game lights a surface by
@@ -419,6 +425,7 @@ export function addGameSurface(
 					.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
 					.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
 					.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
+					.replace("#include <lights_fragment_maps>", SURFACE_REFLECTION)
 					.replace("#include <tonemapping_fragment>", surfaceChunk);
 			};
 			each.customProgramCacheKey = () =>
@@ -436,17 +443,15 @@ export function addGameLight(
 	camera: PerspectiveCamera,
 	look: GameLook = "bestiary"
 ): void {
+	// Reflections only (SURFACE_REFLECTION), at full strength as in the game.
 	scene.environment = bounceMap(renderer, look);
-	scene.environmentIntensity = MAP_SHARE;
+	scene.environmentIntensity = 1;
 	// three.js divides light on a matte surface by pi; the game does not.
 	const key = new DirectionalLight(LOOKS[look].key.clone(), Math.PI);
 	key.position.copy(TO_KEY);
 	key.target.position.set(0, 0, 0);
 	camera.add(key, key.target);
 	scene.add(camera);
-	const probe = new LightProbe(
-		bounceHarmonics(Math.PI * (1 - MAP_SHARE), look),
-		1
-	);
+	const probe = new LightProbe(bounceHarmonics(Math.PI, look), 1);
 	scene.add(probe);
 }

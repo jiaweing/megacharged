@@ -85,6 +85,15 @@ describe("game light", () => {
 		expect(shader.vertexShader).toContain("vGameHeight =");
 		expect(shader.fragmentShader).toContain("specularColorBlended *= gameSpec");
 		expect(shader.fragmentShader).toContain("min( gameSpec * 1.5, 1.0 )");
+		// The map feeds reflections only, and a metal reflects by its specularity.
+		expect(shader.fragmentShader).toContain("iblIrradiance = vec3( 0.0 );");
+		expect(shader.fragmentShader).toContain(
+			"radiance *= mix( 1.0, gameSpec, material.metalness );"
+		);
+		const { fragmentShader } = shader;
+		expect(
+			fragmentShader.indexOf("iblIrradiance = vec3( 0.0 );")
+		).toBeLessThan(fragmentShader.indexOf("#include <lights_fragment_end>"));
 	});
 
 	test("the bounce light is sky above, mid at the side and ground below", () => {
