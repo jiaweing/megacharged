@@ -174,7 +174,12 @@ export function RecordTitle({
 					</span>
 				) : null}
 			</p>
-			<h2 className={cn(compact ? "truncate text-xl" : "break-words text-3xl")}>
+			<h2
+				className={cn(
+					"break-words",
+					compact ? "line-clamp-2 text-xl" : "text-3xl"
+				)}
+			>
 				{name ?? info.label}
 			</h2>
 		</header>

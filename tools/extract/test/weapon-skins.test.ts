@@ -28,6 +28,7 @@ const data = writeExtract({
 		TID_HAT: "Party Hat",
 		TID_KIT: "Sword Skin",
 		TID_SECRET: "Secret Bat",
+		TID_SKIN_SET_DEEPSEA: "DEEP SEA CREW",
 	},
 	tables: {
 		gear: [
@@ -54,7 +55,11 @@ writeFileSync(
 			rarity: 1,
 			TID: "TID_BAT",
 		}),
-		skin("cos_kit_skin", { gearName: "SwordKit", TID: "TID_KIT" }),
+		skin("cos_kit_skin", {
+			collection: "DEEPSEA",
+			gearName: "SwordKit",
+			TID: "TID_KIT",
+		}),
 		skin("cos_secret_bat", {
 			enabledForPlayers: false,
 			group: "cos_sword",
@@ -102,6 +107,8 @@ describe("buildWeaponSkins", () => {
 		const kit = byKey.get("cos_kit_skin")?.data as WeaponSkinData | undefined;
 		expect(kit?.weapon).toEqual({ key: "Sword", kind: "weapon" });
 		expect(kit?.rarity).toBe("Basic");
+		// The set's own English name, else its code.
+		expect(kit?.collection).toBe("Deep Sea Crew");
 	});
 
 	test("a golden record points back to its skin", () => {

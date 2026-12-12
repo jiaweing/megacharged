@@ -11,6 +11,7 @@ import type {
 import { RecordStill } from "@/components/records/record-still";
 import { KIND_STYLE } from "@/lib/kind-style";
 import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
+import { skinNameParts } from "@/lib/skin-name";
 
 import { Fact, type RecordActions, RecordLink, Section } from "./record-bits";
 
@@ -49,6 +50,9 @@ function SkinGrid({
 			<ul className="grid grid-cols-3 gap-2">
 				{skins.map((skin) => {
 					const Icon = KIND_STYLE[skin.kind].icon;
+					// The section names the weapon and says golden: the tile leads
+					// with the finish, and names the line above it when it has one.
+					const parts = skinNameParts(skin.name);
 					return (
 						<li key={skin.slug}>
 							<button
@@ -72,8 +76,15 @@ function SkinGrid({
 										/>
 									)}
 								</span>
-								<span className="line-clamp-2 w-full font-semibold text-xs leading-snug">
-									{skin.name}
+								<span className="flex w-full flex-col">
+									{parts.finish ? (
+										<span className="line-clamp-1 font-medium text-[0.65rem] text-muted-foreground leading-snug">
+											{parts.line}
+										</span>
+									) : null}
+									<span className="line-clamp-2 font-semibold text-xs leading-snug">
+										{parts.finish ?? parts.line}
+									</span>
 								</span>
 							</button>
 						</li>

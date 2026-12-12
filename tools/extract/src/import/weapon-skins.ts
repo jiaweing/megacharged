@@ -52,6 +52,8 @@ const RARITY: Readonly<Record<number, string>> = {
 	2: "Legendary",
 };
 const BASIC = "Basic";
+/** A skin set's English name (its Merch Drop) is this text id plus `collection`. */
+const SET_TID = "TID_SKIN_SET_";
 
 const RELEASED_RULE =
 	"cosmetic flags: enabled for players, has an English name";
@@ -169,12 +171,16 @@ const GOLDEN_RELEASE: Release = {
 const skinRef = (key: string): EntityRef => ({ key, kind: "weaponSkin" });
 
 /** A skin's golden record, and its plain record unless it is a weapon's default look. */
-function skinRecords(item: SkinItem, gameVersion: string): DraftEntity[] {
+function skinRecords(item: SkinItem, data: ExtractedData): DraftEntity[] {
+	const { gameVersion } = data.manifest;
 	const { row, weapon } = item;
 	const isDefault = isDefaultSkin(item.key);
-	const collection = isDefault ? undefined : str(row.collection);
+	const set = isDefault ? undefined : str(row.collection);
+	const collection = set
+		? displayName(data.text(`${SET_TID}${set}`) ?? set)
+		: undefined;
 	const common = {
-		...(collection ? { collection: displayName(collection) } : {}),
+		...(collection ? { collection } : {}),
 		rarity: RARITY[num(row.rarity) ?? 0] ?? BASIC,
 		...(weapon ? { weapon: refOf(weapon) } : {}),
 		weaponName: weapon?.name ?? (isDefault ? item.name : undefined),
@@ -222,14 +228,13 @@ export function buildWeaponSkins(
 	data: ExtractedData,
 	entities: DraftEntity[]
 ): DraftEntity[] {
-	const { gameVersion } = data.manifest;
 	const out: DraftEntity[] = [];
 	const lists = new Map<
 		DraftEntity,
 		{ golden: EntityRef[]; plain: EntityRef[] }
 	>();
 	for (const item of skinItems(data, entities)) {
-		const records = skinRecords(item, gameVersion);
+		const records = skinRecords(item, data);
 		out.push(...records);
 		if (!(item.weapon && item.release.released)) {
 			continue;

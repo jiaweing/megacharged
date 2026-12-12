@@ -6,6 +6,8 @@ import {
 } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
 
+import { skinLabel, skinNameParts } from "@/lib/skin-name";
+
 import type { RecordItem } from "./record-art";
 
 /** A plural label that drops its last "s" after a 1 ("steps", not "bonus"). */
@@ -22,6 +24,21 @@ export function countLabel(value: string, label: string): string {
 
 /** How many facts a text tile lists. */
 const TILE_FACTS = 3;
+
+/**
+ * The name and the label under it. A weapon skin shows its line as the name
+ * and its finish and "Golden" as the label (lib/skin-name.ts).
+ */
+function cardName(record: RecordItem): { name: string; variant?: string } {
+	if (record.kind !== "weaponSkin") {
+		return { name: record.name, variant: record.variant };
+	}
+	const parts = skinNameParts(record.name);
+	const variant = [skinLabel(parts), record.variant]
+		.filter((word): word is string => Boolean(word))
+		.join(", ");
+	return { name: parts.line, variant: variant || undefined };
+}
 
 /**
  * Name, variant and lead stat of a record, in the type of the database
@@ -51,6 +68,7 @@ export function RecordText({
 		? cardStat(record.kind, record.stats, statSource)
 		: leadStat(record.kind, record.stats);
 	const shown = lead?.shown;
+	const { name, variant } = cardName(record);
 	if (facts) {
 		return (
 			<span
@@ -61,11 +79,11 @@ export function RecordText({
 					{KIND_INFO[record.kind].label}
 				</span>
 				<span className="moco-record-name line-clamp-3 break-words font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
-					{record.name}
+					{name}
 				</span>
-				{record.variant ? (
+				{variant ? (
 					<span className="moco-record-variant mt-1 block w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
-						{record.variant}
+						{variant}
 					</span>
 				) : null}
 				{showStats(record.kind, record.stats)
@@ -104,11 +122,11 @@ export function RecordText({
 				</span>
 			) : null}
 			<span className="moco-record-name line-clamp-2 break-words font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
-				{record.name}
+				{name}
 			</span>
-			{record.variant ? (
+			{variant ? (
 				<span className="moco-record-variant mt-1 block w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
-					{record.variant}
+					{variant}
 				</span>
 			) : null}
 			{shown ? (
