@@ -61,6 +61,11 @@ export interface ConvertInput {
 	readTexture: (asset: string) => RgbaImage;
 	/** Plain glb of the rig. */
 	rig: Uint8Array;
+	/**
+	 * Quarter turns about the up axis, counterclockwise seen from above, for
+	 * gear that lies on its side in the game (wanted.ts GEAR_TURNS).
+	 */
+	turn?: number;
 }
 
 export interface ConvertedModel {
@@ -91,9 +96,13 @@ export async function modelIo(): Promise<NodeIO> {
 	return io;
 }
 
-/** The game is Z up; glTF and the web viewer are Y up. */
-function makeYUp(doc: Document): void {
+/**
+ * The game is Z up; glTF and the web viewer are Y up. `turn` quarter turns
+ * about the up axis (counterclockwise seen from above) go on top.
+ */
+export function makeYUp(doc: Document, turn = 0): void {
 	const root = doc.getRoot();
+	const half = (turn * Math.PI) / 4;
 	for (const scene of root.listScenes()) {
 		const upright = doc
 			.createNode("upright")
@@ -102,7 +111,15 @@ function makeYUp(doc: Document): void {
 			scene.removeChild(child);
 			upright.addChild(child);
 		}
-		scene.addChild(upright);
+		if (turn === 0) {
+			scene.addChild(upright);
+		} else {
+			const turned = doc
+				.createNode("turn")
+				.setRotation([0, Math.sin(half), 0, Math.cos(half)]);
+			turned.addChild(upright);
+			scene.addChild(turned);
+		}
 	}
 }
 
@@ -166,7 +183,7 @@ export async function convertModel(
 	const animated = input.idle
 		? addIdle(doc, await reader.readBinary(alignGlb(input.idle)))
 		: false;
-	makeYUp(doc);
+	makeYUp(doc, input.turn);
 
 	await doc.transform(
 		dedup(),
