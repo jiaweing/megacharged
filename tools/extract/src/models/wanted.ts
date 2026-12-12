@@ -2,7 +2,7 @@ import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ApkSource } from "../apk-source";
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { CsvRow } from "../csv";
-import { CHARACTERS, FRIENDLY_TYPES } from "../import/characters";
+import { CHARACTERS } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
 import { type ExtractedData, str } from "../import/load";
@@ -15,10 +15,12 @@ import { type ModelFiles, modelFiles, prefabStem } from "./resolve";
 import { type PrefabVariant, prefabVariant } from "./variant";
 
 /**
- * Which models the models step makes: one per monster and boss prefab of
- * characters.csv, per player weapon and gadget prefab of gear.csv and per
- * released weapon skin prefab of cosmetics.json, with the rig and texture
- * slots the prefab names, and a golden copy of every skin (golden.ts).
+ * Which models the models step makes: one per character prefab of
+ * characters.csv (monsters, bosses, event and friendly characters; not the
+ * player or mounts), per player gear prefab of gear.csv (weapons, gadgets,
+ * passives and upgrade cores) and per released weapon skin prefab of
+ * cosmetics.json, with the rig and texture slots the prefab names, and a
+ * golden copy of every skin (golden.ts).
  */
 
 export const PREFAB_EXT = ".scene_bin";
@@ -34,17 +36,26 @@ export interface WantedModel extends ModelFiles {
 	variant?: PrefabVariant;
 }
 
-/** characters.csv types that become monster, boss and friendly records. */
-const CREATURE_TYPES = new Set(["Boss", "Normal", "Strong", ...FRIENDLY_TYPES]);
+/**
+ * characters.csv types that no record shows: the player (whose prefab is
+ * the avatar every player dresses) and mounts (the player's cosmetics).
+ * Every other character gets its model, so any record made of characters
+ * (monsters, bosses, events such as the escorted Researcher, friendlies such
+ * as the hungry Geckorin) finds one by its character keys (modelOf).
+ */
+export const MODELLESS_CHARACTER_TYPES: ReadonlySet<string> = new Set([
+	"Mount",
+	"Player",
+]);
 
-/** Monster, boss and friendly characters with their prefab, in table order. */
-function creaturePrefabs(data: ExtractedData): Map<string, string> {
+/** Characters that may be shown, with their prefab, in table order. */
+export function characterPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	for (const entry of data.table(CHARACTERS).entries) {
 		const [row] = entry.rows;
 		const type = str(row?.CharacterType);
 		const asset = str(row?.GraphicsAsset);
-		if (type && asset && CREATURE_TYPES.has(type)) {
+		if (type && asset && !MODELLESS_CHARACTER_TYPES.has(type)) {
 			out.set(entry.name, asset);
 		}
 	}
@@ -87,11 +98,17 @@ function variantReader(
 }
 
 /**
- * Gear kinds whose prefab is the item itself. Every passive is the same
- * cartridge and every upgrade core one of a few rings, so their models do
- * not show which item it is; they keep their 2D art.
+ * Gear kinds whose prefab is the item itself: every player gear kind. A
+ * passive is the gadget cartridge and an upgrade core the smart ring, each
+ * with the texture graphs of its own prefab (variant.ts), so the model shows
+ * which item it is.
  */
-const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set(["weapon", "gadget"]);
+const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set([
+	"gadget",
+	"passive",
+	"upgradeCore",
+	"weapon",
+]);
 
 /**
  * Weapon and gadget prefabs (by stem) that convert but do not draw as their
@@ -107,8 +124,8 @@ export const SKIPPED_GEAR_PREFABS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The prefab a gear.csv row's model is made from: player weapons and gadgets
- * only, and none of the skipped prefabs.
+ * The prefab a gear.csv row's model is made from: player gear only, and
+ * none of the skipped prefabs.
  */
 export function gearModelPrefab(row: CsvRow): string | undefined {
 	const asset = str(row.GraphicsAsset);
@@ -121,7 +138,7 @@ export function gearModelPrefab(row: CsvRow): string | undefined {
 		: asset;
 }
 
-/** Player weapons and gadgets with their prefab, in table order. */
+/** Player gear with its prefab, in table order. */
 function gearPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	for (const entry of data.table(GEAR).entries) {
@@ -156,7 +173,7 @@ function skinPrefabs(data: ExtractedData): Map<string, string> {
 }
 
 /**
- * The files of every wanted prefab; fills `characters`, `gear`, `cosmetics`
+ * The files of every wanted prefab; fills `gear`, `cosmetics`, `characters`
  * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
  * the moves of the player who holds it, so no idle clip is copied onto it.
  */
@@ -201,9 +218,6 @@ export function wantedModels(
 			...(variant ? { variant } : {}),
 		});
 	};
-	for (const [character, prefab] of creaturePrefabs(data)) {
-		want(character, prefab, manifest.characters, false);
-	}
 	const gear: Record<string, string> = {};
 	for (const [row, prefab] of gearPrefabs(data)) {
 		want(row, prefab, gear, true);
@@ -215,5 +229,11 @@ export function wantedModels(
 		want(goldenKey(skin), prefab, cosmetics, true, true);
 	}
 	manifest.cosmetics = cosmetics;
+	// Characters last: a character drawn with a gear prefab (the
+	// "DeliveryBriefcase" carries the healer_melee sword) shares the gear's
+	// still model, and the gear keeps its look.
+	for (const [character, prefab] of characterPrefabs(data)) {
+		want(character, prefab, manifest.characters, false);
+	}
 	return byModel;
 }

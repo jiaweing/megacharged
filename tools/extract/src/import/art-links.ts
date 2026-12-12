@@ -228,10 +228,43 @@ export function requireModelManifest(
 }
 
 /**
- * The 3D model of a record: for a monster, boss or event the model of its
- * first character (characters.csv row, in the record's variant order) that
- * has one; for player gear the model of its gear.csv row; for a weapon skin
- * or its golden variant the model made for its key.
+ * The characters.csv rows a record is made of, by the record's own data
+ * whatever its kind: its `character`, then the `character` of each of its
+ * `variants` (in their order), then its `characters`. A monster, boss or
+ * event has these, and so does any new kind of character record, which so
+ * gets its model with no change here.
+ */
+export function recordCharacters(entity: Pick<DraftEntity, "data">): string[] {
+	const data = (entity.data ?? {}) as {
+		character?: unknown;
+		characters?: unknown;
+		variants?: unknown;
+	};
+	const out: string[] = [];
+	const add = (value: unknown) => {
+		if (typeof value === "string" && value && !out.includes(value)) {
+			out.push(value);
+		}
+	};
+	add(data.character);
+	if (Array.isArray(data.variants)) {
+		for (const variant of data.variants) {
+			add((variant as { character?: unknown } | null)?.character);
+		}
+	}
+	if (Array.isArray(data.characters)) {
+		for (const character of data.characters) {
+			add(character);
+		}
+	}
+	return out;
+}
+
+/**
+ * The 3D model of a record: for player gear the model of its gear.csv row;
+ * for a weapon skin or its golden variant the model made for its key; for
+ * any other record the model of its first character (recordCharacters) that
+ * has one.
  */
 export function modelOf(
 	models: ModelManifest | undefined,
@@ -242,15 +275,15 @@ export function modelOf(
 	}
 	let names: string[] = [];
 	let links: Record<string, string> = {};
-	if (CREATURE_KINDS.has(entity.kind)) {
-		names = creatureCharacters(entity);
-		links = models.characters;
-	} else if (GEAR_RECORD_KINDS.has(entity.kind)) {
+	if (GEAR_RECORD_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.gear ?? {};
 	} else if (entity.kind === "weaponSkin") {
 		names = [entity.key];
 		links = models.cosmetics ?? {};
+	} else {
+		names = recordCharacters(entity);
+		links = models.characters;
 	}
 	for (const name of names) {
 		const model = Object.hasOwn(links, name)
@@ -265,8 +298,6 @@ export function modelOf(
 		}
 	}
 }
-
-const CREATURE_KINDS = new Set(["monster", "boss", "event", "friendly"]);
 
 /** Sets `art` on every entity that has some. */
 export function linkEntityArt(

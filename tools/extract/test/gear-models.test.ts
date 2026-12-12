@@ -105,13 +105,7 @@ describe("gearModelPrefab", () => {
 		);
 	});
 
-	test("passives, upgrade cores and enemy gear get none", () => {
-		expect(
-			gearModelPrefab(row("Passive", "sc3d/pf_passive_gadget_cartridge"))
-		).toBeUndefined();
-		expect(
-			gearModelPrefab(row("PowerGem", "sc3d/pf_smartring_statheal"))
-		).toBeUndefined();
+	test("enemy gear and rows without a prefab get none", () => {
 		expect(
 			gearModelPrefab(row("Weapon", "sc3d/pf_sword", false))
 		).toBeUndefined();
