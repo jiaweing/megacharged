@@ -135,19 +135,15 @@ const refOf = (entity: DraftEntity): EntityRef => ({
 	kind: entity.kind,
 });
 
-/**
- * Skin and golden records, and each weapon's list of them (GearData
- * `skins` and `goldenSkins`). Run after the gear records exist.
- */
-export function buildWeaponSkins(
+/** The weapon skins of the cosmetics table, named and linked to a weapon. */
+function skinItems(
 	data: ExtractedData,
-	entities: DraftEntity[]
-): DraftEntity[] {
-	const table = data.optionalTable(COSMETICS_TABLE);
+	entities: readonly DraftEntity[]
+): SkinItem[] {
 	const weaponOf = weaponFinder(data, entities);
 	const items: SkinItem[] = [];
-	for (const entry of table.entries) {
-		const row = entry.rows[0];
+	for (const entry of data.optionalTable(COSMETICS_TABLE).entries) {
+		const [row] = entry.rows;
 		if (!(row && isWeaponSkin(row))) {
 			continue;
 		}
@@ -162,86 +158,91 @@ export function buildWeaponSkins(
 		});
 	}
 	resolveSameNames(items);
-	const gameVersion = data.manifest.gameVersion;
-	const out: DraftEntity[] = [];
-	const skinsOf = new Map<
-		DraftEntity,
-		{ golden: EntityRef[]; plain: EntityRef[] }
-	>();
-	const listOf = (weapon: DraftEntity) => {
-		let lists = skinsOf.get(weapon);
-		if (!lists) {
-			lists = { golden: [], plain: [] };
-			skinsOf.set(weapon, lists);
-		}
-		return lists;
+	return items;
+}
+
+const GOLDEN_RELEASE: Release = {
+	released: true,
+	rule: `golden variant of a released skin (${RELEASED_RULE})`,
+};
+
+const skinRef = (key: string): EntityRef => ({ key, kind: "weaponSkin" });
+
+/** A skin's golden record, and its plain record unless it is a weapon's default look. */
+function skinRecords(item: SkinItem, gameVersion: string): DraftEntity[] {
+	const { row, weapon } = item;
+	const isDefault = isDefaultSkin(item.key);
+	const collection = isDefault ? undefined : str(row.collection);
+	const common = {
+		...(collection ? { collection: displayName(collection) } : {}),
+		rarity: RARITY[num(row.rarity) ?? 0] ?? BASIC,
+		...(weapon ? { weapon: refOf(weapon) } : {}),
+		weaponName: weapon?.name ?? (isDefault ? item.name : undefined),
 	};
-	for (const item of items) {
-		const { row, weapon } = item;
-		const isDefault = isDefaultSkin(item.key);
-		const rarity = RARITY[num(row.rarity) ?? 0] ?? BASIC;
-		const collection = str(row.collection);
-		const common = {
-			...(collection && !isDefault
-				? { collection: displayName(collection) }
-				: {}),
-			rarity,
-			...(weapon ? { weapon: refOf(weapon) } : {}),
-			weaponName: weapon?.name ?? (isDefault ? item.name : undefined),
-		};
-		const keywords = ["skin", "cosmetic", weapon?.name ?? "", collection ?? ""];
-		const plainKey = item.key;
-		const golden = draftEntity({
-			data: {
-				...common,
-				...(isDefault ? {} : { base: { key: plainKey, kind: "weaponSkin" } }),
-				golden: true,
-			} satisfies WeaponSkinData,
-			gameVersion,
-			key: goldenKey(plainKey),
-			keywords: [...keywords, "golden", "gold"],
-			kind: "weaponSkin",
-			name: `${item.name} (Golden)`,
-			nameKey: str(row.TID),
-			release: item.release.released
-				? {
-						released: true,
-						rule: `golden variant of a released skin (${RELEASED_RULE})`,
-					}
-				: item.release,
-		});
-		if (!isDefault) {
-			out.push(
-				draftEntity({
-					data: {
-						...common,
-						goldenVariant: { key: golden.key, kind: "weaponSkin" },
-					} satisfies WeaponSkinData,
-					gameVersion,
-					key: plainKey,
-					keywords,
-					kind: "weaponSkin",
-					name: item.name,
-					nameKey: str(row.TID),
-					release: item.release,
-				})
-			);
+	const keywords = ["skin", "cosmetic", weapon?.name ?? "", collection ?? ""];
+	const shared = {
+		gameVersion,
+		kind: "weaponSkin" as const,
+		nameKey: str(row.TID),
+	};
+	const golden = draftEntity({
+		...shared,
+		data: {
+			...common,
+			...(isDefault ? {} : { base: skinRef(item.key) }),
+			golden: true,
+		} satisfies WeaponSkinData,
+		key: goldenKey(item.key),
+		keywords: [...keywords, "golden", "gold"],
+		name: `${item.name} (Golden)`,
+		release: item.release.released ? GOLDEN_RELEASE : item.release,
+	});
+	if (isDefault) {
+		return [golden];
+	}
+	const plain = draftEntity({
+		...shared,
+		data: {
+			...common,
+			goldenVariant: skinRef(golden.key),
+		} satisfies WeaponSkinData,
+		key: item.key,
+		keywords,
+		name: item.name,
+		release: item.release,
+	});
+	return [plain, golden];
+}
+
+/**
+ * Skin and golden records, and each weapon's list of them (GearData
+ * `skins` and `goldenSkins`). Run after the gear records exist.
+ */
+export function buildWeaponSkins(
+	data: ExtractedData,
+	entities: DraftEntity[]
+): DraftEntity[] {
+	const { gameVersion } = data.manifest;
+	const out: DraftEntity[] = [];
+	const lists = new Map<DraftEntity, { golden: EntityRef[]; plain: EntityRef[] }>();
+	for (const item of skinItems(data, entities)) {
+		const records = skinRecords(item, gameVersion);
+		out.push(...records);
+		if (!(item.weapon && item.release.released)) {
+			continue;
 		}
-		out.push(golden);
-		if (weapon && item.release.released) {
-			const lists = listOf(weapon);
-			if (!isDefault) {
-				lists.plain.push({ key: plainKey, kind: "weaponSkin" });
-			}
-			lists.golden.push({ key: golden.key, kind: "weaponSkin" });
+		const list = lists.get(item.weapon) ?? { golden: [], plain: [] };
+		lists.set(item.weapon, list);
+		for (const record of records) {
+			const golden = (record.data as WeaponSkinData).golden === true;
+			(golden ? list.golden : list.plain).push(skinRef(record.key));
 		}
 	}
-	for (const [weapon, lists] of skinsOf) {
-		const gearData = weapon.data as GearData;
+	for (const [weapon, list] of lists) {
 		weapon.data = {
-			...gearData,
-			...(lists.golden.length > 0 ? { goldenSkins: lists.golden } : {}),
-			...(lists.plain.length > 0 ? { skins: lists.plain } : {}),
+			...(weapon.data as GearData),
+			...(list.golden.length > 0 ? { goldenSkins: list.golden } : {}),
+			...(list.plain.length > 0 ? { skins: list.plain } : {}),
 		};
 		rehash(weapon);
 	}
