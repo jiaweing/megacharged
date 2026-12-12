@@ -30,8 +30,9 @@ export const STILLS_CACHE_DIR = "stills-cache";
  * still (encode-still.ts MIN_VISIBLE_SHARE). Rule 4: the game's bestiary
  * light, rim, tone curve and camera (game-light.ts). Rule 5: shine and rim
  * by each material's specularity, rim fading at the feet, sky by height.
+ * Rule 6: reflections of the whole bounce light by specularity, metals too.
  */
-export const STILL_RULE = "5";
+export const STILL_RULE = "6";
 
 export interface StillManifest {
 	createdAt: string;
