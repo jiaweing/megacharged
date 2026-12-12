@@ -476,6 +476,26 @@ describe("specularity", () => {
 	});
 });
 
+test("a weapon or gadget model is tagged for the gear light; a creature is not", async () => {
+	await MeshoptDecoder.ready;
+	const io = new NodeIO()
+		.registerExtensions(ALL_EXTENSIONS)
+		.registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+	const lookOf = async (look?: "gear") => {
+		const { bytes } = await convertModel({
+			...(look ? { look } : {}),
+			readTexture: () => GREY,
+			rig: standInRig(REAL_MATERIALS),
+		});
+		const doc = await io.readBinary(bytes);
+		const scene =
+			doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+		return scene?.getExtras().gameLook;
+	};
+	expect(await lookOf("gear")).toBe("gear");
+	expect(await lookOf()).toBeUndefined();
+});
+
 test("colour and glow keep their rgb where the game texture's alpha is 0 (the shader reads rgb only)", async () => {
 	// Like tg_cat_bosssmeltmaster_dg texture0: a full colour atlas with alpha 0
 	// throughout. The colour sits in the left half of the top rows only, so a

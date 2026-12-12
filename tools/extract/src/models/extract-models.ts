@@ -138,6 +138,7 @@ export async function extractModels(
 				// biome-ignore lint/performance/noAwaitInLoops: one model at a time bounds memory
 				const converted = await convertModel({
 					idle: files.idle ? plain(files.idle) : undefined,
+					look: files.look,
 					overrides: overridesOf(files.variant, decodeGraphTexture),
 					readTexture,
 					rig,

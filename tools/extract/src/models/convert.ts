@@ -47,6 +47,11 @@ export interface MaterialOverride {
 export interface ConvertInput {
 	/** Plain glb of the idle clip, when there is one. */
 	idle?: Uint8Array;
+	/**
+	 * "gear" for a weapon or gadget: kept in the scene's extras as gameLook,
+	 * so the site lights it as the game's gear screen does (game-light.ts).
+	 */
+	look?: "gear";
 	/** The prefab's texture slots, in prefab order (a later block wins). */
 	overrides?: MaterialOverride[];
 	/** Decodes a texture asset (path without "assets/") to RGBA. */
@@ -178,6 +183,9 @@ export async function convertModel(
 	}
 	const scene =
 		doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+	if (scene && input.look) {
+		scene.setExtras({ ...scene.getExtras(), gameLook: input.look });
+	}
 	const bounds = scene ? getBounds(scene) : { max: [0, 0, 0], min: [0, 0, 0] };
 	const size = bounds.max.map((max, i) => max - (bounds.min[i] ?? 0)) as [
 		number,

@@ -70,6 +70,46 @@ const ZONE = {
 	sky: gameColor(0.631_372_6, 0.580_392_2, 0.917_647_06).multiplyScalar(0.65),
 };
 
+/**
+ * Which light a model stands in: monsters and bosses the bestiary's, as the
+ * game files give it; weapons and gadgets ("gear", tagged in the model file
+ * by the models step) a near-neutral version of it, as the game's gear
+ * screen shows them: the same key light, with the bounce and rim colours
+ * turned to greys of the same brightness, so creams and whites stay cream
+ * and white instead of taking on the bestiary's magenta.
+ */
+export type GameLook = "bestiary" | "gear";
+
+interface LookColors {
+	ground: Color;
+	key: Color;
+	mid: Color;
+	rim: Color;
+	sky: Color;
+}
+
+/** A grey of the colour's brightness (linear Rec. 709 luminance). */
+const neutral = (color: Color): Color => {
+	const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
+	return new Color(grey, grey, grey);
+};
+
+const LOOKS: Record<GameLook, LookColors> = {
+	bestiary: { ...ZONE, rim: RIM_COLOR },
+	gear: {
+		ground: neutral(ZONE.ground),
+		key: ZONE.key,
+		mid: neutral(ZONE.mid),
+		rim: neutral(RIM_COLOR),
+		sky: neutral(ZONE.sky),
+	},
+};
+
+/** The look a model file asks for (its scene's extras), else the bestiary. */
+export function lookOf(root: Object3D): GameLook {
+	return root.userData.gameLook === "gear" ? "gear" : "bestiary";
+}
+
 /** A game direction (z-up) seen from the game camera: right, up, toward it. */
 function fromGameCamera(direction: Vector3): Vector3 {
 	const view = new Matrix4().lookAt(
@@ -95,11 +135,12 @@ const skyShare = (up: number): number => smoothstep(-0.132, 1.202, up);
 const groundShare = (up: number): number => 1 - smoothstep(-1.272, -0.062, up);
 
 /** The game's bounce light on a surface by how far it faces up. */
-export function bounceLight(up: number): Color {
-	return ZONE.mid
+export function bounceLight(up: number, look: GameLook = "bestiary"): Color {
+	const { ground, mid, sky } = LOOKS[look];
+	return mid
 		.clone()
-		.add(ZONE.sky.clone().sub(ZONE.mid).multiplyScalar(skyShare(up)))
-		.add(ZONE.ground.clone().sub(ZONE.mid).multiplyScalar(groundShare(up)));
+		.add(sky.clone().sub(mid).multiplyScalar(skyShare(up)))
+		.add(ground.clone().sub(mid).multiplyScalar(groundShare(up)));
 }
 
 /** Spherical harmonic band (0, 1 or 2) of each of the 9 probe terms. */
@@ -129,14 +170,18 @@ function bandsOf(light: (up: number) => number): number[] {
  * The bounce light as light probe terms: the colour a surface facing a way
  * gets, times `scale`.
  */
-export function bounceHarmonics(scale: number): SphericalHarmonics3 {
+export function bounceHarmonics(
+	scale: number,
+	look: GameLook = "bestiary"
+): SphericalHarmonics3 {
 	const harmonics = new SphericalHarmonics3();
 	const basis: number[] = [];
 	SphericalHarmonics3.getBasisAt(UP, basis);
+	const { ground, mid, sky } = LOOKS[look];
 	const parts: [Color, number[]][] = [
-		[ZONE.mid, bandsOf(() => 1)],
-		[ZONE.sky.clone().sub(ZONE.mid), bandsOf(skyShare)],
-		[ZONE.ground.clone().sub(ZONE.mid), bandsOf(groundShare)],
+		[mid, bandsOf(() => 1)],
+		[sky.clone().sub(mid), bandsOf(skyShare)],
+		[ground.clone().sub(mid), bandsOf(groundShare)],
 	];
 	for (const [color, bands] of parts) {
 		const tint = new Vector3(color.r, color.g, color.b);
@@ -164,11 +209,11 @@ const MAP_SHARE = 0.2;
 const MAP_WIDTH = 8;
 const MAP_HEIGHT = 64;
 
-function bounceMap(renderer: WebGLRenderer): Texture {
+function bounceMap(renderer: WebGLRenderer, look: GameLook): Texture {
 	const pixels = new Float32Array(MAP_WIDTH * MAP_HEIGHT * 4);
 	for (let row = 0; row < MAP_HEIGHT; row += 1) {
 		const up = Math.sin(Math.PI * ((row + 0.5) / MAP_HEIGHT - 0.5));
-		const color = bounceLight(up);
+		const color = bounceLight(up, look);
 		for (let column = 0; column < MAP_WIDTH; column += 1) {
 			pixels.set(
 				[color.r, color.g, color.b, 1],
@@ -231,9 +276,6 @@ export function gameToneMapping(): ToneMapping {
 const glslVector = ({ x, y, z }: { x: number; y: number; z: number }) =>
 	`vec3( ${x.toFixed(5)}, ${y.toFixed(5)}, ${z.toFixed(5)} )`;
 const glslColor = ({ b, g, r }: Color) => glslVector({ x: r, y: g, z: b });
-
-/** The sky colour over the mid colour, which the game adds higher up. */
-const SKY_OVER_MID = ZONE.sky.clone().sub(ZONE.mid);
 
 /**
  * How shiny the game draws a surface, as the models step keeps it in the
@@ -306,21 +348,27 @@ const SURFACE_SHINE = `#include <lights_physical_fragment>
  *   1.6 times, on shiny surfaces only (times specularity times 1.5, at most
  *   1), fading out in the lowest 2/3 of a unit, so a matte body and the feet
  *   keep their own colour.
+ *
+ * The colours are the look's (LOOKS).
  */
-const GAME_SURFACE = `
+function gameSurfaceChunk(look: GameLook): string {
+	const { key, mid, rim: rimColor, sky } = LOOKS[look];
+	const skyOverMid = sky.clone().sub(mid);
+	return `
 	{
 		float gameHeight = vGameHeight - gameGround;
 		float keyFacing = dot( normal, ${glslVector(TO_KEY)} );
 		float keyRest = max( 0.5 + 0.6666667 * keyFacing, 0.0 ) - max( keyFacing, 0.0 );
-		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(ZONE.key)} * keyRest;
-		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(SKY_OVER_MID)}
+		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(key)} * keyRest;
+		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(skyOverMid)}
 			* clamp( gameHeight * 0.14 - 0.03, 0.0, 0.8 );
 		vec3 rimHalf = normalize( ${glslVector(RIM_IN_VIEW)} + normalize( vViewPosition ) );
 		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
 		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
-		gl_FragColor.rgb += ${glslColor(RIM_COLOR)} * rim;
+		gl_FragColor.rgb += ${glslColor(rimColor)} * rim;
 	}
 	#include <tonemapping_fragment>`;
+}
 
 /** The world height of the model's feet, shared by its materials. */
 export interface GameSurface {
@@ -331,8 +379,12 @@ export interface GameSurface {
  * Gives every lit material of a model the game's wrapped key light, sky
  * height, shine and rim; set `ground` to the height of the model's feet.
  */
-export function addGameSurface(root: Object3D): GameSurface {
+export function addGameSurface(
+	root: Object3D,
+	look: GameLook = "bestiary"
+): GameSurface {
 	const surface: GameSurface = { ground: { value: 0 } };
+	const surfaceChunk = gameSurfaceChunk(look);
 	root.traverse((node) => {
 		const { material } = node as Partial<{ material: Material | Material[] }>;
 		for (const each of [material ?? []].flat()) {
@@ -355,9 +407,10 @@ export function addGameSurface(root: Object3D): GameSurface {
 					.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
 					.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
 					.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
-					.replace("#include <tonemapping_fragment>", GAME_SURFACE);
+					.replace("#include <tonemapping_fragment>", surfaceChunk);
 			};
-			each.customProgramCacheKey = () => `game-surface-${specularity.from}`;
+			each.customProgramCacheKey = () =>
+				`game-surface-${look}-${specularity.from}`;
 			each.needsUpdate = true;
 		}
 	});
@@ -368,16 +421,20 @@ export function addGameSurface(root: Object3D): GameSurface {
 export function addGameLight(
 	renderer: WebGLRenderer,
 	scene: Scene,
-	camera: PerspectiveCamera
+	camera: PerspectiveCamera,
+	look: GameLook = "bestiary"
 ): void {
-	scene.environment = bounceMap(renderer);
+	scene.environment = bounceMap(renderer, look);
 	scene.environmentIntensity = MAP_SHARE;
 	// three.js divides light on a matte surface by pi; the game does not.
-	const key = new DirectionalLight(ZONE.key.clone(), Math.PI);
+	const key = new DirectionalLight(LOOKS[look].key.clone(), Math.PI);
 	key.position.copy(TO_KEY);
 	key.target.position.set(0, 0, 0);
 	camera.add(key, key.target);
 	scene.add(camera);
-	const probe = new LightProbe(bounceHarmonics(Math.PI * (1 - MAP_SHARE)), 1);
+	const probe = new LightProbe(
+		bounceHarmonics(Math.PI * (1 - MAP_SHARE), look),
+		1
+	);
 	scene.add(probe);
 }

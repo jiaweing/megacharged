@@ -23,6 +23,8 @@ export const PREFAB_EXT = ".scene_bin";
 /** A prefab's files with its variant (rig and texture slots), when it reads. */
 export interface WantedModel extends ModelFiles {
 	/** characters.csv GraphicsAsset ("sc3d/pf_<prefab>"). */
+	/** "gear" for a weapon or gadget, which the site lights as the game's gear screen does. */
+	look?: "gear";
 	prefabAsset: string;
 	variant?: PrefabVariant;
 }
@@ -165,6 +167,7 @@ export function wantedModels(
 		byModel.set(files.prefab, {
 			...files,
 			...(idle && !still ? { idle } : {}),
+			...(still ? { look: "gear" as const } : {}),
 			prefabAsset: prefab,
 			...(variant ? { variant } : {}),
 		});

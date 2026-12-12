@@ -12,6 +12,7 @@ import {
 	addGameSurface,
 	bounceHarmonics,
 	bounceLight,
+	lookOf,
 	specularityOf,
 	TO_KEY,
 } from "./game-light";
@@ -69,7 +70,9 @@ describe("game light", () => {
 		const root = new Mesh(new BufferGeometry(), material);
 		const surface = addGameSurface(root);
 		expect(material.defines).toHaveProperty("GAME_SPECULAR_MAP");
-		expect(material.customProgramCacheKey()).toBe("game-surface-texture");
+		expect(material.customProgramCacheKey()).toBe(
+			"game-surface-bestiary-texture"
+		);
 		const shader = {
 			fragmentShader: ShaderLib.physical.fragmentShader,
 			uniforms: {} as Record<string, { value: unknown }>,
@@ -92,5 +95,52 @@ describe("game light", () => {
 		expect(above.b).toBeGreaterThan(above.r);
 		expect(below.g).toBeLessThan(side.g);
 		expect(below.g).toBeLessThan(above.g);
+	});
+
+	test("gear stands in a grey version of the bounce light, as bright", () => {
+		const brightness = ({ b, g, r }: { b: number; g: number; r: number }) =>
+			0.2126 * r + 0.7152 * g + 0.0722 * b;
+		for (const up of [1, 0, -1]) {
+			const gear = bounceLight(up, "gear");
+			expect(gear.r).toBeCloseTo(gear.g, 6);
+			expect(gear.g).toBeCloseTo(gear.b, 6);
+			expect(brightness(gear)).toBeCloseTo(brightness(bounceLight(up)), 6);
+		}
+		const harmonics = bounceHarmonics(1, "gear");
+		const below = harmonics.getAt(new Vector3(0, -1, 0), new Vector3());
+		expect(below.x).toBeCloseTo(below.z, 6);
+	});
+
+	test("the model file picks the look; gear gets its own grey rim", () => {
+		const gear = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+		gear.userData.gameLook = "gear";
+		expect(lookOf(gear)).toBe("gear");
+		expect(lookOf(new Mesh())).toBe("bestiary");
+		const odd = new Mesh();
+		odd.userData.gameLook = "shiny";
+		expect(lookOf(odd)).toBe("bestiary");
+
+		const drawn = (look: "bestiary" | "gear") => {
+			const material = new MeshStandardMaterial();
+			addGameSurface(new Mesh(new BufferGeometry(), material), look);
+			const shader = {
+				fragmentShader: ShaderLib.physical.fragmentShader,
+				uniforms: {} as Record<string, { value: unknown }>,
+				vertexShader: ShaderLib.physical.vertexShader,
+			};
+			material.onBeforeCompile(shader as never, undefined as never);
+			return { key: material.customProgramCacheKey(), shader };
+		};
+		const bestiary = drawn("bestiary");
+		const grey = drawn("gear");
+		expect(grey.key).toBe("game-surface-gear-value");
+		expect(grey.shader.fragmentShader).not.toBe(bestiary.shader.fragmentShader);
+		const rimLine = (source: string) =>
+			source.split("\n").find((line) => line.includes("* rim;")) ?? "";
+		const [red, green, blue] = (
+			rimLine(grey.shader.fragmentShader).match(/-?\d+\.\d+/g) ?? []
+		).map(Number);
+		expect(red).toBeCloseTo(green ?? Number.NaN, 4);
+		expect(green).toBeCloseTo(blue ?? Number.NaN, 4);
 	});
 });

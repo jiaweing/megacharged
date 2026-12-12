@@ -32,6 +32,7 @@ import {
 	addGameSurface,
 	GAME_FIELD_OF_VIEW,
 	gameToneMapping,
+	lookOf,
 } from "./game-light";
 
 /**
@@ -323,10 +324,11 @@ export async function stageModel(
 ): Promise<StagedModel> {
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.01, 1000);
-	addGameLight(renderer, scene, camera);
 	const root = gltf.scene;
+	const look = lookOf(root);
+	addGameLight(renderer, scene, camera, look);
 	fillMissingBones(root);
-	const surface = addGameSurface(root);
+	const surface = addGameSurface(root, look);
 	const chaos = hasChaosSkin(root)
 		? addChaosSkin(root, await loadChaosDots())
 		: undefined;
