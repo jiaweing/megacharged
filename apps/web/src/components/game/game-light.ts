@@ -80,12 +80,16 @@ const ZONE = {
  */
 export type GameLook = "bestiary" | "gear";
 
+/**
+ * A look's colours. The bounce light is the mid colour plus shares of the
+ * sky and ground colours over it (three.js clamps each of those at 0).
+ */
 interface LookColors {
-	ground: Color;
+	groundOverMid: Color;
 	key: Color;
 	mid: Color;
 	rim: Color;
-	sky: Color;
+	skyOverMid: Color;
 }
 
 /** A grey of the colour's brightness (linear Rec. 709 luminance). */
@@ -94,14 +98,23 @@ const neutral = (color: Color): Color => {
 	return new Color(grey, grey, grey);
 };
 
+const BESTIARY: LookColors = {
+	groundOverMid: ZONE.ground.clone().sub(ZONE.mid),
+	key: ZONE.key,
+	mid: ZONE.mid,
+	rim: RIM_COLOR,
+	skyOverMid: ZONE.sky.clone().sub(ZONE.mid),
+};
+
 const LOOKS: Record<GameLook, LookColors> = {
-	bestiary: { ...ZONE, rim: RIM_COLOR },
+	bestiary: BESTIARY,
+	// Each part turned grey, so every way a surface faces is as bright as in the bestiary.
 	gear: {
-		ground: neutral(ZONE.ground),
-		key: ZONE.key,
-		mid: neutral(ZONE.mid),
-		rim: neutral(RIM_COLOR),
-		sky: neutral(ZONE.sky),
+		groundOverMid: neutral(BESTIARY.groundOverMid),
+		key: BESTIARY.key,
+		mid: neutral(BESTIARY.mid),
+		rim: neutral(BESTIARY.rim),
+		skyOverMid: neutral(BESTIARY.skyOverMid),
 	},
 };
 
@@ -136,11 +149,11 @@ const groundShare = (up: number): number => 1 - smoothstep(-1.272, -0.062, up);
 
 /** The game's bounce light on a surface by how far it faces up. */
 export function bounceLight(up: number, look: GameLook = "bestiary"): Color {
-	const { ground, mid, sky } = LOOKS[look];
+	const { groundOverMid, mid, skyOverMid } = LOOKS[look];
 	return mid
 		.clone()
-		.add(sky.clone().sub(mid).multiplyScalar(skyShare(up)))
-		.add(ground.clone().sub(mid).multiplyScalar(groundShare(up)));
+		.add(skyOverMid.clone().multiplyScalar(skyShare(up)))
+		.add(groundOverMid.clone().multiplyScalar(groundShare(up)));
 }
 
 /** Spherical harmonic band (0, 1 or 2) of each of the 9 probe terms. */
@@ -177,11 +190,11 @@ export function bounceHarmonics(
 	const harmonics = new SphericalHarmonics3();
 	const basis: number[] = [];
 	SphericalHarmonics3.getBasisAt(UP, basis);
-	const { ground, mid, sky } = LOOKS[look];
+	const { groundOverMid, mid, skyOverMid } = LOOKS[look];
 	const parts: [Color, number[]][] = [
 		[mid, bandsOf(() => 1)],
-		[sky.clone().sub(mid), bandsOf(skyShare)],
-		[ground.clone().sub(mid), bandsOf(groundShare)],
+		[skyOverMid, bandsOf(skyShare)],
+		[groundOverMid, bandsOf(groundShare)],
 	];
 	for (const [color, bands] of parts) {
 		const tint = new Vector3(color.r, color.g, color.b);
@@ -352,8 +365,7 @@ const SURFACE_SHINE = `#include <lights_physical_fragment>
  * The colours are the look's (LOOKS).
  */
 function gameSurfaceChunk(look: GameLook): string {
-	const { key, mid, rim: rimColor, sky } = LOOKS[look];
-	const skyOverMid = sky.clone().sub(mid);
+	const { key, rim: rimColor, skyOverMid } = LOOKS[look];
 	return `
 	{
 		float gameHeight = vGameHeight - gameGround;

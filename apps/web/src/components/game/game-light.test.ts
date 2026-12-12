@@ -104,12 +104,7 @@ describe("game light", () => {
 			const gear = bounceLight(up, "gear");
 			expect(gear.r).toBeCloseTo(gear.g, 6);
 			expect(gear.g).toBeCloseTo(gear.b, 6);
-			// Within 1%: three.js clamps a colour difference at 0 per channel, so
-			// the purple blend loses a little that the grey one keeps.
-			const bestiary = brightness(bounceLight(up));
-			expect(Math.abs(brightness(gear) - bestiary)).toBeLessThan(
-				bestiary * 0.02
-			);
+			expect(brightness(gear)).toBeCloseTo(brightness(bounceLight(up)), 6);
 		}
 		const harmonics = bounceHarmonics(1, "gear");
 		const below = harmonics.getAt(new Vector3(0, -1, 0), new Vector3());
