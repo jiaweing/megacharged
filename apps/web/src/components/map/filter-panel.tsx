@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { PANEL_TITLE } from "@/components/screen/panel-styles";
 import { entityHref } from "@/lib/kind-style";
 import type { MapSettings } from "@/lib/map/found";
 import { legendRows } from "@/lib/map/legend";
@@ -27,7 +28,7 @@ import { GroupBadge } from "./group-badge";
 import type { Shown } from "./use-map-filters";
 
 const ALL_BUTTON =
-	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-black font-heading text-xs uppercase italic tracking-wide outline-none transition-[translate,opacity] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none";
+	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg font-black font-heading text-xs uppercase tracking-wide outline-none transition-[translate,opacity] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-px disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none";
 
 /**
  * The settings that are not about one thing: one choice for every marker type
@@ -257,7 +258,7 @@ export function FilterPanel({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<h2 className="px-1 font-black font-heading text-heading text-sm uppercase italic tracking-wide">
+			<h2 className={PANEL_TITLE}>
 				On this map
 			</h2>
 			<div className="flex items-center gap-2">

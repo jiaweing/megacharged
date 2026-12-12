@@ -5,7 +5,6 @@ import type { EntityKind } from "@mocodb/game-data/kinds";
 import { hasPatchHistory } from "@mocodb/game-data/site";
 import type { ReactNode, RefObject } from "react";
 
-import { ModeToggle } from "@/components/mode-toggle";
 import { BrowseIndex, BrowseKind } from "@/components/screen/browse-panel";
 import { RecordPanel, RecordTitle } from "@/components/screen/record-panel";
 import {
@@ -358,17 +357,7 @@ export function MapApp({
 			{browsing || tab === "jobs" ? (
 				panelBody(true, "grid-cols-3!", sheetScroll)
 			) : (
-				<div className="flex flex-col gap-4">
-					{legend(true)}
-					<div className="flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-1.5">
-						<span className="font-label font-semibold text-foreground text-sm">
-							Light or dark
-						</span>
-						<span className="rounded-lg bg-moco-night">
-							<ModeToggle />
-						</span>
-					</div>
-				</div>
+				legend(true)
 			)}
 		</Sheet>
 	);

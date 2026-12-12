@@ -206,6 +206,21 @@ export function ScreenSearch({
 					onKeyDown={(event) => {
 						if (event.key === "Escape") {
 							close();
+							return;
+						}
+						// Enter opens the top hit: a thing on this map first, else the best record.
+						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+							const pin = local[0];
+							const record = sections[0]?.results[0];
+							if (pin) {
+								onPickGroup(pin);
+							} else if (record) {
+								onOpenRecord(record);
+							} else {
+								return;
+							}
+							event.preventDefault();
+							close();
 						}
 					}}
 					placeholder="Search bosses, places, gear"

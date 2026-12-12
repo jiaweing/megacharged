@@ -522,7 +522,14 @@ export function PhoneBar({
 				</div>
 			)}
 			<p className="rounded-md bg-background/80 px-1.5 py-0.5 font-label font-medium text-[0.6rem] text-muted-foreground leading-tight">
-				{NOTICE}
+				{NOTICE}.{" "}
+				<Link
+					className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
+					href={BRAND_PATH}
+					prefetch={false}
+				>
+					Brand kit
+				</Link>
 			</p>
 		</div>
 	);

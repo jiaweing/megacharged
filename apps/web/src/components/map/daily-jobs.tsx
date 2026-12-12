@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { PANEL_TITLE } from "@/components/screen/panel-styles";
 import { assetUrl } from "@/lib/asset";
 import { entityHref } from "@/lib/kind-style";
 import {
@@ -375,7 +376,12 @@ export function DailyJobs({
 	return (
 		<section aria-label="Daily jobs" className="flex flex-col gap-3">
 			<div className="flex flex-col gap-1 px-1">
-				<h2 className="flex items-baseline justify-between gap-2 font-black font-heading text-heading text-sm uppercase tracking-wide">
+				<h2
+					className={cn(
+						PANEL_TITLE,
+						"flex items-baseline justify-between gap-2 px-0"
+					)}
+				>
 					Daily jobs
 					<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
 						New jobs in {untilReset(now, list.resetUtcHour)}

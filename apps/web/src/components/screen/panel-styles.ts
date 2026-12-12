@@ -5,6 +5,10 @@
 
 export const number = new Intl.NumberFormat("en");
 
+/** The title on top of a panel tab: "On this map", "Daily jobs", "Game database". */
+export const PANEL_TITLE =
+	"px-1 font-black font-heading text-heading text-sm uppercase tracking-wide";
+
 /** A section title inside a panel. */
 export const HEAD =
 	"font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider";
@@ -16,9 +20,9 @@ export const NOTE = "font-label font-medium text-muted-foreground text-xs/snug";
 export const PLAIN_NOTE =
 	"rounded-xl bg-muted p-3 font-label font-medium text-foreground text-sm/snug";
 
-/** The square back button left of a panel title. */
+/** The round back button left of a panel title, the same shape as a record's close button. */
 export const BACK =
-	"flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
+	"flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /** A row that opens something, full width. */
 export const ROW =

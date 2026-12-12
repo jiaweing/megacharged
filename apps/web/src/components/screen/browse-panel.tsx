@@ -31,7 +31,7 @@ import { useRecords } from "@/lib/records/use-records";
 import type { KindFace, KindFaces } from "@/lib/screen/faces";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
-import { HEAD, number, ROW } from "./panel-styles";
+import { BACK, HEAD, number, PANEL_TITLE, ROW } from "./panel-styles";
 
 const PAGE = 48;
 
@@ -198,8 +198,22 @@ export function BrowseIndex({
 	const eager = new Set(
 		groups.flatMap((group) => group.kinds).slice(0, EAGER_TILES)
 	);
+	const total = groups
+		.flatMap((group) => group.kinds)
+		.reduce((sum, kind) => sum + (counts[kind] ?? 0), 0);
 	return (
 		<div className="flex flex-col gap-5">
+			<h2
+				className={cn(
+					PANEL_TITLE,
+					"-mb-2.5 flex items-baseline justify-between gap-2"
+				)}
+			>
+				Game database
+				<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
+					{number.format(total)} records
+				</span>
+			</h2>
 			{groups.map((group) => (
 				<section className="flex flex-col gap-2" key={group.id}>
 					<h3 className={cn(HEAD, "px-1")}>{group.label}</h3>
@@ -306,7 +320,7 @@ export function BrowseKind({
 			<div className="flex items-center gap-2">
 				<button
 					aria-label="Back to every kind"
-					className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+					className={BACK}
 					onClick={onBack}
 					type="button"
 				>
@@ -335,7 +349,7 @@ export function BrowseKind({
 						<button
 							aria-pressed={sort === value}
 							className={cn(
-								"h-8 rounded-lg px-3 font-bold font-label text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none",
+								"h-8 rounded-full px-3.5 font-bold font-label text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none",
 								sort === value
 									? "bg-moco-cyan text-[#06222e]"
 									: "bg-muted text-muted-foreground hover:text-foreground"
