@@ -13,10 +13,11 @@ import {
 
 /**
  * The phone's bottom sheet over the map: a grab handle, a title row and a
- * body that scrolls. It rests at a few heights ("stops"): drag the handle or
- * tap it to move between them, drag it off the bottom to close. The map
- * stays live behind it. Heights are worked out from the box the sheet sits
- * in, so it never covers the top bar.
+ * body that scrolls inside it. It rests at a few heights ("stops"): drag the
+ * handle or tap it to move between them, drag it off the bottom to close.
+ * It is never taller than half the screen (50dvh), so the map stays in view
+ * above it; the handle and title row stay put while the body scrolls.
+ * Heights are worked out from the box the sheet sits in.
  *
  * It floats as a card: 8 px in from the sides and the bottom, above the
  * phone's home bar (safe-area-inset-bottom), all four corners rounded.
@@ -26,12 +27,11 @@ import {
 const SHEET_FLOAT =
 	"inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))]";
 
-export type SheetStop = "peek" | "half" | "full";
+export type SheetStop = "peek" | "half";
 
 const PEEK_PX = 108;
+/** The tallest a sheet gets: half the box it sits in (and 50dvh in CSS). */
 const HALF = 0.5;
-/** Room kept above the sheet at its tallest, and the gap under it (bottom-2). */
-const FULL_GAP_PX = 18;
 /** The gap under the sheet without a home bar (the 0.5rem in SHEET_FLOAT). */
 const BOTTOM_GAP_PX = 8;
 /** Dragged this far under the lowest stop, the sheet closes. */
@@ -39,14 +39,11 @@ const CLOSE_PULL_PX = 56;
 /** Less movement than this is a tap on the handle, not a drag. */
 const TAP_PX = 6;
 
-const heightOf = (stop: SheetStop, room: number): number => {
-	if (stop === "peek") {
-		return PEEK_PX;
-	}
-	return stop === "half"
-		? Math.round(room * HALF)
-		: Math.max(PEEK_PX, room - FULL_GAP_PX);
-};
+const tallest = (room: number): number =>
+	Math.max(PEEK_PX, Math.round(room * HALF));
+
+const heightOf = (stop: SheetStop, room: number): number =>
+	stop === "peek" ? PEEK_PX : tallest(room);
 
 export function Sheet({
 	bodyRef,
@@ -116,7 +113,7 @@ export function Sheet({
 		}
 		const delta = state.start - event.clientY;
 		state.moved = Math.max(state.moved, Math.abs(delta));
-		setDragged(Math.max(40, Math.min(room - FULL_GAP_PX, state.from + delta)));
+		setDragged(Math.max(40, Math.min(tallest(room), state.from + delta)));
 	};
 	const onUp = () => {
 		const state = drag.current;
@@ -156,7 +153,7 @@ export function Sheet({
 		<div
 			aria-label={label}
 			className={cn(
-				"moco-island pointer-events-auto absolute z-30 flex flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
+				"moco-island pointer-events-auto absolute z-30 flex max-h-[50dvh] flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
 				SHEET_FLOAT,
 				dragged === undefined &&
 					"transition-[height] duration-200 ease-out motion-reduce:transition-none",

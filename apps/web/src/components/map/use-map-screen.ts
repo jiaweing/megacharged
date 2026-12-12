@@ -408,7 +408,7 @@ export function useMapScreen({
 			return;
 		}
 		if (next === "browse") {
-			setPanelStop("full");
+			setPanelStop("half");
 			show({ view: "browse" });
 		} else {
 			setMapTab(next);

@@ -352,7 +352,7 @@ export function MapApp({
 			}}
 			onStop={setPanelStop}
 			stop={panelStop}
-			stops={["half", "full"]}
+			stops={["peek", "half"]}
 			title={<Tabs onPick={pickTab} tab={tab} />}
 		>
 			{browsing || tab === "jobs" ? (
@@ -373,7 +373,7 @@ export function MapApp({
 		</Sheet>
 	);
 
-	/** Phone: the open record as a sheet with three sizes. */
+	/** Phone: the open record as a sheet with two sizes, half the screen at most. */
 	const recordSheet = (kind: EntityKind) => (
 		<Sheet
 			className="lg:hidden"
@@ -381,7 +381,7 @@ export function MapApp({
 			onClose={closeRecord}
 			onStop={setRecordStop}
 			stop={recordStop}
-			stops={["peek", "half", "full"]}
+			stops={["peek", "half"]}
 			title={
 				<RecordTitle
 					compact
