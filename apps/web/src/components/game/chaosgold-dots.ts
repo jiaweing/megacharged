@@ -1,5 +1,5 @@
 /**
- * The gold dots the game slides over a weapon's golden variant
+ * The gold dots of the chaos shader's gold branch
  * (sc3d/chaosgold_dots.sctx of 14.4.0, 512 px), as a WebP data URL, so the
  * live viewer and the still step (a page with no network) both have it
  * without a request. Unlike the grey chaos stars its red and green channels

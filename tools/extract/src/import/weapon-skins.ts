@@ -24,8 +24,8 @@ import { type NamedItem, resolveSameNames } from "./same-names";
  * is its golden variant: the game unlocks a golden copy of every skin of a
  * weapon once the weapon's overlay is unlocked or all three of its legendary
  * chaos cores are equipped ("This Overlay also unlocks Golden Variants of all
- * your Skins for this Weapon!"). The golden copy is the skin's own model in
- * the gold branch of the chaos shader (models/golden.ts); the plain look of
+ * your Skins for this Weapon!"). The golden copy is the skin's own model
+ * under the golden branch of the game's main shader (models/golden.ts); the plain look of
  * a weapon (its default skin, cos_weaponskin_01_*) is the weapon's own
  * record, so only its golden copy is a record here.
  *

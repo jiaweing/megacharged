@@ -34,9 +34,10 @@ import { SHARDBOSS_DOTS_URL } from "./shardboss-dots";
  * stars on the model. A model without the mark keeps the plain colours the
  * models step gave it.
  *
- * projMode 3 is the golden variant of a weapon skin: the game draws it with
- * the gold dots (chaosgold-dots.ts), whose red and green channels differ,
- * where the chaos and portal branches read the grey stars.
+ * projMode 3 is the shader's gold branch: it reads the gold dots
+ * (chaosgold-dots.ts), whose red and green channels differ, where the chaos
+ * and portal branches read the grey stars. The golden variant of a weapon
+ * skin is not drawn by this shader (game-light.ts).
  */
 
 /** Marked by the models step on each shardboss material. */
@@ -90,7 +91,7 @@ function chaosMaterials(
 export const hasChaosSkin = (root: Object3D): boolean =>
 	chaosMaterials(root).length > 0;
 
-/** projMode of the golden variant, the branch that reads the gold dots. */
+/** projMode of the gold branch, the one that reads the gold dots. */
 export const GOLD_MODE = 3;
 
 /** The two dot textures a chaos model may need. */
@@ -160,7 +161,7 @@ void main() {`;
 
 /*
  * The three branches of the game shader by projMode (1: chaos, violet;
- * 2: portal, deep blue; 3: gold, the golden variant of a weapon skin). The game is z-up; here up is y, so the
+ * 2: portal, deep blue; 3: gold). The game is z-up; here up is y, so the
  * game's v_pos.z is the height above the feet and its normal.z is y.
  */
 const FRAGMENT_BODY = `

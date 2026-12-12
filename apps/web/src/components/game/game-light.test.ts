@@ -105,6 +105,34 @@ describe("game light", () => {
 		);
 	});
 
+	test("a golden skin keeps its lit colours and gets the game's gold glow before the rim", () => {
+		const material = new MeshStandardMaterial();
+		material.userData.golden = true;
+		addGameSurface(new Mesh(new BufferGeometry(), material), "gear");
+		expect(material.defines).toHaveProperty("GAME_GOLDEN");
+		expect(material.customProgramCacheKey()).toBe(
+			"game-surface-gear-value-golden"
+		);
+		const shader = {
+			fragmentShader: ShaderLib.physical.fragmentShader,
+			uniforms: {} as Record<string, { value: unknown }>,
+			vertexShader: ShaderLib.physical.vertexShader,
+		};
+		material.onBeforeCompile(shader as never, undefined as never);
+		const { fragmentShader } = shader;
+		// uber.frag.shader, rogue_golden_weapon with _static: 1.7.
+		expect(fragmentShader).toContain("vec3( 1.9, 1.0, 0.3 )");
+		expect(fragmentShader).toContain(
+			"gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7"
+		);
+		expect(fragmentShader.indexOf("#ifdef GAME_GOLDEN")).toBeLessThan(
+			fragmentShader.indexOf("vec3 rimHalf")
+		);
+		const plain = new MeshStandardMaterial();
+		addGameSurface(new Mesh(new BufferGeometry(), plain), "gear");
+		expect(plain.defines).not.toHaveProperty("GAME_GOLDEN");
+	});
+
 	test("the bounce light is sky above, mid at the side and ground below", () => {
 		const above = bounceLight(1);
 		const side = bounceLight(0);

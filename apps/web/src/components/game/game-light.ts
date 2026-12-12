@@ -414,7 +414,12 @@ const SURFACE_REFLECTION = `#include <lights_fragment_maps>
  *   1), fading out in the lowest 2/3 of a unit, so a matte body and the feet
  *   keep their own colour.
  *
- * The colours are the look's (LOOKS).
+ * The colours are the look's (LOOKS). On the golden variant of a weapon
+ * skin (`extras.golden`, tools/extract/src/models/golden.ts) the game's
+ * golden branch runs between the sky and the rim, as in the uber shader:
+ * the lit colour times (0.9, 0.6, 0.5) plus a yellow-gold glow that grows
+ * towards the silhouette, at its steady strength (1.7). The viewer has no
+ * shadow map, so the glow keeps its fully lit colour.
  */
 function gameSurfaceChunk(look: GameLook): string {
 	const { key, rim: rimColor, rimInView, skyOverMid, toKey } = LOOKS[look];
@@ -426,6 +431,11 @@ function gameSurfaceChunk(look: GameLook): string {
 		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(key)} * keyRest;
 		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(skyOverMid)}
 			* clamp( gameHeight * 0.14 - 0.03, 0.0, 0.8 );
+		#ifdef GAME_GOLDEN
+			float goldFacing = dot( normal, normalize( vViewPosition ) );
+			vec3 gold = vec3( 1.9, 1.0, 0.3 ) * ( 1.0 - max( goldFacing * 1.3 - 0.3, 0.0 ) );
+			gl_FragColor.rgb = gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7 * gl_FragColor.a;
+		#endif
 		vec3 rimHalf = normalize( ${glslVector(rimInView)} +normalize( vViewPosition ) );
 		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
 		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
@@ -456,10 +466,12 @@ export function addGameSurface(
 				continue;
 			}
 			const specularity = specularityOf(each);
+			const golden = each.userData.golden === true;
 			each.defines = {
 				...each.defines,
 				...(specularity.from === "texture" ? { GAME_SPECULAR_MAP: "" } : {}),
 				...(specularity.from === "vertex" ? { GAME_SPECULAR_VERTEX: "" } : {}),
+				...(golden ? { GAME_GOLDEN: "" } : {}),
 			};
 			each.onBeforeCompile = (shader) => {
 				shader.uniforms.gameSpecular = { value: specularity.value };
@@ -475,7 +487,7 @@ export function addGameSurface(
 					.replace("#include <tonemapping_fragment>", surfaceChunk);
 			};
 			each.customProgramCacheKey = () =>
-				`game-surface-${look}-${specularity.from}`;
+				`game-surface-${look}-${specularity.from}${golden ? "-golden" : ""}`;
 			each.needsUpdate = true;
 		}
 	});
