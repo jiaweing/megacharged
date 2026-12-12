@@ -31,8 +31,9 @@ export const STILLS_CACHE_DIR = "stills-cache";
  * light, rim, tone curve and camera (game-light.ts). Rule 5: shine and rim
  * by each material's specularity, rim fading at the feet, sky by height.
  * Rule 6: reflections of the whole bounce light by specularity, metals too.
+ * Rule 7: weapons and gadgets in the light of the game's item screen.
  */
-export const STILL_RULE = "6";
+export const STILL_RULE = "7";
 
 export interface StillManifest {
 	createdAt: string;

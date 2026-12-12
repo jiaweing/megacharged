@@ -25,97 +25,153 @@ import {
 } from "three";
 
 /**
- * The game's own light for a creature on a menu screen, so a model on the
- * site looks the way it does in the bestiary. Every number comes from the
- * game files of 14.4.0:
+ * The game's own light for a model on a menu screen, so a model on the site
+ * looks the way it does in the game. Every number comes from the game files
+ * of 14.4.0. A creature stands in the bestiary's light:
  *
  * - sc3d/bestiary_info.json: the key light and rim light directions, the rim
  *   colour and the camera (sc3d/cam_mapinfo_boss.json).
  * - lightzones/_common/lz_bestiary_seen.json: the key light colour and the
  *   sky, mid and ground colours of the bounce light.
- * - the character shader (shader/uber): a wrapped key light, a bounce light
- *   that blends sky, mid and ground by how far a surface faces up, a rim on
- *   the edges turned away from the rim light, and the game's tone curve.
+ *
+ * A weapon or gadget stands in the light of the game's item screen
+ * (logic_assets/global_conf confWeaponItemRender):
+ *
+ * - sc3d/weapon_render_conf.json: the key and rim light directions, the rim
+ *   colour and the camera (sc3d/cam_gear_weapon_item.json).
+ * - lightzones/_common/wardrobe_lightzone.json: the key light colour and the
+ *   bounce light colours.
+ *
+ * Both are drawn with the character shader (shader/uber): a wrapped key
+ * light, a bounce light that blends sky, mid and ground by how far a
+ * surface faces up, a rim on the edges turned away from the rim light, and
+ * the game's tone curve.
  *
  * The game is z-up; three.js is y-up. The key and rim lights ride on the
- * camera, as on the game's menu screen, where the model turns in front of a
- * fixed camera; the bounce light stays put in the world.
+ * camera, as on the game's menu screens, where the model turns in front of a
+ * fixed camera; the bounce light stays put in the world. The site starts
+ * every model at the same angle (model-stage.ts): the item screen turns each
+ * item toward its camera with the item's own animation, which the models
+ * step does not keep, so its camera angle alone would show some items end on.
  */
 
 const gameColor = (red: number, green: number, blue: number): Color =>
 	new Color().setRGB(red, green, blue, SRGBColorSpace);
 
-/** sc3d/cam_mapinfo_boss.json, the camera of bestiary_info. */
-const GAME_CAMERA = {
-	position: new Vector3(9.150_161, -12.230_324, 3.880_038_7),
-	target: new Vector3(-0.59, 0.84, 0.84),
-	up: new Vector3(0, 0, 1),
-};
-/** The game camera's field of view, in degrees. */
-export const GAME_FIELD_OF_VIEW = 12;
-/** "Direct light direction": the way the key light travels. */
-const KEY_TRAVEL = new Vector3(1.225_159, 0.579_130_05, -1.078_700_1);
-/** "direction##rimlight". */
-const RIM_DIRECTION = new Vector3(-0.149_098_17, -1.704_188, -0.270_947_93);
-/** "color##rimlight". */
-const RIM_COLOR = gameColor(0.741_176_5, 0.407_843_14, 0.133_333_34);
+interface GameCamera {
+	position: Vector3;
+	target: Vector3;
+}
 
-/** lz_bestiary_seen: each colour times its intensity. */
-const ZONE = {
-	ground: gameColor(0.545_098_07, 0.078_431_375, 0.713_725_5).multiplyScalar(
-		0.93
-	),
-	key: gameColor(1, 0.929_411_77, 0.850_980_4).multiplyScalar(2.07),
-	mid: gameColor(0.729_411_8, 0.450_980_4, 0.862_745_1).multiplyScalar(0.5),
-	sky: gameColor(0.631_372_6, 0.580_392_2, 0.917_647_06).multiplyScalar(0.65),
-};
+const GAME_UP = new Vector3(0, 0, 1);
+
+/** The camera field of view the site frames every model with, in degrees. */
+export const GAME_FIELD_OF_VIEW = 12;
 
 /**
- * Which light a model stands in: monsters and bosses the bestiary's, as the
- * game files give it; weapons and gadgets ("gear", tagged in the model file
- * by the models step) a near-neutral version of it, as the game's gear
- * screen shows them: the same key light, with the bounce and rim colours
- * turned to greys of the same brightness, so creams and whites stay cream
- * and white instead of taking on the bestiary's magenta.
+ * Which light a model stands in: monsters and bosses the bestiary's, weapons
+ * and gadgets ("gear", tagged in the model file by the models step) the
+ * item screen's.
  */
 export type GameLook = "bestiary" | "gear";
 
 /**
- * A look's colours. The bounce light is the mid colour plus shares of the
- * sky and ground colours over it (three.js clamps each of those at 0).
+ * A look's light. The bounce light is the mid colour plus shares of the sky
+ * and ground colours over it, which can be below 0 where the sky or ground
+ * has less of a colour than the mid. The directions are in camera space:
+ * right, up, toward the camera.
  */
-interface LookColors {
+interface LookLight {
 	groundOverMid: Color;
 	key: Color;
 	mid: Color;
 	rim: Color;
+	/** The rim light's direction. */
+	rimInView: Vector3;
 	skyOverMid: Color;
+	/** From the surface toward the key light. */
+	toKey: Vector3;
 }
 
-/** A grey of the colour's brightness (linear Rec. 709 luminance). */
-const neutral = (color: Color): Color => {
-	const grey = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
-	return new Color(grey, grey, grey);
-};
+/** A lightzone colour times its intensity. */
+const zoneColor = ([red, green, blue, intensity]: readonly [
+	number,
+	number,
+	number,
+	number,
+]): Color => gameColor(red, green, blue).multiplyScalar(intensity);
 
-const BESTIARY: LookColors = {
-	groundOverMid: ZONE.ground.clone().sub(ZONE.mid),
-	key: ZONE.key,
-	mid: ZONE.mid,
-	rim: RIM_COLOR,
-	skyOverMid: ZONE.sky.clone().sub(ZONE.mid),
-};
+interface GameLightFiles {
+	camera: GameCamera;
+	/** "Direct light direction": the way the key light travels. */
+	keyTravel: Vector3;
+	/** "color##rimlight". */
+	rimColor: Color;
+	/** "direction##rimlight". */
+	rimDirection: Vector3;
+	/** The lightzone: colour and intensity of each part. */
+	zone: Record<
+		"ground" | "key" | "mid" | "sky",
+		readonly [number, number, number, number]
+	>;
+}
 
-const LOOKS: Record<GameLook, LookColors> = {
-	bestiary: BESTIARY,
-	// Each part turned grey, so every way a surface faces is as bright as in the bestiary.
-	gear: {
-		groundOverMid: neutral(BESTIARY.groundOverMid),
-		key: BESTIARY.key,
-		mid: neutral(BESTIARY.mid),
-		rim: neutral(BESTIARY.rim),
-		skyOverMid: neutral(BESTIARY.skyOverMid),
-	},
+/** `color` minus `base`; three.js's own subtraction stops at 0. */
+const over = (color: Color, base: Color): Color =>
+	new Color(color.r - base.r, color.g - base.g, color.b - base.b);
+
+/** A game direction (z-up) seen from the game camera. */
+function fromGameCamera(direction: Vector3, camera: GameCamera): Vector3 {
+	const view = new Matrix4().lookAt(camera.position, camera.target, GAME_UP);
+	return direction.clone().transformDirection(view.invert());
+}
+
+function lookLight(files: GameLightFiles): LookLight {
+	const ground = zoneColor(files.zone.ground);
+	const mid = zoneColor(files.zone.mid);
+	const sky = zoneColor(files.zone.sky);
+	return {
+		groundOverMid: over(ground, mid),
+		key: zoneColor(files.zone.key),
+		mid,
+		rim: files.rimColor,
+		rimInView: fromGameCamera(files.rimDirection, files.camera),
+		skyOverMid: over(sky, mid),
+		toKey: fromGameCamera(files.keyTravel.clone().negate(), files.camera),
+	};
+}
+
+const LOOKS: Record<GameLook, LookLight> = {
+	bestiary: lookLight({
+		camera: {
+			position: new Vector3(9.150_161, -12.230_324, 3.880_038_7),
+			target: new Vector3(-0.59, 0.84, 0.84),
+		},
+		keyTravel: new Vector3(1.225_159, 0.579_130_05, -1.078_700_1),
+		rimColor: gameColor(0.741_176_5, 0.407_843_14, 0.133_333_34),
+		rimDirection: new Vector3(-0.149_098_17, -1.704_188, -0.270_947_93),
+		zone: {
+			ground: [0.545_098_07, 0.078_431_375, 0.713_725_5, 0.93],
+			key: [1, 0.929_411_77, 0.850_980_4, 2.07],
+			mid: [0.729_411_8, 0.450_980_4, 0.862_745_1, 0.5],
+			sky: [0.631_372_6, 0.580_392_2, 0.917_647_06, 0.65],
+		},
+	}),
+	gear: lookLight({
+		camera: {
+			position: new Vector3(-2.160_680_5, -4.033_805, 1.087_310_1),
+			target: new Vector3(-0.019_508_889, -0.061_108_463, 0.033_195_097),
+		},
+		keyTravel: new Vector3(-1.011_447_7, 1.100_712, -0.874_888_54),
+		rimColor: gameColor(0.870_588_24, 0.568_627_5, 1),
+		rimDirection: new Vector3(1, -1, -1),
+		zone: {
+			ground: [0.517_647_1, 0.823_529_4, 1, 1.55],
+			key: [0.756_862_76, 0.662_745_1, 0.541_176_5, 1.81],
+			mid: [0.984_313_7, 0.756_862_76, 0.678_431_4, 0.91],
+			sky: [0.156_862_75, 0.831_372_56, 0.886_274_5, 0.79],
+		},
+	}),
 };
 
 /** The look a model file asks for (its scene's extras), else the bestiary. */
@@ -123,19 +179,9 @@ export function lookOf(root: Object3D): GameLook {
 	return root.userData.gameLook === "gear" ? "gear" : "bestiary";
 }
 
-/** A game direction (z-up) seen from the game camera: right, up, toward it. */
-function fromGameCamera(direction: Vector3): Vector3 {
-	const view = new Matrix4().lookAt(
-		GAME_CAMERA.position,
-		GAME_CAMERA.target,
-		GAME_CAMERA.up
-	);
-	return direction.clone().transformDirection(view.invert());
-}
-
 /** From the surface toward the key light, in camera space. */
-export const TO_KEY = fromGameCamera(KEY_TRAVEL.clone().negate());
-const RIM_IN_VIEW = fromGameCamera(RIM_DIRECTION);
+export const keyDirection = (look: GameLook = "bestiary"): Vector3 =>
+	LOOKS[look].toKey.clone();
 
 const smoothstep = (from: number, to: number, value: number): number => {
 	const share = Math.min(Math.max((value - from) / (to - from), 0), 1);
@@ -371,16 +417,16 @@ const SURFACE_REFLECTION = `#include <lights_fragment_maps>
  * The colours are the look's (LOOKS).
  */
 function gameSurfaceChunk(look: GameLook): string {
-	const { key, rim: rimColor, skyOverMid } = LOOKS[look];
+	const { key, rim: rimColor, rimInView, skyOverMid, toKey } = LOOKS[look];
 	return `
 	{
 		float gameHeight = vGameHeight - gameGround;
-		float keyFacing = dot( normal, ${glslVector(TO_KEY)} );
+		float keyFacing = dot( normal, ${glslVector(toKey)} );
 		float keyRest = max( 0.5 + 0.6666667 * keyFacing, 0.0 ) - max( keyFacing, 0.0 );
 		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(key)} * keyRest;
 		gl_FragColor.rgb += material.diffuseContribution * ${glslColor(skyOverMid)}
 			* clamp( gameHeight * 0.14 - 0.03, 0.0, 0.8 );
-		vec3 rimHalf = normalize( ${glslVector(RIM_IN_VIEW)} + normalize( vViewPosition ) );
+		vec3 rimHalf = normalize( ${glslVector(rimInView)} +normalize( vViewPosition ) );
 		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
 		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
 		gl_FragColor.rgb += ${glslColor(rimColor)} * rim;
@@ -448,7 +494,7 @@ export function addGameLight(
 	scene.environmentIntensity = 1;
 	// three.js divides light on a matte surface by pi; the game does not.
 	const key = new DirectionalLight(LOOKS[look].key.clone(), Math.PI);
-	key.position.copy(TO_KEY);
+	key.position.copy(LOOKS[look].toKey);
 	key.target.position.set(0, 0, 0);
 	camera.add(key, key.target);
 	scene.add(camera);

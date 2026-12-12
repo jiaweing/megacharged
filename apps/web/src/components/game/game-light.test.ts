@@ -12,9 +12,9 @@ import {
 	addGameSurface,
 	bounceHarmonics,
 	bounceLight,
+	keyDirection,
 	lookOf,
 	specularityOf,
-	TO_KEY,
 } from "./game-light";
 
 /** Surfaces facing from straight up to straight down. */
@@ -24,10 +24,19 @@ const FACINGS = [1, 0.5, 0, -0.5, -1].map(
 
 describe("game light", () => {
 	test("the key light comes from the upper left of the camera, side on", () => {
-		expect(TO_KEY.length()).toBeCloseTo(1, 5);
-		expect(TO_KEY.x).toBeLessThan(-0.7);
-		expect(TO_KEY.y).toBeGreaterThan(0.6);
-		expect(Math.abs(TO_KEY.z)).toBeLessThan(0.1);
+		const toKey = keyDirection();
+		expect(toKey.length()).toBeCloseTo(1, 5);
+		expect(toKey.x).toBeLessThan(-0.7);
+		expect(toKey.y).toBeGreaterThan(0.6);
+		expect(Math.abs(toKey.z)).toBeLessThan(0.1);
+	});
+
+	test("on the item screen the key light comes from the upper right, in front", () => {
+		const toKey = keyDirection("gear");
+		expect(toKey.length()).toBeCloseTo(1, 5);
+		expect(toKey.x).toBeGreaterThan(0.5);
+		expect(toKey.y).toBeGreaterThan(0.2);
+		expect(toKey.z).toBeGreaterThan(0.2);
 	});
 
 	test("the probe keeps the bounce light within a few hundredths", () => {
@@ -106,21 +115,35 @@ describe("game light", () => {
 		expect(below.g).toBeLessThan(above.g);
 	});
 
-	test("gear stands in a grey version of the bounce light, as bright", () => {
+	test("gear stands in the item screen's bounce light", () => {
 		const brightness = ({ b, g, r }: { b: number; g: number; r: number }) =>
 			0.2126 * r + 0.7152 * g + 0.0722 * b;
+		// wardrobe_lightzone: a teal sky, a peach mid and a bright sky blue ground.
+		const above = bounceLight(1, "gear");
+		const side = bounceLight(0, "gear");
+		const below = bounceLight(-1, "gear");
+		expect(above.g).toBeGreaterThan(above.r);
+		expect(side.r).toBeGreaterThan(side.b);
+		expect(below.b).toBeGreaterThan(below.r);
+		// Far brighter than the bestiary's dusk, so whites stay white.
 		for (const up of [1, 0, -1]) {
-			const gear = bounceLight(up, "gear");
-			expect(gear.r).toBeCloseTo(gear.g, 6);
-			expect(gear.g).toBeCloseTo(gear.b, 6);
-			expect(brightness(gear)).toBeCloseTo(brightness(bounceLight(up)), 6);
+			expect(brightness(bounceLight(up, "gear"))).toBeGreaterThan(
+				brightness(bounceLight(up)) * 1.5
+			);
 		}
+		// Three bands soften its sharper turn from peach to blue a little:
+		// within 0.16 of a light up to 1.4.
 		const harmonics = bounceHarmonics(1, "gear");
-		const below = harmonics.getAt(new Vector3(0, -1, 0), new Vector3());
-		expect(below.x).toBeCloseTo(below.z, 6);
+		for (const normal of FACINGS) {
+			const drawn = harmonics.getAt(normal, new Vector3());
+			const wanted = bounceLight(normal.y, "gear");
+			expect(Math.abs(drawn.x - wanted.r)).toBeLessThan(0.16);
+			expect(Math.abs(drawn.y - wanted.g)).toBeLessThan(0.16);
+			expect(Math.abs(drawn.z - wanted.b)).toBeLessThan(0.16);
+		}
 	});
 
-	test("the model file picks the look; gear gets its own grey rim", () => {
+	test("the model file picks the look; gear gets the item screen's lilac rim", () => {
 		const gear = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
 		gear.userData.gameLook = "gear";
 		expect(lookOf(gear)).toBe("gear");
@@ -141,15 +164,16 @@ describe("game light", () => {
 			return { key: material.customProgramCacheKey(), shader };
 		};
 		const bestiary = drawn("bestiary");
-		const grey = drawn("gear");
-		expect(grey.key).toBe("game-surface-gear-value");
-		expect(grey.shader.fragmentShader).not.toBe(bestiary.shader.fragmentShader);
+		const item = drawn("gear");
+		expect(item.key).toBe("game-surface-gear-value");
+		expect(item.shader.fragmentShader).not.toBe(bestiary.shader.fragmentShader);
 		const rimLine = (source: string) =>
 			source.split("\n").find((line) => line.includes("* rim;")) ?? "";
-		const [red, green, blue] = (
-			rimLine(grey.shader.fragmentShader).match(/-?\d+\.\d+/g) ?? []
+		const [red = 0, green = 0, blue = 0] = (
+			rimLine(item.shader.fragmentShader).match(/-?\d+\.\d+/g) ?? []
 		).map(Number);
-		expect(red).toBeCloseTo(green ?? Number.NaN, 4);
-		expect(green).toBeCloseTo(blue ?? Number.NaN, 4);
+		// weapon_render_conf "color##rimlight": a lilac.
+		expect(blue).toBeGreaterThan(red);
+		expect(red).toBeGreaterThan(green);
 	});
 });
