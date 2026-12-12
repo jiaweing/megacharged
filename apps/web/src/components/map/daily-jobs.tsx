@@ -216,7 +216,10 @@ function Place({
 	const picks = place.bags.reduce((sum, bag) => sum + bag.pick, 0);
 	const rewards = placeRewards(place);
 	return (
-		<li className="flex flex-col gap-1.5">
+		<li
+			className="flex scroll-mt-3 flex-col gap-1.5"
+			data-jobs-place={place.slug}
+		>
 			<h4 className="flex flex-col gap-0.5 px-1 font-black font-heading text-sm uppercase leading-tight tracking-tight">
 				<button
 					className="min-w-0 self-start break-words rounded-md text-left uppercase outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"

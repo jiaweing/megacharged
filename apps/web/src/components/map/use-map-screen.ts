@@ -61,6 +61,9 @@ const cardRoom = (): Partial<Insets> =>
 		? { bottom: 48, left: 190, right: 190, top: 520 }
 		: { bottom: 380, left: 48, right: 48, top: 96 };
 
+/** Time for the Jobs tab to come up before an area's jobs scroll into view. */
+const JOBS_SCROLL_MS = 150;
+
 /** The height the phone sheet that is up rests at. */
 const stopOf = (
 	sheet: "panel" | "record" | undefined,
@@ -441,6 +444,15 @@ export function useMapScreen({
 			return;
 		}
 		setMapTab("jobs");
+		// A story map lists the jobs of all its areas: this area's come into view.
+		setTimeout(() => {
+			const spots = document.querySelectorAll<HTMLElement>(
+				`[data-jobs-place="${area}"]`
+			);
+			[...spots]
+				.find((spot) => spot.offsetParent !== null)
+				?.scrollIntoView({ block: "start" });
+		}, JOBS_SCROLL_MS);
 		if (phone) {
 			setGoingTo(undefined);
 			show({ view: "map" });
