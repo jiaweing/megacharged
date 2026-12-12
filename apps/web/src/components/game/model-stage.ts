@@ -330,7 +330,7 @@ export async function stageModel(
 	fillMissingBones(root);
 	const surface = addGameSurface(root, look);
 	const chaos = hasChaosSkin(root)
-		? addChaosSkin(root, await loadChaosDots())
+		? addChaosSkin(root, await loadChaosDots(root))
 		: undefined;
 	scene.add(root);
 	const [clip] = gltf.animations;

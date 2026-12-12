@@ -7,10 +7,12 @@ import {
 	type SignerCertificate,
 } from "./apk-signature";
 import { type ApkSource, openApkSource } from "./apk-source";
+import { COSMETICS_TABLE, readCosmetics } from "./cosmetics";
 import { parseLocalization, parseTable } from "./csv";
 import { parseMapBin } from "./map-bin";
 import { renderMapLayout, TILE_PIXELS } from "./map-render";
 import { zonePlacements } from "./map-zones";
+import { ASSET_LIST } from "./models/asset-ids";
 import { unpackScFile } from "./sc-file";
 
 const TABLE_DIRS = ["csv_logic/", "csv_client/", "csv_meta1/"];
@@ -62,7 +64,7 @@ const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 const stem = (path: string, extension: string): string =>
 	basename(path).slice(0, -extension.length);
 
-interface Context {
+export interface Context {
 	manifest: ExtractManifest;
 	out: string;
 	source: ApkSource;
@@ -81,6 +83,23 @@ function extractTables({ source, out, manifest }: Context): void {
 			parseTable(text(unpackScFile(source.readAsset(path))))
 		);
 		manifest.tables.push(name);
+	}
+}
+
+/**
+ * tables/cosmetics.json from the asset list (cosmetics.ts). A release
+ * without the asset list, or whose list does not read, is extracted
+ * without it and the failure is listed.
+ */
+export function extractCosmetics({ source, out, manifest }: Context): void {
+	try {
+		writeJson(
+			join(out, "tables", `${COSMETICS_TABLE}.json`),
+			readCosmetics(source.readAsset(ASSET_LIST))
+		);
+		manifest.tables.push(COSMETICS_TABLE);
+	} catch (error) {
+		manifest.failures.push({ error: (error as Error).message, file: ASSET_LIST });
 	}
 }
 
@@ -208,6 +227,7 @@ export async function extractRelease(
 		);
 		const context: Context = { manifest, out, source };
 		extractTables(context);
+		extractCosmetics(context);
 		extractLocalization(context);
 		manifest.worlds = copyJsonDir(context, WORLDS_DIR, "worlds");
 		manifest.events = copyJsonDir(context, EVENTS_DIR, "events");

@@ -220,7 +220,8 @@ export function requireModelManifest(
 /**
  * The 3D model of a record: for a monster, boss or event the model of its
  * first character (characters.csv row, in the record's variant order) that
- * has one; for player gear the model of its gear.csv row.
+ * has one; for player gear the model of its gear.csv row; for a weapon skin
+ * or its golden variant the model made for its key.
  */
 export function modelOf(
 	models: ModelManifest | undefined,
@@ -237,6 +238,9 @@ export function modelOf(
 	} else if (GEAR_RECORD_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.gear ?? {};
+	} else if (entity.kind === "weaponSkin") {
+		names = [entity.key];
+		links = models.cosmetics ?? {};
 	}
 	for (const name of names) {
 		const model = Object.hasOwn(links, name)

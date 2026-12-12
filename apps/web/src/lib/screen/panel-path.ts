@@ -89,7 +89,7 @@ export const isScreenPath = (pathname: string): boolean =>
 	);
 
 /**
- * The four groups every list of kinds uses: the browse index, the search
+ * The groups every list of kinds uses: the browse index, the search
  * results and the legend. Kinds inside a group are in reading order.
  */
 export const KIND_GROUPS = [
@@ -109,6 +109,7 @@ export const KIND_GROUPS = [
 		kinds: ["questline", "storyQuest", "event"],
 		label: "Story",
 	},
+	{ id: "cosmetics", kinds: ["weaponSkin"], label: "Cosmetics" },
 ] as const satisfies readonly {
 	id: string;
 	kinds: readonly EntityKind[];

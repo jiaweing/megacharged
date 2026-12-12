@@ -8,6 +8,7 @@ import {
 	Vector2,
 } from "three";
 
+import { CHAOSGOLD_DOTS_URL } from "./chaosgold-dots";
 import { SHARDBOSS_DOTS_URL } from "./shardboss-dots";
 
 /**
@@ -32,6 +33,10 @@ import { SHARDBOSS_DOTS_URL } from "./shardboss-dots";
  * of the view is fixed instead, so a still and a large viewer show the same
  * stars on the model. A model without the mark keeps the plain colours the
  * models step gave it.
+ *
+ * projMode 3 is the golden variant of a weapon skin: the game draws it with
+ * the gold dots (chaosgold-dots.ts), whose red and green channels differ,
+ * where the chaos and portal branches read the grey stars.
  */
 
 /** Marked by the models step on each shardboss material. */
@@ -85,16 +90,45 @@ function chaosMaterials(
 export const hasChaosSkin = (root: Object3D): boolean =>
 	chaosMaterials(root).length > 0;
 
-let dots: Promise<Texture> | undefined;
+/** projMode of the golden variant, the branch that reads the gold dots. */
+export const GOLD_MODE = 3;
 
-/** The star texture, decoded once per page. */
-export function loadChaosDots(): Promise<Texture> {
-	dots ??= new TextureLoader().loadAsync(SHARDBOSS_DOTS_URL).then((map) => {
+/** The two dot textures a chaos model may need. */
+export interface ChaosDots {
+	gold: Texture;
+	stars: Texture;
+}
+
+const loadDots = (url: string): Promise<Texture> =>
+	new TextureLoader().loadAsync(url).then((map) => {
 		map.wrapS = RepeatWrapping;
 		map.wrapT = RepeatWrapping;
 		return map;
 	});
-	return dots;
+
+let stars: Promise<Texture> | undefined;
+let gold: Promise<Texture> | undefined;
+
+/**
+ * The dot textures, each decoded once per page and only when a model of
+ * the page uses it.
+ */
+export async function loadChaosDots(root: Object3D): Promise<ChaosDots> {
+	const modes = new Set(chaosMaterials(root).map(([, extras]) => extras.projMode));
+	const golden = modes.has(GOLD_MODE);
+	const starry = [...modes].some((mode) => mode !== GOLD_MODE);
+	if (starry) {
+		stars ??= loadDots(SHARDBOSS_DOTS_URL);
+	}
+	if (golden) {
+		gold ??= loadDots(CHAOSGOLD_DOTS_URL);
+	}
+	const [starMap, goldMap] = await Promise.all([
+		starry && stars ? stars : undefined,
+		golden && gold ? gold : undefined,
+	]);
+	const any = (starMap ?? goldMap) as Texture;
+	return { gold: goldMap ?? any, stars: starMap ?? any };
 }
 
 const VERTEX_DECLARE = `
@@ -124,7 +158,7 @@ void main() {`;
 
 /*
  * The three branches of the game shader by projMode (1: chaos, violet;
- * 2: portal, deep blue; 3: brown). The game is z-up; here up is y, so the
+ * 2: portal, deep blue; 3: gold, the golden variant of a weapon skin). The game is z-up; here up is y, so the
  * game's v_pos.z is the height above the feet and its normal.z is y.
  */
 const FRAGMENT_BODY = `
@@ -184,7 +218,7 @@ export function setChaosScreen(skin: ChaosSkin, bufferHeight: number): void {
  */
 export function addChaosSkin(
 	root: Object3D,
-	map: Texture
+	dots: ChaosDots
 ): ChaosSkin | undefined {
 	const materials = chaosMaterials(root);
 	if (materials.length === 0) {
@@ -196,6 +230,7 @@ export function addChaosSkin(
 		time: { value: 0 },
 	};
 	for (const [material, extras] of materials) {
+		const map = extras.projMode === GOLD_MODE ? dots.gold : dots.stars;
 		material.defines = {
 			...material.defines,
 			SHARD_MODE: extras.projMode,

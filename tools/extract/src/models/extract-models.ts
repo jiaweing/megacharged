@@ -31,8 +31,8 @@ import {
 import { failure, PREFAB_EXT, type WantedModel, wantedModels } from "./wanted";
 
 /**
- * Converts the 3D models of the game's monsters, bosses and player weapons
- * and gadgets into web models
+ * Converts the 3D models of the game's monsters, bosses, player weapons
+ * and gadgets and weapon skins (with their golden copies) into web models
  * in `<data>/art/files` (next to the pictures, named by content hash) and
  * writes `<data>/art/models.json`. Only the converted files are kept; the
  * game's own files stay in temporary folders that are removed at the end.
@@ -102,6 +102,7 @@ export async function extractModels(
 	mkdirSync(filesDir, { recursive: true });
 	const manifest: ModelManifest = {
 		characters: {},
+		cosmetics: {},
 		createdAt: new Date().toISOString(),
 		failures: [],
 		gameVersion: data.manifest.gameVersion,
@@ -117,7 +118,7 @@ export async function extractModels(
 	};
 	const byModel = wantedModels(source, data, manifest, only);
 	log(
-		`${Object.keys(manifest.characters).length} characters and ${Object.keys(manifest.gear ?? {}).length} gear on ${byModel.size} models, ${manifest.unresolved.length} without a rig`
+		`${Object.keys(manifest.characters).length} characters, ${Object.keys(manifest.gear ?? {}).length} gear and ${Object.keys(manifest.cosmetics ?? {}).length} skins on ${byModel.size} models, ${manifest.unresolved.length} without a rig`
 	);
 
 	const work = mkdtempSync(join(tmpdir(), "mocodb-models-"));
@@ -137,6 +138,7 @@ export async function extractModels(
 			try {
 				// biome-ignore lint/performance/noAwaitInLoops: one model at a time bounds memory
 				const converted = await convertModel({
+					golden: files.golden,
 					idle: files.idle ? plain(files.idle) : undefined,
 					look: files.look,
 					overrides: overridesOf(files.variant, decodeGraphTexture),
@@ -168,7 +170,11 @@ export async function extractModels(
 	} finally {
 		rmSync(work, { force: true, recursive: true });
 	}
-	for (const links of [manifest.characters, manifest.gear ?? {}]) {
+	for (const links of [
+		manifest.characters,
+		manifest.gear ?? {},
+		manifest.cosmetics ?? {},
+	]) {
 		for (const [name, model] of Object.entries(links)) {
 			if (!manifest.models[model]) {
 				delete links[name];

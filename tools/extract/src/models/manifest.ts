@@ -30,6 +30,12 @@ export interface ModelEntry {
 export interface ModelManifest {
 	/** Character (characters.csv row name) to model name. */
 	characters: Record<string, string>;
+	/**
+	 * Weapon skin (cosmetics.json entry name) and golden variant (that name
+	 * plus "_golden") to model name. Missing in a manifest written before
+	 * skins had models.
+	 */
+	cosmetics?: Record<string, string>;
 	createdAt: string;
 	/**
 	 * What went wrong, by item: a file the converter could not read, each
@@ -45,7 +51,7 @@ export interface ModelManifest {
 	gear?: Record<string, string>;
 	/**
 	 * By prefab name (characters.csv or gear.csv GraphicsAsset without
-	 * "sc3d/pf_").
+	 * "sc3d/pf_"); a golden variant by its prefab name plus "_golden".
 	 */
 	models: Record<string, ModelEntry>;
 	tools: Record<string, string>;

@@ -47,6 +47,19 @@ const releasedIds = (records: Map<string, ChangeSource>): ReleasedIds =>
 const readKinds = (records: readonly ChangeSource[]): Set<string> =>
 	new Set(records.map((record) => record.kind));
 
+/** The ids of `ids` whose kind is in `kinds`: the refs both sides can compare. */
+const ofKinds = (ids: ReleasedIds, kinds: Set<string>): ReleasedIds =>
+	new Set([...ids].filter((id) => kinds.has(id.slice(0, id.indexOf(":")))));
+
+/** A list that appeared or went empty only because its refs were all dropped. */
+const emptyListOnly = (field: { after?: unknown; before?: unknown }) =>
+	(field.before === undefined &&
+		Array.isArray(field.after) &&
+		field.after.length === 0) ||
+	(field.after === undefined &&
+		Array.isArray(field.before) &&
+		field.before.length === 0);
+
 const TYPE_ORDER: Record<ChangeType, number> = {
 	added: 0,
 	changed: 1,
@@ -68,7 +81,8 @@ const byKindAndKey = (a: GameChangeRecord, b: GameChangeRecord): number =>
  * removal and an addition. With `bothReadOnly`, a kind one side has no record
  * of at all (an older build whose files for it were not read) is not compared:
  * its records are neither added nor removed, since nothing says what that
- * version had. The importer sets it; a matched record is still compared.
+ * version had, and refs to them (a weapon's new list of skins) are not
+ * compared either. The importer sets it; a matched record is still compared.
  */
 export function computeChanges(
 	current: VersionRecords,
@@ -77,10 +91,14 @@ export function computeChanges(
 ): GameChangeRecord[] {
 	const now = releasedOnly(current.records);
 	const before = releasedOnly(previous.records);
-	const nowIds = releasedIds(now);
-	const beforeIds = releasedIds(before);
 	const kindsNow = readKinds(current.records);
 	const kindsBefore = readKinds(previous.records);
+	const nowIds = bothReadOnly
+		? ofKinds(releasedIds(now), kindsBefore)
+		: releasedIds(now);
+	const beforeIds = bothReadOnly
+		? ofKinds(releasedIds(before), kindsNow)
+		: releasedIds(before);
 	const base = (record: ChangeSource, type: ChangeType) => ({
 		gameVersion: current.gameVersion,
 		key: record.key,
@@ -104,7 +122,7 @@ export function computeChanges(
 		const fields = diffPublicViews(
 			publicView(old, beforeIds),
 			publicView(record, nowIds)
-		);
+		).filter((field) => !(bothReadOnly && emptyListOnly(field)));
 		if (fields.length > 0 || old.kind !== record.kind) {
 			out.push({
 				...base(record, "changed"),

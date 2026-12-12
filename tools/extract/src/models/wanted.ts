@@ -1,10 +1,16 @@
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import type { ApkSource } from "../apk-source";
 import type { CsvRow } from "../csv";
+import { COSMETICS_TABLE } from "../cosmetics";
 import { CHARACTERS } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
 import { type ExtractedData, str } from "../import/load";
+import {
+	goldenKey,
+	isWeaponSkin,
+	skinRelease,
+} from "../import/weapon-skins";
 import { ASSET_LIST, idKind, readAssetIds } from "./asset-ids";
 import { type GraphOutput, readGraph } from "./graph";
 import type { ModelManifest } from "./manifest";
@@ -14,8 +20,9 @@ import { type PrefabVariant, prefabVariant } from "./variant";
 
 /**
  * Which models the models step makes: one per monster and boss prefab of
- * characters.csv and per player weapon and gadget prefab of gear.csv, with
- * the rig and texture slots the prefab names.
+ * characters.csv, per player weapon and gadget prefab of gear.csv and per
+ * released weapon skin prefab of cosmetics.json, with the rig and texture
+ * slots the prefab names, and a golden copy of every skin (golden.ts).
  */
 
 export const PREFAB_EXT = ".scene_bin";
@@ -25,6 +32,8 @@ export interface WantedModel extends ModelFiles {
 	/** characters.csv GraphicsAsset ("sc3d/pf_<prefab>"). */
 	/** "gear" for a weapon or gadget, which the site lights as the game's gear screen does. */
 	look?: "gear";
+	/** The golden variant of a weapon skin: the gold chaos look on every material. */
+	golden?: true;
 	prefabAsset: string;
 	variant?: PrefabVariant;
 }
@@ -130,8 +139,29 @@ function gearPrefabs(data: ExtractedData): Map<string, string> {
 }
 
 /**
- * The files of every wanted prefab; fills `characters`, `gear` and
- * `unresolved`. Gear is shown still: the clips next to a weapon's rig are
+ * Released weapon skins with their prefab, in table order (the import's
+ * rule, weapon-skins.ts).
+ */
+function skinPrefabs(data: ExtractedData): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const entry of data.optionalTable(COSMETICS_TABLE).entries) {
+		const [row] = entry.rows;
+		const prefab = str(row?.GraphicsAsset);
+		if (
+			row &&
+			prefab &&
+			isWeaponSkin(row) &&
+			skinRelease(entry.name, row, data.text(row.TID) !== undefined).released
+		) {
+			out.set(entry.name, prefab);
+		}
+	}
+	return out;
+}
+
+/**
+ * The files of every wanted prefab; fills `characters`, `gear`, `cosmetics`
+ * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
  * the moves of the player who holds it, so no idle clip is copied onto it.
  */
 export function wantedModels(
@@ -147,13 +177,15 @@ export function wantedModels(
 		name: string,
 		prefab: string,
 		links: Record<string, string>,
-		still: boolean
+		still: boolean,
+		golden = false
 	) => {
 		if (only && !only.has(name)) {
 			return;
 		}
-		if (byModel.has(prefabStem(prefab))) {
-			links[name] = prefabStem(prefab);
+		const modelName = (stem: string) => (golden ? goldenKey(stem) : stem);
+		if (byModel.has(modelName(prefabStem(prefab)))) {
+			links[name] = modelName(prefabStem(prefab));
 			return;
 		}
 		const variant = variantOf(prefab);
@@ -163,11 +195,12 @@ export function wantedModels(
 			return;
 		}
 		const { idle, ...files } = found;
-		links[name] = files.prefab;
-		byModel.set(files.prefab, {
+		links[name] = modelName(files.prefab);
+		byModel.set(modelName(files.prefab), {
 			...files,
 			...(idle && !still ? { idle } : {}),
 			...(still ? { look: "gear" as const } : {}),
+			...(golden ? { golden: true as const } : {}),
 			prefabAsset: prefab,
 			...(variant ? { variant } : {}),
 		});
@@ -180,5 +213,11 @@ export function wantedModels(
 		want(row, prefab, gear, true);
 	}
 	manifest.gear = gear;
+	const cosmetics: Record<string, string> = {};
+	for (const [skin, prefab] of skinPrefabs(data)) {
+		want(skin, prefab, cosmetics, true);
+		want(goldenKey(skin), prefab, cosmetics, true, true);
+	}
+	manifest.cosmetics = cosmetics;
 	return byModel;
 }

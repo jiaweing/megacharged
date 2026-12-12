@@ -26,6 +26,7 @@ import { Places, Variants } from "./record-creature";
 import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
 import { PlaceLists, Residents } from "./record-place";
+import { SkinFacts, WeaponSkins } from "./record-skins";
 import { QuestSteps, StoryChat } from "./record-story";
 import { RecordTargets } from "./record-targets";
 
@@ -254,6 +255,12 @@ function KindSections({
 				<Residents actions={actions} entity={entity} stage={stage} />
 			) : null}
 			{GEAR.includes(kind) ? <GearLevels entity={entity} /> : null}
+			{kind === "weapon" ? (
+				<WeaponSkins actions={actions} entity={entity} />
+			) : null}
+			{kind === "weaponSkin" ? (
+				<SkinFacts actions={actions} entity={entity} />
+			) : null}
 			{kind === "questline" ? (
 				<QuestSteps actions={actions} entity={entity} />
 			) : null}

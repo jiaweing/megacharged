@@ -7,6 +7,7 @@ import type {
 	ResolvedRef,
 	RiftData,
 	Stat,
+	WeaponSkinData,
 } from "./entity";
 import { type EntityKind, KIND_INFO } from "./kinds";
 import { entityHref, kindHref, SITE_ORIGIN } from "./site";
@@ -268,6 +269,20 @@ const gear: Describer = (record) => [
 	gearLike(record.stats),
 ];
 
+/** "Kraken Bat is an epic skin for Monster Slugger in mo.co, from the Akira collection." */
+const weaponSkin: Describer = (record) => {
+	const data = record.data as WeaponSkinData;
+	const weapon =
+		(data.weapon ? linkedNames(record, [data.weapon])[0] : undefined) ??
+		data.weaponName;
+	const what = data.golden
+		? "the golden variant of a weapon skin"
+		: `${withArticle(data.rarity)} weapon skin`;
+	const forWeapon = weapon ? ` for ${weapon}` : "";
+	const from = data.collection ? `, from the ${data.collection} collection` : "";
+	return [`${record.name} is ${what}${forWeapon} in mo.co${from}.`];
+};
+
 const lowerFirst = (text: string) =>
 	CAPITALISED_WORD.test(text)
 		? text.charAt(0).toLowerCase() + text.slice(1)
@@ -359,6 +374,7 @@ const DESCRIBERS: Record<EntityKind, Describer> = {
 	storyQuest,
 	upgradeCore: gear,
 	weapon: gear,
+	weaponSkin,
 	world,
 };
 

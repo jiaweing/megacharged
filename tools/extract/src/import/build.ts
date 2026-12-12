@@ -7,6 +7,7 @@ import { holdNewRecords } from "./hold";
 import type { ExtractedData } from "./load";
 import { buildQuestlines } from "./quests";
 import { buildStoryQuests } from "./story-quests";
+import { buildWeaponSkins } from "./weapon-skins";
 
 export interface ImportBuild {
 	entities: DraftEntity[];
@@ -52,6 +53,7 @@ export function buildImport(
 		...buildCreatures(data, areas.spawns),
 		...buildGear(data),
 	];
+	entities.push(...buildWeaponSkins(data, entities));
 	addDailyJobs(data, entities);
 	entities.push(...buildQuestlines(data, entities));
 	entities.push(...buildStoryQuests(data, entities));

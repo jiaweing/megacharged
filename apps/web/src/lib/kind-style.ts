@@ -14,6 +14,7 @@ import {
 	type LucideIcon,
 	MapPinnedIcon,
 	OrbitIcon,
+	PaintbrushIcon,
 	PawPrintIcon,
 	ScrollTextIcon,
 	ShieldIcon,
@@ -85,6 +86,11 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 	),
 	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
 	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
+	weaponSkin: style(
+		"amber",
+		PaintbrushIcon,
+		"Weapon skins and their golden variants, in 3D."
+	),
 	world: style("navy", GlobeIcon, "The worlds and the areas inside them."),
 };
 
@@ -99,6 +105,7 @@ export const SHELF_ORDER: EntityKind[] = [
 	"gadget",
 	"passive",
 	"upgradeCore",
+	"weaponSkin",
 	"questline",
 	"storyQuest",
 	"event",

@@ -227,3 +227,43 @@ test("with bothReadOnly, a kind one version has no record of is not compared", (
 		changes.map((change) => [change.type, change.kind, change.key])
 	).toEqual([["changed", "weapon", "sword"]]);
 });
+
+test("with bothReadOnly, refs to a kind the older version never read are not a change", () => {
+	const skin = { kind: "weaponSkin" as const, key: "cos_sword_01" };
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				record("weapon", "sword", {
+					data: { areas: [], skins: [skin] },
+				}),
+				record("weaponSkin", "cos_sword_01"),
+			],
+		},
+		{ gameVersion: OLD, records: [record("weapon", "sword")] },
+		{ bothReadOnly: true }
+	);
+	expect(changes).toEqual([]);
+});
+
+test("without bothReadOnly, a new list of refs is a change", () => {
+	const skin = { kind: "weaponSkin" as const, key: "cos_sword_01" };
+	const changes = computeChanges(
+		{
+			gameVersion: NEW,
+			records: [
+				record("weapon", "sword", {
+					data: { areas: [], skins: [skin] },
+				}),
+				record("weaponSkin", "cos_sword_01"),
+			],
+		},
+		{ gameVersion: OLD, records: [record("weapon", "sword")] }
+	);
+	expect(
+		changes.map((change) => [change.type, change.kind, change.key])
+	).toEqual([
+		["added", "weaponSkin", "cos_sword_01"],
+		["changed", "weapon", "sword"],
+	]);
+});

@@ -295,8 +295,32 @@ export interface CreatureData {
 
 export interface GearData {
 	gearType: string;
+	/** A weapon's golden skins (weaponSkin records), its own look's first. */
+	goldenSkins?: EntityRef[];
 	levels: Stat[][];
 	skill?: string;
+	/** A weapon's skins (weaponSkin records). */
+	skins?: EntityRef[];
+}
+
+/**
+ * A weapon skin, or the golden variant of one (`golden`), from the game's
+ * cosmetics (tools/extract src/import/weapon-skins.ts).
+ */
+export interface WeaponSkinData {
+	/** Of a golden variant: the skin it is the golden copy of (none for a weapon's own look). */
+	base?: EntityRef;
+	/** The skin collection it belongs to, such as "Akira". */
+	collection?: string;
+	golden?: boolean;
+	/** Of a skin: its golden variant. */
+	goldenVariant?: EntityRef;
+	/** Basic, Epic or Legendary. */
+	rarity: string;
+	/** The weapon record it is for, when the site has one. */
+	weapon?: EntityRef;
+	/** The weapon's name, also when the site has no record of it. */
+	weaponName?: string;
 }
 
 /** A step in the plain form of a questline (GET /api/entities/questline). */
@@ -326,6 +350,7 @@ export type EntityData =
 	| CampaignData
 	| CreatureData
 	| GearData
+	| WeaponSkinData
 	| QuestlineData
 	| QuestlineDetails
 	| StoryQuestData

@@ -10,6 +10,7 @@ export const ENTITY_KINDS = [
 	"gadget",
 	"passive",
 	"upgradeCore",
+	"weaponSkin",
 	"questline",
 	"storyQuest",
 	"event",
@@ -48,6 +49,11 @@ export const KIND_INFO: Record<EntityKind, KindInfo> = {
 		plural: "Upgrade Cores",
 	},
 	weapon: { label: "Weapon", path: "weapons", plural: "Weapons" },
+	weaponSkin: {
+		label: "Weapon Skin",
+		path: "weapon-skins",
+		plural: "Weapon Skins",
+	},
 	world: { label: "World", path: "worlds", plural: "Worlds" },
 };
 

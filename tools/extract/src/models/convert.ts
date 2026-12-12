@@ -15,6 +15,7 @@ import sharp from "sharp";
 import type { RgbaImage } from "../art/image";
 import { checkColour, colourlessError } from "./colour-check";
 import { alignGlb, glbJson } from "./glb";
+import { applyGolden } from "./golden";
 import { addIdle } from "./idle";
 import {
 	applyMaterial,
@@ -45,6 +46,8 @@ export interface MaterialOverride {
 }
 
 export interface ConvertInput {
+	/** The golden variant of a weapon skin (golden.ts). */
+	golden?: boolean;
 	/** Plain glb of the idle clip, when there is one. */
 	idle?: Uint8Array;
 	/**
@@ -156,6 +159,9 @@ export async function convertModel(
 			// biome-ignore lint/performance/noAwaitInLoops: one material at a time bounds memory
 			await applyMaterial(material, sc, textures, slots);
 		}
+	}
+	if (input.golden) {
+		applyGolden(doc);
 	}
 	const animated = input.idle
 		? addIdle(doc, await reader.readBinary(alignGlb(input.idle)))
