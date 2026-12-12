@@ -25,11 +25,11 @@ const MOCO_SANS = "public/fonts/moco-sans";
 const isMissing = (error: unknown) =>
 	(error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
 
-/** A font file that may be absent: undefined when it is not there. */
-const optional = (path: string): Promise<Buffer | undefined> =>
+/** A font file that may be absent: null when it is not there. */
+const optional = (path: string) =>
 	file(path).catch((error: unknown) => {
 		if (isMissing(error)) {
-			return;
+			return null;
 		}
 		throw error;
 	});
