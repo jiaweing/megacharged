@@ -81,3 +81,6 @@ skills-lock.json
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+
+# tear property-test failure logs
+.tear-failures/

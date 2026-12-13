@@ -9,6 +9,12 @@
 
 /** What the ranking reads of a record. */
 export interface SearchCandidate {
+	/**
+	 * What tells records apart when they match a query equally well and
+	 * share a name and variant ("kind:key"), so they come back in the same
+	 * order however they were read.
+	 */
+	key?: string;
 	name: string;
 	/** All the words the record is found by, lower case, name included. */
 	text: string;
@@ -156,11 +162,21 @@ export function rankCandidate(
 	return { tier: 2 + worst, total };
 }
 
+const plainOrder = (a: string, b: string): number => {
+	if (a === b) {
+		return 0;
+	}
+	return a < b ? -1 : 1;
+};
+
 const byNameThenVariant = (a: SearchCandidate, b: SearchCandidate): number =>
 	a.name.localeCompare(b.name) ||
 	(a.variant ?? "").localeCompare(b.variant ?? "", undefined, {
 		numeric: true,
-	});
+	}) ||
+	plainOrder(a.name, b.name) ||
+	plainOrder(a.key ?? "", b.key ?? "") ||
+	plainOrder(a.text, b.text);
 
 /** Steps between tiers of `searchScore`, above any total a query can add up to. */
 const TIER_STEP = 1000;

@@ -1,3 +1,5 @@
+import { lineageId } from "@mocodb/game-data/kinds";
+
 import { buildAreas } from "./areas";
 import { buildCreatures } from "./creatures";
 import { addDailyJobs, jobItemKeys } from "./daily-jobs";
@@ -15,23 +17,77 @@ export interface ImportBuild {
 	images: Map<string, Uint8Array>;
 }
 
+/** A slug a record had in the live version, by lineage id. */
+export interface KeptSlug {
+	kind: string;
+	released: boolean;
+	slug: string;
+}
+
+const byKindAndKey = (a: DraftEntity, b: DraftEntity): number => {
+	const left = `${a.kind}\u0000${a.key}`;
+	const right = `${b.kind}\u0000${b.key}`;
+	if (left === right) {
+		return 0;
+	}
+	return left < right ? -1 : 1;
+};
+
 /**
- * Gives every record a slug that is unique within its kind. Released records
- * choose first, so a hidden record never takes the clean slug of a shown one.
+ * Gives every record a slug that is unique within its kind, the same for
+ * the same records whatever order the game's tables list them in:
+ * 1. a released record keeps the slug it was released under in the live
+ *    version, so its page and every link to it stay where they were;
+ * 2. the other released records take their own slug, or its first free
+ *    numbered copy, in key order;
+ * 3. hidden records come last, keeping a slug they had when it is free, so
+ *    a hidden record never takes the clean slug of a shown one.
  */
-function assignSlugs(entities: DraftEntity[]): void {
+export function assignSlugs(
+	entities: DraftEntity[],
+	keep: ReadonlyMap<string, KeptSlug> = new Map()
+): void {
 	const taken = new Set<string>();
-	const shownFirst = [
-		...entities.filter((entity) => entity.released),
-		...entities.filter((entity) => !entity.released),
-	];
-	for (const entity of shownFirst) {
+	const ordered = [...entities].sort(byKindAndKey);
+	const kept = (entity: DraftEntity, releasedOnly: boolean) => {
+		const old = keep.get(lineageId(entity));
+		if (!old || old.kind !== entity.kind || (releasedOnly && !old.released)) {
+			return;
+		}
+		return taken.has(`${entity.kind}/${old.slug}`) ? undefined : old.slug;
+	};
+	const place = (entity: DraftEntity, slug: string) => {
+		taken.add(`${entity.kind}/${slug}`);
+		entity.slug = slug;
+	};
+	const fresh = (entity: DraftEntity) => {
 		let { slug } = entity;
 		for (let n = 2; taken.has(`${entity.kind}/${slug}`); n += 1) {
 			slug = `${entity.slug}-${n}`;
 		}
-		taken.add(`${entity.kind}/${slug}`);
-		entity.slug = slug;
+		place(entity, slug);
+	};
+	const released = ordered.filter((entity) => entity.released);
+	const hidden = ordered.filter((entity) => !entity.released);
+	const unplaced: DraftEntity[] = [];
+	for (const entity of released) {
+		const slug = kept(entity, true);
+		if (slug) {
+			place(entity, slug);
+		} else {
+			unplaced.push(entity);
+		}
+	}
+	for (const entity of unplaced) {
+		fresh(entity);
+	}
+	for (const entity of hidden) {
+		const slug = kept(entity, false);
+		if (slug) {
+			place(entity, slug);
+		} else {
+			fresh(entity);
+		}
 	}
 }
 
@@ -41,6 +97,8 @@ export interface BuildOptions {
 	 * record that is not in it stays hidden unless the allowlist releases it.
 	 */
 	holdAgainst?: Set<string>;
+	/** The live version's slugs by lineage id, so records keep their addresses. */
+	keepSlugs?: ReadonlyMap<string, KeptSlug>;
 }
 
 /** Turns one extracted game version into entities with their release decision. */
@@ -71,6 +129,6 @@ export function buildImport(
 	if (options.holdAgainst) {
 		holdNewRecords(entities, options.holdAgainst);
 	}
-	assignSlugs(entities);
+	assignSlugs(entities, options.keepSlugs);
 	return { entities, images: areas.images };
 }

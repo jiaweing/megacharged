@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "runner": "bun",
+  "outDir": "tools/extract/test/tear-regressions",
+  "pins": [
+    {
+      "id": "import-same-version-at-once",
+      "kind": "property",
+      "file": "tools/extract/test/import.tear.ts",
+      "token": "tpbt1_VFBCVAEBsxiADk5zZUMBAAAHAAAAAgECAAEHAPpXqeo",
+      "title": "two imports of one version at once lose no records"
+    },
+    {
+      "id": "import-two-versions-at-once",
+      "kind": "property",
+      "file": "tools/extract/test/import.tear.ts",
+      "token": "tpbt1_VFBCVAEBsxiADk5zZUMBAAMHAAAAAgECAAEHAKnF1bo",
+      "title": "two imports of different versions at once both finish"
+    }
+  ]
+}

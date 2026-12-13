@@ -38,5 +38,10 @@ jobs:
         run: bun run check-types
       - name: Tests
         run: bun run test
+      # Model tests (tear, *.tear.ts): random orders of imports, two at once,
+      # against the same database, and a replay of every race it found
+      # (tear.pins.json).
+      - name: Model tests
+        run: bun run test:tear
       - name: Build, web
         run: bunx turbo run build -F web

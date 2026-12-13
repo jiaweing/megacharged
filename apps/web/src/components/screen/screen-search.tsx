@@ -141,7 +141,12 @@ export function ScreenSearch({
 	const local = needle
 		? rankSearch(
 				needle,
-				stage.groups.map((group) => ({ group, name: group.name, text: "" }))
+				stage.groups.map((group) => ({
+					group,
+					key: group.id,
+					name: group.name,
+					text: "",
+				}))
 			)
 				.slice(0, LOCAL_LIMIT)
 				.map(({ group }) => group)

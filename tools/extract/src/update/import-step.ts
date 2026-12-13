@@ -22,6 +22,7 @@ import {
 	recomputeSeenVersions,
 	type StoreHooks,
 } from "../import/store";
+import { withStoreLock } from "../import/store-lock";
 import {
 	type BrakeFigures,
 	type BrakeInput,
@@ -134,6 +135,7 @@ export async function importStep(
 			holdAgainst: options.hold
 				? new Set(live?.records.keys() ?? [])
 				: undefined,
+			keepSlugs: live?.records,
 		})
 	);
 	const hash = importHash(prepared);
@@ -146,7 +148,7 @@ export async function importStep(
 				copyArtFiles(dataDir, options.artDir, prepared.needed);
 			}
 			/* Repairs a run that died between the live mark and this step. */
-			await recomputeSeenVersions();
+			await withStoreLock(recomputeSeenVersions);
 		}
 		return { ...base, brakes: [], notes: [], result: "identical" };
 	}

@@ -511,12 +511,13 @@ export async function searchEntities(
 	}
 	const words = await GameEntityModel.find(
 		{ gameVersion: version, ...RELEASED },
-		{ name: 1, searchText: 1, variant: 1 }
+		{ key: 1, kind: 1, name: 1, searchText: 1, variant: 1 }
 	).lean();
 	const best = rankSearchScored(
 		query,
 		words.map((doc) => ({
 			id: String(doc._id),
+			key: `${doc.kind}:${doc.key}`,
 			name: doc.name,
 			text: doc.searchText,
 			variant: doc.variant ?? undefined,

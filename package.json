@@ -37,7 +37,8 @@
     "fix": "ultracite fix",
     "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
     "prepare": "husky",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "test:tear": "bun scripts/tear.ts"
   },
   "overrides": {
     "@next/env": "npm:@varlock/nextjs-integration@2.0.1"
@@ -46,6 +47,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.1",
     "@biomejs/biome": "2.5.15",
     "@mocodb/config": "workspace:*",
     "@types/bun": "catalog:",

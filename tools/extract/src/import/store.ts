@@ -13,6 +13,7 @@ import type { AnyBulkWriteOperation, Model } from "mongoose";
 import type { UiArtDraft } from "./art-links";
 import type { ImportBuild } from "./build";
 import { recomputeChanges } from "./changes";
+import { withStoreLock } from "./store-lock";
 
 const BATCH = 500;
 
@@ -164,13 +165,25 @@ async function upsertAndPrune<T>(
  * version is written while its version record says `live: false`, so readers
  * keep the previous version; a re-import replaces records by key and prunes
  * the rest. The last write marks the version live with its counts. Other
- * versions stay.
+ * versions stay. One store runs at a time (see store-lock.ts); a second
+ * waits for the first.
  */
-export async function storeVersion(
+export function storeVersion(
 	build: ImportBuild,
 	gameVersion: string,
 	contentVersion: string,
 	options: StoreOptions = {}
+): Promise<StoreSummary> {
+	return withStoreLock(() =>
+		storeLocked(build, gameVersion, contentVersion, options)
+	);
+}
+
+async function storeLocked(
+	build: ImportBuild,
+	gameVersion: string,
+	contentVersion: string,
+	options: StoreOptions
 ): Promise<StoreSummary> {
 	await dropAbandoned(gameVersion);
 	/* Repairs a run that died between its live mark and its recompute below. */
