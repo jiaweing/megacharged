@@ -153,7 +153,13 @@ export function DownloadButton({
 	const t = { ...downloadButtonMessages, ...labels };
 	const box = SIZES[size];
 	const compact = size === "sm";
-	const reduce = Boolean(useReducedMotion());
+	// The server cannot know the reduced motion setting, so the first render
+	// in the browser draws the motion version too and the page hydrates
+	// cleanly; the setting applies right after, before any download starts.
+	const prefersReduced = Boolean(useReducedMotion());
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
+	const reduce = hydrated && prefersReduced;
 	const [phase, setPhase] = useState<Phase>("idle");
 	const [outcome, setOutcome] = useState<DownloadOutcome>("saved");
 	const [percent, setPercent] = useState(0);
