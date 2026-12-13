@@ -148,10 +148,20 @@ export function localStore<T>({
 				listener();
 			}
 		};
+		// Back or Forward brought this page out of the browser's back-forward
+		// cache: it slept through every change made meanwhile (another tab
+		// hears no storage event while frozen), so read the storage again.
+		const onShow = (event: Event) => {
+			if ((event as PageTransitionEvent).persisted) {
+				listener();
+			}
+		};
 		target.addEventListener("storage", onStorage);
+		target.addEventListener("pageshow", onShow);
 		return () => {
 			listeners.delete(listener);
 			target.removeEventListener("storage", onStorage);
+			target.removeEventListener("pageshow", onShow);
 		};
 	};
 

@@ -174,6 +174,29 @@ describe("localStore", () => {
 		expect(calls).toBe(2);
 	});
 
+	test("a page back from the back-forward cache reads what changed while it slept", () => {
+		const memory = memoryStorage();
+		const events = new EventTarget();
+		const store = foundStore(memory, events);
+		expect(store.read()).toEqual([]);
+		let calls = 0;
+		const stop = store.subscribe(() => {
+			calls += 1;
+		});
+		// Another page marked a chest while this one was frozen: no storage event came.
+		memory.items.set(KEY, '["shroom|chest-1"]');
+		events.dispatchEvent(
+			Object.assign(new Event("pageshow"), { persisted: false })
+		);
+		expect(calls).toBe(0);
+		events.dispatchEvent(
+			Object.assign(new Event("pageshow"), { persisted: true })
+		);
+		expect(calls).toBe(1);
+		expect(store.read()).toEqual(["shroom|chest-1"]);
+		stop();
+	});
+
 	test("with storage switched off, a change lasts for the page", () => {
 		const memory = memoryStorage();
 		memory.breakIt();
