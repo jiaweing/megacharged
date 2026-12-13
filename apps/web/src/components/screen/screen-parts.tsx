@@ -1,6 +1,6 @@
 "use client";
 
-import { BRAND_PATH } from "@mocodb/game-data/site";
+import { BRAND_PATH, SOURCE_URL } from "@mocodb/game-data/site";
 import {
 	Popover,
 	PopoverContent,
@@ -307,6 +307,15 @@ export function PanelAside({
 						>
 							Brand kit
 						</Link>
+						{" · "}
+						<a
+							className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
+							href={SOURCE_URL}
+							rel="noreferrer"
+							target="_blank"
+						>
+							Source code
+						</a>
 					</p>
 				</>
 			) : (
@@ -530,6 +539,15 @@ export function PhoneBar({
 				>
 					Brand kit
 				</Link>
+				{" · "}
+				<a
+					className="font-semibold text-heading-accent underline underline-offset-2 hover:text-foreground"
+					href={SOURCE_URL}
+					rel="noreferrer"
+					target="_blank"
+				>
+					Source code
+				</a>
 			</p>
 		</div>
 	);

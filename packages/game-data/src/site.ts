@@ -24,6 +24,10 @@ export const entityHref = (kind: EntityKind, slug: string) =>
 /** The brand kit: our logo files, colours, fonts and how to use them. */
 export const BRAND_PATH = "/brand";
 
+/** The site's source code, open source on GitHub. */
+export const SOURCE_REPO = "jiaweing/megacharged";
+export const SOURCE_URL = `https://github.com/${SOURCE_REPO}`;
+
 export const patchHref = (version: string) =>
 	`/patches/${encodeURIComponent(version)}` as const;
 

@@ -211,6 +211,7 @@ test("structured data names the site, the game and the trail", () => {
 	expect(websiteLd()).toMatchObject({
 		"@type": "WebSite",
 		about: { name: "mo.co", publisher: { name: "Supercell" } },
+		sameAs: ["https://github.com/jiaweing/megacharged"],
 		url: "https://mc.jiaweing.com/",
 	});
 	expect(
@@ -273,6 +274,9 @@ test("llms.txt lists each kind with its real count", () => {
 	);
 	expect(text).toContain(
 		"- [Rifts](https://mc.jiaweing.com/db/rifts): 1 released."
+	);
+	expect(text).toContain(
+		"- [Source code](https://github.com/jiaweing/megacharged):"
 	);
 	expect(text).not.toContain("Areas");
 	expect(text).not.toContain("Patch notes");

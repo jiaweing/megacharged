@@ -9,10 +9,13 @@ import { ModeToggle } from "@/components/mode-toggle";
 import UserMenu from "@/components/user-menu";
 import { ACCOUNTS_ENABLED } from "@/lib/features";
 
+import { GitHubButton } from "./github-button";
+
 /**
  * The one row on top of every screen, as a rounded island: our mark, then
  * whatever the screen puts in the middle (the map screen: the search and the
- * map picker), then the theme switch, at every width, and the account. 48 px high at every
+ * map picker), then the link to the source code (tablet width up), the theme
+ * switch, at every width, and the account. 48 px high at every
  * width, 8 px from the edges on a phone and 12 px on a desktop.
  *
  * `floating`: the map screen's bar, laid over the map with the map showing
@@ -58,6 +61,7 @@ export function TopBar({
 					{children}
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
+					<GitHubButton />
 					<ModeToggle />
 					{ACCOUNTS_ENABLED ? <UserMenu /> : null}
 				</div>

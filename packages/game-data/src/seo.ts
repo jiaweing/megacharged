@@ -11,7 +11,7 @@ import type {
 	WeaponSkinData,
 } from "./entity";
 import { type EntityKind, KIND_INFO } from "./kinds";
-import { entityHref, kindHref, SITE_ORIGIN } from "./site";
+import { entityHref, kindHref, SITE_ORIGIN, SOURCE_URL } from "./site";
 import { timeLimitLabel } from "./text";
 
 /**
@@ -437,6 +437,7 @@ export const websiteLd = () => ({
 			urlTemplate: `${SITE_ORIGIN}/db?q={search_term_string}`,
 		},
 	},
+	sameAs: [SOURCE_URL],
 	url: `${SITE_ORIGIN}/`,
 });
 
@@ -535,6 +536,7 @@ export const llmsText = (input: LlmsInput): string => {
 					`- [Patch notes](${absolute("/patches")}): what each game version added, changed and removed`,
 				]
 			: []),
+		`- [Source code](${SOURCE_URL}): the site's code, open source on GitHub`,
 		"",
 		"## Records",
 		"",
