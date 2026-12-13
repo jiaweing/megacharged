@@ -1,5 +1,9 @@
 "use client";
 
+import {
+	CredenzaHeader,
+	useCredenzaPhone,
+} from "@mocodb/ui/components/credenza";
 import { cn } from "@mocodb/ui/lib/utils";
 import { ArrowRightIcon, RouteIcon, XIcon } from "lucide-react";
 import type { Route } from "next";
@@ -187,6 +191,7 @@ export function AreaAtlas({
 	onPick: (slug: string) => void;
 }) {
 	const list = useRef<HTMLDivElement>(null);
+	const phone = useCredenzaPhone();
 
 	// Arrow keys move between the cards of the list.
 	useEffect(() => {
@@ -222,19 +227,26 @@ export function AreaAtlas({
 
 	return (
 		<>
-			<div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-3 pb-2">
-				<h2 className="moco-display text-2xl text-heading">
-					Pick a <span className="text-heading-accent">map</span>
-				</h2>
-				<button
-					aria-label="Close the map picker"
-					className="flex size-9 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-[0_3px_0_var(--secondary-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
-					onClick={onClose}
-					type="button"
-				>
-					<XIcon className="size-4.5 stroke-3" />
-				</button>
-			</div>
+			{/* A phone's drawer wears the drawer's title row, like every drawer. */}
+			{phone ? (
+				<CredenzaHeader closeLabel="Close the map picker">
+					Pick a map
+				</CredenzaHeader>
+			) : (
+				<div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-3 pb-2">
+					<h2 className="moco-display text-2xl text-heading">
+						Pick a <span className="text-heading-accent">map</span>
+					</h2>
+					<button
+						aria-label="Close the map picker"
+						className="flex size-9 items-center justify-center rounded-xl bg-secondary text-secondary-foreground shadow-[0_3px_0_var(--secondary-lip)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-none"
+						onClick={onClose}
+						type="button"
+					>
+						<XIcon className="size-4.5 stroke-3" />
+					</button>
+				</div>
+			)}
 
 			<div
 				className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-1 pb-5"

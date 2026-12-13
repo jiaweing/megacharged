@@ -22,6 +22,14 @@ const THINGS =
 /** What takes the pointer itself: a drag that starts there does not move the map. */
 const OWN_POINTER = ".moco-map-pop, .moco-pile-list";
 
+/**
+ * Did this happen on the map itself? A phone's drawer opened from the map
+ * (the pile list) sits in a portal outside it, yet React still bubbles its
+ * taps up here; those are not the map's.
+ */
+const ownTarget = (event: { currentTarget: Element; target: EventTarget }) =>
+	event.currentTarget.contains(event.target as Node);
+
 /** What the pointer and keyboard handlers of the map need from its stage. */
 export interface StageInputDeps {
 	fitAll: () => Transform;
@@ -57,7 +65,7 @@ export function stageInput({
 		if (event.pointerType === "mouse" && event.button !== 0) {
 			return;
 		}
-		if ((event.target as Element).closest(OWN_POINTER)) {
+		if ((event.target as Element).closest(OWN_POINTER) || !ownTarget(event)) {
 			return;
 		}
 		stopFlight();
@@ -184,7 +192,7 @@ export function stageInput({
 	};
 
 	const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
-		if (!(event.target as Element).closest(THINGS)) {
+		if (ownTarget(event) && !(event.target as Element).closest(THINGS)) {
 			onSelect?.(undefined);
 		}
 	};

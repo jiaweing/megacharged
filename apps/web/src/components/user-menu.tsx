@@ -1,13 +1,13 @@
 import { Button, buttonVariants } from "@mocodb/ui/components/button";
 import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuGroup,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "@mocodb/ui/components/dropdown-menu";
+	DropDrawer,
+	DropDrawerContent,
+	DropDrawerGroup,
+	DropDrawerItem,
+	DropDrawerLabel,
+	DropDrawerSeparator,
+	DropDrawerTrigger,
+} from "@mocodb/ui/components/drop-drawer";
 import { Skeleton } from "@mocodb/ui/components/skeleton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,27 +34,27 @@ export default function UserMenu() {
 	}
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
+		<DropDrawer>
+			<DropDrawerTrigger
 				render={
 					<Button className="max-w-40 truncate" size="sm" variant="secondary" />
 				}
 			>
 				{session.user.name}
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end" className="min-w-56">
-				<DropdownMenuGroup>
-					<DropdownMenuLabel>
+			</DropDrawerTrigger>
+			<DropDrawerContent align="end" className="min-w-56" title="My Account">
+				<DropDrawerGroup>
+					<DropDrawerLabel>
 						My Account
 						<span className="block truncate font-normal font-sans text-muted-foreground normal-case tracking-normal">
 							{session.user.email}
 						</span>
-					</DropdownMenuLabel>
-					<DropdownMenuSeparator />
-					<DropdownMenuItem onClick={() => router.push("/dashboard")}>
+					</DropDrawerLabel>
+					<DropDrawerSeparator />
+					<DropDrawerItem onClick={() => router.push("/dashboard")}>
 						Profile
-					</DropdownMenuItem>
-					<DropdownMenuItem
+					</DropDrawerItem>
+					<DropDrawerItem
 						onClick={() => {
 							authClient.signOut({
 								fetchOptions: {
@@ -67,9 +67,9 @@ export default function UserMenu() {
 						variant="destructive"
 					>
 						Sign Out
-					</DropdownMenuItem>
-				</DropdownMenuGroup>
-			</DropdownMenuContent>
-		</DropdownMenu>
+					</DropDrawerItem>
+				</DropDrawerGroup>
+			</DropDrawerContent>
+		</DropDrawer>
 	);
 }

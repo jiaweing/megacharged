@@ -1,5 +1,11 @@
 "use client";
 
+import {
+	DRAWER_CLOSE_BUTTON,
+	DRAWER_FLOAT,
+	DRAWER_GRIP_BAR,
+	DRAWER_SURFACE,
+} from "@mocodb/ui/components/drawer";
 import { cn } from "@mocodb/ui/lib/utils";
 import { XIcon } from "lucide-react";
 import {
@@ -19,20 +25,18 @@ import {
  * above it; the handle and title row stay put while the body scrolls.
  * Heights are worked out from the box the sheet sits in.
  *
- * It floats as a card: 8 px in from the sides and the bottom, above the
- * phone's home bar (safe-area-inset-bottom), all four corners rounded.
+ * It wears the card of every drawer on a phone (packages/ui drawer.tsx):
+ * 8 px in from the sides and the bottom, above the phone's home bar
+ * (safe-area-inset-bottom), all four corners rounded. Unlike those drawers
+ * it leaves the map live around it, so the map can be moved under it.
  */
-
-/** Where the sheet floats: 8 px from the edges, clear of the home bar. */
-const SHEET_FLOAT =
-	"inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))]";
 
 export type SheetStop = "peek" | "half";
 
 const PEEK_PX = 108;
 /** The tallest a sheet gets: half the box it sits in (and 50dvh in CSS). */
 const HALF = 0.5;
-/** The gap under the sheet without a home bar (the 0.5rem in SHEET_FLOAT). */
+/** The gap under the sheet without a home bar (the 0.5rem in DRAWER_FLOAT). */
 const BOTTOM_GAP_PX = 8;
 /** Dragged this far under the lowest stop, the sheet closes. */
 const CLOSE_PULL_PX = 56;
@@ -153,8 +157,9 @@ export function Sheet({
 		<div
 			aria-label={label}
 			className={cn(
-				"moco-island pointer-events-auto absolute z-30 flex max-h-[50dvh] flex-col overflow-hidden rounded-[1.75rem] text-card-foreground",
-				SHEET_FLOAT,
+				DRAWER_SURFACE,
+				DRAWER_FLOAT,
+				"pointer-events-auto absolute z-30",
 				dragged === undefined &&
 					"transition-[height] duration-200 ease-out motion-reduce:transition-none",
 				className
@@ -173,16 +178,13 @@ export function Sheet({
 				onPointerUp={onUp}
 				type="button"
 			>
-				<span
-					aria-hidden="true"
-					className="h-1.5 w-10 rounded-full bg-foreground/25"
-				/>
+				<span aria-hidden="true" className={DRAWER_GRIP_BAR} />
 			</button>
 			<div className="flex shrink-0 items-center gap-2 px-4 pb-2">
 				<div className="min-w-0 flex-1">{title}</div>
 				<button
 					aria-label="Close"
-					className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+					className={DRAWER_CLOSE_BUTTON}
 					onClick={onClose}
 					type="button"
 				>
