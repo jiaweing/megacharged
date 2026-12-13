@@ -3,7 +3,7 @@
 import type { VersionInfo } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { hasPatchHistory } from "@mocodb/game-data/site";
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 
 import { BrowseIndex, BrowseKind } from "@/components/screen/browse-panel";
 import { RecordPanel, RecordTitle } from "@/components/screen/record-panel";
@@ -23,12 +23,13 @@ import { VersionView } from "@/components/screen/version-view";
 import { VersionList } from "@/components/screen/versions-list";
 import { splitQuiet } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
-import type {
-	Atlas,
-	LinkState,
-	Stage,
-	StageGroup,
-	StageMarker,
+import {
+	type Atlas,
+	addressLink,
+	type LinkState,
+	type Stage,
+	type StageGroup,
+	type StageMarker,
 } from "@/lib/map/model";
 import type { KindFaces } from "@/lib/screen/faces";
 import type { ScreenSeed } from "@/lib/screen/load";
@@ -63,7 +64,7 @@ export function MapApp({
 	glyphs,
 	initialQuery,
 	latest,
-	link,
+	link: served,
 	seed,
 	stage: seedStage,
 	versions,
@@ -89,6 +90,14 @@ export function MapApp({
 	versions: VersionInfo[];
 }) {
 	const stage = useStageMarkers(seedStage);
+	// Back from another page renders the map as it was first served, while the
+	// address bar still holds the pin and view the reader had. On the server,
+	// and on a first load, both say the same.
+	const [link] = useState(() =>
+		typeof window === "undefined"
+			? served
+			: addressLink(served, window.location.search, seedStage.param)
+	);
 	const {
 		actions,
 		atlasOpen,

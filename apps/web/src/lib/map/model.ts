@@ -401,6 +401,38 @@ export function writeLink(state: LinkState): string {
 	return params.toString();
 }
 
+/**
+ * The map state of the address bar, over the one the page was rendered for.
+ * The map writes its picked pin, focus, tab and view into the address with
+ * `replaceState`, which the router never sees: Back from another page brings
+ * the page back as it was first rendered, without them. When the address
+ * names the open map, what it says wins; else the page's own link stands
+ * (a bare address, or a map that no longer exists). Pure.
+ */
+export function addressLink(
+	served: LinkState,
+	search: string,
+	area: string
+): LinkState {
+	const params = new URLSearchParams(search);
+	const query: Query = {};
+	for (const key of params.keys()) {
+		const values = params.getAll(key);
+		query[key] = values.length > 1 ? values : values[0];
+	}
+	const here = readLink(query);
+	if (here.area !== area) {
+		return served;
+	}
+	return {
+		...served,
+		focus: here.focus,
+		marker: here.marker,
+		tab: here.tab,
+		view: here.view,
+	};
+}
+
 /** Link to the map with one area open, and optionally one thing picked out. */
 export const mapHref = (
 	area: string,

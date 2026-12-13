@@ -137,11 +137,32 @@ export function useMapScreen({
 			? link.focus
 			: undefined
 	);
-	const [selectedId, setSelectedId] = useState(() =>
+	// The page carries only the markers its first view needs. A pin the
+	// address picks that is not among them (Back from another page) stays
+	// picked while the rest load, and is let go of if it is not there either.
+	const [selectedId, setSelectedId] = useState(() => link.marker);
+	const firstMarkers = useRef(stage.markers);
+	const waiting = useRef(
 		stage.markers.some((marker) => marker.id === link.marker)
-			? link.marker
-			: undefined
+			? undefined
+			: link.marker
 	);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the map's markers come in
+	useEffect(() => {
+		const id = waiting.current;
+		if (!id || stage.markers === firstMarkers.current) {
+			return;
+		}
+		waiting.current = undefined;
+		if (selectedId !== id) {
+			return;
+		}
+		if (!stage.markers.some((marker) => marker.id === id)) {
+			setSelectedId(undefined);
+		} else if (link.view === undefined) {
+			requestAnimationFrame(() => stageRef.current?.reveal(id, cardRoom()));
+		}
+	}, [stage.markers]);
 	const [view, setView] = useState<ViewState | undefined>(link.view);
 	const [atlasOpen, setAtlasOpen] = useState(false);
 	const [panelOpen, setPanelOpen] = useState(true);
@@ -203,7 +224,7 @@ export function useMapScreen({
 		if (link.view) {
 			return;
 		}
-		if (selectedId) {
+		if (selectedId && !waiting.current) {
 			stageRef.current?.reveal(selectedId, cardRoom());
 		} else if (focus) {
 			stageRef.current?.fit(idsOf(focus));

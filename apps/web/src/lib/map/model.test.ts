@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { clusterRuleOf } from "./marker-types";
-import { readCategories, readLink, writeLink } from "./model";
+import { addressLink, readCategories, readLink, writeLink } from "./model";
 
 describe("the grouping choice in a map link", () => {
 	test("a link without it leaves the choice to the reader", () => {
@@ -76,5 +76,36 @@ describe("the jobs tab in a map link", () => {
 	test("any other tab in a link opens the legend", () => {
 		expect(readLink({ a: "temples-edge", t: "legend" }).tab).toBeUndefined();
 		expect(readLink({ a: "temples-edge" }).tab).toBeUndefined();
+	});
+});
+
+describe("the map state of the address bar after Back", () => {
+	const served = readLink({ a: "campaign:campaign-1" });
+
+	test("the pin, focus, tab and view picked after the page loaded come back", () => {
+		const link = addressLink(
+			served,
+			"?a=campaign%3Acampaign-1&f=boss%3Ax&m=3-z203&t=jobs&x=1.5&y=2&z=3",
+			"campaign:campaign-1"
+		);
+		expect(link.area).toBe("campaign:campaign-1");
+		expect(link.focus).toBe("boss:x");
+		expect(link.marker).toBe("3-z203");
+		expect(link.tab).toBe("jobs");
+		expect(link.view).toEqual({ x: 1.5, y: 2, z: 3 });
+	});
+
+	test("a pin let go of after the page loaded stays let go of", () => {
+		const picked = readLink({ a: "campaign:campaign-1", m: "3-z203" });
+		expect(
+			addressLink(picked, "?a=campaign%3Acampaign-1", "campaign:campaign-1")
+				.marker
+		).toBeUndefined();
+	});
+
+	test("an address naming no map or another map leaves the page's link", () => {
+		const home = { ...served, focus: "boss:home" };
+		expect(addressLink(home, "", "campaign:campaign-1")).toBe(home);
+		expect(addressLink(home, "?a=gone&m=1", "campaign:campaign-1")).toBe(home);
 	});
 });
