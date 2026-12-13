@@ -237,7 +237,7 @@ export interface ArtFileSets {
 export interface ArtShortcutUrls {
 	/** Wide scenic art, 640 px (areas, rifts, worlds). */
 	coverUrl?: string;
-	/** Square icon, 256 px. */
+	/** Square icon, 256 px, or the largest size the record has under that. */
 	iconUrl?: string;
 	/** The 3D model (glb) a list card turns live on hover or focus. */
 	modelUrl?: string;
@@ -245,13 +245,36 @@ export interface ArtShortcutUrls {
 	still?: StillArt;
 }
 
+/** A size key of a stored picture, in pixels ("64", "256"). */
+const PIXEL_SIZE = /^\d+$/;
+
+/**
+ * The icon file a shortcut links: the 256 px one, else the largest size
+ * stored. Art drawn smaller than 256 px is never scaled up on import, so the
+ * portal glyph of the invasion portals has only 64 and 128; without this the
+ * Kitty Portal and the other portals had no picture on their record.
+ */
+const iconFile = (
+	files: Record<string, string> | undefined
+): { file: string; size: string } | undefined => {
+	const exact = files?.[ICON_URL_SIZE];
+	if (exact) {
+		return { file: exact, size: ICON_URL_SIZE };
+	}
+	const [size] = Object.keys(files ?? {})
+		.filter((key) => PIXEL_SIZE.test(key))
+		.sort((a, b) => Number(b) - Number(a));
+	const file = size ? files?.[size] : undefined;
+	return size && file ? { file, size } : undefined;
+};
+
 /** The art shortcuts lists and links carry. */
 export function artShortcuts(
 	kind: EntityKind,
 	slug: string,
 	art: ArtFileSets | undefined
 ): ArtShortcutUrls {
-	const icon = art?.icon?.files[ICON_URL_SIZE];
+	const icon = iconFile(art?.icon?.files);
 	const cover = art?.cover?.files[COVER_URL_SIZE];
 	const model = art?.model?.file;
 	return {
@@ -259,7 +282,7 @@ export function artShortcuts(
 			? entityArtUrl("cover", kind, slug, COVER_URL_SIZE, cover)
 			: undefined,
 		iconUrl: icon
-			? entityArtUrl("icon", kind, slug, ICON_URL_SIZE, icon)
+			? entityArtUrl("icon", kind, slug, icon.size, icon.file)
 			: undefined,
 		modelUrl: model ? modelArtUrl(kind, slug, model) : undefined,
 		still: stillArt(kind, slug, art?.still),
