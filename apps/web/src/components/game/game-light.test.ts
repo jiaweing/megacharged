@@ -170,6 +170,17 @@ describe("game light", () => {
 		}
 	});
 
+	test("the item screen's colours are light values, so white gear is not pink", () => {
+		// wardrobe_lightzone mid (0.98, 0.76, 0.68): read as sRGB its blue
+		// would fall to 0.43 of its red, and white gear turned peach-pink.
+		const side = bounceLight(0, "gear");
+		expect(side.b / side.r).toBeGreaterThan(0.65);
+		expect(side.b / side.r).toBeLessThan(0.75);
+		// The bestiary's dusk keeps its sRGB colours: its violet mid.
+		const dusk = bounceLight(0);
+		expect(dusk.g / dusk.r).toBeLessThan(0.45);
+	});
+
 	test("the model file picks the look; creatures get the orange rim, gear none", () => {
 		const gear = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
 		gear.userData.gameLook = "gear";

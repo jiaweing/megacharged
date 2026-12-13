@@ -7,6 +7,7 @@ import {
 	FloatType,
 	LightProbe,
 	LinearFilter,
+	LinearSRGBColorSpace,
 	type Material,
 	Matrix4,
 	type MeshStandardMaterial,
@@ -40,7 +41,8 @@ import {
  * - sc3d/weapon_render_conf.json: the key light direction and the camera
  *   (sc3d/cam_gear_weapon_item.json).
  * - lightzones/_common/wardrobe_lightzone.json: the key light colour and the
- *   bounce light colours.
+ *   bounce light colours, read as light values (zoneSpace), so white gear
+ *   comes out white as on the item screen.
  *
  * Both are drawn with the game's shader (shader/uber): a wrapped key light,
  * a bounce light that blends sky, mid and ground by how far a surface faces
@@ -96,12 +98,14 @@ interface LookLight {
 }
 
 /** A lightzone colour times its intensity. */
-const zoneColor = ([red, green, blue, intensity]: readonly [
-	number,
-	number,
-	number,
-	number,
-]): Color => gameColor(red, green, blue).multiplyScalar(intensity);
+const zoneColor = (
+	[red, green, blue, intensity]: readonly [number, number, number, number],
+	space: GameLightFiles["zoneSpace"]
+): Color =>
+	(space === "linear"
+		? new Color().setRGB(red, green, blue, LinearSRGBColorSpace)
+		: gameColor(red, green, blue)
+	).multiplyScalar(intensity);
 
 interface GameLightFiles {
 	camera: GameCamera;
@@ -114,6 +118,15 @@ interface GameLightFiles {
 		"ground" | "key" | "mid" | "sky",
 		readonly [number, number, number, number]
 	>;
+	/**
+	 * How the lightzone's colours are read: as sRGB (the bestiary, whose dusk
+	 * colours are drawn as they look), or as light values as written (the
+	 * item screen). Read as sRGB, the item screen's warm key and peach mid
+	 * light keep far more red than blue, so white gear stops short of white
+	 * and turns peach-pink, with lavender where the blue ground light takes
+	 * over; in the game's item screen the same whites are pure white.
+	 */
+	zoneSpace: "linear" | "srgb";
 }
 
 /** `color` minus `base`; three.js's own subtraction stops at 0. */
@@ -127,12 +140,12 @@ function fromGameCamera(direction: Vector3, camera: GameCamera): Vector3 {
 }
 
 function lookLight(files: GameLightFiles): LookLight {
-	const ground = zoneColor(files.zone.ground);
-	const mid = zoneColor(files.zone.mid);
-	const sky = zoneColor(files.zone.sky);
+	const ground = zoneColor(files.zone.ground, files.zoneSpace);
+	const mid = zoneColor(files.zone.mid, files.zoneSpace);
+	const sky = zoneColor(files.zone.sky, files.zoneSpace);
 	return {
 		groundOverMid: over(ground, mid),
-		key: zoneColor(files.zone.key),
+		key: zoneColor(files.zone.key, files.zoneSpace),
 		mid,
 		...(files.rim
 			? {
@@ -164,6 +177,7 @@ const LOOKS: Record<GameLook, LookLight> = {
 			mid: [0.729_411_8, 0.450_980_4, 0.862_745_1, 0.5],
 			sky: [0.631_372_6, 0.580_392_2, 0.917_647_06, 0.65],
 		},
+		zoneSpace: "srgb",
 	}),
 	gear: lookLight({
 		camera: {
@@ -177,6 +191,7 @@ const LOOKS: Record<GameLook, LookLight> = {
 			mid: [0.984_313_7, 0.756_862_76, 0.678_431_4, 0.91],
 			sky: [0.156_862_75, 0.831_372_56, 0.886_274_5, 0.79],
 		},
+		zoneSpace: "linear",
 	}),
 };
 
