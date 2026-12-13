@@ -22,6 +22,24 @@ const commonPrefix = (names: string[]): string => {
 const LOWER_THEN_UPPER = /([a-z])([A-Z0-9])/g;
 const DIGIT_THEN_LETTER = /([0-9])([A-Za-z])/g;
 const LOWER = /[a-z]/;
+const WORLD_CODE = /^W\d+_/;
+const SHOUTED = /^[A-Z]{2,}$/;
+
+/**
+ * "W00_ANOMALY_RESEARCH_Researcher" reads "Anomaly Research Researcher": the
+ * world code goes, underscores become spaces and shouted words calm down.
+ */
+const readableName = (name: string): string =>
+	spaceWords(
+		name
+			.replace(WORLD_CODE, "")
+			.split("_")
+			.filter(Boolean)
+			.map((word) =>
+				SHOUTED.test(word) ? word.charAt(0) + word.slice(1).toLowerCase() : word
+			)
+			.join(" ")
+	);
 
 /** "BeetleVaultElite" reads "Beetle Vault Elite": game ids run words together. */
 export const spaceWords = (text: string): string =>
@@ -46,7 +64,7 @@ export function variantTags(variants: VariantLike[]): Map<string, string> {
 	const tags = new Map<string, string>();
 	for (const name of names) {
 		const rest = prefix.length >= 3 ? name.slice(prefix.length) : name;
-		tags.set(name, rest ? spaceWords(rest) : "Standard");
+		tags.set(name, rest ? readableName(rest) : "Standard");
 	}
 	return tags;
 }
