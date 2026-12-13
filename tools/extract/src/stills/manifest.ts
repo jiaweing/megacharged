@@ -32,8 +32,9 @@ export const STILLS_CACHE_DIR = "stills-cache";
  * by each material's specularity, rim fading at the feet, sky by height.
  * Rule 6: reflections of the whole bounce light by specularity, metals too.
  * Rule 7: weapons and gadgets in the light of the game's item screen.
+ * Rule 8: no rim on weapons and gadgets (its lilac tinted white gear pink).
  */
-export const STILL_RULE = "7";
+export const STILL_RULE = "8";
 
 export interface StillManifest {
 	createdAt: string;

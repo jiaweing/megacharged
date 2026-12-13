@@ -105,7 +105,7 @@ describe("game light", () => {
 		);
 	});
 
-	test("a golden skin keeps its lit colours and gets the game's gold glow before the rim", () => {
+	test("a golden skin keeps its lit colours and gets the game's gold glow, with no rim on gear", () => {
 		const material = new MeshStandardMaterial();
 		material.userData.golden = true;
 		addGameSurface(new Mesh(new BufferGeometry(), material), "gear");
@@ -125,9 +125,8 @@ describe("game light", () => {
 		expect(fragmentShader).toContain(
 			"gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7"
 		);
-		expect(fragmentShader.indexOf("#ifdef GAME_GOLDEN")).toBeLessThan(
-			fragmentShader.indexOf("vec3 rimHalf")
-		);
+		expect(fragmentShader).toContain("#ifdef GAME_GOLDEN");
+		expect(fragmentShader).not.toContain("vec3 rimHalf");
 		const plain = new MeshStandardMaterial();
 		addGameSurface(new Mesh(new BufferGeometry(), plain), "gear");
 		expect(plain.defines).not.toHaveProperty("GAME_GOLDEN");
@@ -171,7 +170,7 @@ describe("game light", () => {
 		}
 	});
 
-	test("the model file picks the look; gear gets the item screen's lilac rim", () => {
+	test("the model file picks the look; creatures get the orange rim, gear none", () => {
 		const gear = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
 		gear.userData.gameLook = "gear";
 		expect(lookOf(gear)).toBe("gear");
@@ -198,10 +197,13 @@ describe("game light", () => {
 		const rimLine = (source: string) =>
 			source.split("\n").find((line) => line.includes("* rim;")) ?? "";
 		const [red = 0, green = 0, blue = 0] = (
-			rimLine(item.shader.fragmentShader).match(/-?\d+\.\d+/g) ?? []
+			rimLine(bestiary.shader.fragmentShader).match(/-?\d+\.\d+/g) ?? []
 		).map(Number);
-		// weapon_render_conf "color##rimlight": a lilac.
-		expect(blue).toBeGreaterThan(red);
+		// bestiary_info "color##rimlight": an orange.
 		expect(red).toBeGreaterThan(green);
+		expect(green).toBeGreaterThan(blue);
+		// The item screen shows clean white edges: the lilac rim of
+		// weapon_render_conf tinted white gear pink.
+		expect(rimLine(item.shader.fragmentShader)).toBe("");
 	});
 });

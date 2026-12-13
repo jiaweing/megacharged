@@ -37,15 +37,18 @@ import {
  * A weapon or gadget stands in the light of the game's item screen
  * (logic_assets/global_conf confWeaponItemRender):
  *
- * - sc3d/weapon_render_conf.json: the key and rim light directions, the rim
- *   colour and the camera (sc3d/cam_gear_weapon_item.json).
+ * - sc3d/weapon_render_conf.json: the key light direction and the camera
+ *   (sc3d/cam_gear_weapon_item.json).
  * - lightzones/_common/wardrobe_lightzone.json: the key light colour and the
  *   bounce light colours.
  *
- * Both are drawn with the character shader (shader/uber): a wrapped key
- * light, a bounce light that blends sky, mid and ground by how far a
- * surface faces up, a rim on the edges turned away from the rim light, and
- * the game's tone curve.
+ * Both are drawn with the game's shader (shader/uber): a wrapped key light,
+ * a bounce light that blends sky, mid and ground by how far a surface faces
+ * up, and the game's tone curve. A creature also gets the character
+ * shader's rim on the edges turned away from the rim light. Gear does not:
+ * the uber shader draws the rim only for characters, and the game's item
+ * screen shows clean white edges, while the lilac rim of
+ * weapon_render_conf.json tinted the white parts of gear pink and lilac.
  *
  * The game is z-up; three.js is y-up. The key and rim lights ride on the
  * camera, as on the game's menu screens, where the model turns in front of a
@@ -85,9 +88,8 @@ interface LookLight {
 	groundOverMid: Color;
 	key: Color;
 	mid: Color;
-	rim: Color;
-	/** The rim light's direction. */
-	rimInView: Vector3;
+	/** The rim light's colour and direction; none on gear. */
+	rim?: { color: Color; inView: Vector3 };
 	skyOverMid: Color;
 	/** From the surface toward the key light. */
 	toKey: Vector3;
@@ -105,10 +107,8 @@ interface GameLightFiles {
 	camera: GameCamera;
 	/** "Direct light direction": the way the key light travels. */
 	keyTravel: Vector3;
-	/** "color##rimlight". */
-	rimColor: Color;
-	/** "direction##rimlight". */
-	rimDirection: Vector3;
+	/** "color##rimlight" and "direction##rimlight", for a look with a rim. */
+	rim?: { color: Color; direction: Vector3 };
 	/** The lightzone: colour and intensity of each part. */
 	zone: Record<
 		"ground" | "key" | "mid" | "sky",
@@ -134,8 +134,14 @@ function lookLight(files: GameLightFiles): LookLight {
 		groundOverMid: over(ground, mid),
 		key: zoneColor(files.zone.key),
 		mid,
-		rim: files.rimColor,
-		rimInView: fromGameCamera(files.rimDirection, files.camera),
+		...(files.rim
+			? {
+					rim: {
+						color: files.rim.color,
+						inView: fromGameCamera(files.rim.direction, files.camera),
+					},
+				}
+			: {}),
 		skyOverMid: over(sky, mid),
 		toKey: fromGameCamera(files.keyTravel.clone().negate(), files.camera),
 	};
@@ -148,8 +154,10 @@ const LOOKS: Record<GameLook, LookLight> = {
 			target: new Vector3(-0.59, 0.84, 0.84),
 		},
 		keyTravel: new Vector3(1.225_159, 0.579_130_05, -1.078_700_1),
-		rimColor: gameColor(0.741_176_5, 0.407_843_14, 0.133_333_34),
-		rimDirection: new Vector3(-0.149_098_17, -1.704_188, -0.270_947_93),
+		rim: {
+			color: gameColor(0.741_176_5, 0.407_843_14, 0.133_333_34),
+			direction: new Vector3(-0.149_098_17, -1.704_188, -0.270_947_93),
+		},
 		zone: {
 			ground: [0.545_098_07, 0.078_431_375, 0.713_725_5, 0.93],
 			key: [1, 0.929_411_77, 0.850_980_4, 2.07],
@@ -163,8 +171,6 @@ const LOOKS: Record<GameLook, LookLight> = {
 			target: new Vector3(-0.019_508_889, -0.061_108_463, 0.033_195_097),
 		},
 		keyTravel: new Vector3(-1.011_447_7, 1.100_712, -0.874_888_54),
-		rimColor: gameColor(0.870_588_24, 0.568_627_5, 1),
-		rimDirection: new Vector3(1, -1, -1),
 		zone: {
 			ground: [0.517_647_1, 0.823_529_4, 1, 1.55],
 			key: [0.756_862_76, 0.662_745_1, 0.541_176_5, 1.81],
@@ -412,7 +418,7 @@ const SURFACE_REFLECTION = `#include <lights_fragment_maps>
  * - the rim: edges turned away from the rim light glow in its colour, up to
  *   1.6 times, on shiny surfaces only (times specularity times 1.5, at most
  *   1), fading out in the lowest 2/3 of a unit, so a matte body and the feet
- *   keep their own colour.
+ *   keep their own colour. Creatures only: gear has no rim (LOOKS).
  *
  * The colours are the look's (LOOKS). On the golden variant of a weapon
  * skin (`extras.golden`, tools/extract/src/models/golden.ts) the game's
@@ -422,7 +428,14 @@ const SURFACE_REFLECTION = `#include <lights_fragment_maps>
  * shadow map, so the glow keeps its fully lit colour.
  */
 function gameSurfaceChunk(look: GameLook): string {
-	const { key, rim: rimColor, rimInView, skyOverMid, toKey } = LOOKS[look];
+	const { key, rim: rimLight, skyOverMid, toKey } = LOOKS[look];
+	const rimChunk = rimLight
+		? `
+		vec3 rimHalf = normalize( ${glslVector(rimLight.inView)} +normalize( vViewPosition ) );
+		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
+		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
+		gl_FragColor.rgb += ${glslColor(rimLight.color)} * rim;`
+		: "";
 	return `
 	{
 		float gameHeight = vGameHeight - gameGround;
@@ -435,11 +448,7 @@ function gameSurfaceChunk(look: GameLook): string {
 			float goldFacing = dot( normal, normalize( vViewPosition ) );
 			vec3 gold = vec3( 1.9, 1.0, 0.3 ) * ( 1.0 - max( goldFacing * 1.3 - 0.3, 0.0 ) );
 			gl_FragColor.rgb = gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7 * gl_FragColor.a;
-		#endif
-		vec3 rimHalf = normalize( ${glslVector(rimInView)} +normalize( vViewPosition ) );
-		float rim = clamp( ( dot( normal, rimHalf ) - 0.1 ) * -10.666667, 0.0, 1.6 );
-		rim *= min( gameSpec * 1.5, 1.0 ) * clamp( gameHeight * 1.5, 0.0, 1.0 );
-		gl_FragColor.rgb += ${glslColor(rimColor)} * rim;
+		#endif${rimChunk}
 	}
 	#include <tonemapping_fragment>`;
 }
