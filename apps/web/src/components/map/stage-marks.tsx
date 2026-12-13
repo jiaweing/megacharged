@@ -150,7 +150,7 @@ export const PinMark = memo(PinMarkView, samePin);
  * shoulder of a stack's or pile's pin. A bubble or a stack zooms in until its
  * markers stand apart; a pile's badge opens the list of what is on the spot.
  * A pile's badge is in the Tab order (no zoom reaches what is under it) and
- * brings its spot into view when it takes the focus.
+ * brings its spot into view when it takes the keyboard focus.
  */
 export function CountMark({
 	listId,
@@ -189,7 +189,18 @@ export function CountMark({
 			data-label={bubble ? `${count} here` : `${count} more here`}
 			data-open={open ? "" : undefined}
 			onClick={() => onOpen(mark)}
-			onFocus={pile ? () => onFocusPile?.(mark) : undefined}
+			onFocus={
+				pile
+					? (event) => {
+							// Only a Tab brings the spot into view: a click or tap also
+							// focuses the badge, and flying then would redraw the pile
+							// and close the list it just opened.
+							if (event.currentTarget.matches(":focus-visible")) {
+								onFocusPile?.(mark);
+							}
+						}
+					: undefined
+			}
 			style={
 				{
 					"--ring": ringOf(mark),
