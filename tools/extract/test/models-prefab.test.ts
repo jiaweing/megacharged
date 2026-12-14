@@ -267,6 +267,40 @@ describe("prefab", () => {
 		).toBeUndefined();
 	});
 
+	test("friendlies play the idle their clips are named for", () => {
+		// The APK names of 14.4.0: these rigs stood in a T-pose before.
+		const files = new Set([
+			"sc3d/civilian_02_rig.glb",
+			"sc3d/civilian_idle_01.glb",
+			"sc3d/npc_field_researcher_rig.glb",
+			"sc3d/field_researcher_idle_a.glb",
+			"sc3d/field_researcher_idle_calm_a.glb",
+			"sc3d/npc_support_cat_rig.glb",
+			"sc3d/npc_support_cat_prison_rig.glb",
+			"sc3d/supportcat_idle_a.glb",
+			"sc3d/supportcat_prison_idle_a.glb",
+			"sc3d/pigeon_geo_rig.glb",
+			"sc3d/pigeon_idle.glb",
+			"sc3d/spirit_soldier_pitchfork_rig.glb",
+			"sc3d/dragonling_spiritsoldier_idle_a.glb",
+		]);
+		const has = (path: string) => files.has(path);
+		const idleOf = (rig: string) =>
+			modelFiles(`sc3d/pf_${rig}`, has, `sc3d/${rig}_rig.glb`)?.idle;
+		expect(idleOf("civilian_02")).toBe("sc3d/civilian_idle_01.glb");
+		expect(idleOf("npc_field_researcher")).toBe(
+			"sc3d/field_researcher_idle_a.glb"
+		);
+		expect(idleOf("npc_support_cat")).toBe("sc3d/supportcat_idle_a.glb");
+		expect(idleOf("npc_support_cat_prison")).toBe(
+			"sc3d/supportcat_prison_idle_a.glb"
+		);
+		expect(idleOf("pigeon_geo")).toBe("sc3d/pigeon_idle.glb");
+		expect(idleOf("spirit_soldier_pitchfork")).toBe(
+			"sc3d/dragonling_spiritsoldier_idle_a.glb"
+		);
+	});
+
 	test("a cut or damaged prefab throws, it is never half read", () => {
 		const whole = bytes("pf_dragonling_dungeonbossmelee_guardian.scene_bin");
 		expect(() => readPrefab(whole.subarray(0, 0xb0), kindOf)).toThrow(

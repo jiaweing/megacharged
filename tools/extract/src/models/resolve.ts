@@ -11,13 +11,19 @@
  * the base rig, "dragonling_vinemortar_hard" uses "vinemortar_rig"). Idle
  * clips are `<model>_idle_a.glb` or `<model>_idle.glb` next to the rig,
  * else next to the rig the naming finds (a variant rig such as
- * "beetle_spiritboss_chaos_rig" plays the clips of "dragonling_spiritboss").
+ * "beetle_spiritboss_chaos_rig" plays the clips of "dragonling_spiritboss"),
+ * else under the model the rig was built from (baseIdle, SHARED_CLIPS).
  */
 
 const SC3D = "sc3d/";
 const PREFAB_PREFIX = "pf_";
 const RIG_SUFFIXES = ["_rig_highres.glb", "_rig.glb"] as const;
-const IDLE_SUFFIXES = ["_idle_a.glb", "_idle.glb", "_idle_b.glb"] as const;
+const IDLE_SUFFIXES = [
+	"_idle_a.glb",
+	"_idle.glb",
+	"_idle_b.glb",
+	"_idle_01.glb",
+] as const;
 const GLB_END = /\.glb$/;
 const RIG_END = /(_rig)?(_highres)?\.glb$/;
 const BOSS_WORD = /^boss(?=[a-z]{3,})/;
@@ -33,15 +39,36 @@ const GENERIC_WORDS = new Set([
 	"dg",
 	"dragonling",
 	"elite",
+	"geo",
 	"giant",
 	"guardian",
 	"hard",
 	"moco",
+	"npc",
 	"open",
 	"portal",
 	"spirit",
 	"tiny",
 ]);
+const NUMBER = /^\d+$/;
+
+/** A generic word, or a number ("civilian_01" to "civilian_04" share one idle). */
+const isGeneric = (word: string): boolean =>
+	GENERIC_WORDS.has(word) || NUMBER.test(word);
+
+/**
+ * Rigs that play the clips of another model whose name the naming cannot
+ * find: the game gives these rigs no clips of their own and animates them
+ * with the clips of the model they were built from.
+ */
+const SHARED_CLIPS: Readonly<Record<string, string>> = {
+	cat_bosscrimelord: "cat_bosscrimelord_melee",
+	dragonling_spirit_tikku: "dragonling_spirit",
+	spirit_soldier_pitchfork: "dragonling_spiritsoldier",
+	teleport_blue: "teleport",
+	teleport_red: "teleport",
+	w00_car_big01: "w00_cars",
+};
 
 export interface ModelFiles {
 	/** Asset path of the idle clip, when there is one. */
@@ -82,7 +109,7 @@ export function modelCandidates(graphicsAsset: string): string[] {
 		for (let length = count; length >= 1; length -= 1) {
 			for (let start = 0; start + length <= count; start += 1) {
 				const run = words.slice(start, start + length);
-				if (run.every((word) => GENERIC_WORDS.has(word))) {
+				if (run.every(isGeneric)) {
 					continue;
 				}
 				const candidate = run.join("_");
@@ -124,26 +151,55 @@ function namedRig(
 }
 
 /**
+ * A name with each of its underscores kept or dropped, as written first:
+ * the clips of "npc_support_cat_prison" are named "supportcat_prison".
+ */
+function joinings(name: string): string[] {
+	let out = [""];
+	for (const [index, word] of name.split("_").entries()) {
+		out =
+			index === 0
+				? [word]
+				: out.flatMap((head) => [`${head}_${word}`, `${head}${word}`]);
+	}
+	return out;
+}
+
+/**
  * The idle clip of the base model a variant rig shares its skeleton with:
  * "dragonling_dungeonbossmelee_chaos_rig" has no clips of its own and plays
- * "dragonling_dungeonbossmelee_idle_a". Only generic words ("chaos", "hard")
- * are dropped, so a clip of some other monster is never taken.
+ * "dragonling_dungeonbossmelee_idle_a", "civilian_02_rig" plays
+ * "civilian_idle_01", "npc_field_researcher_rig" plays
+ * "field_researcher_idle_a". Only generic words ("chaos", "hard", "npc",
+ * numbers) are dropped, so a clip of some other monster is never taken.
  */
 function baseIdle(
 	model: string,
 	hasAsset: (path: string) => boolean
 ): string | undefined {
-	const named = model.split("_").filter((word) => !GENERIC_WORDS.has(word));
+	const named = model.split("_").filter((word) => !isGeneric(word));
 	for (const candidate of modelCandidates(model)) {
 		const words = candidate.split("_");
-		if (named.every((word) => words.includes(word))) {
-			const idle = idleOf(candidate, hasAsset);
+		if (!named.every((word) => words.includes(word))) {
+			continue;
+		}
+		for (const name of joinings(candidate)) {
+			const idle = idleOf(name, hasAsset);
 			if (idle) {
 				return idle;
 			}
 		}
 	}
 }
+
+/** The idle clip of the model a rig shares its clips with (SHARED_CLIPS). */
+const sharedIdle = (
+	model: string,
+	hasAsset: (path: string) => boolean
+): string | undefined =>
+	Object.hasOwn(SHARED_CLIPS, model)
+		? idleOf(SHARED_CLIPS[model] as string, hasAsset)
+		: undefined;
 
 /** "sc3d/x_rig.glb" to its high resolution form when the APK has it. */
 function highRes(rig: string, hasAsset: (path: string) => boolean): string {
@@ -178,7 +234,8 @@ export function modelFiles(
 		idle:
 			idleOf(model, hasAsset) ??
 			(named ? idleOf(named.model, hasAsset) : undefined) ??
-			baseIdle(model, hasAsset),
+			baseIdle(model, hasAsset) ??
+			sharedIdle(model, hasAsset),
 		model,
 		prefab: prefabStem(graphicsAsset),
 		rig,
