@@ -60,11 +60,8 @@ function Wordmark({
 			{...props}
 		>
 			<Mark onDark={onDark} />
-			<span>
-				Mega
-				{/* The second half is the same ink, only lighter: no colour. */}
-				<span className="opacity-60">charged</span>
-			</span>
+			{/* One word in one solid ink: no half of it is dimmed or tinted. */}
+			<span>Megacharged</span>
 		</span>
 	);
 }

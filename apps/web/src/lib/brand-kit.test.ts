@@ -82,15 +82,15 @@ describe("the logo files of the brand kit", () => {
 		}
 	});
 
-	test("the black and the white files use that one ink and no tint", () => {
+	test("the black and the white files use that one ink, and no file is tinted", () => {
 		for (const variant of LOGO_VARIANTS) {
 			const svg = read(svgFile(variant).href).toString("utf8");
+			// Solid inks only: no part of the mark or the word is dimmed.
+			expect(svg).not.toContain("opacity");
 			if (variant.ink === "black") {
 				expect(fillsOf(svg)).toEqual(["#000000"]);
-				expect(svg).not.toContain("opacity");
 			} else if (variant.ink === "white") {
 				expect(fillsOf(svg)).toEqual(["#ffffff"]);
-				expect(svg).not.toContain("opacity");
 			} else {
 				expect(fillsOf(svg)).toEqual(["#000000", "#ffffff"]);
 			}

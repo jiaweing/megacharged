@@ -76,8 +76,7 @@ export default async function OpenGraphImage() {
 						letterSpacing: -1.5,
 					}}
 				>
-					<span>Mega</span>
-					<span style={{ opacity: 0.6 }}>charged</span>
+					<span>Megacharged</span>
 				</div>
 			</div>
 

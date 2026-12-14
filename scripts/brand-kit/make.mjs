@@ -44,16 +44,13 @@ const FONT_SIZE = 40;
 const GAP = 16;
 const TRACKING_EM = -0.025;
 const WORD = "Megacharged";
-const FIRST_HALF = "Mega".length;
-/** "charged" in the full logo: the same ink, lighter. */
-const SECOND_HALF_OPACITY = 0.6;
 
 const BLACK = "#000000";
 const WHITE = "#ffffff";
 
 const round = (value) => Math.round(value * 100) / 100;
 
-/** Outlines of the two halves of the wordmark and the right edge of the last letter. */
+/** The outline of the wordmark and the right edge of its last letter. */
 function outlineWord() {
 	const bytes = readFileSync(FONT_FILE);
 	const font = opentype.parse(
@@ -66,12 +63,12 @@ function outlineWord() {
 	const baseline = lineTop + (FONT_SIZE - (ascent + descent)) / 2 + ascent;
 
 	const glyphs = font.stringToGlyphs(WORD);
-	const halves = ["", ""];
+	let outline = "";
 	let x = MARK + GAP;
 	let right = x;
 	for (const [index, glyph] of glyphs.entries()) {
 		const path = glyph.getPath(x, baseline, FONT_SIZE);
-		halves[index < FIRST_HALF ? 0 : 1] += path.toPathData(2);
+		outline += path.toPathData(2);
 		right = Math.max(right, path.getBoundingBox().x2);
 		const next = glyphs[index + 1];
 		if (next) {
@@ -80,7 +77,7 @@ function outlineWord() {
 				TRACKING_EM * FONT_SIZE;
 		}
 	}
-	return { first: halves[0], right, second: halves[1] };
+	return { outline, right };
 }
 
 const word = outlineWord();
@@ -92,16 +89,16 @@ const LOGO_WIDTH = Math.ceil(word.right);
  */
 const oneInk = (ink) => ({
 	mark: `<path fill="${ink}" fill-rule="evenodd" d="${TILE}${CLAWS}"/>`,
-	word: `<path fill="${ink}" d="${word.first}${word.second}"/>`,
+	word: `<path fill="${ink}" d="${word.outline}"/>`,
 });
 
 /**
  * The logo as the site shows it: a tile in one ink with the claws in the
- * other, and the second half of the word lighter.
+ * other, and the whole word solid in the tile's ink.
  */
 const full = (ink, claws) => ({
 	mark: `<path fill="${ink}" d="${TILE}"/><path fill="${claws}" fill-rule="evenodd" d="${CLAWS}"/>`,
-	word: `<path fill="${ink}" d="${word.first}"/><path fill="${ink}" fill-opacity="${SECOND_HALF_OPACITY}" d="${word.second}"/>`,
+	word: `<path fill="${ink}" d="${word.outline}"/>`,
 });
 
 const INKS = {
