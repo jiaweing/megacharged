@@ -27,6 +27,20 @@ export const GEAR_RECORD_KINDS: ReadonlySet<EntityKind> = new Set(
 	Object.values(GEAR_KINDS)
 );
 
+/**
+ * Gear kinds that show their game icon, never a 3D model. Their prefabs are
+ * the in-game holders, not the item: every passive is the same yellow gadget
+ * cartridge and every upgrade core a dark smart ring, while the game's own
+ * icons (and the item screen) show the passive's charm and the core's
+ * diamond crystal. The models step makes none for them (wanted.ts) and the
+ * import links none (art-links.ts), so an older models.json cannot bring
+ * the cartridges and rings back.
+ */
+export const ICON_ONLY_GEAR_KINDS: ReadonlySet<EntityKind> = new Set([
+	"passive",
+	"upgradeCore",
+]);
+
 /** Kinds that must carry EstimatedXpLevel, the data's mark of the normal player progression. */
 const NEEDS_PROGRESSION_LEVEL = new Set<EntityKind>([
 	"weapon",

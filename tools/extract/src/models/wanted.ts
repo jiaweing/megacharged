@@ -17,8 +17,8 @@ import { type PrefabVariant, prefabVariant } from "./variant";
 /**
  * Which models the models step makes: one per character prefab of
  * characters.csv (monsters, bosses, event and friendly characters; not the
- * player or mounts), per player gear prefab of gear.csv (weapons, gadgets,
- * passives and upgrade cores) and per released weapon skin prefab of
+ * player or mounts), per weapon and gadget prefab of gear.csv (passives and
+ * upgrade cores keep their icons) and per released weapon skin prefab of
  * cosmetics.json, with the rig and texture slots the prefab names, and a
  * golden copy of every skin (golden.ts).
  */
@@ -100,17 +100,12 @@ function variantReader(
 }
 
 /**
- * Gear kinds whose prefab is the item itself: every player gear kind. A
- * passive is the gadget cartridge and an upgrade core the smart ring, each
- * with the texture graphs of its own prefab (variant.ts), so the model shows
- * which item it is.
+ * Gear kinds whose prefab is the item itself: weapons and gadgets. Passives
+ * and upgrade cores keep their game icons (ICON_ONLY_GEAR_KINDS): their
+ * prefabs are the shared cartridge and smart ring, not the charm or crystal
+ * the game shows.
  */
-const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set([
-	"gadget",
-	"passive",
-	"upgradeCore",
-	"weapon",
-]);
+const MODEL_GEAR_KINDS: ReadonlySet<EntityKind> = new Set(["gadget", "weapon"]);
 
 /**
  * Weapon and gadget prefabs (by stem) that convert but do not draw as their
@@ -187,6 +182,10 @@ function skinPrefabs(data: ExtractedData): Map<string, string> {
 	return out;
 }
 
+/** The quarter turns of a gear prefab (GEAR_TURNS), when it has some. */
+const gearTurn = (prefab: string): number | undefined =>
+	Object.hasOwn(GEAR_TURNS, prefab) ? GEAR_TURNS[prefab] : undefined;
+
 /**
  * The files of every wanted prefab; fills `gear`, `cosmetics`, `characters`
  * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
@@ -223,10 +222,7 @@ export function wantedModels(
 			return;
 		}
 		const { idle, ...files } = found;
-		const turn =
-			still && Object.hasOwn(GEAR_TURNS, files.prefab)
-				? GEAR_TURNS[files.prefab]
-				: undefined;
+		const turn = still ? gearTurn(files.prefab) : undefined;
 		links[name] = modelName(files.prefab);
 		byModel.set(modelName(files.prefab), {
 			...files,

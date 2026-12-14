@@ -19,7 +19,7 @@ import { modelFile, tempDir } from "./helpers";
  *   Hefty Spirit);
  * - friendly characters a new record kind shows (the hungry Geckorin, the
  *   Plump Spirit soldier), linked by their character keys whatever the kind;
- * - passives and upgrade cores, whose gear rows were left out.
+ * Passives and upgrade cores stay out (see the last block).
  */
 
 const characterRow = (CharacterType: string, GraphicsAsset: string) => ({
@@ -225,6 +225,12 @@ describe("recordCharacters", () => {
 	});
 });
 
+/*
+ * Passives and upgrade cores keep their game icons (14 Dec 2026): their
+ * prefabs drew every passive as the same yellow cartridge and every core as
+ * a dark smart ring, where the game shows the charm and the pink diamond
+ * crystal.
+ */
 describe("passives and upgrade cores", () => {
 	const gearRow = (Type: string, GraphicsAsset: string) => ({
 		ForPlayer: true,
@@ -232,16 +238,19 @@ describe("passives and upgrade cores", () => {
 		Type,
 	});
 
-	test("get the prefab of their gear row", () => {
+	test("the models step makes none for them", () => {
 		expect(
 			gearModelPrefab(gearRow("Passive", "sc3d/pf_passive_vampireteeth"))
-		).toBe("sc3d/pf_passive_vampireteeth");
+		).toBeUndefined();
 		expect(
 			gearModelPrefab(gearRow("PowerGem", "sc3d/pf_smartring_attackspeed"))
-		).toBe("sc3d/pf_smartring_attackspeed");
+		).toBeUndefined();
+		expect(gearModelPrefab(gearRow("Weapon", "sc3d/pf_sword"))).toBe(
+			"sc3d/pf_sword"
+		);
 	});
 
-	test("their records show it", () => {
+	test("their records link none, even from an older models.json", () => {
 		const teeth = draft("passive", "HealPerHitPassive", {
 			gearType: "Passive",
 			levels: [],
@@ -250,11 +259,7 @@ describe("passives and upgrade cores", () => {
 			gearType: "PowerGem",
 			levels: [],
 		});
-		expect(modelOf(manifest, teeth)?.file).toBe(
-			modelFile("passive_vampireteeth")
-		);
-		expect(modelOf(manifest, ring)?.file).toBe(
-			modelFile("smartring_attackspeed")
-		);
+		expect(modelOf(manifest, teeth)).toBeUndefined();
+		expect(modelOf(manifest, ring)).toBeUndefined();
 	});
 });

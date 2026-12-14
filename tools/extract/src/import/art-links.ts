@@ -30,7 +30,7 @@ import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
 import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
-import { GEAR_RECORD_KINDS } from "./gear";
+import { GEAR_RECORD_KINDS, ICON_ONLY_GEAR_KINDS } from "./gear";
 import type { ExtractedData } from "./load";
 import { BATTLE_SCENES } from "./scene-release";
 
@@ -306,6 +306,9 @@ function linkedModels(
 	}
 	let names: string[];
 	let links: Record<string, string>;
+	if (ICON_ONLY_GEAR_KINDS.has(entity.kind)) {
+		return [];
+	}
 	if (GEAR_RECORD_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.gear ?? {};
