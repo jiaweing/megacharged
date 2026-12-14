@@ -14,6 +14,7 @@ import Link from "next/link";
 
 import { entityHref } from "@/lib/kind-style";
 import type { Fact, StageGroup, StageMarker } from "@/lib/map/model";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 import { CATEGORY_STYLE } from "./category-style";
 import { GroupBadge } from "./group-badge";
@@ -114,6 +115,7 @@ export function MarkerCard({
 	/** Opens the group's record in place; without it the link loads its address. */
 	onOpenEntry?: (group: StageGroup) => void;
 }) {
+	useEscapeClose(onClose);
 	const lead = facts.find((fact) => fact.lead);
 	const rest = facts.filter((fact) => !fact.lead).slice(0, CARD_FACTS);
 	const look = CATEGORY_STYLE[marker.cat];

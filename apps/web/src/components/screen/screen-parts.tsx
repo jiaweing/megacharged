@@ -30,6 +30,7 @@ import { type ReactNode, type RefObject, useEffect, useState } from "react";
 import { SettingSwitch } from "@/components/map/filter-rows";
 import type { useMapSettings } from "@/components/map/use-map-settings";
 import type { PanelTab } from "@/lib/screen/panel-state";
+import { useEscapeClose } from "@/lib/use-escape-close";
 
 /**
  * The fixed parts of the one map screen around the map itself: the panel
@@ -578,6 +579,7 @@ export function RecordAside({
 	label: string;
 	onClose: () => void;
 }) {
+	useEscapeClose(onClose);
 	return (
 		<aside
 			aria-label={label}
