@@ -1,4 +1,4 @@
-import type { StillArt } from "@mocodb/game-data/art";
+import { EMPTY_MODEL_BYTES, type StillArt } from "@mocodb/game-data/art";
 import { ENV } from "@/env";
 
 const TRAILING_SLASH = /\/$/;
@@ -67,13 +67,6 @@ export interface EntityArt {
 /** The art block of an entity detail; empty until the API has art for it. */
 export const artOf = (entity: object | undefined): EntityArt =>
 	(entity as { art?: EntityArt } | undefined)?.art ?? {};
-
-/**
- * Largest model file, in bytes, that holds nothing to draw. Some game objects,
- * such as the portals, convert to a model with no shapes in it: about a
- * hundred bytes. A model with anything in it is many kilobytes.
- */
-export const EMPTY_MODEL_BYTES = 1024;
 
 /**
  * The 3D model of a record worth showing, as the path the API sent, or

@@ -1,3 +1,4 @@
+import { patchHasChanges } from "@mocodb/game-data/site";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
@@ -14,9 +15,18 @@ export async function generateMetadata({
 	params: Params;
 }): Promise<Metadata> {
 	const { version } = await params;
+	const versions = await getVersions();
+	const info = versions?.versions.find(
+		(entry) => entry.gameVersion === decodeURIComponent(version)
+	);
 	return {
 		alternates: { canonical: `/patches/${version}` },
 		description: `What changed in mo.co ${version}: added, changed and removed released content.`,
+		// A version with nothing to list stays out of search, as it does out of
+		// the sitemap. Unknown while the API is down: the page is left as it is.
+		...(info && !patchHasChanges(info)
+			? { robots: { follow: true, index: false } }
+			: {}),
 		title: `Version ${version}`,
 	};
 }

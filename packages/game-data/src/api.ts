@@ -196,6 +196,8 @@ export type SearchResult = EntitySummary & {
 };
 
 export interface SitemapEntry {
+	/** API path of the picture on top of the record's page (recordPagePicture in art.ts), when it has one. */
+	image?: string;
 	kind: EntityKind;
 	slug: string;
 }

@@ -211,6 +211,11 @@ test("structured data names the site, the game and the trail", () => {
 	expect(websiteLd()).toMatchObject({
 		"@type": "WebSite",
 		about: { name: "mo.co", publisher: { name: "Supercell" } },
+		creator: {
+			"@type": "Person",
+			name: "Jia Wei",
+			url: "https://jiaweing.com",
+		},
 		sameAs: ["https://github.com/jiaweing/megacharged"],
 		url: "https://mc.jiaweing.com/",
 	});

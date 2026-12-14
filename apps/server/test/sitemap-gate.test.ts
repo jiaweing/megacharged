@@ -77,9 +77,13 @@ describe("sitemap.xml over the API", () => {
 				"/db/weapons",
 				"/db/weapons/plain-blade",
 				"/patches",
-				`/patches/${OLD_VERSION}`,
 				`/patches/${NEW_VERSION}`,
 			].sort()
+		);
+		// The oldest version has nothing to be compared with: its page lists
+		// no change, so the sitemap leaves it out.
+		expect(pages.map((page) => page.path)).not.toContain(
+			`/patches/${OLD_VERSION}`
 		);
 	});
 

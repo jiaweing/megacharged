@@ -24,6 +24,12 @@ export const entityHref = (kind: EntityKind, slug: string) =>
 /** The brand kit: our logo files, colours, fonts and how to use them. */
 export const BRAND_PATH = "/brand";
 
+/** Who makes Megacharged (see LICENSE), and his site with his other work. */
+export const CREATOR = {
+	name: "Jia Wei",
+	url: "https://jiaweing.com",
+} as const;
+
 /** The site's source code, open source on GitHub. */
 export const SOURCE_REPO = "jiaweing/megacharged";
 export const SOURCE_URL = `https://github.com/${SOURCE_REPO}`;
@@ -42,6 +48,21 @@ export const hasPatchHistory = (
 ): boolean => (versions?.length ?? 0) >= 2;
 
 /**
+ * Whether the patch page of a version lists anything: the oldest version has
+ * nothing to be compared with, and a version can change no released content.
+ * Such a page only says so, so search engines are asked to skip it and the
+ * sitemap leaves it out.
+ */
+export const patchHasChanges = (
+	info: Pick<VersionInfo, "changes" | "previousVersion"> | undefined
+): boolean =>
+	Boolean(
+		info?.previousVersion &&
+			info.changes &&
+			Object.values(info.changes).some((count) => count > 0)
+	);
+
+/**
  * Addresses that are never for search engines: the API calls under the
  * site's own origin. The account pages are added by the web app while
  * accounts are on (apps/web/src/lib/account-routes.ts).
@@ -49,6 +70,8 @@ export const hasPatchHistory = (
 export const PRIVATE_PATHS = ["/api/"] as const;
 
 export interface SitePage {
+	/** API path of the picture on top of a record page, when it has one. */
+	image?: string;
 	/** ISO time of the game data import the page shows. */
 	lastModified?: string;
 	/** Path from the site root, starting with a slash. */
@@ -68,10 +91,12 @@ export interface SitemapInput {
  * Every public page: home, the database, the brand kit and
  * each kind list that has a released record, every released record (a world's record page is its map;
  * the old /map/<world> address redirects there), and, once there are two
- * versions to compare, the patch list with each version. Records come only from `entries`, the
+ * versions to compare, the patch list with each version that changed
+ * something. Records come only from `entries`, the
  * API's released list, so an unreleased record can never be named. A page
  * showing the latest data has the latest import time; a patch page has the
  * import time of its version; the brand kit shows no game data and has no date.
+ * A record page names the picture on top of it, for the image sitemap.
  */
 export function sitemapPages(input: SitemapInput): SitePage[] {
 	const latestImport = input.versions.find(
@@ -97,13 +122,16 @@ export function sitemapPages(input: SitemapInput): SitePage[] {
 		...ENTITY_KINDS.filter((kind) => kinds.has(kind)).map((kind) =>
 			page(kindHref(kind))
 		),
-		...records.map((entry) => page(entityHref(entry.kind, entry.slug))),
+		...records.map((entry) => {
+			const record = page(entityHref(entry.kind, entry.slug));
+			return entry.image ? { ...record, image: entry.image } : record;
+		}),
 		...(hasPatchHistory(input.versions)
 			? [
 					page("/patches"),
-					...input.versions.map((info) =>
-						page(patchHref(info.gameVersion), info.importedAt)
-					),
+					...input.versions
+						.filter(patchHasChanges)
+						.map((info) => page(patchHref(info.gameVersion), info.importedAt)),
 				]
 			: []),
 	];
