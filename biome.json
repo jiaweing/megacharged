@@ -28,7 +28,8 @@
       "!**/.alchemy",
       "!**/.svelte-kit",
       "!**/wrangler.jsonc",
-      "!**/convex/_generated"
+      "!**/convex/_generated",
+      "!**/public/brand"
     ]
   },
   "formatter": {
