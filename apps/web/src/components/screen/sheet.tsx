@@ -17,6 +17,8 @@ import {
 	useState,
 } from "react";
 
+import { useEscapeClose } from "@/lib/use-escape-close";
+
 /**
  * The phone's bottom sheet over the map: a grab handle, a title row and a
  * body that scrolls inside it. It rests at a few heights ("stops"): drag the
@@ -29,6 +31,7 @@ import {
  * 8 px in from the sides and the bottom, above the phone's home bar
  * (safe-area-inset-bottom), all four corners rounded. Unlike those drawers
  * it leaves the map live around it, so the map can be moved under it.
+ * Esc closes it, as it closes those drawers.
  */
 
 export type SheetStop = "peek" | "half";
@@ -75,6 +78,7 @@ export function Sheet({
 	title: ReactNode;
 }) {
 	const box = useRef<HTMLDivElement>(null);
+	useEscapeClose(onClose);
 	const [room, setRoom] = useState(0);
 	const [dragged, setDragged] = useState<number | undefined>(undefined);
 	const drag = useRef<{ from: number; moved: number; start: number } | null>(
