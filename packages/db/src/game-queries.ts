@@ -8,6 +8,8 @@ import {
 	type ArtFileSets,
 	artShortcuts,
 	entityArt,
+	type PagePictureArt,
+	recordPagePicture,
 	type StillArt,
 } from "@mocodb/game-data/art";
 import {
@@ -554,9 +556,25 @@ export async function sitemapEntries(): Promise<SitemapEntry[]> {
 	}
 	const docs = await GameEntityModel.find(
 		{ gameVersion: version, ...RELEASED },
-		{ kind: 1, slug: 1 }
+		{
+			"art.cover.files": 1,
+			"art.icon.files": 1,
+			"art.model.bytes": 1,
+			"art.model.file": 1,
+			"art.still": 1,
+			kind: 1,
+			slug: 1,
+		}
 	).lean();
-	return docs.map((doc) => ({ kind: doc.kind as EntityKind, slug: doc.slug }));
+	return docs.map((doc) => {
+		const kind = doc.kind as EntityKind;
+		const image = recordPagePicture(
+			kind,
+			doc.slug,
+			(doc.art ?? undefined) as PagePictureArt | undefined
+		);
+		return image ? { image, kind, slug: doc.slug } : { kind, slug: doc.slug };
+	});
 }
 
 /** Lean reads return BSON Binary for Buffer fields; this gives plain bytes for both. */

@@ -289,6 +289,54 @@ export function artShortcuts(
 	};
 }
 
+/**
+ * Largest model file, in bytes, that holds nothing to draw. Some game objects,
+ * such as the portals, convert to a model with no shapes in it: about a
+ * hundred bytes. A model with anything in it is many kilobytes.
+ */
+export const EMPTY_MODEL_BYTES = 1024;
+
+/** Size of the scenic picture a record page shows on top. */
+export const COVER_PAGE_SIZE = "1280";
+
+/** The part of stored art the page picture reads (a projection is enough). */
+export interface PagePictureArt extends ArtFileSets {
+	model?: { bytes?: number; file: string };
+}
+
+/**
+ * The picture on top of a record's page, as the API path the page loads,
+ * chosen the way the page chooses it (RecordHero in the web app): the still
+ * of the 3D model; else, for a record with a model, its icon; else the large
+ * scenic picture; else the icon. Undefined when the page shows no picture.
+ * The sitemap names it, so search engines index the record's own picture.
+ */
+export function recordPagePicture(
+	kind: EntityKind,
+	slug: string,
+	art: PagePictureArt | undefined
+): string | undefined {
+	const { coverUrl, iconUrl, still } = artShortcuts(kind, slug, art);
+	if (still) {
+		return still.urls["1x"];
+	}
+	const model = art?.model;
+	const hasModel =
+		Boolean(model?.file) &&
+		!(typeof model?.bytes === "number" && model.bytes <= EMPTY_MODEL_BYTES);
+	if (!hasModel && coverUrl) {
+		// The page asks for the large size at the 640 px file's address; a
+		// cover without that size shows no picture there.
+		return art?.cover?.files[COVER_PAGE_SIZE]
+			? coverUrl.replace(
+					`/${COVER_URL_SIZE}${WEBP}`,
+					`/${COVER_PAGE_SIZE}${WEBP}`
+				)
+			: undefined;
+	}
+	return iconUrl;
+}
+
 export const uiArtItem = (
 	name: string,
 	group: UiArtGroup,

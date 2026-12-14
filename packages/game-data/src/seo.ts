@@ -11,7 +11,7 @@ import type {
 	WeaponSkinData,
 } from "./entity";
 import { type EntityKind, KIND_INFO } from "./kinds";
-import { entityHref, kindHref, SITE_ORIGIN, SOURCE_URL } from "./site";
+import { CREATOR, entityHref, kindHref, SITE_ORIGIN, SOURCE_URL } from "./site";
 import { timeLimitLabel } from "./text";
 
 /**
@@ -423,11 +423,12 @@ export const GAME_LD = {
 	publisher: { "@type": "Organization", name: "Supercell" },
 } as const;
 
-/** WebSite of the home page, with the site search Google can offer. */
+/** WebSite of the home page, with the site search Google can offer and who makes it. */
 export const websiteLd = () => ({
 	"@context": "https://schema.org",
 	"@type": "WebSite",
 	about: GAME_LD,
+	creator: { "@type": "Person", name: CREATOR.name, url: CREATOR.url },
 	name: SITE_NAME,
 	potentialAction: {
 		"@type": "SearchAction",
