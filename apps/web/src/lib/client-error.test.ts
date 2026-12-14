@@ -19,7 +19,8 @@ const REPORT = {
 	id: "Xy_9-abcDEF1",
 	message: "Cannot read properties of undefined",
 	source: "page",
-	stack: "TypeError: Cannot read properties of undefined\n    at Pin (map.js:1:2)",
+	stack:
+		"TypeError: Cannot read properties of undefined\n    at Pin (map.js:1:2)",
 	url: "https://megacharged.example/map?pin=abc",
 } as const;
 

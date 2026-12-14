@@ -77,7 +77,7 @@ export const traceRequests =
 		let status = 500;
 		try {
 			await next();
-			status = c.res.status;
+			({ status } = c.res);
 			c.header(REQUEST_ID_HEADER, id);
 		} finally {
 			write(
