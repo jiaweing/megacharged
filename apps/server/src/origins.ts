@@ -1,5 +1,7 @@
 import { cors } from "hono/cors";
 
+import { REQUEST_ID_HEADER } from "./trace";
+
 /**
  * Reads CORS_ORIGIN, a comma-separated list of web origins such as
  * "https://mc.jiaweing.com,http://localhost:3001". Each entry must be a bare
@@ -29,11 +31,15 @@ export function parseOrigins(value: string): string[] {
 	return [...new Set(origins)];
 }
 
-/** CORS for the web app: only the listed origins, with cookies for auth. */
+/**
+ * CORS for the web app: only the listed origins, with cookies for auth. The
+ * page may read each answer's request id.
+ */
 export const webCors = (origins: readonly string[]) =>
 	cors({
 		allowHeaders: ["Content-Type", "Authorization"],
 		allowMethods: ["GET", "POST", "OPTIONS"],
 		credentials: true,
+		exposeHeaders: [REQUEST_ID_HEADER],
 		origin: [...origins],
 	});

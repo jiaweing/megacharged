@@ -5,6 +5,7 @@ import Script from "next/script";
 
 import "../index.css";
 import ChunkReload from "@/components/chunk-reload";
+import ErrorReporter from "@/components/error-reporter";
 import { ChaosOutlineDefs } from "@/components/game/chaos-outline";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
@@ -14,6 +15,7 @@ import { SiteFoot } from "@/components/screen/site-foot";
 import VersionWatch from "@/components/version-watch";
 import { apiBase } from "@/lib/asset";
 import { BAR_COLOR } from "@/lib/bar-color";
+import { buildId } from "@/lib/build-id";
 
 export const metadata: Metadata = {
 	description:
@@ -63,6 +65,7 @@ export default function RootLayout({
 				<ChaosOutlineDefs />
 				<PwaRegistration />
 				<VersionWatch />
+				<ErrorReporter build={buildId()} />
 
 				<Providers>
 					<div className="flex min-h-svh flex-col">

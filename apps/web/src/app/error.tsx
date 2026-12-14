@@ -6,6 +6,7 @@ import { cn } from "@mocodb/ui/lib/utils";
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { ErrorDetails } from "@/components/error-details";
 import { PageBand } from "@/components/game/bits";
 import { StandInPage } from "@/components/screen/stand-in-page";
 
@@ -53,11 +54,7 @@ export default function PageError({
 							Open the map
 						</Link>
 					</div>
-					{error.digest ? (
-						<p className="font-medium text-sm text-white/60">
-							Error code {error.digest}
-						</p>
-					) : null}
+					<ErrorDetails error={error} source="page" />
 				</div>
 			</PageBand>
 		</StandInPage>

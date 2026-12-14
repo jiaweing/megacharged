@@ -11,6 +11,7 @@ import { webCors } from "./origins";
 import { createArtRoutes } from "./routes/art";
 import { createGameRoutes } from "./routes/game";
 import { auth, webOrigins } from "./services";
+import { serverBuild, traceErrors, traceRequests } from "./trace";
 
 initLogger({
 	env: { service: "mocodb-server" },
@@ -21,8 +22,12 @@ const identifyUser = createAuthMiddleware(auth as BetterAuthInstance, {
 	maskEmail: true,
 });
 
+const build = serverBuild();
 const app = new Hono<EvlogVariables>();
 
+// First, so every request gets an id and a log line, the preflights too.
+app.use(traceRequests({ build }));
+app.onError(traceErrors({ build }));
 app.use(
 	evlog({
 		drain: process.env.NODE_ENV === "production" ? undefined : createFsDrain(),

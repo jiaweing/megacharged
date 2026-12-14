@@ -5,6 +5,7 @@ import { Tag } from "@mocodb/ui/components/tag";
 import { useEffect } from "react";
 
 import "../index.css";
+import { ErrorDetails } from "@/components/error-details";
 
 /** Shown when the site's own frame broke, so it brings its own page. */
 export default function GlobalError({
@@ -50,11 +51,7 @@ export default function GlobalError({
 									Open the map
 								</a>
 							</div>
-							{error.digest ? (
-								<p className="font-medium text-sm text-white/60">
-									Error code {error.digest}
-								</p>
-							) : null}
+							<ErrorDetails error={error} source="root" />
 						</div>
 					</section>
 				</main>

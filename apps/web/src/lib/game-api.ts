@@ -12,6 +12,7 @@ import { cache } from "react";
 
 import { ENV } from "@/env";
 import { upstreamOrigin } from "@/lib/auth/upstream";
+import { buildId } from "@/lib/build-id";
 
 /**
  * Read-only client for the Megacharged game API. Server components only. Pages
@@ -48,16 +49,50 @@ export const apiOrigin = (): string =>
 /** Absolute URL of an image path the API hands out, such as a map layout. */
 export const apiAsset = (path: string): string => `${serverUrl()}${path}`;
 
+/** The header the API answers each request's id in (apps/server/src/trace.ts). */
+const REQUEST_ID_HEADER = "x-request-id";
+
+const SERVER_ERROR = 500;
+
+/**
+ * One JSON line on stdout when a game API read fails: the API answered with a
+ * server error, or did not answer in time. An answer carries the id the API
+ * logged it under, so the two lines can be matched. Reads send no id of their
+ * own: the fetch cache keys on every request header, so a new id on each read
+ * would make every read miss the cache. An answer under 500, such as a 404,
+ * is not a failure.
+ */
+export function logApiFailure(path: string, failure: unknown): void {
+	if (failure instanceof Response && failure.status < SERVER_ERROR) {
+		return;
+	}
+	const detail =
+		failure instanceof Response
+			? { id: failure.headers.get(REQUEST_ID_HEADER), status: failure.status }
+			: { error: String(failure) };
+	console.log(
+		JSON.stringify({
+			build: buildId(),
+			kind: "api-failure",
+			path: path.split("?", 1)[0],
+			ts: new Date().toISOString(),
+			...detail,
+		})
+	);
+}
+
 async function get<T>(path: string): Promise<T | undefined> {
 	await connection();
 	try {
 		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
 		if (!response.ok) {
+			logApiFailure(path, response);
 			return;
 		}
 		return (await response.json()) as T;
-	} catch {
+	} catch (error) {
 		// The API is down or slow; the caller shows its offline state.
+		logApiFailure(path, error);
 	}
 }
 
@@ -93,21 +128,21 @@ export const getEntity = cache(async function fetchEntity(
 	slug: string
 ): Promise<EntityDetail | null | undefined> {
 	await connection();
+	const path = `/entities/${kind}/${encodeURIComponent(slug)}`;
 	try {
-		const response = await fetch(
-			`${apiOrigin()}/api/entities/${kind}/${encodeURIComponent(slug)}`,
-			apiFetchInit()
-		);
+		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
 		if (response.status === 404) {
 			return null;
 		}
 		if (!response.ok) {
+			logApiFailure(path, response);
 			return;
 		}
 		const body = (await response.json()) as { entity: EntityDetail };
 		return body.entity;
-	} catch {
+	} catch (error) {
 		// The API is down or slow; the caller shows its offline state.
+		logApiFailure(path, error);
 	}
 });
 
