@@ -62,7 +62,13 @@ export function cleanText(text: string): string {
 	for (const [pattern, fix] of MOJIBAKE) {
 		out = out.replace(pattern, fix);
 	}
-	return out.replace(/<[^>]*>/g, "").trim();
+	/* Until nothing changes, so a tag rebuilt by taking one out goes too. */
+	let previous: string;
+	do {
+		previous = out;
+		out = out.replace(/<[^>]*>/g, "");
+	} while (out !== previous);
+	return out.trim();
 }
 
 /** Same words, maybe in other capitals, spacing or markup. */

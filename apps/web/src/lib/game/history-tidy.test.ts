@@ -17,6 +17,8 @@ const linked = {
 	},
 } as const;
 
+const TAG = /<[^>]*>/;
+
 test("a name that only changed its capitals is no change", () => {
 	const { note, rows } = tidyChanges(
 		[{ after: "Alarm Bell", before: "alarm bell", path: "name" }],
@@ -24,6 +26,18 @@ test("a name that only changed its capitals is no change", () => {
 	);
 	expect(rows).toEqual([]);
 	expect(note).toBeUndefined();
+});
+
+test("taking tags out never leaves a tag behind", () => {
+	for (const text of [
+		"<scr<b>ipt>alert(1)</scr</b>ipt>",
+		"<<b>script>Pets heal<</b>/script>",
+		"<P><<P>P>Increase your pets' health.</P></P>",
+	]) {
+		const clean = cleanText(text);
+		expect(clean).not.toMatch(TAG);
+		expect(cleanText(clean)).toBe(clean);
+	}
 });
 
 test("markup and mojibake are no change, and read clean", () => {
