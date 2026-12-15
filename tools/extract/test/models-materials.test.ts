@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { NodeIO } from "@gltf-transform/core";
+import { Document, NodeIO } from "@gltf-transform/core";
 import {
 	ALL_EXTENSIONS,
 	type EmissiveStrength,
@@ -10,9 +10,11 @@ import sharp from "sharp";
 import type { RgbaImage } from "../src/art/image";
 import { convertModel, type MaterialOverride } from "../src/models/convert";
 import {
+	applyMaterial,
 	metalRoughSpecular,
 	type ScMaterial,
 	solidColour,
+	TextureMaker,
 } from "../src/models/materials";
 
 /*
@@ -446,8 +448,10 @@ describe("specularity", () => {
 		expect(byName.get("glsl_matte")?.getExtras()).toEqual({
 			specularity: { from: "value", value: 0.13 },
 		});
+		// The vertex colour is its data, not its colour.
 		expect(byName.get("glsl_horn")?.getExtras()).toEqual({
 			specularity: { from: "vertex", value: 1 },
+			vertexTint: false,
 		});
 		// The slime of REAL_MATERIALS has no map and no value: the game's 0.
 		const { byName: real } = await convertStandIn([]);
@@ -530,4 +534,82 @@ test("colour and glow keep their rgb where the game texture's alpha is 0 (the sh
 	expect(await near(glow, [200, 40, 60])).toBe(true);
 	expect(await near(glow, [0, 0, 0], right)).toBe(true);
 	expect(body?.getAlphaMode()).toBe("OPAQUE");
+});
+
+/** One primitive with this uber material and a black vertex colour. */
+async function uberWithVertexColour(floats: Partial<Record<string, number>>) {
+	const doc = new Document();
+	const buffer = doc.createBuffer();
+	const material = doc.createMaterial("glsl_mask");
+	const primitive = doc
+		.createPrimitive()
+		.setMaterial(material)
+		.setAttribute(
+			"POSITION",
+			doc
+				.createAccessor()
+				.setType("VEC3")
+				.setArray(new Float32Array(9))
+				.setBuffer(buffer)
+		)
+		.setAttribute(
+			"COLOR_0",
+			doc
+				.createAccessor()
+				.setType("VEC4")
+				.setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0.2, 0, 1]))
+				.setBuffer(buffer)
+		);
+	doc.createMesh().addPrimitive(primitive);
+	await applyMaterial(
+		material,
+		{
+			name: "glsl_mask",
+			shader: "uber",
+			variables: {
+				floats,
+				floatVectors: { diffuse: [0.5, 0.4, 0.3, 1] },
+				textures: { diffuseTex2D: "sc3d/mask_basecolor.sctx#repeat" },
+			},
+		},
+		new TextureMaker(doc, () => GREY)
+	);
+	return { material, primitive };
+}
+
+describe("vertex colour", () => {
+	test("the Corrupt Spirit's mask: a texture coloured surface drops its black vertex colour, which the game never tints by", async () => {
+		// dragonling_spiritboss glsl_mask: colour, metalness, roughness and
+		// specularity from textures, a mostly black COLOR_0.
+		const { primitive } = await uberWithVertexColour({
+			colorSource: 1,
+			emissionSource: 2,
+			metalnessSource: 1,
+			roughnessSource: 1,
+			specularitySource: 1,
+		});
+		expect(primitive.getAttribute("COLOR_0")).toBeNull();
+	});
+
+	test("a plain value colour drops it too", async () => {
+		const { primitive } = await uberWithVertexColour({ colorSource: 0 });
+		expect(primitive.getAttribute("COLOR_0")).toBeNull();
+	});
+
+	test("with the vertex colour as the colour source it stays and tints", async () => {
+		const { material, primitive } = await uberWithVertexColour({
+			colorSource: 2,
+		});
+		expect(primitive.getAttribute("COLOR_0")).not.toBeNull();
+		expect(material.getExtras().vertexTint).toBeUndefined();
+	});
+
+	test("as data only (specularity in its blue) it stays, marked not to tint", async () => {
+		const { material, primitive } = await uberWithVertexColour({
+			colorSource: 0,
+			specularitySource: 2,
+		});
+		expect(primitive.getAttribute("COLOR_0")).not.toBeNull();
+		expect(material.getExtras().vertexTint).toBe(false);
+	});
 });

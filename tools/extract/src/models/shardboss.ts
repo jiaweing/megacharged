@@ -168,7 +168,7 @@ function darkestT(from: number, to: number): number {
 	return Math.abs(from) < Math.abs(to) ? from : to;
 }
 
-function primitivesOf(material: Material): Primitive[] {
+export function primitivesOf(material: Material): Primitive[] {
 	return material
 		.listParents()
 		.filter((parent) => parent.propertyType === PropertyType.PRIMITIVE)

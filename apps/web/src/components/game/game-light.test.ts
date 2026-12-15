@@ -132,6 +132,33 @@ describe("game light", () => {
 		expect(plain.defines).not.toHaveProperty("GAME_GOLDEN");
 	});
 
+	test("a vertex colour that holds data only does not tint the colour", () => {
+		const material = new MeshStandardMaterial({ vertexColors: true });
+		material.userData.specularity = { from: "vertex", value: 1 };
+		material.userData.vertexTint = false;
+		addGameSurface(new Mesh(new BufferGeometry(), material), "gear");
+		expect(material.customProgramCacheKey()).toBe(
+			"game-surface-gear-vertex-untinted"
+		);
+		const shader = {
+			fragmentShader: ShaderLib.physical.fragmentShader,
+			uniforms: {} as Record<string, { value: unknown }>,
+			vertexShader: ShaderLib.physical.vertexShader,
+		};
+		material.onBeforeCompile(shader as never, undefined as never);
+		expect(shader.fragmentShader).not.toContain("#include <color_fragment>");
+		expect(shader.fragmentShader).toContain("gameSpec *= vColor.b;");
+		const tinted = new MeshStandardMaterial({ vertexColors: true });
+		addGameSurface(new Mesh(new BufferGeometry(), tinted), "gear");
+		const again = {
+			fragmentShader: ShaderLib.physical.fragmentShader,
+			uniforms: {} as Record<string, { value: unknown }>,
+			vertexShader: ShaderLib.physical.vertexShader,
+		};
+		tinted.onBeforeCompile(again as never, undefined as never);
+		expect(again.fragmentShader).toContain("#include <color_fragment>");
+	});
+
 	test("the bounce light is sky above, mid at the side and ground below", () => {
 		const above = bounceLight(1);
 		const side = bounceLight(0);

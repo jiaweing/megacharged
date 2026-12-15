@@ -92,7 +92,12 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   portal ones). Where the shader reads the vertex colour (colorSource 2, the
   cape of the chaos portal boss) it uses its red as a shift of that formula,
   never as a tint, so each vertex gets the formula's colour baked into its
-  vertex colour; on other shardboss materials a vertex colour is dropped. A
+  vertex colour; on other shardboss materials a vertex colour is dropped. The
+  uber shader likewise tints by the vertex colour only with colorSource 2;
+  glTF always would, so an uber material whose colour comes from its texture
+  or value drops its vertex colour (the Corrupt Spirit's mask has a black
+  one), or keeps it with `extras.vertexTint` false when it reads metalness,
+  roughness, specularity or opacity from it, and the site does not tint. A
   material the game draws with another shader ("fire") keeps
   only its plain values and is listed in `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site

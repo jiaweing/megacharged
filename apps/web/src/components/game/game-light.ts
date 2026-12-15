@@ -491,6 +491,9 @@ export function addGameSurface(
 			}
 			const specularity = specularityOf(each);
 			const golden = each.userData.golden === true;
+			// The vertex colour holds data only (tools/extract materials.ts):
+			// the game does not tint the colour by it, so neither does this.
+			const untinted = each.userData.vertexTint === false;
 			each.defines = {
 				...each.defines,
 				...(specularity.from === "texture" ? { GAME_SPECULAR_MAP: "" } : {}),
@@ -505,13 +508,17 @@ export function addGameSurface(
 					.replace("#include <project_vertex>", SURFACE_VERTEX_BODY);
 				shader.fragmentShader = shader.fragmentShader
 					.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
+					.replace(
+						"#include <color_fragment>",
+						untinted ? "" : "#include <color_fragment>"
+					)
 					.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
 					.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
 					.replace("#include <lights_fragment_maps>", SURFACE_REFLECTION)
 					.replace("#include <tonemapping_fragment>", surfaceChunk);
 			};
 			each.customProgramCacheKey = () =>
-				`game-surface-${look}-${specularity.from}${golden ? "-golden" : ""}`;
+				`game-surface-${look}-${specularity.from}${golden ? "-golden" : ""}${untinted ? "-untinted" : ""}`;
 			each.needsUpdate = true;
 		}
 	});

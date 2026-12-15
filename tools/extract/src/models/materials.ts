@@ -5,7 +5,7 @@ import type { RgbaImage } from "../art/image";
 import { gameEmission, setEmissiveStrength } from "./emission";
 import { PREFAB_SLOTS, type PrefabSlot } from "./prefab";
 import { textureAsset } from "./resolve";
-import { applyShardboss, SHARDBOSS_SHADER } from "./shardboss";
+import { applyShardboss, primitivesOf, SHARDBOSS_SHADER } from "./shardboss";
 
 /**
  * The game's "uber" shader settings of one material (SC_shader) as glTF PBR
@@ -387,6 +387,54 @@ export function otherShader(sc: ScMaterial): string | undefined {
 		: `material ${sc.name ?? "(no name)"}: the game draws it with the "${sc.shader ?? "(none)"}" shader, whose look glTF cannot carry; only its plain values are kept`;
 }
 
+/** A channel the uber shader reads from the vertex colour has source 2. */
+const VERTEX_SOURCE = 2;
+
+/** The channels besides colour the uber shader can read from the vertex colour. */
+const VERTEX_DATA_CHANNELS = [
+	"metalness",
+	"roughness",
+	"specularity",
+	"opacity",
+] as const;
+
+/**
+ * The uber shader tints a surface by its vertex colour only when the colour
+ * comes from it (colorSource 2); otherwise the vertex colour is data at most
+ * (metalness in red, roughness in green, specularity in blue). glTF always
+ * multiplies the base colour by COLOR_0, so a mask painted black in its
+ * vertex colours (the Corrupt Spirit's) would draw black. So COLOR_0 is
+ * dropped when no channel reads it, and kept with `extras.vertexTint` false
+ * when only data does; the site then leaves the colour untinted
+ * (apps/web/src/components/game/game-light.ts). A material whose colour
+ * texture cannot be read keeps its vertex colour, so it is not left white.
+ */
+function applyVertexColour(
+	material: Material,
+	floats: Partial<Record<string, number>>
+): void {
+	if (floats.colorSource === VERTEX_SOURCE) {
+		return;
+	}
+	const colourSet =
+		Boolean(material.getBaseColorTexture()) ||
+		floats.colorSource === VALUE_SOURCE;
+	if (!colourSet) {
+		return;
+	}
+	if (
+		VERTEX_DATA_CHANNELS.some(
+			(channel) => floats[`${channel}Source`] === VERTEX_SOURCE
+		)
+	) {
+		material.setExtras({ ...material.getExtras(), vertexTint: false });
+		return;
+	}
+	for (const primitive of primitivesOf(material)) {
+		primitive.setAttribute("COLOR_0", null);
+	}
+}
+
 export async function applyMaterial(
 	material: Material,
 	sc: ScMaterial,
@@ -410,4 +458,7 @@ export async function applyMaterial(
 	await applyColor(material, parts);
 	await applySurface(material, parts);
 	await applyEmission(material, parts);
+	if (sc.shader === UBER_SHADER) {
+		applyVertexColour(material, floats);
+	}
 }
