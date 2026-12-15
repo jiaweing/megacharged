@@ -52,7 +52,7 @@ const FILES = SOURCES.flatMap(sourceFiles).map((path) => ({
 
 /** Each `<a ...>` opening tag with its href expression and target. */
 function anchors(text: string) {
-	return [...text.matchAll(/<a\s([^>]*?)>/gs)].map((match) => {
+	return [...text.matchAll(/<a\s([^>]*?)>/g)].map((match) => {
 		const attrs = match[1] ?? "";
 		return {
 			href: HREF_ATTR.exec(attrs)?.[1] ?? "",
