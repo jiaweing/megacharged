@@ -2,8 +2,8 @@
 
 import { cn } from "@mocodb/ui/lib/utils";
 import {
-	ArrowUpRightIcon,
 	ChevronDownIcon,
+	ChevronRightIcon,
 	EyeIcon,
 	EyeOffIcon,
 	ListChecksIcon,
@@ -145,7 +145,8 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 									href={entityHref(group.entry.kind, group.entry.slug)}
 								>
 									{row}
-									<ArrowUpRightIcon
+									{/* A chevron, not the off-site arrow: the entry is our own page, opened in this tab. */}
+									<ChevronRightIcon
 										aria-hidden="true"
 										className="size-3.5 shrink-0 stroke-3 text-muted-foreground"
 									/>
@@ -258,9 +259,7 @@ export function FilterPanel({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<h2 className={PANEL_TITLE}>
-				On this map
-			</h2>
+			<h2 className={PANEL_TITLE}>On this map</h2>
 			<div className="flex items-center gap-2">
 				<button
 					className={cn(
