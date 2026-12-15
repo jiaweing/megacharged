@@ -8,6 +8,7 @@ import {
 
 import type { CsvRow } from "../csv";
 import type { Release } from "./entity-factory";
+import { kitAccess, LOCKED_KIT } from "./kits";
 import { type ExtractedData, num, str, type WorldFile } from "./load";
 import {
 	MAIN_QUEST_STEP_QUESTS,
@@ -45,6 +46,8 @@ export const sceneMapName = (row: CsvRow): string | undefined =>
 
 /** What the rest of the game data says about the scenes of battle_scenes.csv. */
 export interface SceneFacts {
+	/** Dojos named after battle kits players cannot unlock only (kits.ts). */
+	lockedDojos: Set<string>;
 	/** Scenes listed by a world file that is disabled or debug only, and by no live one. */
 	offWorld: Set<string>;
 	/** Scenes named by the main quests or the tutorial steps. */
@@ -80,7 +83,14 @@ export function sceneFacts(
 			(target ? off : live).add(area.scene);
 		}
 	}
+	const kits = kitAccess(data);
 	return {
+		lockedDojos: new Set(
+			data
+				.table(BATTLE_SCENES)
+				.entries.map((entry) => entry.name)
+				.filter((name) => kits.dojoLocked(name))
+		),
 		offWorld: new Set([...off].filter((scene) => !live.has(scene))),
 		progression: progressionScenes(data),
 	};
@@ -134,6 +144,9 @@ export function sceneRelease(
 	const named = nameBlocker(name, mapName, data.text(row.TID));
 	if (named) {
 		blockers.push(named);
+	}
+	if (facts.lockedDojos.has(name)) {
+		blockers.push(`dojo of a weapon: ${LOCKED_KIT}`);
 	}
 	if (row.isDpsDummyMap === true) {
 		blockers.push("isDpsDummyMap");

@@ -5,6 +5,7 @@ import type { CsvRow } from "../csv";
 import { CHARACTERS } from "../import/characters";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
+import { kitAccess } from "../import/kits";
 import { type ExtractedData, str } from "../import/load";
 import { goldenKey, isWeaponSkin, skinRelease } from "../import/weapon-skins";
 import { ASSET_LIST, idKind, readAssetIds } from "./asset-ids";
@@ -148,13 +149,17 @@ export function gearModelPrefab(row: CsvRow): string | undefined {
 		: asset;
 }
 
-/** Player gear with its prefab, in table order. */
+/**
+ * Player gear with its prefab, in table order, but none of the gear of
+ * battle kits players cannot unlock (the import hides it, kits.ts).
+ */
 function gearPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
+	const kits = kitAccess(data);
 	for (const entry of data.table(GEAR).entries) {
 		const [row] = entry.rows;
 		const prefab = row && gearModelPrefab(row);
-		if (prefab) {
+		if (prefab && !kits.gearLocked(entry.name)) {
 			out.set(entry.name, prefab);
 		}
 	}
@@ -167,6 +172,7 @@ function gearPrefabs(data: ExtractedData): Map<string, string> {
  */
 function skinPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
+	const kits = kitAccess(data);
 	for (const entry of data.optionalTable(COSMETICS_TABLE).entries) {
 		const [row] = entry.rows;
 		const prefab = str(row?.GraphicsAsset);
@@ -174,7 +180,12 @@ function skinPrefabs(data: ExtractedData): Map<string, string> {
 			row &&
 			prefab &&
 			isWeaponSkin(row) &&
-			skinRelease(entry.name, row, data.text(row.TID) !== undefined).released
+			skinRelease(
+				entry.name,
+				row,
+				data.text(row.TID) !== undefined,
+				kits.skinLocked(row, data.text(row.TID))
+			).released
 		) {
 			out.set(entry.name, prefab);
 		}

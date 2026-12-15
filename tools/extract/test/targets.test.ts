@@ -50,8 +50,19 @@ const tables = {
 		}),
 	],
 	battle_kits: [
-		entry("Zapper", { TID: "TID_ZAPPER", Weapon: "ZapperWeapon" }),
-		at(1, entry("Hammer", { TID: "TID_HAMMER", Weapon: "HammerWeapon" })),
+		entry("Zapper", {
+			TID: "TID_ZAPPER",
+			Weapon: "ZapperWeapon",
+			WeaponsmithLevel: 4,
+		}),
+		at(
+			1,
+			entry("Hammer", {
+				TID: "TID_HAMMER",
+				Weapon: "HammerWeapon",
+				WeaponsmithLevel: 2,
+			})
+		),
 	],
 	battle_scenes: [
 		area("W01_FIELD", { ScoreTreshold1: 100, TID: "TID_FIELD" }),

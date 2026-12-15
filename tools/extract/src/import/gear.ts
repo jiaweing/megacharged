@@ -11,6 +11,7 @@ import {
 	type Release,
 	statsFrom,
 } from "./entity-factory";
+import { kitAccess, LOCKED_KIT } from "./kits";
 import { type ExtractedData, num, str } from "./load";
 import { type NamedItem, resolveSameNames } from "./same-names";
 
@@ -87,11 +88,16 @@ export function gearRelease(
 	kind: EntityKind,
 	name: string,
 	row: CsvRow,
-	hasEnglishName: boolean
+	hasEnglishName: boolean,
+	/** The row belongs only to battle kits players cannot unlock (kits.ts). */
+	kitLocked = false
 ): Release {
 	const blockers: string[] = [];
 	if (row.Disabled === true) {
 		blockers.push("Disabled");
+	}
+	if (kitLocked) {
+		blockers.push(LOCKED_KIT);
 	}
 	if (row.ForPlayer !== true) {
 		blockers.push("not ForPlayer");
@@ -141,6 +147,7 @@ export const playerGearKind = (row: CsvRow): EntityKind | undefined =>
 
 function readGear(data: ExtractedData): GearItem[] {
 	const items: GearItem[] = [];
+	const kits = kitAccess(data);
 	for (const entry of data.table(GEAR).entries) {
 		const row = entry.rows[0] ?? {};
 		const kind = playerGearKind(row);
@@ -153,7 +160,13 @@ function readGear(data: ExtractedData): GearItem[] {
 			key: entry.name,
 			kind,
 			name: displayName(name ?? entry.name),
-			release: gearRelease(kind, entry.name, row, name !== undefined),
+			release: gearRelease(
+				kind,
+				entry.name,
+				row,
+				name !== undefined,
+				kits.gearLocked(entry.name)
+			),
 		});
 	}
 	return items;

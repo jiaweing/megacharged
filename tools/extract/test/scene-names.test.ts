@@ -4,8 +4,9 @@ import type { RiftData } from "@mocodb/game-data/entity";
 
 import { buildImport } from "../src/import/build";
 import type { DraftEntity } from "../src/import/entity-factory";
+import { BATTLE_KITS } from "../src/import/kits";
 import { mapName } from "../src/import/scene-names";
-import { BATTLE_KITS, kitName } from "../src/import/targets";
+import { kitName } from "../src/import/targets";
 import { entry, rift, writeExtract } from "./import-fixtures";
 import { at, masteryEvent } from "./mastery-fixtures";
 
@@ -44,8 +45,19 @@ const tables = {
 		}),
 	],
 	battle_kits: [
-		entry("Hammer", { TID: "TID_HAMMER", Weapon: "HammerWeapon" }),
-		at(1, entry("Shield", { TID: "TID_SHIELD", Weapon: "ShieldWeapon" })),
+		entry("Hammer", {
+			TID: "TID_HAMMER",
+			Weapon: "HammerWeapon",
+			WeaponsmithLevel: 2,
+		}),
+		at(
+			1,
+			entry("Shield", {
+				TID: "TID_SHIELD",
+				Weapon: "ShieldWeapon",
+				WeaponsmithLevel: 3,
+			})
+		),
 	],
 	battle_scenes: [
 		rift("OBD_SCAVENGER_1", {
@@ -142,24 +154,41 @@ describe("weapon release gate of time goals", () => {
 		]);
 	});
 
-	test("disabled, test or prototype kits and kits without an attack row give no name", () => {
+	test("disabled, test, prototype or locked kits and kits without an attack row give no name", () => {
+		const unlocked = { WeaponsmithLevel: 2 };
 		const kits = writeExtract({
 			english: { ...english, TID_FISH: "FISHERMAN" },
 			tables: {
 				battle_kits: [
-					entry("Hammer", { TID: "TID_HAMMER", Weapon: "HammerWeapon" }),
+					entry("Hammer", {
+						TID: "TID_HAMMER",
+						Weapon: "HammerWeapon",
+						...unlocked,
+					}),
 					entry("Disabled", {
 						Disabled: true,
 						TID: "TID_HAMMER",
 						Weapon: "HammerWeapon",
+						...unlocked,
 					}),
 					entry("TempKit_Fisherman", {
 						TID: "TID_FISH",
 						Weapon: "HammerWeapon",
+						...unlocked,
 					}),
-					entry("NoAttack", { TID: "TID_HAMMER", Weapon: "Missing" }),
-					entry("Unnamed", { Weapon: "HammerWeapon" }),
-					entry("OffAttack", { TID: "TID_HAMMER", Weapon: "OffWeapon" }),
+					entry("NoAttack", {
+						TID: "TID_HAMMER",
+						Weapon: "Missing",
+						...unlocked,
+					}),
+					entry("Unnamed", { Weapon: "HammerWeapon", ...unlocked }),
+					entry("OffAttack", {
+						TID: "TID_HAMMER",
+						Weapon: "OffWeapon",
+						...unlocked,
+					}),
+					/* No Weaponsmith level and no battle_kit_levels rows: players cannot unlock it. */
+					entry("Locked", { TID: "TID_HAMMER", Weapon: "HammerWeapon" }),
 				],
 				gear: [
 					entry("HammerWeapon", { ForPlayer: true, Type: "Weapon" }),
@@ -177,6 +206,7 @@ describe("weapon release gate of time goals", () => {
 		expect(Object.fromEntries(names)).toEqual({
 			Disabled: undefined,
 			Hammer: "Head Banger",
+			Locked: undefined,
 			NoAttack: undefined,
 			OffAttack: undefined,
 			TempKit_Fisherman: undefined,

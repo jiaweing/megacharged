@@ -15,6 +15,7 @@ import {
 	type Release,
 	rehash,
 } from "./entity-factory";
+import { kitAccess, LOCKED_KIT } from "./kits";
 import { type ExtractedData, num, str } from "./load";
 import { type NamedItem, resolveSameNames } from "./same-names";
 
@@ -36,8 +37,9 @@ import { type NamedItem, resolveSameNames } from "./same-names";
  * finds a released weapon record links the skin to it.
  *
  * Released: enabled for players and with an English name, so no skin of an
- * unreleased shop leaks; of skins with the same name, one that names its
- * weapon is kept.
+ * unreleased shop leaks, and not made only for battle kits players cannot
+ * unlock (kits.ts), so no skin of an unreleased weapon leaks; of skins with
+ * the same name, one that names its weapon is kept.
  */
 
 /** cosmetics.json `slot` of a weapon skin. */
@@ -71,11 +73,16 @@ export const isDefaultSkin = (key: string): boolean => DEFAULT_SKIN.test(key);
 export function skinRelease(
 	key: string,
 	row: CsvRow,
-	hasEnglishName: boolean
+	hasEnglishName: boolean,
+	/** The skin is made only for battle kits players cannot unlock (kits.ts). */
+	kitLocked = false
 ): Release {
 	const blockers: string[] = [];
 	if (row.enabledForPlayers !== true) {
 		blockers.push("not enabled for players");
+	}
+	if (kitLocked) {
+		blockers.push(LOCKED_KIT);
 	}
 	if (!hasEnglishName) {
 		blockers.push("no English name");
@@ -143,6 +150,7 @@ function skinItems(
 	entities: readonly DraftEntity[]
 ): SkinItem[] {
 	const weaponOf = weaponFinder(data, entities);
+	const kits = kitAccess(data);
 	const items: SkinItem[] = [];
 	for (const entry of data.optionalTable(COSMETICS_TABLE).entries) {
 		const [row] = entry.rows;
@@ -154,7 +162,12 @@ function skinItems(
 			key: entry.name,
 			name: displayName(name ?? entry.name),
 			rank: str(row.gearName) ? 1 : 0,
-			release: skinRelease(entry.name, row, name !== undefined),
+			release: skinRelease(
+				entry.name,
+				row,
+				name !== undefined,
+				kits.skinLocked(row, name)
+			),
 			row,
 			weapon: weaponOf(row),
 		});

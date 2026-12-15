@@ -8,6 +8,7 @@ import { displayName } from "@mocodb/game-data/text";
 import type { CsvRow, TableEntry } from "../csv";
 import { GEAR } from "./creatures";
 import { defined } from "./entity-factory";
+import { BATTLE_KITS, kitAccess } from "./kits";
 import { type ExtractedData, num, str } from "./load";
 import { BATTLE_SCENES } from "./scene-release";
 
@@ -28,7 +29,6 @@ import { BATTLE_SCENES } from "./scene-release";
  */
 
 export const ACHIEVEMENTS = "csv_logic/achievements";
-export const BATTLE_KITS = "csv_logic/battle_kits";
 
 const SCORE_COLUMNS = [1, 2, 3, 4, 5].map((goal) => ({
 	column: `ScoreTreshold${goal}`,
@@ -106,11 +106,13 @@ function readEvents(data: ExtractedData): EventFile[] {
 
 /**
  * The English name of a battle kit, or undefined when the database may not
- * name it. A kit counts as released when it has an English name without a
- * test marker, its row name has no test or prototype marker (isNotLiveKey)
- * and does not start with "Temp" (the game's TempKit_ and TempMutant_ kits
- * of single missions), it is not Disabled, and its main attack
- * (battle_kits.Weapon) is a gear.csv row for players that is not Disabled.
+ * name it. A kit counts as released when players can unlock it (kits.ts:
+ * a Weaponsmith level or battle_kit_levels rows), it has an English name
+ * without a test marker, its row name has no test or prototype marker
+ * (isNotLiveKey) and does not start with "Temp" (the game's TempKit_ and
+ * TempMutant_ kits of single missions), it is not Disabled, and its main
+ * attack (battle_kits.Weapon) is a gear.csv row for players that is not
+ * Disabled.
  * The gear record of that attack itself stays hidden in mocodb (a kit's
  * attack has no EstimatedXpLevel), so the kit's own flags decide.
  */
@@ -120,7 +122,11 @@ export function kitName(
 ): string | undefined {
 	const row = kit?.rows[0];
 	const english = data.text(row?.TID);
-	if (!(kit && row && english) || row.Disabled === true) {
+	if (
+		!(kit && row && english) ||
+		row.Disabled === true ||
+		!kitAccess(data).canUnlock(kit.name)
+	) {
 		return;
 	}
 	if (

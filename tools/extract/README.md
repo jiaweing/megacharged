@@ -452,6 +452,17 @@ cannot tell, an entry in `packages/game-data/release-allowlist.json` can release
 a record, and every entry must link a public official source. When unsure, a
 record stays hidden.
 
+Weapons not out yet ship with the live ones, with English names, gear rows for
+players, models and skins (Buzz-Kill, CPU Bomb, Portable Portal, Monster
+Slugger, Soulstrike, the Heartspade of Draynor in 14.4.0). What tells them apart
+is how a battle kit is unlocked (`src/import/kits.ts`): a kit players can get
+has a `battle_kits.WeaponsmithLevel` or rows in `battle_kit_levels`, and is not
+Disabled. Everything that belongs only to kits without either is hidden: the
+weapon rows that are a kit's attack or wear its attack's prefab, the weapon
+skins made for it (by `gearName`, by `group`, else by the kit name in the
+skin's English name), the dojos named after it (`W00_DG_DOJO_<KIT>N`), and the
+weapon name on dojo time goals. The models step makes no models for them.
+
 The gate itself is in `packages/db/src/game-queries.ts`: every query filters on
 `released` and strips references to hidden records, so nothing unreleased
 leaves the API.
