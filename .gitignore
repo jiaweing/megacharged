@@ -84,3 +84,24 @@ pnpm-lock.yaml
 
 # tear property-test failure logs
 .tear-failures/
+
+# Supercell's files: the game font and slices of real game data with the tests
+# that read them. Kept out of the repo; scripts/private-assets has the list and
+# the restore step the build server runs.
+/apps/web/public/fonts/moco-sans/
+/apps/web/src/lib/map/fixtures/
+/apps/web/src/lib/map/campaign-story.test.ts
+/apps/web/src/lib/map/label-place.test.ts
+/apps/web/src/lib/map/legend.test.ts
+/apps/web/src/lib/map/mark-points.test.ts
+/apps/web/src/lib/map/marker-types.test.ts
+/apps/web/src/lib/map/marks.test.ts
+/apps/web/src/lib/map/slice.test.ts
+/tools/extract/test/fixtures/campaign-14.4.0/
+/tools/extract/test/fixtures/chaos-14.4.0/
+/tools/extract/test/fixtures/models-14.4.0/
+/tools/extract/test/fixtures/zones-14.4.0.json
+/tools/extract/test/campaign-14.4.0.test.ts
+/tools/extract/test/chaos-14.4.0.test.ts
+/tools/extract/test/models-prefab.test.ts
+/tools/extract/test/zones.test.ts

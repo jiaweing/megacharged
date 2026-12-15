@@ -1,7 +1,8 @@
-# Paths the public repo (github.com/jiaweing/megacharged) leaves out: game
-# files and data from mo.co that are Supercell's and not ours to license, and
-# the tests that need them. They stay in the private repo, which the live site
-# builds from. scripts/public/export.sh reads this list: one path per line,
+# Paths this repo leaves out: game files and data from mo.co that are
+# Supercell's and not ours to license, and the tests that read them. They are
+# not in git (see .gitignore). manifest.txt lists each file with its SHA-256;
+# the build server keeps the files in a store, and restore.sh puts them back
+# into a checkout before the tests and the site build run. One path per line;
 # a folder takes everything in it.
 
 # The game font, mocoSans (Supercell's mo.co fan kit). Titles fall back to Golos Text.

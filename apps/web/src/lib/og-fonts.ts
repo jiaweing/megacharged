@@ -4,10 +4,10 @@ import { join } from "node:path";
 /*
  * Fonts of the share cards. Golos Text (SIL Open Font License) is in the repo.
  * mocoSans, the game's font from Supercell's mo.co fan kit, is used under the
- * Fan Content Policy, not under this repo's licence, so the public repo does
- * not carry it: it sits in public/fonts/moco-sans on the live site's build
- * only (see the README there). Without it the cards set every line in Golos
- * Text.
+ * Fan Content Policy, not under this repo's licence, so the repo does not
+ * carry it: the build server puts it in public/fonts/moco-sans for the live
+ * site's build (scripts/private-assets). Without it the cards set every line
+ * in Golos Text.
  */
 
 // The server runs from apps/web with the whole repo beside it (next start),

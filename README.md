@@ -70,13 +70,13 @@ No game files are stored in this repo. The import reads a released mo.co APK and
 
 On a new game version, `tools/extract/update.ts` finds it in the store, extracts it and publishes it without a gap. [tools/extract/README.md](tools/extract/README.md) has every command and option.
 
-The game font (mocoSans, from Supercell's mo.co fan kit) and the slices of real game data some tests use are not in this repo; [scripts/public/exclude.txt](scripts/public/exclude.txt) lists them. Without the font the titles are set in Golos Text. To see them as on the site, put the OTF files from the kit's `moco_fonts.zip` in `apps/web/public/fonts/moco-sans/`.
+The game font (mocoSans, from Supercell's mo.co fan kit) and the slices of real game data some tests use are Supercell's, so they are not in this repo; [scripts/private-assets/paths.txt](scripts/private-assets/paths.txt) lists them. The build server keeps a copy and puts them back before the tests and the site build ([scripts/private-assets/restore.sh](scripts/private-assets/restore.sh)), so the live site and its checks use them. Without the font the titles are set in Golos Text. To see them as on the site, put the OTF files from the kit's `moco_fonts.zip` in `apps/web/public/fonts/moco-sans/`.
 
 ## Contributing
 
 Issues and pull requests are welcome. Run the checks above before you open a pull request.
 
-This repo is a copy of a private one that also holds the game files, synced every hour. An accepted pull request is applied there with you as its author and comes back here with the next sync.
+This is the one Megacharged repo: all work, branches and pull requests happen here, and the live site at [mc.jiaweing.com](https://mc.jiaweing.com) is built from `main`.
 
 Megacharged has no accounts and no sign-in, and that stays so.
 

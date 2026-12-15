@@ -14,8 +14,8 @@
  * 6 Dec 2026. The policy says Supercell assets can't be modified, so the
  * files are the kit's OTF files byte for byte: no subsetting, renaming of
  * glyphs or conversion. They are served from the web app's
- * public/fonts/moco-sans, which the public repo leaves out (the font is not
- * under its licence): there, and wherever the files are missing, the titles
+ * public/fonts/moco-sans, which the repo leaves out (the font is not under its
+ * licence; the build server restores it): wherever the files are missing, the titles
  * fall back to Golos Text in the stacks below. The fan notice stays on every
  * page, and our wordmark stays in our own type (Golos Text, SIL Open Font
  * License), never in mocoSans.

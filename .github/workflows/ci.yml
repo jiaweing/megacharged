@@ -1,6 +1,7 @@
-# Checks of the public repo: type check, tests and the web build on every push
-# to main and every pull request, or by hand. It runs in github.com/jiaweing/megacharged
-# only; the private repo has check.yml.
+# Checks of the repo: type check, tests and the web build on every push to main
+# and every pull request, or by hand, in github.com/jiaweing/megacharged. The
+# tests that read Supercell's files (scripts/private-assets/paths.txt) are not
+# in the repo; the build server restores and runs them.
 name: ci
 on:
   push:
