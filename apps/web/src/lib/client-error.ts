@@ -1,8 +1,8 @@
 /**
  * Error reports the browser sends to /api/client-error when a page breaks,
  * so a reader's error id can be matched with a line in the web server's log.
- * No account, no address: what the page was, what broke and a plain
- * description of the device.
+ * No account, no address: what the page was, what broke, a plain
+ * description of the device and the tab's random session id.
  */
 
 export const CLIENT_ERROR_PATH = "/api/client-error";
@@ -10,7 +10,7 @@ export const CLIENT_ERROR_PATH = "/api/client-error";
 /** The largest report body the route reads. */
 export const REPORT_MAX_BYTES = 16 * 1024;
 
-/** An id, build or digest: at most 64 letters, digits, dots, underscores and dashes. */
+/** An id, build, digest or session: at most 64 letters, digits, dots, underscores and dashes. */
 const SANE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
 /** Longest text kept of each field; the rest is cut off. */
@@ -32,6 +32,8 @@ export interface ClientErrorReport {
 	digest?: string;
 	id: string;
 	message: string;
+	/** The tab's anonymous id (lib/session-id.ts), to find its API reads too. */
+	session?: string;
 	source: ReportSource;
 	stack?: string;
 	url: string;
@@ -83,6 +85,7 @@ export function parseClientError(body: unknown): ClientErrorReport | null {
 	const id = idField(body.id);
 	const build = idField(body.build);
 	const digest = idField(body.digest);
+	const session = idField(body.session);
 	const message = text(body.message, FIELD_MAX.message);
 	const stack = text(body.stack, FIELD_MAX.stack);
 	const url = text(body.url, FIELD_MAX.url);
@@ -92,6 +95,7 @@ export function parseClientError(body: unknown): ClientErrorReport | null {
 		!(id && message && url && device && source) ||
 		build === null ||
 		digest === null ||
+		session === null ||
 		stack === null ||
 		!isWebUrl(url)
 	) {
@@ -103,6 +107,7 @@ export function parseClientError(body: unknown): ClientErrorReport | null {
 		digest,
 		id,
 		message,
+		session,
 		source,
 		stack,
 		url,

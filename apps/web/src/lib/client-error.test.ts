@@ -18,6 +18,7 @@ const REPORT = {
 	digest: "1234567890",
 	id: "Xy_9-abcDEF1",
 	message: "Cannot read properties of undefined",
+	session: "Tab_session1",
 	source: "page",
 	stack:
 		"TypeError: Cannot read properties of undefined\n    at Pin (map.js:1:2)",
@@ -30,10 +31,16 @@ describe("parseClientError", () => {
 	});
 
 	test("needs only an id, message, page, device and source", () => {
-		const { build: _b, digest: _d, stack: _s, ...bare } = REPORT;
+		const { build: _b, digest: _d, session: _n, stack: _s, ...bare } = REPORT;
 		expect(parseClientError(bare)).toEqual(bare);
 		expect(
-			parseClientError({ ...bare, build: null, digest: "", stack: "  " })
+			parseClientError({
+				...bare,
+				build: null,
+				digest: "",
+				session: "",
+				stack: "  ",
+			})
 		).toEqual(bare);
 	});
 
@@ -53,8 +60,8 @@ describe("parseClientError", () => {
 		}
 	});
 
-	test("turns away a missing or odd id, build or digest", () => {
-		for (const field of ["id", "build", "digest"] as const) {
+	test("turns away a missing or odd id, build, digest or session", () => {
+		for (const field of ["id", "build", "digest", "session"] as const) {
 			for (const odd of ["a b", "x".repeat(65), "<b>", 7]) {
 				expect(parseClientError({ ...REPORT, [field]: odd })).toBeNull();
 			}
@@ -113,19 +120,21 @@ describe("error reports in the browser", () => {
 		expect(gate("f")).toBe(false);
 	});
 
-	test("the copied details name the id, code, build, page and device", () => {
+	test("the copied details name the id, code, build, session, page and device", () => {
 		const report: ClientErrorReport = REPORT;
 		expect(detailsText(report)).toBe(
 			[
 				"Error id: Xy_9-abcDEF1",
 				"Error code: 1234567890",
 				"Build: AbC123_build",
+				"Session: Tab_session1",
 				"Page: https://megacharged.example/map?pin=abc",
 				"Device: Mozilla/5.0 (Example) | 390x844 @3x | iOS",
 			].join("\n")
 		);
-		const { build: _b, digest: _d, ...bare } = REPORT;
+		const { build: _b, digest: _d, session: _n, ...bare } = REPORT;
 		expect(detailsText(bare)).not.toContain("Build:");
 		expect(detailsText(bare)).not.toContain("Error code:");
+		expect(detailsText(bare)).not.toContain("Session:");
 	});
 });

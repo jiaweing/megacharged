@@ -5,6 +5,7 @@ import type { EntityKind } from "@mocodb/game-data/kinds";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiBase } from "@/lib/asset";
+import { withSession } from "@/lib/session-id";
 
 /**
  * The released records of one kind from the game API, in the browser, for
@@ -41,11 +42,14 @@ export function useRecords(
 		setStatus("loading");
 		const load = async () => {
 			try {
-				const response = await fetch(recordsUrl(kind, gameVersion), {
-					// A reload asks the API again instead of the HTTP cache.
-					cache: attempt > 0 ? "reload" : "default",
-					signal: controller.signal,
-				});
+				const response = await fetch(
+					recordsUrl(kind, gameVersion),
+					withSession({
+						// A reload asks the API again instead of the HTTP cache.
+						cache: attempt > 0 ? "reload" : "default",
+						signal: controller.signal,
+					})
+				);
 				if (!response.ok) {
 					throw new Error(`the API answered ${response.status}`);
 				}

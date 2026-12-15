@@ -1,6 +1,6 @@
 import { cors } from "hono/cors";
 
-import { REQUEST_ID_HEADER } from "./trace";
+import { REQUEST_ID_HEADER, SESSION_HEADER } from "./trace";
 
 /**
  * Reads CORS_ORIGIN, a comma-separated list of web origins such as
@@ -31,15 +31,21 @@ export function parseOrigins(value: string): string[] {
 	return [...new Set(origins)];
 }
 
+/** How long a browser may reuse a preflight answer: two hours, Chrome's cap. */
+export const PREFLIGHT_MAX_AGE = 7200;
+
 /**
  * CORS for the web app: only the listed origins, with cookies for auth. The
- * page may read each answer's request id.
+ * page may send its tab's session id and read each answer's request id. A
+ * browser keeps each preflight answer for two hours, so the session header
+ * costs one extra request per address in that time.
  */
 export const webCors = (origins: readonly string[]) =>
 	cors({
-		allowHeaders: ["Content-Type", "Authorization"],
+		allowHeaders: ["Content-Type", "Authorization", SESSION_HEADER],
 		allowMethods: ["GET", "POST", "OPTIONS"],
 		credentials: true,
 		exposeHeaders: [REQUEST_ID_HEADER],
+		maxAge: PREFLIGHT_MAX_AGE,
 		origin: [...origins],
 	});

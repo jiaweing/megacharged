@@ -5,6 +5,7 @@ import { webCors } from "../src/origins";
 import {
 	DEV_BUILD,
 	REQUEST_ID_HEADER,
+	SESSION_HEADER,
 	sanitizeRequestId,
 	serverBuild,
 	traceErrors,
@@ -90,6 +91,38 @@ describe("traceRequests", () => {
 			plain.headers.get(REQUEST_ID_HEADER),
 			odd.headers.get(REQUEST_ID_HEADER),
 		]);
+	});
+
+	test("logs the tab's session id beside the request id", async () => {
+		const { app, lines } = tracedApp();
+		await app.request("/api/ok", {
+			headers: { [SESSION_HEADER]: "Tab_session1" },
+		});
+		await app.request("/api/ok", {
+			headers: { [SESSION_HEADER]: "not a session" },
+		});
+		await app.request("/api/ok");
+		expect(lines.map((line) => line.session)).toEqual([
+			"Tab_session1",
+			undefined,
+			undefined,
+		]);
+	});
+
+	test("lets the web app send its session id across origins", async () => {
+		const { app } = tracedApp();
+		const response = await app.request("/api/ok", {
+			headers: {
+				"Access-Control-Request-Headers": SESSION_HEADER,
+				"Access-Control-Request-Method": "GET",
+				Origin: SITE,
+			},
+			method: "OPTIONS",
+		});
+		expect(response.headers.get("Access-Control-Allow-Headers")).toContain(
+			SESSION_HEADER
+		);
+		expect(response.headers.get("Access-Control-Max-Age")).toBe("7200");
 	});
 
 	test("lets the web app read the id across origins", async () => {

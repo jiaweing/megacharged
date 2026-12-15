@@ -3,11 +3,13 @@ import {
 	type ClientErrorReport,
 	type ReportSource,
 } from "./client-error";
+import { sessionId, shortId } from "./session-id";
 
 /**
  * The browser side of error reports (see lib/client-error.ts): a fresh id for
- * each error, a plain description of the device, the report sent once, and
- * the text the "Copy details" button copies.
+ * each error, the tab's anonymous session id (lib/session-id.ts), a plain
+ * description of the device, the report sent once, and the text the "Copy
+ * details" button copies.
  */
 
 /** Reports of one kind a page load sends at most. */
@@ -27,13 +29,7 @@ export const rememberBuild = (build: string) => {
 export const reportBuild = (): string | undefined => pageBuild;
 
 /** A new error id: 12 characters, short enough to read out. */
-export function newErrorId(): string {
-	const bytes = new Uint8Array(9);
-	crypto.getRandomValues(bytes);
-	return btoa(String.fromCharCode(...bytes))
-		.replaceAll("+", "-")
-		.replaceAll("/", "_");
-}
+export const newErrorId = (): string => shortId();
 
 interface NavigatorWithData extends Navigator {
 	userAgentData?: { platform?: string };
@@ -75,6 +71,7 @@ export function buildReport(
 		build: reportBuild(),
 		device: describeDevice(),
 		id,
+		session: sessionId(),
 		source,
 		url: window.location.href,
 	};
@@ -117,6 +114,7 @@ export function detailsText(report: ClientErrorReport): string {
 		`Error id: ${report.id}`,
 		report.digest ? `Error code: ${report.digest}` : null,
 		report.build ? `Build: ${report.build}` : null,
+		report.session ? `Session: ${report.session}` : null,
 		`Page: ${report.url}`,
 		`Device: ${report.device}`,
 	]

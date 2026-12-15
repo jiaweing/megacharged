@@ -14,6 +14,7 @@ import { apiBase } from "@/lib/asset";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
 import { searchSections } from "@/lib/screen/search-sections";
+import { withSession } from "@/lib/session-id";
 
 const LOCAL_LIMIT = 6;
 const PER_GROUP = 6;
@@ -88,7 +89,7 @@ export function ScreenSearch({
 			try {
 				const response = await fetch(
 					`${apiBase()}/api/search?q=${encodeURIComponent(needle)}`,
-					{ signal: controller.signal }
+					withSession({ signal: controller.signal })
 				);
 				if (!response.ok) {
 					return;
@@ -216,7 +217,7 @@ export function ScreenSearch({
 						}
 						// Enter opens the top hit: a thing on this map first, else the best record.
 						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-							const pin = local[0];
+							const [pin] = local;
 							const record = sections[0]?.results[0];
 							if (pin) {
 								onPickGroup(pin);

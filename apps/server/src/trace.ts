@@ -9,6 +9,14 @@ import { HTTPException } from "hono/http-exception";
  */
 export const REQUEST_ID_HEADER = "x-request-id";
 
+/**
+ * The anonymous id of the browser tab a read came from (apps/web/src/lib/
+ * session-id.ts): random, kept in the tab's sessionStorage, never a cookie.
+ * Logged beside the request id so one visit's reads and error reports can be
+ * found together.
+ */
+export const SESSION_HEADER = "x-session-id";
+
 /** What the API says its build is when it does not run from a production image. */
 export const DEV_BUILD = "development";
 
@@ -64,7 +72,8 @@ const logPath = (path: string): string => path.slice(0, PATH_MAX);
 
 /**
  * Gives every request an id, sends it back in the x-request-id header and
- * writes one JSON line per request to stdout once the answer is ready.
+ * writes one JSON line per request to stdout once the answer is ready, with
+ * the tab's session id when the browser sent a sane one.
  */
 export const traceRequests =
 	({ build, write = toStdout }: TraceOptions): MiddlewareHandler =>
@@ -72,6 +81,7 @@ export const traceRequests =
 		const id =
 			sanitizeRequestId(c.req.header(REQUEST_ID_HEADER)) ?? crypto.randomUUID();
 		c.set("requestId", id);
+		const session = sanitizeRequestId(c.req.header(SESSION_HEADER));
 		const ts = new Date().toISOString();
 		const started = performance.now();
 		let status = 500;
@@ -88,6 +98,7 @@ export const traceRequests =
 					method: c.req.method,
 					ms: Math.round(performance.now() - started),
 					path: logPath(c.req.path),
+					session,
 					status,
 					ts,
 				})

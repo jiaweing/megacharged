@@ -5,6 +5,8 @@ import { CARD_ART_KINDS } from "@mocodb/game-data/card-art";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { useEffect, useState } from "react";
 
+import { withSession } from "@/lib/session-id";
+
 import { recordsUrl } from "./use-records";
 
 /**
@@ -19,7 +21,7 @@ const asked = new Map<EntityKind, Promise<EntitySummary[]>>();
 const listOf = (kind: EntityKind): Promise<EntitySummary[]> => {
 	let pending = asked.get(kind);
 	if (!pending) {
-		pending = fetch(recordsUrl(kind))
+		pending = fetch(recordsUrl(kind), withSession())
 			.then((response) =>
 				response.ok
 					? (response.json() as Promise<{ items: EntitySummary[] }>)

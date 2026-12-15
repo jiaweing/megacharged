@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { apiBase } from "@/lib/asset";
+import { withSession } from "@/lib/session-id";
 
 /**
  * One read-only answer of the game API, in the browser, for the panels
@@ -43,7 +44,7 @@ const wait = (ms: number) =>
 	});
 
 async function readOnce(path: string): Promise<Answer> {
-	const response = await fetch(`${apiBase()}${path}`);
+	const response = await fetch(`${apiBase()}${path}`, withSession());
 	if (response.status === 404) {
 		return { found: false };
 	}
