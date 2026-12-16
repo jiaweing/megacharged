@@ -18,6 +18,7 @@ import {
 } from "../extract";
 import { ExtractedData } from "../import/load";
 import type { StepRecorder } from "./measure";
+import { type ModelTools, runModelSteps } from "./model-steps";
 import { UpdateFailure } from "./outcome";
 
 /**
@@ -31,6 +32,8 @@ export interface DataOptions {
 	apksDir: string;
 	astcenc: string;
 	log: (line: string) => void;
+	/** Tools of the models and still steps; none: no models and stills. */
+	modelTools?: ModelTools;
 	steps: StepRecorder;
 }
 
@@ -48,6 +51,8 @@ export interface ExtractOptions {
 	/** The data and art step; the tests give a small made-up game here. */
 	extractData?: ExtractData;
 	log: (line: string) => void;
+	/** Tools of the models and still steps (model-steps.ts), when the host has them. */
+	modelTools?: ModelTools;
 	pin: SignerPin;
 	source: UpdateBundle["source"];
 	steps: StepRecorder;
@@ -94,23 +99,34 @@ async function verifyBundle(
 	}
 }
 
-/** The steps "extract" and "art": the same functions as run.ts and art.ts. */
+/**
+ * The steps "extract" and "art", the same functions as run.ts and art.ts,
+ * then "models" and "stills" when the host has their tools.
+ */
 export async function extractDataAndArt(
 	file: string,
 	dataDir: string,
-	{ apksDir, astcenc, log, steps }: DataOptions
+	{ apksDir, astcenc, log, modelTools, steps }: DataOptions
 ): Promise<ExtractManifest> {
 	const manifest = await steps.run("extract", () =>
 		extractRelease(file, dataDir)
 	);
-	await steps.run("art", async () => {
-		const source = await openApkSource(file, apksDir);
-		try {
-			return await extractArt(source, new ExtractedData(dataDir), astcenc, log);
-		} finally {
-			source.close();
+	const source = await openApkSource(file, apksDir);
+	try {
+		await steps.run("art", () =>
+			extractArt(source, new ExtractedData(dataDir), astcenc, log)
+		);
+		if (modelTools) {
+			await runModelSteps(source, dataDir, {
+				astcenc,
+				log,
+				steps,
+				tools: modelTools,
+			});
 		}
-	});
+	} finally {
+		source.close();
+	}
 	return manifest;
 }
 
@@ -119,7 +135,13 @@ export async function extractBundle(
 	dataDir: string,
 	options: ExtractOptions
 ): Promise<ExtractedBundle> {
-	const { astcenc, extractData = extractDataAndArt, log, steps } = options;
+	const {
+		astcenc,
+		extractData = extractDataAndArt,
+		log,
+		modelTools,
+		steps,
+	} = options;
 	const apksDir = join(dataDir, APKS_DIR);
 	const version = await steps.run("verify", () =>
 		verifyBundle(file, apksDir, options)
@@ -129,6 +151,7 @@ export async function extractBundle(
 		apksDir,
 		astcenc,
 		log,
+		modelTools,
 		steps,
 	});
 	rmSync(apksDir, { force: true, recursive: true });

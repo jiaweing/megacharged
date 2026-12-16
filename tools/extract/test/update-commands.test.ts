@@ -6,17 +6,20 @@ import {
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { latestVersion } from "@mocodb/db/game-queries";
 import { UpdateRunModel, UpdateStateModel } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type { UpdateSummary } from "@mocodb/game-data/update";
 
+import { STILLS_CACHE_DIR } from "../src/stills/manifest";
+import type { DataOptions } from "../src/update/extract-step";
 import { LOCK_FILE, systemLockDeps } from "../src/update/lock";
 import type { FetchSource } from "../src/update/sources";
 import { fixture, tempDir } from "./helpers";
 import {
+	fakeExtract,
 	folders,
 	gameFile,
 	initModels,
@@ -98,6 +101,36 @@ describe("two hosts: extract on build-1, import on the box", () => {
 		expect(
 			readdirSync(build1.work).some((name) => name.startsWith("run-"))
 		).toBe(false);
+	});
+
+	test("extract hands the models and still tools of the host to the extraction", async () => {
+		const host = folders(false);
+		gameFile(host.inbox, "1.0.0.1");
+		let given: DataOptions["modelTools"];
+		const summary = await update(
+			["extract"],
+			{
+				extractData: (file, dataDir, options) => {
+					given = options.modelTools;
+					return fakeExtract(file, dataDir, options);
+				},
+			},
+			{
+				...host.env,
+				MOCODB_MODELS_DECODER: "decoder-checkout",
+				MOCODB_MODELS_PYTHON: "venv/bin/python",
+				MOCODB_STILLS_BROWSER: "chrome-headless-shell",
+			}
+		);
+		expect(summary.result).toBe("extracted");
+		expect(given).toEqual({
+			browser: resolve("chrome-headless-shell"),
+			decoder: {
+				dir: resolve("decoder-checkout"),
+				python: resolve("venv/bin/python"),
+			},
+			stillsCache: join(host.work, STILLS_CACHE_DIR),
+		});
 	});
 
 	test("a wrong SHA-256 is refused before anything is unpacked", async () => {

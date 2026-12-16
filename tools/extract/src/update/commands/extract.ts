@@ -11,6 +11,7 @@ import {
 	waitingFor,
 } from "../game-file";
 import { writeHandover } from "../handover";
+import { modelToolsOf } from "../model-steps";
 import { InboxSource } from "../sources";
 import { isNewer } from "../state";
 import { fetchStoreVersion } from "../store-version";
@@ -29,7 +30,7 @@ export function findGameFile(ctx: RunContext): GameFile | undefined {
 	return path ? { path, source: "inbox" } : undefined;
 }
 
-/** Signature, version, data and art of one game file into `<runDir>/data`. */
+/** Signature, version, data, art and models of one game file into `<runDir>/data`. */
 export const extractGameFile = (
 	ctx: RunContext,
 	file: GameFile,
@@ -40,6 +41,7 @@ export const extractGameFile = (
 		expected,
 		extractData: ctx.deps.extractData,
 		log: ctx.deps.log,
+		modelTools: modelToolsOf(ctx.config),
 		pin: ctx.deps.signerPin,
 		source: file.source,
 		steps: ctx.steps,
