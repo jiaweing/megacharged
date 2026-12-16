@@ -32,6 +32,20 @@ two tiles of each zone, stacked in columns (for example x 0 to 2, y 0 to 16 on
   `unplaced` as its own count.
 - A map without a layout image of its own size has no swatches.
 
+Ambush zones (`IsAmbush`) are painted into the walls round the ground: the
+monster waits there and comes onto the ground when a player is near. In 14.4.0
+4,594 of 11,740 ambush placements are off the ground (4,396 of them 1 to 3
+tiles, at most 8 on a released map). The map picture draws only the ground, so
+`src/import/onto-ground.ts` keeps every pin on it:
+
+- A placed marker (spawn, Chaos Fog, boss spawner or landmark) whose tile is
+  not ground, or is off the map, moves to the middle of the nearest ground tile
+  (straight-line distance; on a tie the topmost, then the leftmost). Ground is
+  the layout image less loose ground, as the site draws it.
+- Its `zone`, `bounds` and `outline` keep the painted tiles.
+- Unplaced swatches and maps without a layout image of their size are left as
+  they are.
+
 ## Map zones
 
 `map.zones` of an area, rift or dojo record holds every area of its map that

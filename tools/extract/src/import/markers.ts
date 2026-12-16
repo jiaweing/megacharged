@@ -18,6 +18,7 @@ import {
 import { statsFrom } from "./entity-factory";
 import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
+import { drawnGround, pinsOnGround } from "./onto-ground";
 import {
 	buildMapZones,
 	encountersOf,
@@ -253,6 +254,9 @@ export function buildSceneMarkers(
 			y: prefab.y,
 		});
 	});
+
+	// Spawns painted into a wall show on the ground next to it (./onto-ground.ts).
+	pinsOnGround(markers, drawnGround(data, map));
 
 	return {
 		map: {
