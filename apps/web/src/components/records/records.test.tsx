@@ -150,7 +150,7 @@ describe("the live model", () => {
 		await hover("Bob");
 		expect(viewer.mounted).toEqual([
 			{
-				options: { motion: true },
+				options: { motion: true, onContext: expect.any(Function) },
 				url: "https://api.example.test/api/art/model/boss/bob.glb?v=bbbbbbbbbbbbbbbbbbbb",
 			},
 		]);
@@ -163,6 +163,20 @@ describe("the live model", () => {
 		expect(viewer.disposed).toHaveLength(1);
 		expect(mediaOf("Bob").dataset.live).toBe("off");
 		expect(mediaOf("Bob").querySelector("canvas")).toBeNull();
+		expect(liveSlotTaken()).toBe(false);
+	});
+
+	test("the still comes back while the WebGL context is lost", async () => {
+		const viewer = fakeViewer();
+		await render(createElement(RecordRow, { record: BOB }), viewer);
+		await hover("Bob");
+		const tell = viewer.mounted[0]?.options.onContext;
+		await act(async () => tell?.(false));
+		expect(mediaOf("Bob").dataset.live).toBe("off");
+		await act(async () => tell?.(true));
+		expect(mediaOf("Bob").dataset.live).toBe("on");
+		await leave("Bob");
+		expect(viewer.disposed).toHaveLength(1);
 		expect(liveSlotTaken()).toBe(false);
 	});
 
@@ -231,7 +245,7 @@ describe("the live model", () => {
 		viewer.reduced = true;
 		await render(createElement(RecordRow, { record: BOB }), viewer);
 		await hover("Bob");
-		expect(viewer.mounted[0]?.options).toEqual({ motion: false });
+		expect(viewer.mounted[0]?.options.motion).toBe(false);
 	});
 
 	test("a device that should not show 3D keeps the still", async () => {
