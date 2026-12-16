@@ -31,9 +31,9 @@ export interface ModelManifest {
 	/** Character (characters.csv row name) to model name. */
 	characters: Record<string, string>;
 	/**
-	 * Weapon skin (cosmetics.json entry name) and golden variant (that name
-	 * plus "_golden") to model name. Missing in a manifest written before
-	 * skins had models.
+	 * Weapon skin, outfit and ride (cosmetics.json entry name) and a skin's
+	 * golden variant (its name plus "_golden") to model name. Missing in a
+	 * manifest written before skins had models.
 	 */
 	cosmetics?: Record<string, string>;
 	createdAt: string;

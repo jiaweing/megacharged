@@ -1,6 +1,7 @@
 import { lineageId } from "@mocodb/game-data/kinds";
 
 import { buildAreas } from "./areas";
+import { buildCosmetics } from "./cosmetic-items";
 import { buildCreatures } from "./creatures";
 import { addDailyJobs, jobItemKeys } from "./daily-jobs";
 import { type DraftEntity, refKey } from "./entity-factory";
@@ -115,6 +116,7 @@ export function buildImport(
 		...buildGear(data),
 	];
 	entities.push(...buildWeaponSkins(data, entities));
+	entities.push(...buildCosmetics(data));
 	addDailyJobs(data, entities);
 	addDrops(data, entities);
 	entities.push(...buildMaterials(data, entities, jobItemKeys(entities)));

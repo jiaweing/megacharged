@@ -25,12 +25,20 @@ export function countLabel(value: string, label: string): string {
 /** How many facts a text tile lists. */
 const TILE_FACTS = 3;
 
+/** Kinds the game names "<line> – <finish>", as weapon skins. */
+const LINE_NAMED: ReadonlySet<string> = new Set([
+	"outfit",
+	"ride",
+	"weaponSkin",
+]);
+
 /**
- * The name and the label under it. A weapon skin shows its line as the name
- * and its finish and "Golden" as the label (lib/skin-name.ts).
+ * The name and the label under it. A weapon skin, outfit or ride shows its
+ * line as the name and its finish (and "Golden") as the label
+ * (lib/skin-name.ts).
  */
 function cardName(record: RecordItem): { name: string; variant?: string } {
-	if (record.kind !== "weaponSkin") {
+	if (!LINE_NAMED.has(record.kind)) {
 		return { name: record.name, variant: record.variant };
 	}
 	const parts = skinNameParts(record.name);

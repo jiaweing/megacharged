@@ -3,6 +3,7 @@ import type { ApkSource } from "../apk-source";
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { CsvRow } from "../csv";
 import { CHARACTERS } from "../import/characters";
+import { cosmeticModels } from "../import/cosmetic-items";
 import { GEAR } from "../import/creatures";
 import { playerGearKind } from "../import/gear";
 import { kitAccess } from "../import/kits";
@@ -19,12 +20,19 @@ import { type PrefabVariant, prefabVariant } from "./variant";
  * Which models the models step makes: one per character prefab of
  * characters.csv (monsters, bosses, event and friendly characters; not the
  * player or mounts), per weapon and gadget prefab of gear.csv (passives and
- * upgrade cores keep their icons) and per released weapon skin prefab of
+ * upgrade cores keep their icons), per released weapon skin prefab of
  * cosmetics.json, with the rig and texture slots the prefab names, and a
- * golden copy of every skin (golden.ts).
+ * golden copy of every skin (golden.ts), and per shown outfit and ride
+ * (cosmetic-items.ts): an outfit's own prefab, a ride's Mount character.
+ * Outfits and rides stand in their idle pose; an outfit rig has no clips of
+ * its own, so it plays the player's idle (OUTFIT_IDLE), which every outfit's
+ * skeleton shares.
  */
 
 export const PREFAB_EXT = ".scene_bin";
+
+/** The player's idle clip, which outfits play (their rigs have no clips). */
+export const OUTFIT_IDLE = "sc3d/player_intro_idle.glb";
 
 /** A prefab's files with its variant (rig and texture slots), when it reads. */
 export interface WantedModel extends ModelFiles {
@@ -40,11 +48,12 @@ export interface WantedModel extends ModelFiles {
 }
 
 /**
- * characters.csv types that no record shows: the player (whose prefab is
- * the avatar every player dresses) and mounts (the player's cosmetics).
- * Every other character gets its model, so any record made of characters
- * (monsters, bosses, events such as the escorted Researcher, friendlies such
- * as the hungry Geckorin) finds one by its character keys (modelOf).
+ * characters.csv types that no character record shows: the player (whose
+ * prefab is the avatar every player dresses) and mounts (the player's rides,
+ * whose models the ride records get under `cosmetics`). Every other character
+ * gets its model, so any record made of characters (monsters, bosses, events
+ * such as the escorted Researcher, friendlies such as the hungry Geckorin)
+ * finds one by its character keys (modelOf).
  */
 export const MODELLESS_CHARACTER_TYPES: ReadonlySet<string> = new Set([
 	"Mount",
@@ -197,10 +206,37 @@ function skinPrefabs(data: ExtractedData): Map<string, string> {
 const gearTurn = (prefab: string): number | undefined =>
 	Object.hasOwn(GEAR_TURNS, prefab) ? GEAR_TURNS[prefab] : undefined;
 
+/** How one found prefab is shown: still gear or an idle model, golden or not. */
+interface WantedLook {
+	golden: boolean;
+	idle: string | undefined;
+	prefab: string;
+	still: boolean;
+	variant: PrefabVariant | undefined;
+}
+
+/** The manifest entry of one found prefab. */
+function wantedEntry(
+	files: Omit<ModelFiles, "idle">,
+	{ golden, idle, prefab, still, variant }: WantedLook
+): WantedModel {
+	const turn = still ? gearTurn(files.prefab) : undefined;
+	return {
+		...files,
+		...(idle && !still ? { idle } : {}),
+		...(still ? { look: "gear" as const } : {}),
+		...(turn ? { turn } : {}),
+		...(golden ? { golden: true as const } : {}),
+		prefabAsset: prefab,
+		...(variant ? { variant } : {}),
+	};
+}
+
 /**
  * The files of every wanted prefab; fills `gear`, `cosmetics`, `characters`
  * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
  * the moves of the player who holds it, so no idle clip is copied onto it.
+ * `fallbackIdle` is the clip a model plays when its rig has none of its own.
  */
 export function wantedModels(
 	source: ApkSource,
@@ -211,12 +247,15 @@ export function wantedModels(
 	const has = (path: string) => source.hasAsset(path);
 	const variantOf = variantReader(source, manifest);
 	const byModel = new Map<string, WantedModel>();
+	/** A clip the model may play when the game files have it. */
+	const usable = (clip?: string) => (clip && has(clip) ? clip : undefined);
 	const want = (
 		name: string,
 		prefab: string,
 		links: Record<string, string>,
 		still: boolean,
-		golden = false
+		golden = false,
+		fallbackIdle?: string
 	) => {
 		if (only && !only.has(name)) {
 			return;
@@ -232,18 +271,18 @@ export function wantedModels(
 			manifest.unresolved.push(name);
 			return;
 		}
-		const { idle, ...files } = found;
-		const turn = still ? gearTurn(files.prefab) : undefined;
+		const { idle: own, ...files } = found;
 		links[name] = modelName(files.prefab);
-		byModel.set(modelName(files.prefab), {
-			...files,
-			...(idle && !still ? { idle } : {}),
-			...(still ? { look: "gear" as const } : {}),
-			...(turn ? { turn } : {}),
-			...(golden ? { golden: true as const } : {}),
-			prefabAsset: prefab,
-			...(variant ? { variant } : {}),
-		});
+		byModel.set(
+			modelName(files.prefab),
+			wantedEntry(files, {
+				golden,
+				idle: own ?? usable(fallbackIdle),
+				prefab,
+				still,
+				variant,
+			})
+		);
 	};
 	const gear: Record<string, string> = {};
 	for (const [row, prefab] of gearPrefabs(data)) {
@@ -254,6 +293,16 @@ export function wantedModels(
 	for (const [skin, prefab] of skinPrefabs(data)) {
 		want(skin, prefab, cosmetics, true);
 		want(goldenKey(skin), prefab, cosmetics, true, true);
+	}
+	for (const [item, { kind, prefab }] of cosmeticModels(data)) {
+		want(
+			item,
+			prefab,
+			cosmetics,
+			false,
+			false,
+			kind === "outfit" ? OUTFIT_IDLE : undefined
+		);
 	}
 	manifest.cosmetics = cosmetics;
 	// Characters last: a character drawn with a gear prefab (the

@@ -341,10 +341,58 @@ export interface WeaponSkinData {
 	goldenVariant?: EntityRef;
 	/** Basic, Epic or Legendary. */
 	rarity: string;
+	/** Where the game gives it out, when its files say (not on golden variants). */
+	sources?: CosmeticSource[];
 	/** The weapon record it is for, when the site has one. */
 	weapon?: EntityRef;
 	/** The weapon's name, also when the site has no record of it. */
 	weaponName?: string;
+}
+
+/**
+ * One place the game gives out a cosmetic, as its own files say
+ * (tools/extract src/import/cosmetic-sources.ts): a reward of a Weapon
+ * Sprint (the game's point collecting events), the reward of a story quest
+ * objective, or a starter outfit. The shop's daily stock and its prices come
+ * from the game's server, not its files, so a shop item has no source here.
+ */
+export type CosmeticSource =
+	| {
+			/** Last day of the sprint in the game files, "YYYY-MM-DD" (UTC). */
+			ends?: string;
+			/** The sprint's English name, "Medicine Ball Sprint". */
+			name: string;
+			/**
+			 * Of a premium reward: the price of the sprint's Premium Style Pass
+			 * in US cents (pricepoints and billing_packages).
+			 */
+			passUsCents?: number;
+			/** The reward's number on its track, from 1, as the game counts ("reward #3"). */
+			reward: number;
+			/** First day of the sprint in the game files, "YYYY-MM-DD" (UTC). */
+			starts?: string;
+			/** The free track, or the premium track the Premium Style Pass opens. */
+			track: "free" | "premium";
+			type: "sprint";
+	  }
+	| {
+			/** The story quest record, when it is released. */
+			quest?: EntityRef;
+			type: "storyQuest";
+	  }
+	| { type: "starter" };
+
+/**
+ * An outfit or a ride, from the game's cosmetics
+ * (tools/extract src/import/cosmetic-items.ts).
+ */
+export interface CosmeticData {
+	/** The cosmetic set it belongs to, such as "Bubble Rush". */
+	collection?: string;
+	/** Basic, Epic or Legendary. */
+	rarity: string;
+	/** Where the game gives it out, when its files say. */
+	sources?: CosmeticSource[];
 }
 
 /** A step in the plain form of a questline (GET /api/entities/questline). */
@@ -377,6 +425,7 @@ export type EntityData =
 	| CreatureData
 	| GearData
 	| WeaponSkinData
+	| CosmeticData
 	| QuestlineData
 	| QuestlineDetails
 	| StoryQuestData

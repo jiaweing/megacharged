@@ -21,9 +21,10 @@ import type { AtlasCampaign, Stage } from "@/lib/map/model";
 import type { EntityStatus } from "@/lib/screen/use-entity";
 
 import { PLAIN_NOTE } from "./panel-styles";
-import { RecordDrops } from "./record-drops";
 import { Numbers, type RecordActions } from "./record-bits";
+import { CosmeticFacts, HowToGet } from "./record-cosmetic";
 import { Places, Variants } from "./record-creature";
+import { RecordDrops } from "./record-drops";
 import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
 import { RecordJobs } from "./record-jobs";
@@ -269,6 +270,12 @@ function KindSections({
 			) : null}
 			{kind === "weaponSkin" ? (
 				<SkinFacts actions={actions} entity={entity} />
+			) : null}
+			{kind === "outfit" || kind === "ride" ? (
+				<CosmeticFacts entity={entity} />
+			) : null}
+			{kind === "weaponSkin" || kind === "outfit" || kind === "ride" ? (
+				<HowToGet actions={actions} entity={entity} />
 			) : null}
 			{kind === "questline" ? (
 				<QuestSteps actions={actions} entity={entity} />

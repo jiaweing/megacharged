@@ -19,8 +19,8 @@ An unofficial map and database for mo.co, built from the game's released files. 
 
 - **Maps** of every area with its bosses, monsters, events, chests, chaos fog and quest spots, spawn timers, a legend to show or hide each kind, and a link for every view.
 - **Campaign map** of Dragonling World: each area's ground, its step in the story and the teleport gates between areas.
-- **Records** for every boss, monster, area, rift, dojo, weapon, gadget, passive, upgrade core and weapon skin, with stats and where to find them.
-- **3D models** of bosses, monsters and gear, converted from the game's own models, golden skins included.
+- **Records** for every boss, monster, area, rift, dojo, weapon, gadget, passive, upgrade core, weapon skin, outfit and ride, with stats and where to find them.
+- **3D models** of bosses, monsters, gear, outfits and rides, converted from the game's own models, golden skins included.
 - **Daily jobs** checklist for the campaign areas.
 - **Search** across bosses, places and gear.
 - **Game versions**: what each update changed, and the history of every record.

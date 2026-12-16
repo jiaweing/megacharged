@@ -5,6 +5,7 @@ import {
 	kindHref as siteKindHref,
 } from "@mocodb/game-data/site";
 import {
+	BikeIcon,
 	BombIcon,
 	BookOpenIcon,
 	CpuIcon,
@@ -20,6 +21,7 @@ import {
 	PawPrintIcon,
 	ScrollTextIcon,
 	ShieldIcon,
+	ShirtIcon,
 	SirenIcon,
 	SkullIcon,
 	SwordsIcon,
@@ -88,8 +90,18 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		"Materials creatures drop, and who drops them."
 	),
 	monster: style("chaos", PawPrintIcon, "Every chaos monster and its stats."),
+	outfit: style(
+		"amber",
+		ShirtIcon,
+		"Outfits you can wear, in 3D, and how to get them."
+	),
 	passive: style("navy", ShieldIcon, "Passives you can slot in."),
 	questline: style("chaos", ScrollTextIcon, "Questlines step by step."),
+	ride: style(
+		"amber",
+		BikeIcon,
+		"Rides you can travel on, in 3D, and how to get them."
+	),
 	rift: style("blue", OrbitIcon, "Rifts and arenas with their time limits."),
 	storyQuest: style(
 		"chaos",
@@ -120,6 +132,8 @@ export const SHELF_ORDER: EntityKind[] = [
 	"passive",
 	"upgradeCore",
 	"weaponSkin",
+	"outfit",
+	"ride",
 	"questline",
 	"storyQuest",
 	"event",

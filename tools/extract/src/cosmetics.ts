@@ -13,7 +13,9 @@ import { ASSET_LIST } from "./models/asset-ids";
  *
  * Only plain values are kept (numbers, text, flags); the item's model is
  * given by id (`graphicAsset`), which becomes `GraphicsAsset`, the prefab
- * path ("sc3d/pf_akira_weapon_epic_01_a") as gear.csv writes it.
+ * path ("sc3d/pf_akira_weapon_epic_01_a") as gear.csv writes it. The item's
+ * global id in the asset list (`meta.globalid`) becomes `GlobalId`: the
+ * game's events name a cosmetic they give out by it (a reward's `Skin.skin`).
  *
  * The file comes from the game: it is opened from memory, read only, with
  * the schema's own code off, and the item count and each item's size are
@@ -45,7 +47,8 @@ const plainValue = (value: unknown): string | number | boolean | undefined => {
 /** One item's row: its plain values, with its model as `GraphicsAsset`. */
 export function cosmeticRow(
 	json: Record<string, unknown>,
-	prefabOf: PrefabOf
+	prefabOf: PrefabOf,
+	globalId?: unknown
 ): CsvRow {
 	const row: CsvRow = {};
 	for (const [key, value] of Object.entries(json)) {
@@ -60,6 +63,9 @@ export function cosmeticRow(
 			: undefined;
 	if (prefab) {
 		row.GraphicsAsset = prefab;
+	}
+	if (typeof globalId === "number" && Number.isSafeInteger(globalId)) {
+		row.GlobalId = globalId;
 	}
 	return row;
 }
@@ -100,15 +106,19 @@ export function readCosmetics(list: Uint8Array): TableEntry[] {
 		}
 		const rows = db
 			.query(
-				`SELECT meta.path AS path, asset.data AS data FROM meta JOIN asset ON asset.path = meta.path WHERE meta.assetType = ? ORDER BY meta.path LIMIT ${MAX_ITEMS + 1}`
+				`SELECT meta.path AS path, meta.globalid AS globalId, asset.data AS data FROM meta JOIN asset ON asset.path = meta.path WHERE meta.assetType = ? ORDER BY meta.path LIMIT ${MAX_ITEMS + 1}`
 			)
-			.all(COSMETIC_TYPE) as { data: unknown; path: unknown }[];
+			.all(COSMETIC_TYPE) as {
+			data: unknown;
+			globalId: unknown;
+			path: unknown;
+		}[];
 		if (rows.length > MAX_ITEMS) {
 			throw new Error(`${ASSET_LIST} lists more than ${MAX_ITEMS} cosmetics`);
 		}
 		const out: TableEntry[] = [];
 		const decoder = new TextDecoder();
-		for (const { data, path } of rows) {
+		for (const { data, globalId, path } of rows) {
 			const name =
 				typeof path === "string" ? ITEM_PATH.exec(path)?.[1] : undefined;
 			if (
@@ -126,7 +136,7 @@ export function readCosmetics(list: Uint8Array): TableEntry[] {
 			if (isRecord(json)) {
 				out.push({
 					name,
-					rows: [cosmeticRow(json, (uuid) => prefabs.get(uuid))],
+					rows: [cosmeticRow(json, (uuid) => prefabs.get(uuid), globalId)],
 				});
 			}
 		}

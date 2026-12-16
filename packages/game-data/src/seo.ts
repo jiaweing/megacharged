@@ -1,6 +1,8 @@
 import type { EntityDetail } from "./api";
 import type {
 	CampaignData,
+	CosmeticData,
+	CosmeticSource,
 	CreatureData,
 	EntityRef,
 	EventData,
@@ -306,7 +308,45 @@ const weaponSkin: Describer = (record) => {
 	const from = data.collection
 		? `, from the ${data.collection} collection`
 		: "";
-	return [`${record.name} is ${what}${forWeapon} in mo.co${from}.`];
+	return [
+		`${record.name} is ${what}${forWeapon} in mo.co${from}.`,
+		...sourceSentences(record, data.sources),
+	];
+};
+
+/** "A premium reward of the Medicine Ball Sprint." for the first source a cosmetic has. */
+const sourceSentences = (
+	record: Pick<EntityDetail, "linked">,
+	sources: readonly CosmeticSource[] = []
+): string[] => {
+	const [source] = sources;
+	if (!source) {
+		return [];
+	}
+	if (source.type === "sprint") {
+		return [`A ${source.track} reward of the ${source.name}.`];
+	}
+	if (source.type === "starter") {
+		return ["One of the starter outfits."];
+	}
+	const quest = source.quest
+		? linkedNames(record, [source.quest])[0]
+		: undefined;
+	return [
+		quest ? `The reward of the story quest ${quest}.` : "A story quest reward.",
+	];
+};
+
+/** "Cyber Racer – Gold Rush is a basic outfit in mo.co, from the Cyber Racer collection." */
+const cosmetic: Describer = (record) => {
+	const data = record.data as CosmeticData;
+	const from = data.collection
+		? `, from the ${data.collection} collection`
+		: "";
+	return [
+		`${record.name} is ${withArticle(data.rarity)} ${KIND_INFO[record.kind].label.toLowerCase()} in mo.co${from}.`,
+		...sourceSentences(record, data.sources),
+	];
 };
 
 const lowerFirst = (text: string) =>
@@ -396,8 +436,10 @@ const DESCRIBERS: Record<EntityKind, Describer> = {
 	gadget: gear,
 	material,
 	monster: creature,
+	outfit: cosmetic,
 	passive: gear,
 	questline,
+	ride: cosmetic,
 	rift,
 	storyQuest,
 	upgradeCore: gear,

@@ -1,4 +1,5 @@
 import type {
+	CosmeticSource,
 	EntityRef,
 	GearData,
 	WeaponSkinData,
@@ -8,6 +9,7 @@ import { displayName } from "@mocodb/game-data/text";
 
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { CsvRow } from "../csv";
+import { cosmeticSources } from "./cosmetic-sources";
 import { GEAR } from "./creatures";
 import {
 	type DraftEntity,
@@ -40,6 +42,9 @@ import { type NamedItem, resolveSameNames } from "./same-names";
  * unreleased shop leaks, and not made only for battle kits players cannot
  * unlock (kits.ts), so no skin of an unreleased weapon leaks; of skins with
  * the same name, one that names its weapon is kept.
+ *
+ * A skin record carries where the game gives the skin out, when its files
+ * say (cosmetic-sources.ts); a golden copy has none of its own.
  */
 
 /** cosmetics.json `slot` of a weapon skin. */
@@ -59,6 +64,16 @@ const SET_TID = "TID_SKIN_SET_";
 
 const RELEASED_RULE =
 	"cosmetic flags: enabled for players, has an English name";
+
+/** A cosmetic's rarity in the words of the game's shop. */
+export const cosmeticRarity = (row: CsvRow): string =>
+	RARITY[num(row.rarity) ?? 0] ?? BASIC;
+
+/** The English name of a cosmetic's set, else its code. */
+export function skinSet(data: ExtractedData, row: CsvRow): string | undefined {
+	const set = str(row.collection);
+	return set ? displayName(data.text(`${SET_TID}${set}`) ?? set) : undefined;
+}
 
 /** The key of a skin's golden copy. */
 export const goldenKey = (key: string): string => `${key}${GOLDEN_SUFFIX}`;
@@ -184,17 +199,18 @@ const GOLDEN_RELEASE: Release = {
 const skinRef = (key: string): EntityRef => ({ key, kind: "weaponSkin" });
 
 /** A skin's golden record, and its plain record unless it is a weapon's default look. */
-function skinRecords(item: SkinItem, data: ExtractedData): DraftEntity[] {
+function skinRecords(
+	item: SkinItem,
+	data: ExtractedData,
+	sources: CosmeticSource[] | undefined
+): DraftEntity[] {
 	const { gameVersion } = data.manifest;
 	const { row, weapon } = item;
 	const isDefault = isDefaultSkin(item.key);
-	const set = isDefault ? undefined : str(row.collection);
-	const collection = set
-		? displayName(data.text(`${SET_TID}${set}`) ?? set)
-		: undefined;
+	const collection = isDefault ? undefined : skinSet(data, row);
 	const common = {
 		...(collection ? { collection } : {}),
-		rarity: RARITY[num(row.rarity) ?? 0] ?? BASIC,
+		rarity: cosmeticRarity(row),
 		...(weapon ? { weapon: refOf(weapon) } : {}),
 		weaponName: weapon?.name ?? (isDefault ? item.name : undefined),
 	};
@@ -224,6 +240,7 @@ function skinRecords(item: SkinItem, data: ExtractedData): DraftEntity[] {
 		data: {
 			...common,
 			goldenVariant: skinRef(golden.key),
+			...(sources && sources.length > 0 ? { sources } : {}),
 		} satisfies WeaponSkinData,
 		key: item.key,
 		keywords,
@@ -246,8 +263,9 @@ export function buildWeaponSkins(
 		DraftEntity,
 		{ golden: EntityRef[]; plain: EntityRef[] }
 	>();
+	const sources = cosmeticSources(data);
 	for (const item of skinItems(data, entities)) {
-		const records = skinRecords(item, data);
+		const records = skinRecords(item, data, sources.get(item.key));
 		out.push(...records);
 		if (!(item.weapon && item.release.released)) {
 			continue;

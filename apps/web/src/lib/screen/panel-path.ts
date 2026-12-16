@@ -114,7 +114,11 @@ export const KIND_GROUPS = [
 		label: "Story",
 	},
 	{ id: "items", kinds: ["material"], label: "Items" },
-	{ id: "cosmetics", kinds: ["weaponSkin"], label: "Cosmetics" },
+	{
+		id: "cosmetics",
+		kinds: ["weaponSkin", "outfit", "ride"],
+		label: "Cosmetics",
+	},
 ] as const satisfies readonly {
 	id: string;
 	kinds: readonly EntityKind[];

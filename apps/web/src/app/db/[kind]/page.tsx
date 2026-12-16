@@ -48,6 +48,11 @@ export default async function KindPage({
 		notFound();
 	}
 	const [items, query] = await Promise.all([getEntities(kind), searchParams]);
+	// A kind without records (outfits before the import that brings them) has
+	// no list, as Browse and the sitemap leave it out.
+	if (items?.length === 0) {
+		notFound();
+	}
 	// Without the list the panel asks the API itself and can offer a retry.
 	return (
 		<>

@@ -286,3 +286,28 @@ test("llms.txt lists each kind with its real count", () => {
 	expect(text).not.toContain("Areas");
 	expect(text).not.toContain("Patch notes");
 });
+
+test("a cosmetic says what it is and how the game gives it out", () => {
+	const ride = record({
+		data: {
+			collection: "Wayward Warrior",
+			rarity: "Epic",
+			sources: [
+				{ name: "Bat Sprint", reward: 3, track: "premium", type: "sprint" },
+			],
+		},
+		kind: "ride",
+		name: "Cluckaboo – Scarlet",
+	});
+	expect(recordDescription(ride)).toContain(
+		"Cluckaboo – Scarlet is an epic ride in mo.co, from the Wayward Warrior collection. A premium reward of the Bat Sprint."
+	);
+	const outfit = record({
+		data: { rarity: "Basic" },
+		kind: "outfit",
+		name: "Plain Tee – Red",
+	});
+	const text = recordDescription(outfit);
+	expect(text).toContain("Plain Tee – Red is a basic outfit in mo.co.");
+	expect(text).not.toContain("reward");
+});

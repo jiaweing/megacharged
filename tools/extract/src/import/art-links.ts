@@ -296,6 +296,13 @@ export function modelOf(
 	}
 }
 
+/** Kinds whose model the models step files under `cosmetics` by record key. */
+const COSMETIC_MODEL_KINDS: ReadonlySet<string> = new Set([
+	"outfit",
+	"ride",
+	"weaponSkin",
+]);
+
 /** The model names a record links to, in modelOf's order, empty ones too. */
 function linkedModels(
 	models: ModelManifest | undefined,
@@ -312,7 +319,7 @@ function linkedModels(
 	if (GEAR_RECORD_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.gear ?? {};
-	} else if (entity.kind === "weaponSkin") {
+	} else if (COSMETIC_MODEL_KINDS.has(entity.kind)) {
 		names = [entity.key];
 		links = models.cosmetics ?? {};
 	} else {

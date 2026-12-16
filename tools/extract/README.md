@@ -468,6 +468,16 @@ skins made for it (by `gearName`, by `group`, else by the kit name in the
 skin's English name), the dojos named after it (`W00_DG_DOJO_<KIT>N`), and the
 weapon name on dojo time goals. The models step makes no models for them.
 
+Outfits and rides come from `tables/cosmetics.json` (`src/import/cosmetic-items.ts`).
+One is shown when the game enables it for players, it has a real English name, it
+is not made only for a locked battle kit, and its model (a ride: its Mount
+character) is in the game files. How to get it comes from the files too
+(`src/import/cosmetic-sources.ts`): Weapon Sprint rewards with the price of the
+sprint's Premium Style Pass, story quest rewards and starter outfits. The shop's
+stock and prices come from the game's server, so the records name neither. Sprint
+rewards name an item by its `GlobalId`: a `cosmetics.json` extracted before that
+column existed gives no sprint sources, so run `cosmetics.ts` again first.
+
 The gate itself is in `packages/db/src/game-queries.ts`: every query filters on
 `released` and strips references to hidden records, so nothing unreleased
 leaves the API.
