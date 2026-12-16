@@ -167,6 +167,7 @@ export function StageWorld({
 		if (mark.kind !== "pin") {
 			drawn.push(
 				<CountMark
+					group={byGroup.get(byId.get(mark.lead)?.g ?? "")}
 					key={`${mark.id}#count`}
 					listId={listId}
 					mark={mark}
