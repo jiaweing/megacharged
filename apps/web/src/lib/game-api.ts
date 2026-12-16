@@ -120,17 +120,24 @@ export async function getEntities(
 }
 
 /**
- * One record; null when the API does not know it. Asked once per page render:
- * the page's metadata and the page itself both need it.
+ * Options of a record read that must see a record leave: never kept. The fetch
+ * cache does not store a 404, so a kept answer would keep a hidden record's
+ * page alive on its last 200 for as long as the disk cache lives (#25).
  */
-export const getEntity = cache(async function fetchEntity(
+export const freshFetchInit = (): RequestInit => ({
+	cache: "no-store",
+	signal: AbortSignal.timeout(TIMEOUT_MS),
+});
+
+async function fetchEntity(
 	kind: EntityKind,
-	slug: string
+	slug: string,
+	init: RequestInit
 ): Promise<EntityDetail | null | undefined> {
 	await connection();
 	const path = `/entities/${kind}/${encodeURIComponent(slug)}`;
 	try {
-		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
+		const response = await fetch(`${apiOrigin()}/api${path}`, init);
 		if (response.status === 404) {
 			return null;
 		}
@@ -144,7 +151,26 @@ export const getEntity = cache(async function fetchEntity(
 		// The API is down or slow; the caller shows its offline state.
 		logApiFailure(path, error);
 	}
-});
+}
+
+/**
+ * One record; null when the API does not know it. Kept for the API's max-age:
+ * for the maps, which read many records per render. Asked once per render.
+ */
+export const getEntity = cache(
+	(kind: EntityKind, slug: string): Promise<EntityDetail | null | undefined> =>
+		fetchEntity(kind, slug, apiFetchInit())
+);
+
+/**
+ * One record read straight from the API, for its own page: a record the API
+ * hides (a release gate, a takedown) loses its page at once. Asked once per
+ * page render: the page's metadata and the page itself both need it.
+ */
+export const getLiveEntity = cache(
+	(kind: EntityKind, slug: string): Promise<EntityDetail | null | undefined> =>
+		fetchEntity(kind, slug, freshFetchInit())
+);
 
 /** The version history of one record; undefined when the API did not answer or does not know it. */
 export async function getHistory(

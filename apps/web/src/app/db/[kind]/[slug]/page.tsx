@@ -15,7 +15,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 
 import { JsonLd } from "@/components/json-ld";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
-import { getEntity } from "@/lib/game-api";
+import { getLiveEntity } from "@/lib/game-api";
 import { entityHref } from "@/lib/kind-style";
 import { getStage } from "@/lib/map/atlas";
 import { homeOf } from "@/lib/screen/load";
@@ -33,7 +33,7 @@ export async function generateMetadata({
 	if (!kind) {
 		return {};
 	}
-	const entity = await getEntity(kind, slug);
+	const entity = await getLiveEntity(kind, slug);
 	if (!entity) {
 		return { title: KIND_INFO[kind].label };
 	}
@@ -69,7 +69,7 @@ async function movedOrMissing(
 	query: ScreenQuery
 ): Promise<never> {
 	const now = MOVED_TO[kind];
-	if (now && (await getEntity(now, slug))) {
+	if (now && (await getLiveEntity(now, slug))) {
 		permanentRedirect(withQuery(entityHref(now, slug), query));
 	}
 	notFound();
@@ -112,7 +112,7 @@ export default async function RecordPage({
 	if (!kind) {
 		notFound();
 	}
-	const entity = await getEntity(kind, slug);
+	const entity = await getLiveEntity(kind, slug);
 	if (entity === null) {
 		await movedOrMissing(kind, slug, query);
 	}
