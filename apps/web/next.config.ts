@@ -6,6 +6,7 @@ import type { NextConfig } from "next";
 
 import { withPwa } from "./pwa.config";
 import { accountRedirects } from "./src/lib/account-routes";
+import { exportedCommit } from "./src/lib/commit";
 import { kindAliasRedirects, movedPageRedirects } from "./src/lib/kind-aliases";
 import { retiredPageRedirects } from "./src/lib/retired-pages";
 
@@ -19,6 +20,8 @@ import { retiredPageRedirects } from "./src/lib/retired-pages";
 const LIVE_API = "https://mocodb-api.titan.tf";
 
 const nextConfig: NextConfig = {
+	// The commit, so an error report names the source it came from; else a random id.
+	generateBuildId: () => exportedCommit,
 	reactCompiler: true,
 	redirects: async () => [
 		...accountRedirects(),

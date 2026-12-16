@@ -76,6 +76,8 @@ The game font (mocoSans, from Supercell's mo.co fan kit) and the slices of real 
 
 Issues and pull requests are welcome. Run the checks above before you open a pull request.
 
+The live site's scripts are minified and have no public source maps. [apps/web/scripts/source-lines/source-lines.sh](apps/web/scripts/source-lines/source-lines.sh) turns a stack from an error report into source lines: it builds that commit once more with maps on the build server and keeps them there.
+
 This is the one Megacharged repo: all work, branches and pull requests happen here, and the live site at [mc.jiaweing.com](https://mc.jiaweing.com) is built from `main`.
 
 Megacharged has no accounts and no sign-in, and that stays so.

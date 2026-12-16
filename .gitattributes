@@ -1,0 +1,2 @@
+# git archive writes the commit into this file, for the site's build id.
+apps/web/src/lib/commit.ts export-subst
