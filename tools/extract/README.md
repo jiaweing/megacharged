@@ -259,7 +259,7 @@ except writing to the database, the art folder, the inbox and the state, and
 | `MOCODB_STILLS_BROWSER` | none | the still step (headless Chromium, such as `chrome-headless-shell`) |
 | `MOCODB_UPDATE_INBOX` | none | fetch, extract, run |
 | `MOCODB_UPDATE_WORK_DIR` | `<os temp>/mocodb-update` | all (lock, per-run folder, hand-over output) |
-| `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record whose key is not in the live version hidden unless the allowlist releases it |
+| `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record the live version does not show hidden unless the allowlist releases it. A held record stays held in every later import, also with `gate` and with `import.ts`, until the allowlist (`packages/game-data/release-allowlist.json`) names it |
 | `MOCODB_UPDATE_MIN_FREE_GB` | 10 | free disk fetch, extract and run need before they start (import needs 1 GB) |
 | `MOCODB_UPDATE_MAX_TARBALL_MB` | 512 | size cap of a tarball on stdin |
 | `MOCODB_UPDATE_STATUS_URL` | none | fetch, and extract with an empty inbox, read the live version from this `GET /api/status` URL when there is no database |

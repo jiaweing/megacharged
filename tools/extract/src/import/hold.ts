@@ -7,23 +7,19 @@ import type { DraftEntity } from "./entity-factory";
 export const HOLD_RULE =
 	"hidden: new record held (MOCODB_UPDATE_NEW_RECORDS=hold)";
 
-/**
- * Hold mode of the update job: a released record whose lineage id (kind and
- * key; a scene moved between area, rift and dojo keeps its id) is not in the
- * live version stays hidden unless the allowlist releases it. Only
- * ever hides; the release gate itself is unchanged. Returns how many records
- * it held.
- */
-export function holdNewRecords(
+type Allowlisted = (kind: EntityKind, key: string) => boolean;
+
+/** Hides every released record the rule picks, unless the allowlist releases it. */
+function hold(
 	entities: DraftEntity[],
-	liveKeys: Set<string>,
-	allowlisted: (kind: EntityKind, key: string) => boolean = isAllowlisted
+	picks: (id: string) => boolean,
+	allowlisted: Allowlisted
 ): number {
 	let held = 0;
 	for (const entity of entities) {
 		if (
 			entity.released &&
-			!liveKeys.has(lineageId(entity)) &&
+			picks(lineageId(entity)) &&
 			!allowlisted(entity.kind, entity.key)
 		) {
 			entity.released = false;
@@ -33,3 +29,27 @@ export function holdNewRecords(
 	}
 	return held;
 }
+
+/**
+ * Hold mode of the update job: a released record whose lineage id (kind and
+ * key; a scene moved between area, rift and dojo keeps its id) is not shown
+ * in the live version stays hidden unless the allowlist releases it. A record
+ * the live version has but hides counts as new too. Only ever hides; the
+ * release gate itself is unchanged. Returns how many records it held.
+ */
+export const holdNewRecords = (
+	entities: DraftEntity[],
+	shownKeys: ReadonlySet<string>,
+	allowlisted: Allowlisted = isAllowlisted
+): number => hold(entities, (id) => !shownKeys.has(id), allowlisted);
+
+/**
+ * Every import, in hold mode or not: a record the live version holds back
+ * stays held until the allowlist releases it, so a later import (a re-run, or
+ * import.ts) never publishes it by accident. Returns how many it kept.
+ */
+export const keepHeldRecords = (
+	entities: DraftEntity[],
+	heldKeys: ReadonlySet<string>,
+	allowlisted: Allowlisted = isAllowlisted
+): number => hold(entities, (id) => heldKeys.has(id), allowlisted);

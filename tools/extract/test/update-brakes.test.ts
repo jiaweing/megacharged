@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
 import { draftEntity } from "../src/import/entity-factory";
-import { HOLD_RULE, holdNewRecords } from "../src/import/hold";
+import { HOLD_RULE, holdNewRecords, keepHeldRecords } from "../src/import/hold";
 import {
 	type BrakeInput,
 	brakeNotes,
@@ -141,6 +141,22 @@ describe("hold mode", () => {
 		);
 		expect(held).toBe(0);
 		expect(moved.released).toBe(true);
+	});
+
+	test("a held record stays held until the allowlist names it", () => {
+		const entities = [weapon("held"), weapon("listed"), weapon("fresh")];
+		const kept = keepHeldRecords(
+			entities,
+			new Set(["weapon:held", "weapon:listed"]),
+			(_kind, key) => key === "listed"
+		);
+		expect(kept).toBe(1);
+		expect(entities.map((e) => [e.key, e.released])).toEqual([
+			["held", false],
+			["listed", true],
+			["fresh", true],
+		]);
+		expect(entities[0]?.releaseRule).toBe(HOLD_RULE);
 	});
 
 	test("never releases anything", () => {

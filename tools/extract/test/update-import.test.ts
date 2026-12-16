@@ -251,6 +251,18 @@ describe("hold mode", () => {
 		expect(whip?.released).toBe(false);
 		expect(whip?.releaseRule).toBe(HOLD_RULE);
 	});
+
+	test.each([true, false])(
+		"a forced re-import keeps it held (hold mode %p)",
+		async (hold) => {
+			const result = await importStep(
+				writeGame("1.3.0", [...WEAPONS, "Hammer", "Whip"]),
+				options({ dryRun: true, force: true, hold })
+			);
+			expect(result.newlyVisible ?? []).toEqual([]);
+			expect(result.releasedCounts?.weapon).toBe(WEAPONS.length + 1);
+		}
+	);
 });
 
 describe("an import killed in the middle", () => {
@@ -276,6 +288,7 @@ describe("an import killed in the middle", () => {
 		const again = await importStep(dir, options());
 		expect(again.result).toBe("imported");
 		expect(await latestVersion()).toBe("1.4.0");
-		expect(again.newlyVisible?.map((item) => item.name)).toEqual(["Whip"]);
+		/* Whip was held in 1.3.0: the next version keeps it held. */
+		expect(again.newlyVisible).toEqual([]);
 	});
 });

@@ -32,7 +32,13 @@ import {
 	trippedBrakes,
 } from "./brakes";
 import { compareWithLive, importHash } from "./compare";
-import { type LiveSnapshot, loadLiveSnapshot, versionRecord } from "./live";
+import {
+	heldKeys,
+	type LiveSnapshot,
+	loadLiveSnapshot,
+	shownKeys,
+	versionRecord,
+} from "./live";
 import type { StepRecorder } from "./measure";
 import { UpdateFailure } from "./outcome";
 
@@ -132,9 +138,8 @@ export async function importStep(
 	}
 	const prepared = await steps.run("build", () =>
 		prepareImport(data, {
-			holdAgainst: options.hold
-				? new Set(live?.records.keys() ?? [])
-				: undefined,
+			holdAgainst: options.hold ? shownKeys(live) : undefined,
+			keepHeld: heldKeys(live),
 			keepSlugs: live?.records,
 		})
 	);

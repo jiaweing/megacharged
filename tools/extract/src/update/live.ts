@@ -7,6 +7,8 @@ import {
 import { type EntityKind, lineageId } from "@mocodb/game-data/kinds";
 import type { GameVersionRecord } from "@mocodb/game-data/records";
 
+import { HOLD_RULE } from "../import/hold";
+
 /**
  * What the update compares a new build with: the newest live version, its
  * records (only the fields the brakes, the diff and hold mode need) and its
@@ -15,6 +17,8 @@ import type { GameVersionRecord } from "@mocodb/game-data/records";
 
 export interface LiveRecord {
 	contentHash: string;
+	/** Hidden by hold mode, not by the release gate. */
+	held?: boolean;
 	kind: EntityKind;
 	name: string;
 	released: boolean;
@@ -35,6 +39,24 @@ export const versionRecord = async (
 ): Promise<GameVersionRecord | undefined> =>
 	(await GameVersionModel.findOne({ gameVersion }).lean()) ?? undefined;
 
+const keysWhere = (
+	live: LiveSnapshot | undefined,
+	test: (record: LiveRecord) => boolean
+): Set<string> =>
+	new Set(
+		[...(live?.records ?? [])]
+			.filter(([, record]) => test(record))
+			.map(([id]) => id)
+	);
+
+/** Lineage ids of the records the live version shows. */
+export const shownKeys = (live: LiveSnapshot | undefined): Set<string> =>
+	keysWhere(live, (record) => record.released);
+
+/** Lineage ids of the records hold mode keeps hidden in the live version. */
+export const heldKeys = (live: LiveSnapshot | undefined): Set<string> =>
+	keysWhere(live, (record) => record.held === true);
+
 export async function loadLiveSnapshot(): Promise<LiveSnapshot | undefined> {
 	const gameVersion = await latestVersion();
 	const version = gameVersion ? await versionRecord(gameVersion) : undefined;
@@ -51,6 +73,7 @@ export async function loadLiveSnapshot(): Promise<LiveSnapshot | undefined> {
 				kind: 1,
 				name: 1,
 				released: 1,
+				releaseRule: 1,
 				slug: 1,
 			}
 		).lean(),
@@ -61,6 +84,7 @@ export async function loadLiveSnapshot(): Promise<LiveSnapshot | undefined> {
 	for (const doc of docs) {
 		records.set(lineageId(doc), {
 			contentHash: doc.contentHash,
+			held: !doc.released && doc.releaseRule === HOLD_RULE,
 			kind: doc.kind,
 			name: doc.name,
 			released: doc.released,

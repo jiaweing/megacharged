@@ -8,7 +8,7 @@ import { optionalArg, requireArgs } from "./src/args";
 import { ALLOW_LARGE_PRUNE, describePrune } from "./src/import/art-store";
 import { ExtractedData } from "./src/import/load";
 import { prepareImport, publishImport } from "./src/import/pipeline";
-import { loadLiveSnapshot } from "./src/update/live";
+import { heldKeys, loadLiveSnapshot } from "./src/update/live";
 
 const WITHOUT_MODELS = "--without-models";
 const USAGE = `bun tools/extract/import.ts --data <folder written by run.ts> --version <game version> [--art-dir <folder the server serves art from>] [--released <store release day, YYYY-MM-DD>] [${WITHOUT_MODELS}] [${ALLOW_LARGE_PRUNE}]`;
@@ -32,9 +32,10 @@ if (data.manifest.gameVersion !== args.version) {
 
 await mongoose.connect(process.env.DATABASE_URL ?? LOCAL_DATABASE_URL);
 try {
-	/* Records keep the addresses they have on the live site. */
+	/* Records keep the addresses they have on the live site, and held ones stay held. */
 	const live = await loadLiveSnapshot();
 	const prepared = prepareImport(data, {
+		keepHeld: heldKeys(live),
 		keepSlugs: live?.records,
 		requireModels: !argv.includes(WITHOUT_MODELS),
 	});

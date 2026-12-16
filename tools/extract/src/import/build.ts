@@ -5,7 +5,7 @@ import { buildCreatures } from "./creatures";
 import { addDailyJobs, jobItemKeys } from "./daily-jobs";
 import { type DraftEntity, refKey } from "./entity-factory";
 import { buildGear } from "./gear";
-import { holdNewRecords } from "./hold";
+import { holdNewRecords, keepHeldRecords } from "./hold";
 import type { ExtractedData } from "./load";
 import { addDrops, buildMaterials } from "./materials";
 import { buildQuestlines } from "./quests";
@@ -93,10 +93,12 @@ export function assignSlugs(
 
 export interface BuildOptions {
 	/**
-	 * Hold mode: "kind:key" of every record in the live version. A released
+	 * Hold mode: lineage id of every record the live version shows. A released
 	 * record that is not in it stays hidden unless the allowlist releases it.
 	 */
-	holdAgainst?: Set<string>;
+	holdAgainst?: ReadonlySet<string>;
+	/** Lineage ids the live version holds back; they stay held in any mode. */
+	keepHeld?: ReadonlySet<string>;
 	/** The live version's slugs by lineage id, so records keep their addresses. */
 	keepSlugs?: ReadonlyMap<string, KeptSlug>;
 }
@@ -125,6 +127,9 @@ export function buildImport(
 			throw new Error(`duplicate entity ${id}`);
 		}
 		seen.add(id);
+	}
+	if (options.keepHeld) {
+		keepHeldRecords(entities, options.keepHeld);
 	}
 	if (options.holdAgainst) {
 		holdNewRecords(entities, options.holdAgainst);
