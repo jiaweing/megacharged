@@ -36,7 +36,7 @@ export interface MarkPoint {
 export type MarkKind = "bubble" | "pile" | "pin" | "stack";
 
 export interface Mark {
-	/** Markers inside per category, for the colour ring. */
+	/** Markers inside per category. */
 	cats: Partial<Record<Category, number>>;
 	/** Stable id: the lead marker's id, with the kind in front for merged marks. */
 	id: string;

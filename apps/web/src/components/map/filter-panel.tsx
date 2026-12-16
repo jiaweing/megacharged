@@ -171,6 +171,7 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 export function FilterPanel({
 	anyFilters = false,
 	compact = false,
+	everySpawn,
 	focus,
 	foundCount = 0,
 	hidden,
@@ -191,6 +192,12 @@ export function FilterPanel({
 	anyFilters?: boolean;
 	/** The phone sheet: every category starts folded. */
 	compact?: boolean;
+	/**
+	 * Campaign maps: the legend's own switch for every spawn at once, one pin
+	 * each. It is the map settings' "Group nearby" turned the other way, so
+	 * both always agree and it counts on every map.
+	 */
+	everySpawn?: { on: boolean; onToggle: () => void };
 	focus?: string;
 	/** Found marks on every map together. */
 	foundCount?: number;
@@ -288,6 +295,20 @@ export function FilterPanel({
 					Hide all
 				</button>
 			</div>
+			{everySpawn ? (
+				<div className="rounded-xl bg-muted p-1">
+					<SettingSwitch
+						hint={
+							everySpawn.on
+								? "One pin each, on every map"
+								: "Close pins share a count"
+						}
+						label="Every spawn at once"
+						on={everySpawn.on}
+						onToggle={everySpawn.onToggle}
+					/>
+				</div>
+			) : null}
 			{settings && onSetting ? (
 				<EveryMap
 					foundCount={foundCount}

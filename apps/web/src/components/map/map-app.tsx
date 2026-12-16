@@ -160,6 +160,14 @@ export function MapApp({
 			<FilterPanel
 				anyFilters={filters.anyFilters}
 				compact={compact}
+				everySpawn={
+					stage.campaign
+						? {
+								on: !settings.grouped,
+								onToggle: () => options.set("grouped", !settings.grouped),
+							}
+						: undefined
+				}
 				focus={focus}
 				hidden={hidden}
 				jobsOnMap={
