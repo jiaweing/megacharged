@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 import {
@@ -8,6 +9,7 @@ import {
 	rememberBuild,
 	sendReport,
 } from "@/lib/error-report";
+import { trail } from "@/lib/trail";
 
 /** One gate per page load: the same error is sent once, five errors at most. */
 const gate = createReportGate();
@@ -25,12 +27,18 @@ const send = (source: "window" | "promise", error: unknown) => {
 
 /**
  * Sends a report for an error no error page caught: a script that threw or a
- * promise nobody handled. Also hands the page's build to the error pages.
+ * promise nobody handled. Also hands the page's build to the error pages and
+ * notes each page opened for the reports to come (lib/trail.ts).
  * Renders nothing.
  */
 export default function ErrorReporter({ build }: { build: string }) {
 	// In render, so an error page drawn in the same pass already has it.
 	rememberBuild(build);
+
+	const pathname = usePathname();
+	useEffect(() => {
+		trail.pageOpened(pathname);
+	}, [pathname]);
 
 	useEffect(() => {
 		const onError = (event: ErrorEvent) => {

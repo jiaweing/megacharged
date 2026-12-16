@@ -22,6 +22,10 @@ import {
 export interface SceneOptions {
 	/** Play the idle clip and turn slowly; off for reduced motion. */
 	motion: boolean;
+	/** The browser took the WebGL context away (false) or gave it back (true). */
+	onContext?: (alive: boolean) => void;
+	/** A texture of the model did not load; the model is drawn without it. */
+	onTextureError?: () => void;
 }
 
 export interface MountedScene {
@@ -48,7 +52,7 @@ export async function mountModel(
 
 	let gltf: Awaited<ReturnType<typeof loadModel>>;
 	try {
-		gltf = await loadModel(url);
+		gltf = await loadModel(url, options.onTextureError);
 	} catch (error) {
 		renderer.dispose();
 		renderer.forceContextLoss();
@@ -102,6 +106,11 @@ export async function mountModel(
 	host.append(renderer.domElement);
 	resize();
 
+	const onLost = () => options.onContext?.(false);
+	const onRestored = () => options.onContext?.(true);
+	renderer.domElement.addEventListener("webglcontextlost", onLost);
+	renderer.domElement.addEventListener("webglcontextrestored", onRestored);
+
 	const timer = new Timer();
 	let visible = true;
 	const tick = () => {
@@ -125,6 +134,12 @@ export async function mountModel(
 			controls.dispose();
 			disposeStage(stage);
 			renderer.dispose();
+			// The context given up here is not one the browser took away.
+			renderer.domElement.removeEventListener("webglcontextlost", onLost);
+			renderer.domElement.removeEventListener(
+				"webglcontextrestored",
+				onRestored
+			);
 			// Frees the WebGL context now; a list opens and closes many in a row.
 			renderer.forceContextLoss();
 			renderer.domElement.remove();

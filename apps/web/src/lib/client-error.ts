@@ -1,9 +1,12 @@
 /**
  * Error reports the browser sends to /api/client-error when a page breaks,
  * so a reader's error id can be matched with a line in the web server's log.
- * No account, no address: what the page was, what broke, a plain
- * description of the device and the tab's random session id.
+ * No account, no address: what the page was, what broke, the steps before it
+ * (lib/client-trail.ts), a plain description of the device and the tab's
+ * random session id.
  */
+
+import { type TrailFields, tidyTrail } from "./client-trail";
 
 export const CLIENT_ERROR_PATH = "/api/client-error";
 
@@ -17,21 +20,36 @@ const SANE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 export const FIELD_MAX = {
 	device: 400,
 	message: 1000,
+	model: 300,
 	stack: 8000,
 	url: 600,
 } as const;
 
-/** Which part of the site caught the error. */
-export const REPORT_SOURCES = ["page", "root", "window", "promise"] as const;
+/**
+ * Which part of the site caught the error. The last three come from the 3D
+ * viewer: a model that did not load, a texture of one that did not, and a
+ * WebGL context the browser took away.
+ */
+export const REPORT_SOURCES = [
+	"page",
+	"root",
+	"window",
+	"promise",
+	"model",
+	"texture",
+	"webgl",
+] as const;
 export type ReportSource = (typeof REPORT_SOURCES)[number];
 
-export interface ClientErrorReport {
+export interface ClientErrorReport extends TrailFields {
 	build?: string;
 	/** User agent, viewport and platform, in one line. */
 	device: string;
 	digest?: string;
 	id: string;
 	message: string;
+	/** The path of the 3D model's file, for a report of the viewer. */
+	model?: string;
 	/** The tab's anonymous id (lib/session-id.ts), to find its API reads too. */
 	session?: string;
 	source: ReportSource;
@@ -42,7 +60,7 @@ export interface ClientErrorReport {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-const cut = (value: string, max: number): string =>
+export const cut = (value: string, max: number): string =>
 	value.length > max ? value.slice(0, max) : value;
 
 /** A string field cut to its limit; undefined when absent or blank, null when not a string. */
@@ -76,7 +94,8 @@ const isWebUrl = (value: string): boolean => {
 /**
  * The report in a request body, with every field checked and cut to size;
  * null when the body is not a report: no valid id, no message, a page that is
- * not a web address, an unknown source or a field of the wrong type.
+ * not a web address, an unknown source or a field of the wrong type. The
+ * fields that only add to a report (model and trail) are left out when odd.
  */
 export function parseClientError(body: unknown): ClientErrorReport | null {
 	if (!isRecord(body)) {
@@ -107,10 +126,12 @@ export function parseClientError(body: unknown): ClientErrorReport | null {
 		digest,
 		id,
 		message,
+		model: text(body.model, FIELD_MAX.model) ?? undefined,
 		session,
 		source,
 		stack,
 		url,
+		...tidyTrail(body),
 	};
 }
 

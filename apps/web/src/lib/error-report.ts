@@ -1,15 +1,18 @@
 import {
 	CLIENT_ERROR_PATH,
 	type ClientErrorReport,
+	cut,
+	FIELD_MAX,
 	type ReportSource,
 } from "./client-error";
 import { sessionId, shortId } from "./session-id";
+import { trail } from "./trail";
 
 /**
  * The browser side of error reports (see lib/client-error.ts): a fresh id for
- * each error, the tab's anonymous session id (lib/session-id.ts), a plain
- * description of the device, the report sent once, and the text the "Copy
- * details" button copies.
+ * each error, the tab's anonymous session id (lib/session-id.ts) and last
+ * steps (lib/trail.ts), a plain description of the device, the report sent
+ * once, and the text the "Copy details" button copies.
  */
 
 /** Reports of one kind a page load sends at most. */
@@ -60,20 +63,40 @@ export function errorParts(error: unknown): {
 	return { message: String(error) || "unknown error" };
 }
 
-/** A report for an error just caught, with a fresh or given id. */
+/**
+ * The page's address without a search the address came with ("/db?q=..."):
+ * what a reader typed is never sent.
+ */
+export function pageAddress(href: string): string {
+	const url = new URL(href);
+	if (url.searchParams.has("q")) {
+		url.searchParams.delete("q");
+	}
+	return url.href;
+}
+
+/**
+ * A report for an error just caught, with a fresh id. Long texts are cut here
+ * already, so a very long stack cannot make the route turn the report away.
+ */
 export function buildReport(
 	source: ReportSource,
 	error: unknown,
-	id: string = newErrorId()
+	model?: string
 ): ClientErrorReport {
+	const { digest, message, stack } = errorParts(error);
 	return {
-		...errorParts(error),
+		...trail.fields(),
 		build: reportBuild(),
 		device: describeDevice(),
-		id,
+		digest,
+		id: newErrorId(),
+		message: cut(message, FIELD_MAX.message),
+		model,
 		session: sessionId(),
 		source,
-		url: window.location.href,
+		stack: stack && cut(stack, FIELD_MAX.stack),
+		url: cut(pageAddress(window.location.href), FIELD_MAX.url),
 	};
 }
 

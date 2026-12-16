@@ -45,6 +45,7 @@ import type { Insets, StageHandle } from "./map-stage";
 import { useDailyJobs } from "./use-daily-jobs";
 import { useMapFilters } from "./use-map-filters";
 import { useMapSettings } from "./use-map-settings";
+import { useMapTrail } from "./use-map-trail";
 
 /**
  * The state and the moves of the one map screen (map-app.tsx draws it): what
@@ -494,10 +495,15 @@ export function useMapScreen({
 		}
 	};
 
-	const visible = CATEGORIES.filter(
+	const layers = CATEGORIES.filter(
 		(cat) =>
 			!hidden.includes(cat) && shownMarkers.some((marker) => marker.cat === cat)
-	).length;
+	);
+	useMapTrail({
+		layers,
+		map: stage.param,
+		record: recordRef && `${recordRef.kind}/${recordRef.slug}`,
+	});
 
 	const toggleItem = (group: string) => {
 		if (focus === group && !offItems.includes(group)) {
@@ -567,6 +573,6 @@ export function useMapScreen({
 		stageRef,
 		tab,
 		toggleItem,
-		visible,
+		visible: layers.length,
 	};
 }

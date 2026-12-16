@@ -52,7 +52,14 @@ export function useLiveModel(
 		});
 		setState("loading");
 		live
-			.mount(host, modelUrl, { motion: !live.reducedMotion() })
+			.mount(host, modelUrl, {
+				motion: !live.reducedMotion(),
+				onContext: (alive) => {
+					if (!done) {
+						setState(alive ? "on" : "off");
+					}
+				},
+			})
 			.then((mounted) => {
 				if (done) {
 					mounted.dispose();

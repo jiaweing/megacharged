@@ -54,6 +54,37 @@ describe("parseClientError", () => {
 		expect(report?.stack).toHaveLength(FIELD_MAX.stack);
 	});
 
+	test("keeps what was open and the steps before, and the model", () => {
+		const whole = {
+			...REPORT,
+			breadcrumbs: [{ ago: 3, at: "/db", step: "page" }],
+			layers: ["boss"],
+			map: "cave",
+			model: "/models/red.glb?v=1a",
+			record: "boss/big-red",
+			source: "model",
+		};
+		expect(parseClientError(whole)).toEqual(whole as ClientErrorReport);
+	});
+
+	test("an odd added field is left out and the report still counts", () => {
+		expect(
+			parseClientError({
+				...REPORT,
+				breadcrumbs: 5,
+				layers: "boss",
+				map: {},
+				model: ["red.glb"],
+				record: null,
+				typed: "not a field",
+			})
+		).toEqual(REPORT);
+		expect(
+			parseClientError({ ...REPORT, model: "m".repeat(FIELD_MAX.model + 9) })
+				?.model
+		).toHaveLength(FIELD_MAX.model);
+	});
+
 	test("turns away what is not a report", () => {
 		for (const body of [null, "text", 42, [REPORT], {}]) {
 			expect(parseClientError(body)).toBeNull();

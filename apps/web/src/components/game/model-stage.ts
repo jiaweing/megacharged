@@ -2,6 +2,7 @@ import {
 	AnimationMixer,
 	Bone,
 	Box3,
+	LoadingManager,
 	Matrix4,
 	type Mesh,
 	type Object3D,
@@ -304,14 +305,26 @@ export function fitChaosScreen(
 	}
 }
 
-const loader = (): GLTFLoader =>
-	new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
-/** Loads a glb from a URL (the viewer) or from its bytes (the still step). */
-export function loadModel(source: string | ArrayBuffer): Promise<GLTF> {
+/**
+ * Loads a glb from a URL (the viewer) or from its bytes (the still step).
+ * three.js draws a model without a texture it could not read and only says
+ * so in the console; `onTextureError` hears of it.
+ */
+export function loadModel(
+	source: string | ArrayBuffer,
+	onTextureError?: () => void
+): Promise<GLTF> {
+	const manager = new LoadingManager();
+	manager.onError = (url) => {
+		// The manager also hears of the glb itself, which rejects below.
+		if (url !== source) {
+			onTextureError?.();
+		}
+	};
+	const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
 	return typeof source === "string"
-		? loader().loadAsync(source)
-		: loader().parseAsync(source, "");
+		? loader.loadAsync(source)
+		: loader.parseAsync(source, "");
 }
 
 /**

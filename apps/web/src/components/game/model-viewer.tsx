@@ -6,12 +6,14 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { MountedScene } from "./model-scene";
 import { canShow3d, prefersReducedMotion } from "./model-support";
+import { mountLiveModel } from "./mount-model";
 
 /**
  * The 3D model of a record in the record's hero, for any kind that has one.
  * The picture passed as `children` (the model's still, else the 2D art)
  * shows first and stays when 3D is not a good idea (model-support.ts) or
- * the model fails to load. The model stands in the stage above a strip
+ * the model fails to load, and comes back while the browser has taken the
+ * WebGL context away. The model stands in the stage above a strip
  * for its "Drag to turn" label, so the label never sits on the model.
  * three.js and the model are fetched only once the tile is near the screen.
  */
@@ -50,8 +52,14 @@ export function ModelViewer({
 			started = true;
 			setStatus("loading");
 			try {
-				const { mountModel } = await import("./model-scene");
-				const scene = await mountModel(element, url, { motion });
+				const scene = await mountLiveModel(element, url, {
+					motion,
+					onContext: (alive) => {
+						if (!cancelled) {
+							setStatus(alive ? "ready" : "picture");
+						}
+					},
+				});
 				if (cancelled) {
 					scene.dispose();
 					return;

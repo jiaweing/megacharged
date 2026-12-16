@@ -7,6 +7,7 @@ import {
 	canShow3d,
 	prefersReducedMotion,
 } from "@/components/game/model-support";
+import { mountLiveModel } from "@/components/game/mount-model";
 
 /**
  * How a record card turns live: the viewer code (three.js) is fetched only
@@ -27,14 +28,9 @@ export interface LiveScene {
 	reducedMotion: () => boolean;
 }
 
-const lazyMount: LiveScene["mount"] = async (host, url, options) => {
-	const { mountModel } = await import("@/components/game/model-scene");
-	return mountModel(host, url, options);
-};
-
 export const BROWSER_LIVE_SCENE: LiveScene = {
 	canShow: canShow3d,
-	mount: lazyMount,
+	mount: mountLiveModel,
 	reducedMotion: prefersReducedMotion,
 };
 

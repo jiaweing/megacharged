@@ -15,6 +15,7 @@ import { KIND_STYLE } from "@/lib/kind-style";
 import type { Stage, StageGroup } from "@/lib/map/model";
 import { searchSections } from "@/lib/screen/search-sections";
 import { withSession } from "@/lib/session-id";
+import { trail } from "@/lib/trail";
 
 const LOCAL_LIMIT = 6;
 const PER_GROUP = 6;
@@ -92,9 +93,11 @@ export function ScreenSearch({
 					withSession({ signal: controller.signal })
 				);
 				if (!response.ok) {
+					trail.searchRun(needle.length);
 					return;
 				}
 				const body = (await response.json()) as { results: SearchResult[] };
+				trail.searchRun(needle.length, body.results.length);
 				setRemote({ query: needle, results: body.results });
 			} catch {
 				// Aborted by the next keystroke, or the API is away; the local matches still show.
