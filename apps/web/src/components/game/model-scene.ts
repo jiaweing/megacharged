@@ -117,6 +117,7 @@ export async function mountModel(
 		timer.update();
 		if (options.motion) {
 			mixer?.update(timer.getDelta());
+			stage.surface.time.value += timer.getDelta();
 			if (stage.chaos) {
 				stage.chaos.time.value += timer.getDelta();
 			}

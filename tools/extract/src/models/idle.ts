@@ -1,6 +1,17 @@
-import type { Accessor, Document } from "@gltf-transform/core";
+import type { Accessor, Document, Node } from "@gltf-transform/core";
 
-/** The idle clip of a model: its channels copied onto the rig. */
+/**
+ * The idle clip of a model: its channels and its still joints copied onto
+ * the rig.
+ *
+ * A clip file carries the whole skeleton. A joint the clip moves has
+ * channels; a joint it holds still has none, only its place in the clip's
+ * own copy of the node. Those still places are part of the pose: it is how
+ * the game puts away what a pose does not use. The rig's own rest pose has
+ * every tool laid out to be seen (the Groundskeeper's hammer and pot beside
+ * and above him); his idle clip shrinks both joints to a hundredth inside
+ * his body, with no channel saying so.
+ */
 
 const copyAccessor = (doc: Document, from: Accessor): Accessor =>
 	doc
@@ -33,9 +44,52 @@ function normalizeQuaternions(accessor: Accessor): void {
 	}
 }
 
+const unitRotation = (
+	rotation: [number, number, number, number]
+): [number, number, number, number] => {
+	const length = Math.hypot(...rotation);
+	return length > 0
+		? (rotation.map((value) => value / length) as typeof rotation)
+		: [0, 0, 0, 1];
+};
+
 /**
- * Adds the clip's channels to the rig, matched by node name (the clip files
- * carry the same skeleton). Returns whether any channel was added.
+ * Puts every joint the clip holds still where the clip has it. A skinned
+ * mesh's own node is left alone: only its joints place it.
+ */
+function holdStill(nodes: Map<string, Node>, clip: Document): void {
+	const moved = new Map<Node, Set<string>>();
+	for (const animation of clip.getRoot().listAnimations()) {
+		for (const channel of animation.listChannels()) {
+			const node = channel.getTargetNode();
+			const path = channel.getTargetPath();
+			if (node && path) {
+				moved.set(node, (moved.get(node) ?? new Set()).add(path));
+			}
+		}
+	}
+	for (const from of clip.getRoot().listNodes()) {
+		const to = nodes.get(from.getName());
+		if (!to || to.getSkin()) {
+			continue;
+		}
+		const paths = moved.get(from);
+		if (!paths?.has("translation")) {
+			to.setTranslation(from.getTranslation());
+		}
+		if (!paths?.has("rotation")) {
+			to.setRotation(unitRotation(from.getRotation()));
+		}
+		if (!paths?.has("scale")) {
+			to.setScale(from.getScale());
+		}
+	}
+}
+
+/**
+ * Poses the rig as the clip does, matched by node name (the clip files carry
+ * the same skeleton): still joints are placed, moving ones get the clip's
+ * channels. Returns whether any channel was added.
  */
 export function addIdle(doc: Document, clip: Document): boolean {
 	const nodes = new Map(
@@ -44,6 +98,7 @@ export function addIdle(doc: Document, clip: Document): boolean {
 			.listNodes()
 			.map((node) => [node.getName(), node])
 	);
+	holdStill(nodes, clip);
 	const animation = doc.createAnimation("idle");
 	let channels = 0;
 	for (const source of clip.getRoot().listAnimations()) {

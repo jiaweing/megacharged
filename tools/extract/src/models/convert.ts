@@ -13,6 +13,7 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
+import { dropBuried } from "./buried";
 import { checkColour, colourlessError } from "./colour-check";
 import { alignGlb, glbJson } from "./glb";
 import { applyGolden } from "./golden";
@@ -29,9 +30,10 @@ import { ALL_MATERIALS } from "./prefab";
 /**
  * Turns one decoded rig (plain glb from decoder.ts) into the web model: the
  * game's "uber" shader settings become glTF PBR materials with the .sctx
- * textures (materials.ts), the idle clip is added as the model's one
- * animation (idle.ts), and the file is shrunk with meshopt compression
- * (quantized vertices and keyframes) and WebP textures.
+ * textures (materials.ts), the rig takes the pose of its idle clip, which is
+ * added as the model's one animation (idle.ts), what that pose keeps under
+ * the ground is left out (buried.ts), and the file is shrunk with meshopt
+ * compression (quantized vertices and keyframes) and WebP textures.
  */
 
 /** Longest side of a texture in the web model. */
@@ -183,6 +185,9 @@ export async function convertModel(
 	const animated = input.idle
 		? addIdle(doc, await reader.readBinary(alignGlb(input.idle)))
 		: false;
+	if (input.idle) {
+		dropBuried(doc);
+	}
 	makeYUp(doc, input.turn);
 
 	await doc.transform(

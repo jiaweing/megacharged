@@ -21,6 +21,7 @@ import {
 	SRGBColorSpace,
 	type Texture,
 	type ToneMapping,
+	Vector2,
 	Vector3,
 	type WebGLRenderer,
 } from "three";
@@ -382,9 +383,64 @@ export function specularityOf(material: Material): GameSpecularity {
 	return { from: "value", value: 1 };
 }
 
+/**
+ * How fast the game slides a material's textures, in texture widths and
+ * heights per second (`extras.uvScroll`, tools/extract/src/models/opacity.ts):
+ * the swirl of the Singularity turns this way.
+ */
+export function uvScrollOf(material: Material): Vector2 | undefined {
+	const kept = material.userData.uvScroll as unknown;
+	if (!Array.isArray(kept)) {
+		return;
+	}
+	const [u, v] = kept;
+	return Number.isFinite(u) && Number.isFinite(v)
+		? new Vector2(u, v)
+		: undefined;
+}
+
 const SURFACE_VERTEX_DECLARE = `
 varying float vGameHeight;
+#ifdef GAME_SCROLL
+	uniform vec2 gameScroll;
+	uniform float gameTime;
+#endif
 void main() {`;
+
+/** Every texture of a material slides alike, as in the game's shader. */
+const SURFACE_VERTEX_UV = `#include <uv_vertex>
+	#ifdef GAME_SCROLL
+		vec2 gameSlide = fract( gameScroll * gameTime );
+		#ifdef USE_MAP
+			vMapUv += gameSlide;
+		#endif
+		#ifdef USE_EMISSIVEMAP
+			vEmissiveMapUv += gameSlide;
+		#endif
+		#ifdef USE_METALNESSMAP
+			vMetalnessMapUv += gameSlide;
+		#endif
+		#ifdef USE_ROUGHNESSMAP
+			vRoughnessMapUv += gameSlide;
+		#endif
+	#endif`;
+
+/**
+ * A soft surface (`extras.softOpacity`, tools/extract/src/models/opacity.ts):
+ * the game gives the frame the colour times its opacity texture, already
+ * multiplied, and covers what is behind it by the square of that.
+ */
+const SURFACE_SOFT_OPACITY = `#include <premultiplied_alpha_fragment>
+	#ifdef GAME_SOFT_OPACITY
+		gl_FragColor.a *= gl_FragColor.a;
+	#endif`;
+
+/** The vertex colour without its tint; on a soft surface its alpha counts. */
+const SURFACE_VERTEX_COLOUR = `#ifndef GAME_UNTINTED
+		#include <color_fragment>
+	#elif defined( GAME_SOFT_OPACITY ) && defined( USE_COLOR_ALPHA )
+		diffuseColor.a *= vColor.a;
+	#endif`;
 
 const SURFACE_VERTEX_BODY = `#include <project_vertex>
 	vGameHeight = ( modelMatrix * vec4( transformed, 1.0 ) ).y;`;
@@ -462,64 +518,88 @@ function gameSurfaceChunk(look: GameLook): string {
 		#ifdef GAME_GOLDEN
 			float goldFacing = dot( normal, normalize( vViewPosition ) );
 			vec3 gold = vec3( 1.9, 1.0, 0.3 ) * ( 1.0 - max( goldFacing * 1.3 - 0.3, 0.0 ) );
-			gl_FragColor.rgb = gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7 * gl_FragColor.a;
+			#ifndef GAME_SOFT_OPACITY
+				gold *= sqrt( gl_FragColor.a );
+			#endif
+			gl_FragColor.rgb = gl_FragColor.rgb * vec3( 0.9, 0.6, 0.5 ) + gold * gold * 1.7;
 		#endif${rimChunk}
 	}
 	#include <tonemapping_fragment>`;
 }
 
-/** The world height of the model's feet, shared by its materials. */
+/** Shared by a model's materials. */
 export interface GameSurface {
+	/** World height of the model's feet. */
 	ground: { value: number };
+	/** Seconds; sliding textures move with it (uvScrollOf). */
+	time: { value: number };
+}
+
+/** Draws one lit material with the game's light, shine, opacity and slide. */
+function drawAsGame(
+	material: Material,
+	surface: GameSurface,
+	look: GameLook,
+	surfaceChunk: string
+): void {
+	const specularity = specularityOf(material);
+	const golden = material.userData.golden === true;
+	// The vertex colour holds data only (tools/extract materials.ts):
+	// the game does not tint the colour by it, so neither does this.
+	const untinted = material.userData.vertexTint === false;
+	const soft = material.userData.softOpacity === true;
+	const scroll = uvScrollOf(material);
+	material.premultipliedAlpha = soft;
+	// three.js keeps one program per set of defines.
+	material.defines = {
+		...material.defines,
+		...(specularity.from === "texture" ? { GAME_SPECULAR_MAP: "" } : {}),
+		...(specularity.from === "vertex" ? { GAME_SPECULAR_VERTEX: "" } : {}),
+		...(golden ? { GAME_GOLDEN: "" } : {}),
+		...(untinted ? { GAME_UNTINTED: "" } : {}),
+		...(soft ? { GAME_SOFT_OPACITY: "" } : {}),
+		...(scroll ? { GAME_SCROLL: "" } : {}),
+	};
+	material.onBeforeCompile = (shader) => {
+		shader.uniforms.gameSpecular = { value: specularity.value };
+		shader.uniforms.gameGround = surface.ground;
+		shader.uniforms.gameTime = surface.time;
+		shader.uniforms.gameScroll = { value: scroll ?? new Vector2() };
+		shader.vertexShader = shader.vertexShader
+			.replace("void main() {", SURFACE_VERTEX_DECLARE)
+			.replace("#include <uv_vertex>", SURFACE_VERTEX_UV)
+			.replace("#include <project_vertex>", SURFACE_VERTEX_BODY);
+		shader.fragmentShader = shader.fragmentShader
+			.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
+			.replace("#include <color_fragment>", SURFACE_VERTEX_COLOUR)
+			.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
+			.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
+			.replace("#include <lights_fragment_maps>", SURFACE_REFLECTION)
+			.replace("#include <tonemapping_fragment>", surfaceChunk)
+			.replace("#include <premultiplied_alpha_fragment>", SURFACE_SOFT_OPACITY);
+	};
+	material.customProgramCacheKey = () =>
+		`game-surface-${look}-${specularity.from}${golden ? "-golden" : ""}${untinted ? "-untinted" : ""}`;
+	material.needsUpdate = true;
 }
 
 /**
  * Gives every lit material of a model the game's wrapped key light, sky
- * height, shine and rim; set `ground` to the height of the model's feet.
+ * height, shine and rim, its soft see-through parts and its sliding
+ * textures; set `ground` to the height of the model's feet and move `time`.
  */
 export function addGameSurface(
 	root: Object3D,
 	look: GameLook = "bestiary"
 ): GameSurface {
-	const surface: GameSurface = { ground: { value: 0 } };
+	const surface: GameSurface = { ground: { value: 0 }, time: { value: 0 } };
 	const surfaceChunk = gameSurfaceChunk(look);
 	root.traverse((node) => {
 		const { material } = node as Partial<{ material: Material | Material[] }>;
 		for (const each of [material ?? []].flat()) {
-			if (!(each as Partial<MeshStandardMaterial>).isMeshStandardMaterial) {
-				continue;
+			if ((each as Partial<MeshStandardMaterial>).isMeshStandardMaterial) {
+				drawAsGame(each, surface, look, surfaceChunk);
 			}
-			const specularity = specularityOf(each);
-			const golden = each.userData.golden === true;
-			// The vertex colour holds data only (tools/extract materials.ts):
-			// the game does not tint the colour by it, so neither does this.
-			const untinted = each.userData.vertexTint === false;
-			each.defines = {
-				...each.defines,
-				...(specularity.from === "texture" ? { GAME_SPECULAR_MAP: "" } : {}),
-				...(specularity.from === "vertex" ? { GAME_SPECULAR_VERTEX: "" } : {}),
-				...(golden ? { GAME_GOLDEN: "" } : {}),
-			};
-			each.onBeforeCompile = (shader) => {
-				shader.uniforms.gameSpecular = { value: specularity.value };
-				shader.uniforms.gameGround = surface.ground;
-				shader.vertexShader = shader.vertexShader
-					.replace("void main() {", SURFACE_VERTEX_DECLARE)
-					.replace("#include <project_vertex>", SURFACE_VERTEX_BODY);
-				shader.fragmentShader = shader.fragmentShader
-					.replace("void main() {", SURFACE_FRAGMENT_DECLARE)
-					.replace(
-						"#include <color_fragment>",
-						untinted ? "" : "#include <color_fragment>"
-					)
-					.replace("#include <metalnessmap_fragment>", SURFACE_SPECULARITY)
-					.replace("#include <lights_physical_fragment>", SURFACE_SHINE)
-					.replace("#include <lights_fragment_maps>", SURFACE_REFLECTION)
-					.replace("#include <tonemapping_fragment>", surfaceChunk);
-			};
-			each.customProgramCacheKey = () =>
-				`game-surface-${look}-${specularity.from}${golden ? "-golden" : ""}${untinted ? "-untinted" : ""}`;
-			each.needsUpdate = true;
 		}
 	});
 	return surface;

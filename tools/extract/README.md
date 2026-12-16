@@ -78,7 +78,12 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   asset id; `assets.scdb` in the APK turns ids into files
   (`src/models/asset-ids.ts`). Only a prefab that names no rig falls back to
   the game's file naming (`src/models/resolve.ts`). The idle clip next to the
-  rig is copied onto it. Every texture slot a prefab fills takes that graph
+  rig is copied onto it, with the place and size of the joints the clip
+  holds still: that is how the game puts away what a pose does not use (the
+  Groundskeeper's hammer and pot, shrunk to a hundredth inside his body,
+  `src/models/idle.ts`). A mesh that stays wholly below the ground for the
+  whole clip (the fish of Luna's cat) is left out, since the game's floor
+  covers it and the site has none (`src/models/buried.ts`). Every texture slot a prefab fills takes that graph
   output (the tinted colours); the others keep the rig's own texture. A
   prefab that does not read is listed in `failures` and its model keeps the
   rig's own textures. Materials follow the game's "uber" shader
@@ -97,7 +102,12 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   glTF always would, so an uber material whose colour comes from its texture
   or value drops its vertex colour (the Corrupt Spirit's mask has a black
   one), or keeps it with `extras.vertexTint` false when it reads metalness,
-  roughness, specularity or opacity from it, and the site does not tint. A
+  roughness or specularity from it, and the site does not tint. An opacity
+  texture, alone or times the blue of the vertex colour (the Singularity's
+  swirl), becomes the alpha of the base colour and the vertex colour, marked
+  `extras.softOpacity` (the game covers by its square) with the slide of the
+  textures in `extras.uvScroll`, which the viewer plays
+  (`src/models/opacity.ts`). A
   material the game draws with another shader ("fire") keeps
   only its plain values and is listed in `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site

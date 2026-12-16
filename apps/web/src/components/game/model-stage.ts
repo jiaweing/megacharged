@@ -32,6 +32,7 @@ import {
 	addGameLight,
 	addGameSurface,
 	GAME_FIELD_OF_VIEW,
+	type GameSurface,
 	gameToneMapping,
 	lookOf,
 } from "./game-light";
@@ -82,6 +83,8 @@ export interface StagedModel {
 	points: Vector3[];
 	root: Object3D;
 	scene: Scene;
+	/** What the model's materials share: its feet, and the time of its sliding textures. */
+	surface: GameSurface;
 }
 
 export interface RendererOptions {
@@ -360,7 +363,17 @@ export async function stageModel(
 	if (points.length === 0) {
 		points.push(...corners(box));
 	}
-	const stage = { box, camera, chaos, mixer, points, root, scene, ...framed };
+	const stage = {
+		box,
+		camera,
+		chaos,
+		mixer,
+		points,
+		root,
+		scene,
+		surface,
+		...framed,
+	};
 	if (chaos) {
 		chaos.ground.value = box.min.y;
 		fitChaosScreen(stage, renderer);

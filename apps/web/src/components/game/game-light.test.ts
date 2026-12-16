@@ -5,6 +5,7 @@ import {
 	Mesh,
 	MeshStandardMaterial,
 	ShaderLib,
+	Vector2,
 	Vector3,
 } from "three";
 
@@ -15,6 +16,7 @@ import {
 	keyDirection,
 	lookOf,
 	specularityOf,
+	uvScrollOf,
 } from "./game-light";
 
 /** Surfaces facing from straight up to straight down. */
@@ -146,17 +148,14 @@ describe("game light", () => {
 			vertexShader: ShaderLib.physical.vertexShader,
 		};
 		material.onBeforeCompile(shader as never, undefined as never);
-		expect(shader.fragmentShader).not.toContain("#include <color_fragment>");
+		expect(material.defines).toHaveProperty("GAME_UNTINTED");
+		expect(shader.fragmentShader).toContain(
+			"#ifndef GAME_UNTINTED\n\t\t#include <color_fragment>"
+		);
 		expect(shader.fragmentShader).toContain("gameSpec *= vColor.b;");
 		const tinted = new MeshStandardMaterial({ vertexColors: true });
 		addGameSurface(new Mesh(new BufferGeometry(), tinted), "gear");
-		const again = {
-			fragmentShader: ShaderLib.physical.fragmentShader,
-			uniforms: {} as Record<string, { value: unknown }>,
-			vertexShader: ShaderLib.physical.vertexShader,
-		};
-		tinted.onBeforeCompile(again as never, undefined as never);
-		expect(again.fragmentShader).toContain("#include <color_fragment>");
+		expect(tinted.defines).not.toHaveProperty("GAME_UNTINTED");
 	});
 
 	test("the bounce light is sky above, mid at the side and ground below", () => {
@@ -243,5 +242,50 @@ describe("game light", () => {
 		// The item screen shows clean white edges: the lilac rim of
 		// weapon_render_conf tinted white gear pink.
 		expect(rimLine(item.shader.fragmentShader)).toBe("");
+	});
+
+	test("a soft surface covers by the square of its opacity and slides with time", () => {
+		// The Singularity's swirl (tools/extract models/opacity.ts).
+		const drawn = (userData: Record<string, unknown>) => {
+			const material = new MeshStandardMaterial();
+			Object.assign(material.userData, userData);
+			const surface = addGameSurface(
+				new Mesh(new BufferGeometry(), material),
+				"gear"
+			);
+			const shader = {
+				fragmentShader: ShaderLib.physical.fragmentShader,
+				uniforms: {} as Record<string, { value: unknown }>,
+				vertexShader: ShaderLib.physical.vertexShader,
+			};
+			material.onBeforeCompile(shader as never, undefined as never);
+			return { material, shader, surface };
+		};
+		const swirl = drawn({ softOpacity: true, uvScroll: [-0.1, 0.6] });
+		expect(swirl.material.premultipliedAlpha).toBe(true);
+		expect(swirl.shader.fragmentShader).toContain(
+			"gl_FragColor.a *= gl_FragColor.a;"
+		);
+		expect(swirl.shader.vertexShader).toContain("vMapUv += gameSlide;");
+		expect(swirl.material.defines).toHaveProperty("GAME_SOFT_OPACITY");
+		expect(swirl.material.defines).toHaveProperty("GAME_SCROLL");
+		swirl.surface.time.value = 2;
+		expect(swirl.shader.uniforms.gameTime).toEqual({ value: 2 });
+		expect(swirl.shader.uniforms.gameScroll).toEqual({
+			value: new Vector2(-0.1, 0.6),
+		});
+
+		const plain = drawn({});
+		expect(plain.material.premultipliedAlpha).toBe(false);
+		expect(plain.material.defines).not.toHaveProperty("GAME_SOFT_OPACITY");
+		expect(plain.material.defines).not.toHaveProperty("GAME_SCROLL");
+	});
+
+	test("a slide that is no pair of numbers is none", () => {
+		const material = new MeshStandardMaterial();
+		for (const odd of [undefined, "fast", [1], [1, "up"], [Number.NaN, 0]]) {
+			material.userData.uvScroll = odd;
+			expect(uvScrollOf(material)).toBeUndefined();
+		}
 	});
 });

@@ -3,6 +3,7 @@ import sharp from "sharp";
 
 import type { RgbaImage } from "../art/image";
 import { gameEmission, setEmissiveStrength } from "./emission";
+import { opacitySource, uvScroll, vertexOpacity } from "./opacity";
 import { PREFAB_SLOTS, type PrefabSlot } from "./prefab";
 import { textureAsset } from "./resolve";
 import { applyShardboss, primitivesOf, SHARDBOSS_SHADER } from "./shardboss";
@@ -82,6 +83,15 @@ async function withAlpha(
 	}
 	return out;
 }
+
+/** A white picture of the mask's size, its alpha the red channel of `mask`. */
+const whiteWithAlpha = (mask: Uint8Array): Uint8Array => {
+	const out = new Uint8Array(mask.length).fill(FULL);
+	for (let i = 0; i < mask.length; i += 4) {
+		out[i + 3] = mask[i] as number;
+	}
+	return out;
+};
 
 /** Which channels of the game's "mrs" map a material reads. */
 interface MrsChannels {
@@ -232,7 +242,8 @@ async function applyColor(
 	{ floats, fromTexture, refs, textures, vectors }: MaterialParts
 ): Promise<void> {
 	const color = refs.diffuseTex2D;
-	const opacity = fromTexture("opacity") ? refs.opacityTex2D : undefined;
+	const masked = opacitySource(floats);
+	const opacity = masked.texture ? refs.opacityTex2D : undefined;
 	if (color && fromTexture("color")) {
 		const base = textures.image(color);
 		const texture = await textures.texture(
@@ -252,10 +263,23 @@ async function applyColor(
 		// The shader uses u_diffuse as stored (no square), so it is linear.
 		const [r = 1, g = 1, b = 1] = vectors.diffuse ?? [];
 		material.setBaseColorFactor([clamp01(r), clamp01(g), clamp01(b), 1]);
+		if (opacity) {
+			material.setBaseColorTexture(
+				await textures.texture(
+					`white+${opacity.key}`,
+					async () =>
+						new Uint8Array(await png(textures.image(opacity), whiteWithAlpha))
+				)
+			);
+		}
 	}
 	const alpha = floats.opacity;
-	if (opacity) {
+	if (opacity || masked.vertex) {
+		// The opacity texture of the Bombs and of Jax's Singularity is an
+		// artist's file the APK does not have; the vertex colour's share of
+		// the opacity still counts there.
 		material.setAlphaMode("BLEND");
+		material.setExtras({ ...material.getExtras(), softOpacity: true });
 	} else if (alpha !== undefined && alpha < 1) {
 		const [r, g, b] = material.getBaseColorFactor();
 		material.setBaseColorFactor([r, g, b, clamp01(alpha)]);
@@ -391,17 +415,13 @@ export function otherShader(sc: ScMaterial): string | undefined {
 const VERTEX_SOURCE = 2;
 
 /** The channels besides colour the uber shader can read from the vertex colour. */
-const VERTEX_DATA_CHANNELS = [
-	"metalness",
-	"roughness",
-	"specularity",
-	"opacity",
-] as const;
+const VERTEX_DATA_CHANNELS = ["metalness", "roughness", "specularity"] as const;
 
 /**
  * The uber shader tints a surface by its vertex colour only when the colour
  * comes from it (colorSource 2); otherwise the vertex colour is data at most
- * (metalness in red, roughness in green, specularity in blue). glTF always
+ * (metalness in red, roughness in green, specularity or opacity in blue).
+ * Opacity moves to its alpha (opacity.ts). glTF always
  * multiplies the base colour by COLOR_0, so a mask painted black in its
  * vertex colours (the Corrupt Spirit's) would draw black. So COLOR_0 is
  * dropped when no channel reads it, and kept with `extras.vertexTint` false
@@ -410,9 +430,17 @@ const VERTEX_DATA_CHANNELS = [
  * texture cannot be read keeps its vertex colour, so it is not left white.
  */
 function applyVertexColour(
+	doc: Document,
 	material: Material,
 	floats: Partial<Record<string, number>>
 ): void {
+	const data = VERTEX_DATA_CHANNELS.some(
+		(channel) => floats[`${channel}Source`] === VERTEX_SOURCE
+	);
+	const opacity = opacitySource(floats).vertex;
+	if (opacity) {
+		vertexOpacity(doc, material, floats, data);
+	}
 	if (floats.colorSource === VERTEX_SOURCE) {
 		return;
 	}
@@ -422,12 +450,11 @@ function applyVertexColour(
 	if (!colourSet) {
 		return;
 	}
-	if (
-		VERTEX_DATA_CHANNELS.some(
-			(channel) => floats[`${channel}Source`] === VERTEX_SOURCE
-		)
-	) {
+	if (data) {
 		material.setExtras({ ...material.getExtras(), vertexTint: false });
+		return;
+	}
+	if (opacity) {
 		return;
 	}
 	for (const primitive of primitivesOf(material)) {
@@ -459,6 +486,10 @@ export async function applyMaterial(
 	await applySurface(material, parts);
 	await applyEmission(material, parts);
 	if (sc.shader === UBER_SHADER) {
-		applyVertexColour(material, floats);
+		applyVertexColour(textures.doc, material, floats);
+		const scroll = uvScroll(parts.vectors);
+		if (scroll) {
+			material.setExtras({ ...material.getExtras(), uvScroll: scroll });
+		}
 	}
 }
