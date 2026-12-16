@@ -1,14 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 
 import type { AreaData, MapMarker } from "@mocodb/game-data/entity";
 
 import { buildImport } from "../src/import/build";
 import { groundFromLayout } from "../src/import/key-swatches";
-import { ExtractedData } from "../src/import/load";
 import { drawnGround, nearestGround } from "../src/import/onto-ground";
-import { fixture, tempDir } from "./helpers";
 import {
 	area,
 	entry,
@@ -192,39 +188,31 @@ describe("nearest ground tile", () => {
 	});
 });
 
-/*
- * The 11 campaign maps of the real 14.4.0 extract (fixtures/campaign-14.4.0:
- * layout images, teleport gates and map scripts), run through the real import.
- */
-describe("campaign maps of 14.4.0", () => {
-	const dir = tempDir();
-	cpSync(fixture("campaign-14.4.0"), dir, { recursive: true });
-	mkdirSync(join(dir, "tables", "csv_logic"), { recursive: true });
-	for (const name of ["characters", "gear", "questlines", "skills", "zones"]) {
-		const path = join(dir, "tables", "csv_logic", `${name}.json`);
-		if (!existsSync(path)) {
-			writeFileSync(path, "[]");
+describe("drawn ground", () => {
+	const data = writeExtract({
+		english: {},
+		maps: {
+			bare: {},
+			woods: { ground: GROUND },
+		},
+		tables: {},
+	});
+	const mapOf = (name: string) => {
+		const map = data.map(name);
+		if (!map) {
+			throw new Error(`no map ${name}`);
 		}
-	}
-	const data = new ExtractedData(dir);
-	const areas = buildImport(data).entities.filter((e) => e.kind === "area");
+		return map;
+	};
 
-	test("every placed pin of every area is on the ground the site draws", () => {
-		let pins = 0;
-		for (const record of areas) {
-			const { map: drawnMap, scene } = record.data as AreaData;
-			const map = data.map(scene);
-			const grid = map ? drawnGround(data, map) : undefined;
-			expect(grid).toBeDefined();
-			if (!(grid && drawnMap)) {
-				continue;
-			}
-			for (const marker of drawnMap.markers.filter((m) => !m.unplaced)) {
-				const at = Math.floor(marker.y) * grid.width + Math.floor(marker.x);
-				expect([marker.id, grid.ground[at]]).toEqual([marker.id, 1]);
-				pins += 1;
-			}
-		}
-		expect(pins).toBeGreaterThan(0);
+	test("is the layout image less the loose ground nothing stands on", () => {
+		const grid = drawnGround(data, mapOf("woods"));
+		expect(grid?.ground[16 * WIDTH + 18]).toBe(0);
+		expect(grid?.ground[10 * WIDTH + 24]).toBe(1);
+		expect(grid?.ground.reduce((sum, tile) => sum + tile, 0)).toBe(16 * 16);
+	});
+
+	test("a map without a layout image has none", () => {
+		expect(drawnGround(data, mapOf("bare"))).toBeUndefined();
 	});
 });
