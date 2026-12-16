@@ -114,7 +114,7 @@ function poseAt(animation: Animation, share: number): void {
 		}
 		const after = times.findIndex((time) => time > share * end);
 		const key = after < 0 ? times.length - 1 : Math.max(0, after - 1);
-		const value = values.getElement(key, []);
+		const value: number[] = values.getElement(key, []);
 		const path = channel.getTargetPath();
 		if (path === "translation") {
 			node.setTranslation(value as [number, number, number]);
