@@ -2,7 +2,8 @@ import type { ScMaterial } from "./materials";
 
 /**
  * The glb container of a decoded rig (decoder.ts): its JSON chunk and binary
- * chunk, and a rewrite that puts every buffer view on a 4-byte boundary.
+ * chunk, and a rewrite that puts every buffer view on a 4-byte boundary and
+ * gives every place in a skin's joint list a node of its own.
  */
 
 interface GlbParts {
@@ -21,6 +22,8 @@ interface GlbParts {
 		}[];
 		buffers?: { byteLength: number }[];
 		materials?: ScMaterial[];
+		nodes?: { children?: number[]; name?: string }[];
+		skins?: { joints: number[] }[];
 	};
 }
 
@@ -64,12 +67,40 @@ function readGlb(bytes: Uint8Array): GlbParts {
 }
 
 /**
+ * Some rigs list a joint twice in one skin, once for the body and once for
+ * what it wears, at times with another bind pose (the Storm Meridian outfit,
+ * the Merging Slime). Vertices name their joints by place in that list, but
+ * glTF Transform keeps the joints as a set: a repeat is dropped, every later
+ * joint moves up and the model folds in half. So each repeat becomes a new
+ * node that sits on the joint and moves with it.
+ */
+function splitRepeatedJoints(json: GlbParts["json"]): void {
+	const nodes = json.nodes ?? [];
+	for (const skin of json.skins ?? []) {
+		const seen = new Set<number>();
+		skin.joints = skin.joints.map((joint) => {
+			const node = nodes[joint];
+			if (!(node && seen.has(joint))) {
+				seen.add(joint);
+				return joint;
+			}
+			const twin = nodes.length;
+			nodes.push({ name: `${node.name ?? joint}_twin_${twin}` });
+			node.children = [...(node.children ?? []), twin];
+			return twin;
+		});
+	}
+}
+
+/**
  * The decoder packs buffer views back to back, so a view of floats can start
  * at an odd byte, which glTF does not allow and loaders refuse. Copies every
- * view to a 4-byte boundary and writes the glb again.
+ * view to a 4-byte boundary and writes the glb again, with no joint twice in
+ * a skin (splitRepeatedJoints).
  */
 export function alignGlb(bytes: Uint8Array): Uint8Array {
 	const { bin, json } = readGlb(bytes);
+	splitRepeatedJoints(json);
 	json.bufferViews ??= [];
 	const views = json.bufferViews;
 	// Accessors the decoder left without data (all zeros) get a zero view.

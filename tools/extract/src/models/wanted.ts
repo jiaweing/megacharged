@@ -24,14 +24,16 @@ import { type PrefabVariant, prefabVariant } from "./variant";
  * cosmetics.json, with the rig and texture slots the prefab names, and a
  * golden copy of every skin (golden.ts), and per shown outfit and ride
  * (cosmetic-items.ts): an outfit's own prefab, a ride's Mount character.
- * Outfits and rides stand in their idle pose; an outfit rig has no clips of
- * its own, so it plays the player's idle (OUTFIT_IDLE), which every outfit's
- * skeleton shares.
+ * Outfits and rides stand in their idle pose. An outfit plays the player's
+ * idle (OUTFIT_IDLE), whose skeleton every outfit shares, and never a clip
+ * the naming finds: its rig has none of its own, so that clip is of a
+ * creature with the same word in its name, on another skeleton (the Engineer
+ * outfits would take the Engineer's and fold in half).
  */
 
 export const PREFAB_EXT = ".scene_bin";
 
-/** The player's idle clip, which outfits play (their rigs have no clips). */
+/** The player's idle clip, which every outfit plays. */
 export const OUTFIT_IDLE = "sc3d/player_intro_idle.glb";
 
 /** A prefab's files with its variant (rig and texture slots), when it reads. */
@@ -236,7 +238,7 @@ function wantedEntry(
  * The files of every wanted prefab; fills `gear`, `cosmetics`, `characters`
  * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
  * the moves of the player who holds it, so no idle clip is copied onto it.
- * `fallbackIdle` is the clip a model plays when its rig has none of its own.
+ * `setIdle` is the clip a model plays whatever the naming finds for its rig.
  */
 export function wantedModels(
 	source: ApkSource,
@@ -255,7 +257,7 @@ export function wantedModels(
 		links: Record<string, string>,
 		still: boolean,
 		golden = false,
-		fallbackIdle?: string
+		setIdle?: string
 	) => {
 		if (only && !only.has(name)) {
 			return;
@@ -277,7 +279,7 @@ export function wantedModels(
 			modelName(files.prefab),
 			wantedEntry(files, {
 				golden,
-				idle: own ?? usable(fallbackIdle),
+				idle: usable(setIdle) ?? own,
 				prefab,
 				still,
 				variant,
