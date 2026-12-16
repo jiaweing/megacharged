@@ -77,7 +77,7 @@ const BEFORE: Made[] = [
 	{ key: "gone" },
 	{ key: "secret", released: false },
 	{ key: "secret_gone", released: false },
-	{ key: "moved", kind: "area" },
+	{ key: "harbour", kind: "area" },
 ];
 const AFTER: Made[] = [
 	{ key: "same" },
@@ -87,7 +87,7 @@ const AFTER: Made[] = [
 	{ key: "secret" },
 	{ key: "brand_new" },
 	{ key: "unfinished", kind: "boss", released: false },
-	{ key: "moved", kind: "rift" },
+	{ key: "harbour", kind: "rift" },
 ];
 
 const run = (over: Partial<ImportRunRecord> = {}): ImportRunRecord => ({
@@ -117,7 +117,7 @@ describe("what one import changed", () => {
 
 	test("a scene that changed its kind is not new and not removed", () => {
 		expect(changes.changed.keys).toEqual(["weapon:stronger"]);
-		expect(JSON.stringify(changes)).not.toContain("moved");
+		expect(JSON.stringify(changes)).not.toContain("harbour");
 	});
 
 	test("long lists keep their full count and a capped number of keys", () => {
