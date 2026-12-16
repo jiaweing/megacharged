@@ -106,7 +106,7 @@ const data = writeExtract({
 	},
 	tables: {
 		characters: [
-			entry("mount_bird", {
+			entry("mount_bird_01", {
 				CharacterType: "Mount",
 				GraphicsAsset: "sc3d/pf_mount_bird",
 			}),
@@ -162,7 +162,7 @@ writeTable(COSMETICS_TABLE, [
 	}),
 	cosmetic("cos_ghost_mount", 21, { slot: -2, TID: "TID_GHOST_RIDE" }),
 	cosmetic("cos_odd_mount_b", 22, {
-		gearName: "mount_bird",
+		gearName: "mount_bird_01",
 		slot: -2,
 		TID: "TID_PLACEHOLDER",
 	}),
