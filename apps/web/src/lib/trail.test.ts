@@ -73,8 +73,9 @@ describe("trail", () => {
 		trail.pageOpened("/db/bosses");
 		expect(trail.fields().map).toBe("cave");
 		trail.pageOpened("/credits");
-		const { map, layers, record } = trail.fields();
-		expect({ layers, map, record }).toEqual({});
+		const { breadcrumbs, ...open } = trail.fields();
+		expect(breadcrumbs).toHaveLength(4);
+		expect(Object.values(open).filter(Boolean)).toEqual([]);
 	});
 
 	test("an address with a broken code is a page, not an error", () => {
