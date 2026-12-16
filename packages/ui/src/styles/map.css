@@ -248,62 +248,99 @@
 		animation: moco-pin-glow 2.4s ease-in-out infinite;
 	}
 
-	/* Markers that would overlap at this zoom, merged into one count. The ring
-	   shows the categories inside; a click zooms in until they stand apart. */
+	/* Markers that would overlap at this zoom, merged into one count: the game
+	   icon of the marker it grew from, with the count on its corner. No disc
+	   and no ring, like a pin. A click zooms in until they stand apart. */
 	.moco-cluster {
 		--size: 36px;
+		--pin-fill: var(--moco-blue);
 		position: absolute;
 		z-index: 4;
 		display: grid;
 		place-items: center;
 		width: calc(var(--size) * var(--pin-k));
 		height: calc(var(--size) * var(--pin-k));
-		padding: 0 0 1px;
+		padding: 0;
 		font-family: var(--font-moco-heading);
-		font-size: calc(var(--size) * var(--pin-k) * 0.38);
 		line-height: 1;
-		color: var(--moco-yellow);
+		/* Signs without colours of their own are drawn in their category colour. */
+		color: var(--pin-fill);
 		cursor: zoom-in;
 		outline: none;
-		background:
-			radial-gradient(
-				circle closest-side,
-				var(--moco-plum) calc(100% - 5px),
-				transparent calc(100% - 4.5px)
-			),
-			var(--ring, var(--moco-blue));
+		background: none;
 		border: 0;
 		border-radius: 999px;
-		box-shadow:
-			0 0 0 2px #ffffff,
-			0 3px 0 2px rgb(0 0 0 / 55%),
-			0 0 0 6px rgb(45 4 67 / 12%);
 		scale: var(--inv);
 		translate: -50% -50%;
 		transition: translate 110ms ease-out;
+	}
+	.moco-cluster > img {
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		object-fit: contain;
+	}
+	.moco-cluster > svg {
+		width: 74%;
+		height: 74%;
+		pointer-events: none;
+		stroke-width: 2.8;
+	}
+	.moco-cluster > [data-glyph] {
+		width: 84%;
+		height: 84%;
+	}
+	/* The count of a bubble, and the "+N" badge of a stack or pile: a small
+	   dark tag with a thin light edge, so it reads on the pale and the dark
+	   map alike. */
+	.moco-cluster-count,
+	.moco-cluster[data-badge] {
+		color: var(--moco-yellow);
+		background: var(--moco-plum);
+		border-radius: 999px;
+		box-shadow: 0 0 0 1.5px #ffffff;
+	}
+	.moco-cluster-count {
+		position: absolute;
+		right: -18%;
+		bottom: -10%;
+		min-width: calc(var(--size) * var(--pin-k) * 0.56);
+		padding: 0.18em 0.32em 0.12em;
+		font-size: calc(var(--size) * var(--pin-k) * 0.3);
+		text-align: center;
+		pointer-events: none;
 	}
 	/* Spawns around a boss: a small badge on the boss pin's shoulder. */
 	.moco-cluster[data-badge] {
 		--size: 24px;
 		--off: calc(17px * var(--pin-k) * var(--inv));
 		z-index: 7;
+		width: auto;
+		min-width: calc(var(--size) * var(--pin-k));
+		height: calc(var(--size) * var(--pin-k) * 0.75);
+		padding: 0 0.35em;
 		font-size: calc(10px * var(--pin-k));
-		background:
-			radial-gradient(
-				circle closest-side,
-				var(--moco-plum) calc(100% - 3.5px),
-				transparent calc(100% - 3px)
-			),
-			var(--ring, var(--moco-blue));
-		box-shadow:
-			0 0 0 1.5px #ffffff,
-			0 2px 0 1.5px rgb(0 0 0 / 55%);
 		translate: calc(-50% + var(--off)) calc(-50% - var(--off));
 	}
-	.moco-cluster:focus-visible {
+	/* Keyboard focus: the same soft light as a picked pin. */
+	.moco-cluster:not([data-badge]):focus-visible::before {
+		position: absolute;
+		inset: -30%;
+		z-index: -1;
+		pointer-events: none;
+		content: "";
+		background: radial-gradient(
+			closest-side,
+			rgb(255 255 255 / 62%),
+			rgb(255 255 255 / 26%) 52%,
+			rgb(255 255 255 / 0%)
+		);
+		border-radius: 999px;
+	}
+	.moco-cluster[data-badge]:focus-visible {
 		box-shadow:
-			0 0 0 3px #ffffff,
-			0 0 0 7px var(--moco-cyan);
+			0 0 0 1.5px #ffffff,
+			0 0 0 4px var(--moco-cyan);
 	}
 
 	/* One thing picked out: everything else steps back. */

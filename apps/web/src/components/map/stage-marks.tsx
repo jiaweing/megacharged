@@ -2,7 +2,7 @@ import { type CSSProperties, memo } from "react";
 
 import { bubbleBasePx } from "@/lib/map/mark-size";
 import type { Mark } from "@/lib/map/marks";
-import { CATEGORIES, type StageGroup, type StageMarker } from "@/lib/map/model";
+import type { StageGroup, StageMarker } from "@/lib/map/model";
 import { UNIT } from "@/lib/map/zoom-level";
 
 import { CATEGORY_STYLE, GlyphMark, markerHooks } from "./category-style";
@@ -10,23 +10,10 @@ import { CATEGORY_STYLE, GlyphMark, markerHooks } from "./category-style";
 /**
  * What the map draws for one mark (lib/map/marks.ts): a pin, a count bubble,
  * or a pin with its "+N" badge (a stack, or a pile that opens its list).
+ * Every one of them is the game's own icon, with no disc or ring round it: a
+ * bubble is the icon of the marker it grew from, with its count on its corner.
  * Look: packages/ui map.css (.moco-pin, .moco-cluster) and map-labels.css.
  */
-
-/** The colour ring of a bubble or badge: one arc per category, sized by its share. */
-const ringOf = (mark: Mark): string => {
-	const stops: string[] = [];
-	let from = 0;
-	for (const cat of CATEGORIES) {
-		const count = mark.cats[cat];
-		if (count) {
-			const to = from + (count / mark.ids.length) * 100;
-			stops.push(`${CATEGORY_STYLE[cat].color} ${from}% ${to}%`);
-			from = to;
-		}
-	}
-	return `conic-gradient(${stops.join(", ")})`;
-};
 
 const countText = (count: number): string =>
 	count >= 1000
@@ -153,12 +140,15 @@ export const PinMark = memo(PinMarkView, samePin);
  * brings its spot into view when it takes the keyboard focus.
  */
 export function CountMark({
+	group,
 	listId,
 	mark,
 	onFocusPile,
 	onOpen,
 	open,
 }: {
+	/** A bubble's: the group of the marker it grew from, whose icon it shows. */
+	group?: StageGroup;
 	/** Id of the pile's list, when it is open. */
 	listId?: string;
 	mark: Mark;
@@ -203,7 +193,8 @@ export function CountMark({
 			}
 			style={
 				{
-					"--ring": ringOf(mark),
+					// A sign without colours of its own is drawn in its category colour.
+					"--pin-fill": bubble ? CATEGORY_STYLE[mark.leadCat].color : undefined,
 					// Bubbles grow with their count; a "+N" badge keeps map.css's size (BADGE_PX).
 					"--size": bubble ? `${bubbleBasePx(count)}px` : undefined,
 					left: mark.x * UNIT,
@@ -213,7 +204,14 @@ export function CountMark({
 			tabIndex={pile ? 0 : -1}
 			type="button"
 		>
-			{bubble ? countText(count) : `+${countText(count)}`}
+			{bubble ? (
+				<>
+					<MarkerPicture group={group} marker={{ cat: mark.leadCat }} />
+					<span className="moco-cluster-count">{countText(count)}</span>
+				</>
+			) : (
+				`+${countText(count)}`
+			)}
 		</button>
 	);
 }
