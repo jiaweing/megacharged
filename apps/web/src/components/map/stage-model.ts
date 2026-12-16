@@ -60,8 +60,11 @@ export interface Insets {
 export interface Gesture {
 	/** True once the pointer has travelled far enough to count as a drag. */
 	moved: boolean;
-	/** Distance between two fingers at the last move, 0 before the first. */
+	/** Distance between two fingers at the last move or touch down, 0 with one finger. */
 	pinch: number;
+	/** Middle of the two fingers then, on the canvas: a pinch that slides pans the map. */
+	pinchX?: number;
+	pinchY?: number;
 	startX: number;
 	startY: number;
 	/** Time and place of the last tap that was not a drag, for double taps. */
