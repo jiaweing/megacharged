@@ -17,6 +17,7 @@ import {
 	publishImport,
 	unreadableFiles,
 } from "../import/pipeline";
+import { withImportLog } from "../import/run-log-store";
 import {
 	buildCounts,
 	recomputeSeenVersions,
@@ -56,6 +57,8 @@ export interface ImportStepOptions {
 	/** Hold mode (MOCODB_UPDATE_NEW_RECORDS=hold). */
 	hold: boolean;
 	hooks?: StoreHooks;
+	/** Where the import's JSON log line goes; stdout when not given. */
+	log?: (line: string) => void;
 	steps: StepRecorder;
 }
 
@@ -184,11 +187,17 @@ export async function importStep(
 		return { ...outcome, result: "would-import" };
 	}
 	await steps.run("import", () =>
-		publishImport(prepared, {
-			artDir: options.artDir,
-			hooks: options.hooks,
-			importHash: hash,
-		})
+		withImportLog(
+			{ gameVersion, tool: "update.ts", write: options.log },
+			async (log) => {
+				await log.compare(prepared);
+				return await publishImport(prepared, {
+					artDir: options.artDir,
+					hooks: options.hooks,
+					importHash: hash,
+				});
+			}
+		)
 	);
 	return { ...outcome, result: "imported" };
 }

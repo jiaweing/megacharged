@@ -222,6 +222,40 @@ only), `docker-compose.yml`, `find /var/lib/mocodb/art` and
 `/var/log/mocodb-art-ship.log`; the live `/api/versions` showed area 60, rift
 497, imported 05:55:19 UTC.
 
+### Import log
+
+Every import (`import.ts`, and `import`, `forced-import` and `run` of
+`update.ts` once they start to store) leaves one record in the collection
+`import_runs` (the last 200) and one JSON line on stdout
+(`"kind":"data-import"`, the same shape as the API's log lines), also when it
+fails. An update run that stores nothing (a brake, a dry run, "identical") is
+in `update_runs` only.
+
+```sh
+bun tools/extract/import-log.ts [--last 5] [--json]
+```
+
+prints the last runs, newest first. A run holds the game and content version,
+start and end time, `result` (`imported` or `failed`, with the error's first
+line), the tool, the code it ran (`commit` when the container gets
+`-e MOCODB_COMMIT=<sha>`, and the image's Next `build` id), and six lists, each
+with counts per kind and the record keys (500 per list in the database, 25 on
+the log line, the rest counted):
+
+| List | Records |
+| --- | --- |
+| `added` | shown now and not before: new in the data, or hidden until now |
+| `changed` | shown before and now, with other content |
+| `artChanged` | the same content, with other pictures or another model |
+| `hidden` | shown before, still in the data, hidden now |
+| `removed` | shown before, gone from the data |
+| `newHidden` | new in the data and kept hidden |
+
+They compare with the same version's records for a re-import, else with the
+version just below it (`comparedWith`). A failed run's lists say what it was
+about to do. Nothing in it identifies a person; the keys of hidden records are
+for maintainers, and no API route reads the collection.
+
 ## Automatic updates
 
 `bun tools/extract/update.ts <command>` finds a new game version, turns it

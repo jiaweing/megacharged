@@ -8,6 +8,7 @@ import { optionalArg, requireArgs } from "./src/args";
 import { ALLOW_LARGE_PRUNE, describePrune } from "./src/import/art-store";
 import { ExtractedData } from "./src/import/load";
 import { prepareImport, publishImport } from "./src/import/pipeline";
+import { withImportLog } from "./src/import/run-log-store";
 import { heldKeys, loadLiveSnapshot } from "./src/update/live";
 
 const WITHOUT_MODELS = "--without-models";
@@ -32,22 +33,31 @@ if (data.manifest.gameVersion !== args.version) {
 
 await mongoose.connect(process.env.DATABASE_URL ?? LOCAL_DATABASE_URL);
 try {
-	/* Records keep the addresses they have on the live site, and held ones stay held. */
-	const live = await loadLiveSnapshot();
-	const prepared = prepareImport(data, {
-		keepHeld: heldKeys(live),
-		keepSlugs: live?.records,
-		requireModels: !argv.includes(WITHOUT_MODELS),
-	});
-	if (prepared.art && !artDir) {
-		throw new Error(`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`);
-	}
-	const { art, store } = await publishImport(prepared, {
-		allowLargePrune: argv.includes(ALLOW_LARGE_PRUNE),
-		artDir,
-		onPrunePlan: (plan) => process.stdout.write(`${describePrune(plan)}\n`),
-		releasedAt,
-	});
+	const { art, prepared, store } = await withImportLog(
+		{ gameVersion: args.version, tool: "import.ts" },
+		async (log) => {
+			/* Records keep the addresses they have on the live site, and held ones stay held. */
+			const live = await loadLiveSnapshot();
+			const built = prepareImport(data, {
+				keepHeld: heldKeys(live),
+				keepSlugs: live?.records,
+				requireModels: !argv.includes(WITHOUT_MODELS),
+			});
+			if (built.art && !artDir) {
+				throw new Error(
+					`art found but no --art-dir or ART_DIR\nusage: ${USAGE}`
+				);
+			}
+			await log.compare(built);
+			const published = await publishImport(built, {
+				allowLargePrune: argv.includes(ALLOW_LARGE_PRUNE),
+				artDir,
+				onPrunePlan: (plan) => process.stdout.write(`${describePrune(plan)}\n`),
+				releasedAt,
+			});
+			return { ...published, prepared: built };
+		}
+	);
 	const lines = Object.entries(store.counts).map(
 		([kind, count]) =>
 			`${kind}: ${count} records, ${store.releasedCounts[kind as keyof typeof store.counts] ?? 0} released`

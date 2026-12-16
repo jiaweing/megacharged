@@ -72,6 +72,7 @@ export const importData = async (
 			force: ctx.config.force,
 			hold: ctx.config.newRecords === "hold",
 			hooks: ctx.deps.hooks,
+			log: ctx.deps.log,
 			steps: ctx.steps,
 		})
 	);

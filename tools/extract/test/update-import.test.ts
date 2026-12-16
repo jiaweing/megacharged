@@ -107,11 +107,24 @@ describe("import step", () => {
 		expect(forced.diff).toEqual({ added: 0, changed: 1, removed: 0 });
 	});
 
-	test("a newer version is diffed against the live one", async () => {
+	test("a newer version is diffed against the live one and logged", async () => {
+		const lines: string[] = [];
 		const result = await importStep(
 			writeGame("1.1.0", [...WEAPONS, "Hammer"], { reworded: ["Bow", "Axe"] }),
-			options()
+			options({ log: (line) => lines.push(line) })
 		);
+		expect(lines.map((line) => JSON.parse(line))).toMatchObject([
+			{
+				changes: {
+					added: { keys: ["weapon:Hammer"] },
+					changed: { keys: ["weapon:Axe"] },
+				},
+				comparedWith: "1.0.0",
+				kind: "data-import",
+				result: "imported",
+				tool: "update.ts",
+			},
+		]);
 		expect(result.result).toBe("imported");
 		expect(result.liveVersion).toBe("1.0.0");
 		expect(result.diff).toEqual({ added: 1, changed: 1, removed: 0 });
