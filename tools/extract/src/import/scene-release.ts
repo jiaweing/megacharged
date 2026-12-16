@@ -14,7 +14,7 @@ import {
 	MAIN_QUEST_STEP_QUESTS,
 	MAIN_QUEST_STEPS,
 	MAIN_QUESTS,
-} from "./story-quests";
+} from "./quest-tables";
 
 export const BATTLE_SCENES = "csv_logic/battle_scenes";
 

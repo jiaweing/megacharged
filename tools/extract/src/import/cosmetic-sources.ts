@@ -7,7 +7,7 @@ import { displayName } from "@mocodb/game-data/text";
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { TableEntry } from "../csv";
 import { type ExtractedData, num, str } from "./load";
-import { MAIN_QUEST_STEP_QUESTS, MAIN_QUEST_STEPS } from "./story-quests";
+import { MAIN_QUEST_STEP_QUESTS, MAIN_QUEST_STEPS } from "./quest-tables";
 
 /**
  * Where the game gives out a cosmetic, read from its own files only:

@@ -23,11 +23,12 @@ import {
 import { GEAR_RECORD_KINDS } from "./gear";
 import { type ExtractedData, num, str } from "./load";
 import { questDescText } from "./quest-desc";
+import {
+	MAIN_QUEST_STEP_QUESTS,
+	MAIN_QUEST_STEPS,
+	MAIN_QUESTS,
+} from "./quest-tables";
 import { type NamedItem, resolveSameNames } from "./same-names";
-
-export const MAIN_QUESTS = "csv_logic/main_quests";
-export const MAIN_QUEST_STEPS = "csv_logic/main_quest_steps";
-export const MAIN_QUEST_STEP_QUESTS = "csv_logic/main_quest_step_quests";
 
 const CREATURE_KINDS = new Set(["monster", "boss", "event", "friendly"]);
 const QUEST_STAT_COLUMNS = ["XpLevelReq", "Season"] as const;
