@@ -2,11 +2,9 @@ import { createHash } from "node:crypto";
 import { createReadStream, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import {
-	readSigningCertificates,
-	type SignerCertificate,
-} from "./apk-signature";
-import { type ApkSource, openApkSource } from "./apk-source";
+import type { SignerCertificate } from "./apk-signature";
+import { type ApkFile, type ApkSource, openApkSource } from "./apk-source";
+import { verifyApkSignature } from "./apk-verify";
 import { COSMETICS_TABLE, readCosmetics } from "./cosmetics";
 import { parseLocalization, parseTable } from "./csv";
 import { parseMapBin } from "./map-bin";
@@ -24,8 +22,18 @@ const MAP_EXTENSION = ".map_bin";
 const ENGLISH_FILE = "texts.csv";
 
 export interface ApkReport {
+	/** Certificates of the signers whose signature over this file verified. */
 	certificates: SignerCertificate[];
 	label: string;
+	sha256: string;
+	/** Why the file is not validly signed; absent when every signer verified. */
+	signatureProblems?: string[];
+	size: number;
+}
+
+/** What the manifest says of the game file. */
+export interface InputReport {
+	file: string;
 	sha256: string;
 	size: number;
 }
@@ -39,7 +47,7 @@ export interface ExtractManifest {
 	failures: { file: string; error: string }[];
 	/** App version, from the first three parts of the content fingerprint version. */
 	gameVersion: string;
-	input: { file: string; sha256: string; size: number };
+	input: InputReport;
 	languages: string[];
 	maps: string[];
 	mapTilePixels: number;
@@ -54,6 +62,32 @@ export const sha256File = async (path: string): Promise<string> => {
 	}
 	return hash.digest("hex");
 };
+
+/** Name, SHA-256 and size of a game file; a folder of APKs has no hash. */
+export async function inputReport(path: string): Promise<InputReport> {
+	const stats = statSync(path);
+	const folder = stats.isDirectory();
+	return {
+		file: basename(path),
+		sha256: folder ? "" : await sha256File(path),
+		size: folder ? 0 : stats.size,
+	};
+}
+
+/**
+ * One opened APK: its hash, its size and the signers whose v2 or v3
+ * signature over its bytes verified (apk-verify.ts).
+ */
+export async function reportApk({ label, zip }: ApkFile): Promise<ApkReport> {
+	const { certificates, problems } = await verifyApkSignature(zip);
+	return {
+		certificates,
+		label,
+		sha256: await sha256File(zip.path),
+		...(problems.length > 0 ? { signatureProblems: problems } : {}),
+		size: statSync(zip.path).size,
+	};
+}
 
 const writeJson = (path: string, value: unknown): void => {
 	mkdirSync(dirname(path), { recursive: true });
@@ -191,16 +225,20 @@ export function readFingerprint(source: ApkSource): {
 	return { sha: fingerprint.sha ?? "", version: fingerprint.version };
 }
 
-/** Extracts one game release from an APK, split APK folder or bundle into `out`. */
+/**
+ * Extracts one game release from an APK, split APK folder or bundle into
+ * `out`. `report` describes the game file when `input` is not that file
+ * itself: the update job reads the APKs it verified, not the bundle again.
+ */
 export async function extractRelease(
 	input: string,
-	out: string
+	out: string,
+	report?: InputReport
 ): Promise<ExtractManifest> {
 	mkdirSync(out, { recursive: true });
 	const source = await openApkSource(input, join(out, "_apks"));
 	try {
 		const fingerprint = readFingerprint(source);
-		const inputStat = statSync(input);
 		const manifest: ExtractManifest = {
 			apks: [],
 			contentSha: fingerprint.sha,
@@ -209,25 +247,17 @@ export async function extractRelease(
 			extractedAt: new Date().toISOString(),
 			failures: [],
 			gameVersion: gameVersionOf(fingerprint.version),
-			input: {
-				file: basename(input),
-				sha256: inputStat.isDirectory() ? "" : await sha256File(input),
-				size: inputStat.isDirectory() ? 0 : inputStat.size,
-			},
+			input: report ?? (await inputReport(input)),
 			languages: [],
 			maps: [],
 			mapTilePixels: TILE_PIXELS,
 			tables: [],
 			worlds: [],
 		};
-		manifest.apks = await Promise.all(
-			source.apks.map(async ({ label, zip }) => ({
-				certificates: readSigningCertificates(zip),
-				label,
-				sha256: await sha256File(zip.path),
-				size: statSync(zip.path).size,
-			}))
-		);
+		for (const apk of source.apks) {
+			// biome-ignore lint/performance/noAwaitInLoops: each APK is hashed whole, one at a time
+			manifest.apks.push(await reportApk(apk));
+		}
 		const context: Context = { manifest, out, source };
 		extractTables(context);
 		extractCosmetics(context);

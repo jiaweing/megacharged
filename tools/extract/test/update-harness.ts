@@ -1,12 +1,5 @@
-import { createHash } from "node:crypto";
-import {
-	cpSync,
-	createReadStream,
-	mkdirSync,
-	readFileSync,
-	statSync,
-} from "node:fs";
-import { basename, join } from "node:path";
+import { cpSync, createReadStream, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
 	GameEntityModel,
@@ -20,41 +13,39 @@ import type { UpdateSummary } from "@mocodb/game-data/update";
 
 import type { SignerPin } from "../src/apk-signature";
 import { openApkSource } from "../src/apk-source";
-import { gameVersionOf, readFingerprint, sha256File } from "../src/extract";
+import {
+	type ApkReport,
+	gameVersionOf,
+	readFingerprint,
+	reportApk,
+} from "../src/extract";
 import type { UpdateDeps } from "../src/update/context";
 import type { ExtractData } from "../src/update/extract-step";
 import { systemLockDeps } from "../src/update/lock";
 import { runUpdate } from "../src/update/runner";
 import type { FetchSource } from "../src/update/sources";
-import {
-	buildSigningBlock,
-	buildZip,
-	fixture,
-	tempDir,
-	writeTemp,
-} from "./helpers";
+import { makeSigner, signApk, type TestSigner } from "./apk-signer";
+import { buildZip, fixture, tempDir, writeTemp } from "./helpers";
 import { writeGame } from "./update-fixtures";
 
 /*
  * Shared setup of the update.ts command tests: the store page, the
  * download, the clock and the extraction are injected, and the game files
- * are tiny APKs signed with a test certificate.
+ * are tiny APKs signed (APK Signature Scheme v2) with a key made for the
+ * test run.
  */
 
 /** Only for the summary's database description; the tests connect themselves. */
 export const DATABASE_URL = "mongodb://127.0.0.1:27019/update_commands";
 export const LATER = new Date(Date.now() + 10 * 60 * 1000);
-const SIGNER = readFileSync(fixture("update-signer.der"));
+/* RSA with PKCS #1 padding signs the same file the same way every time. */
+const SIGNER = makeSigner("rsa");
+/** A key and certificate that are not the pinned ones. */
+export const OTHER_SIGNER = makeSigner("rsa", "XX", "someone else");
 export const PIN: SignerPin = {
 	country: "XX",
 	organization: "mocodb test",
-	sha256: (
-		createHash("sha256")
-			.update(SIGNER)
-			.digest("hex")
-			.toUpperCase()
-			.match(/../g) ?? []
-	).join(":"),
+	sha256: SIGNER.sha256,
 };
 export const WEAPONS = ["Sword", "Bow", "Staff", "Axe", "Lance"];
 /** Weapons of each made-up game version; others get WEAPONS. */
@@ -70,34 +61,43 @@ const page = (version: string) =>
 export const storeAt = (version: string) => () =>
 	Promise.resolve(new Response(page(version)));
 
-/** A tiny APK holding only fingerprint.json, signed with `certificate`. */
+/** A tiny APK holding only fingerprint.json, signed by `signer`. */
 export const gameFile = (
 	dir: string,
 	contentVersion: string,
-	certificate: Uint8Array = SIGNER
+	signer: TestSigner = SIGNER
 ): string => {
 	mkdirSync(dir, { recursive: true });
 	return writeTemp(
 		dir,
 		`mo.co-${contentVersion}.apk`,
-		buildZip(
-			[
+		signApk(
+			buildZip([
 				{
 					data: new TextEncoder().encode(
 						JSON.stringify({ sha: "fixture", version: contentVersion })
 					),
 					name: "assets/fingerprint.json",
 				},
-			],
-			buildSigningBlock(certificate)
+			]),
+			signer
 		)
 	);
 };
 
 /** Stands in for extractRelease and the art step: the made-up game of the file's version. */
-export const fakeExtract: ExtractData = async (file, dataDir, { apksDir }) => {
+export const fakeExtract: ExtractData = async (
+	file,
+	dataDir,
+	{ apksDir, input }
+) => {
 	const source = await openApkSource(file, apksDir);
 	const contentVersion = readFingerprint(source).version;
+	const apks: ApkReport[] = [];
+	for (const apk of source.apks) {
+		// biome-ignore lint/performance/noAwaitInLoops: one tiny test APK
+		apks.push(await reportApk(apk));
+	}
 	source.close();
 	const gameVersion = gameVersionOf(contentVersion);
 	cpSync(writeGame(gameVersion, GAMES[gameVersion] ?? WEAPONS), dataDir, {
@@ -108,12 +108,8 @@ export const fakeExtract: ExtractData = async (file, dataDir, { apksDir }) => {
 	);
 	return {
 		...manifest,
-		apks: [{ certificates: [], label: basename(file), sha256: "", size: 0 }],
-		input: {
-			file: basename(file),
-			sha256: await sha256File(file),
-			size: statSync(file).size,
-		},
+		apks,
+		input,
 	};
 };
 

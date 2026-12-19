@@ -17,12 +17,13 @@ import { STILLS_CACHE_DIR } from "../src/stills/manifest";
 import type { DataOptions } from "../src/update/extract-step";
 import { LOCK_FILE, systemLockDeps } from "../src/update/lock";
 import type { FetchSource } from "../src/update/sources";
-import { fixture, tempDir } from "./helpers";
+import { tempDir } from "./helpers";
 import {
 	fakeExtract,
 	folders,
 	gameFile,
 	initModels,
+	OTHER_SIGNER,
 	storeAt,
 	updateWith,
 } from "./update-harness";
@@ -279,11 +280,7 @@ describe("run, the one-host form", () => {
 	});
 
 	test("a file with another signer moves to inbox/rejected with the reason", async () => {
-		const file = gameFile(
-			box.inbox,
-			"1.2.0.1",
-			readFileSync(fixture("fixture-cert.der"))
-		);
+		const file = gameFile(box.inbox, "1.2.0.1", OTHER_SIGNER);
 		const summary = await update(["run"], { fetcher: storeAt("1.2.0") });
 		expect(summary).toMatchObject({
 			exitCode: 1,
@@ -296,6 +293,17 @@ describe("run, the one-host form", () => {
 			"mo.co-1.2.0.1.apk",
 			"mo.co-1.2.0.1.apk.reason.txt",
 		]);
+	});
+
+	test("a file with the pinned signer but changed after signing is rejected", async () => {
+		const file = gameFile(box.inbox, "1.2.0.2");
+		const bytes = readFileSync(file);
+		bytes.write("fixturf", bytes.indexOf("fixture"));
+		writeFileSync(file, bytes);
+		const summary = await update(["run"], { fetcher: storeAt("1.2.0") });
+		expect(summary).toMatchObject({ exitCode: 1, result: "rejected" });
+		expect(summary.error).toContain("signed content digest");
+		expect(existsSync(file)).toBe(false);
 	});
 
 	test("a file of another version than the store's is rejected", async () => {

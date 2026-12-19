@@ -123,7 +123,12 @@ const prefixed = (bytes: Uint8Array | number[]): number[] => [
 	...bytes,
 ];
 
-/** APK Signing Block holding one v2 signer with the given DER certificate. */
+/**
+ * An APK Signing Block that only lists a certificate: no digest, no
+ * signature, no key. Before the signature was verified this passed as
+ * "signed by that certificate"; now it must be refused. signApk
+ * (apk-signer.ts) makes real signatures.
+ */
 export function buildSigningBlock(certificateDer: Uint8Array): Uint8Array {
 	const signedData = [...prefixed([]), ...prefixed(prefixed(certificateDer))];
 	const signer = prefixed(signedData);

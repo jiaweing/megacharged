@@ -55,13 +55,35 @@ export class ApkSource {
 }
 
 /**
+ * Limits on what a bundle may unpack to. The sizes in a bundle are claims of
+ * a downloaded file: the 14.4.0 bundle holds three APKs of 3.9 GB together,
+ * its asset pack alone 3.86 GB.
+ */
+export interface BundleLimits {
+	/** Largest single inner APK. */
+	maxApkBytes?: number;
+	/** Largest total of all inner APKs. */
+	maxTotalBytes?: number;
+}
+
+const GB = 1024 ** 3;
+export const MAX_APK_BYTES = 6 * GB;
+export const MAX_BUNDLE_APKS_BYTES = 8 * GB;
+
+const isInnerApk = (name: string): boolean =>
+	name.endsWith(".apk") && !name.includes("/");
+
+/**
  * Opens an .apk, a directory of split APKs, or an APK bundle (.apkm, .xapk,
  * .apks). Bundles are unpacked once into `workDir` because their inner APKs
- * are compressed and need random access.
+ * are compressed and need random access. An inner APK over the limits is
+ * refused before anything is unpacked, and no APK is written longer than
+ * the bundle's directory says.
  */
 export async function openApkSource(
 	input: string,
-	workDir: string
+	workDir: string,
+	limits: BundleLimits = {}
 ): Promise<ApkSource> {
 	if (statSync(input).isDirectory()) {
 		const names = readdirSync(input).filter((name) => name.endsWith(".apk"));
@@ -76,21 +98,39 @@ export async function openApkSource(
 			{ label: basename(input), zip: ZipFile.open(input) },
 		]);
 	}
+	const { maxApkBytes = MAX_APK_BYTES, maxTotalBytes = MAX_BUNDLE_APKS_BYTES } =
+		limits;
 	const bundle = ZipFile.open(input);
-	mkdirSync(workDir, { recursive: true });
 	const apks: ApkFile[] = [];
 	try {
-		for (const [name, entry] of bundle.entries) {
-			if (!name.endsWith(".apk") || name.includes("/")) {
-				continue;
+		const inner = [...bundle.entries].filter(([name]) => isInnerApk(name));
+		const total = inner.reduce((sum, [, entry]) => sum + entry.size, 0);
+		if (total > maxTotalBytes) {
+			throw new Error(
+				`the APKs of ${basename(input)} unpack to ${total} bytes, over the limit of ${maxTotalBytes}`
+			);
+		}
+		for (const [name, entry] of inner) {
+			if (entry.size > maxApkBytes) {
+				throw new Error(
+					`${name} in ${basename(input)} is ${entry.size} bytes, over the limit of ${maxApkBytes}`
+				);
 			}
+		}
+		mkdirSync(workDir, { recursive: true });
+		for (const [name, entry] of inner) {
 			const target = join(workDir, name);
 			if (!(existsSync(target) && statSync(target).size === entry.size)) {
 				// biome-ignore lint/performance/noAwaitInLoops: split APKs are hundreds of MB each; extracting one at a time bounds disk and memory use
-				await bundle.extractTo(name, target);
+				await bundle.extractTo(name, target, maxApkBytes);
 			}
 			apks.push({ label: name, zip: ZipFile.open(target) });
 		}
+	} catch (error) {
+		for (const { zip } of apks) {
+			zip.close();
+		}
+		throw error;
 	} finally {
 		bundle.close();
 	}

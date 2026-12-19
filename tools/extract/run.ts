@@ -17,7 +17,12 @@ process.stdout.write(
 		`input sha256 ${manifest.input.sha256 || "(folder)"}`,
 		...manifest.apks.map(
 			(apk) =>
-				`${apk.label} sha256 ${apk.sha256} signer ${apk.certificates.map((c) => `${c.scheme} ${c.subject} ${c.sha256}`).join("; ") || "none (no v2/v3 block)"}`
+				`${apk.label} sha256 ${apk.sha256} signer ${apk.certificates.map((c) => `${c.scheme} ${c.subject} ${c.sha256}`).join("; ") || "none (no v2 or v3 signature that verifies)"}`
+		),
+		...manifest.apks.flatMap((apk) =>
+			(apk.signatureProblems ?? []).map(
+				(problem) => `${apk.label} SIGNATURE NOT VALID: ${problem}`
+			)
 		),
 		`${manifest.tables.length} tables, ${manifest.languages.length} languages, ${manifest.worlds.length} worlds, ${manifest.maps.length} maps, ${manifest.events.length} event files`,
 		...manifest.failures.map(

@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { readSigningCertificates } from "../src/apk-signature";
+import { readSigningBlock } from "../src/apk-signature";
 import { ByteReader } from "../src/byte-reader";
 import { parseCsv, parseLocalization, parseTable } from "../src/csv";
 import { crc32, encodePng } from "../src/png";
 import { isScLzma, unpackScFile } from "../src/sc-file";
 import { ZipFile } from "../src/zip";
 import {
-	buildSigningBlock,
 	buildZip,
 	encodeString,
 	encodeVint,
@@ -102,25 +101,8 @@ describe("zip and signing block", () => {
 		expect(new TextDecoder().decode(zip.read("assets/b.txt"))).toBe(
 			"hello hello hello hello"
 		);
-		expect(readSigningCertificates(zip)).toEqual([]);
+		expect(readSigningBlock(zip)).toBeUndefined();
 		zip.close();
-	});
-
-	test("reads the v2 signer certificate digest", () => {
-		const dir = tempDir();
-		const der = readFileSync(fixture("fixture-cert.der"));
-		const apk = buildZip(
-			[{ data: new Uint8Array([1, 2, 3]), name: "AndroidManifest.xml" }],
-			buildSigningBlock(der)
-		);
-		const zip = ZipFile.open(writeTemp(dir, "signed.apk", apk));
-		const [certificate] = readSigningCertificates(zip);
-		zip.close();
-		expect(certificate?.scheme).toBe("v2");
-		expect(certificate?.subject).toContain("CN=Fixture");
-		expect(certificate?.sha256).toBe(
-			"13:2C:40:D0:90:A1:AE:48:B7:71:29:6D:46:71:23:12:DB:93:11:5F:3B:3D:95:BB:09:DC:8F:3A:2F:D4:2F:22"
-		);
 	});
 });
 

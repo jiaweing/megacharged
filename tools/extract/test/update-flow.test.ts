@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { UpdateStateModel } from "@mocodb/db/models/game.model";
@@ -7,12 +7,13 @@ import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 
 import type { UpdateDeps } from "../src/update/context";
 import type { FetchSource } from "../src/update/sources";
-import { fixture } from "./helpers";
+import type { TestSigner } from "./apk-signer";
 import {
 	fakeExtract,
 	folders,
 	gameFile,
 	initModels,
+	OTHER_SIGNER,
 	storeAt,
 	updateWith,
 } from "./update-harness";
@@ -33,12 +34,12 @@ const stepNames = (summary: { steps: { name: string }[] }) =>
 const downloads = (
 	contentVersion: string,
 	calls: string[],
-	certificate?: Uint8Array
+	signer?: TestSigner
 ): FetchSource => ({
 	fetch: (version, inbox) => {
 		calls.push(version);
 		return Promise.resolve({
-			file: gameFile(inbox, contentVersion, certificate),
+			file: gameFile(inbox, contentVersion, signer),
 			ok: true,
 		});
 	},
@@ -175,10 +176,9 @@ describe("notifications", () => {
 
 	test("a rejected download is not followed by a second report", async () => {
 		const calls: string[] = [];
-		const other = readFileSync(fixture("fixture-cert.der"));
 		const rejected = await update(["run"], {
 			fetcher: storeAt("1.7.0"),
-			fetchSource: downloads("1.7.0.1", calls, other),
+			fetchSource: downloads("1.7.0.1", calls, OTHER_SIGNER),
 		});
 		expect(rejected).toMatchObject({ notify: true, result: "rejected" });
 		const waiting = await update(["run"], {
