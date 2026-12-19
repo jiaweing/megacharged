@@ -211,7 +211,8 @@ function mapScene(ctx: SceneContext, scene: Scene): MappedScene {
 				map,
 				campaignWorld !== undefined,
 				data.manifest.mapTilePixels,
-				ctx.legend
+				ctx.legend,
+				row
 			)
 		: undefined;
 	const found = [...(markers?.spawns ?? []), ...randomEventSpawns(data, row)];

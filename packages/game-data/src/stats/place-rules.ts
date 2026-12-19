@@ -155,6 +155,19 @@ export const ZONE_RULES: StatRule[] = [
 		"Values from 200 to 1000; a movement tuning value."
 	),
 	dropped(
+		"zones.NPCWeight",
+		PLACES,
+		"Weight of one creature among the rows of a zone that spawns more than one (1 for each of Juggler, Smasher and Heavy Boomer in Overgrown Ruins); how the game rolls it is not confirmed, so no chance is shown."
+	),
+	kept("map shared spot", PLACES, {
+		format: asText,
+		hint: "The game data lists these for the same spawn zone.",
+		label: "Shares this spot with",
+		reason:
+			"The other creatures of the same zones.csv entry: a zone with several rows spawns one of them at its spot.",
+		unit: "creature names",
+	}),
+	dropped(
 		"map script.encounters.code",
 		PLACES,
 		"The Chaos Fog encounter's internal number; the marker name already carries it."

@@ -15,7 +15,7 @@ import {
  */
 export interface LegendRow {
 	cat: Category;
-	/** Markers of the category on this map. */
+	/** Spots of the category on this map: the pins of one shared spawn zone count once. */
 	count: number;
 	/** The category's sign: the sign of its lead type in the type table. */
 	glyph?: Glyph;
@@ -25,12 +25,15 @@ export interface LegendRow {
 }
 
 export function legendRows(
-	stage: Pick<Stage, "glyphs" | "groups">
+	stage: Pick<Stage, "glyphs" | "groups" | "shared">
 ): LegendRow[] {
 	const rows: LegendRow[] = [];
 	for (const cat of CATEGORIES) {
 		const groups = stage.groups.filter((group) => group.cat === cat);
-		const count = groups.reduce((sum, group) => sum + group.count, 0);
+		// A spot that can spawn several creatures has a pin for each and counts once.
+		const count =
+			groups.reduce((sum, group) => sum + group.count, 0) -
+			(stage.shared?.[cat] ?? 0);
 		if (count > 0) {
 			rows.push({
 				cat,

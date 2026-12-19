@@ -293,6 +293,7 @@ async function importStageOf(entity: EntityDetail): Promise<Stage | null> {
 		markers: built.markers,
 		name: entity.name,
 		param: paramOf(entity),
+		shared: built.shared,
 		unplaced: built.unplaced,
 		variant: entity.variant ?? variantOf(entity.key),
 		width: map.width,

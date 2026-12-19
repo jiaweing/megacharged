@@ -8,17 +8,14 @@ import type {
 import type { Ring } from "@mocodb/game-data/geometry/ring";
 import { isNotLiveKey } from "@mocodb/game-data/release";
 import { displayName } from "@mocodb/game-data/text";
-import {
-	characterGroup,
-	friendlyGroup,
-	ownName,
-	ZONES,
-	zoneCharacter,
-} from "./characters";
+import type { CsvRow } from "../csv";
+import { characterGroup, friendlyGroup, ownName } from "./characters";
 import { statsFrom } from "./entity-factory";
 import { planKeySwatches } from "./key-swatches";
 import type { ExtractedData, ExtractedMap } from "./load";
 import { drawnGround, pinsOnGround } from "./onto-ground";
+import { randomEventSpawns } from "./rift-details";
+import { type ZoneCreature, zoneCreatures } from "./zone-creatures";
 import {
 	buildMapZones,
 	encountersOf,
@@ -39,7 +36,48 @@ export const ZONE_STAT_COLUMNS = [
 	"MegaEliteChance",
 	"IsAmbush",
 	"PatrolChance",
+	"NPCWeight",
 ] as const;
+
+/** Source of the card line that names the other creatures of a shared spawn zone. */
+export const SHARED_SPOT_SOURCE = "map shared spot";
+
+/** A creature of a zone with the record it belongs to. */
+interface SpotCreature extends ZoneCreature {
+	group: EntityRef;
+}
+
+/**
+ * The creatures of a zone that have a record, every row kept (the creature
+ * pages list each character), and the ones the spot shows: one per record,
+ * with the stats of its first row.
+ */
+function spotCreatures(
+	data: ExtractedData,
+	zone: string | undefined
+): { all: SpotCreature[]; shown: SpotCreature[] } {
+	const all: SpotCreature[] = [];
+	for (const creature of zoneCreatures(data, zone)) {
+		const group = characterGroup(data, creature.character);
+		if (group) {
+			all.push({ ...creature, group });
+		}
+	}
+	const seen = new Set<string>();
+	const shown = all.filter(({ group }) => {
+		const id = `${group.kind}:${group.key}`;
+		if (seen.has(id)) {
+			return false;
+		}
+		seen.add(id);
+		return true;
+	});
+	return { all, shown };
+}
+
+/** Marker ids of a spot: the first creature keeps the spot's own id, so old links still open it. */
+const spotMarkerId = (spot: string, index: number): string =>
+	index === 0 ? spot : `${spot}-${index + 1}`;
 
 /** Legend labels come from the game's own map legend texts. */
 export const LEGEND_TIDS: Record<MarkerLayer, string[]> = {
@@ -107,11 +145,12 @@ export function buildSceneMarkers(
 	map: ExtractedMap,
 	campaign: boolean,
 	tilePixels: number,
-	legend: Record<MarkerLayer, string>
+	legend: Record<MarkerLayer, string>,
+	/** The scene's battle_scenes.csv row, for its random events. */
+	sceneRow?: CsvRow
 ): SceneMarkers {
 	const markers: MapMarker[] = [];
 	const spawns: SpawnFound[] = [];
-	const zones = data.table(ZONES);
 	const nameOf = (group: EntityRef, character: string): string =>
 		(group.kind === "event"
 			? data.text(data.table("csv_logic/characters").row(character)?.EventTID)
@@ -125,47 +164,81 @@ export function buildSceneMarkers(
 		return friend ? [group, friend] : [group];
 	};
 
-	const swatches = planKeySwatches(data, map);
-	map.zones.forEach((placement, index) => {
-		const character = zoneCharacter(data, placement.zone);
-		const group = characterGroup(data, character);
-		if (!(group && character) || swatches.drop.has(index)) {
-			return;
-		}
-		const unplaced = swatches.unplaced.has(index) ? true : undefined;
-		for (const found of spawnGroups(group, character)) {
-			spawns.push({
-				character,
-				encounter: false,
-				group: found,
-				unplaced,
-				zone: placement.zone,
+	/**
+	 * A zone's stats from the creature's own row; on a zone of several
+	 * creatures also its weight and the names of the others.
+	 */
+	const zoneStats = (creature: SpotCreature, shown: SpotCreature[]): Stat[] => {
+		const shared = shown.length > 1;
+		const stats = statsFrom(
+			creature.row,
+			"zones",
+			shared
+				? ZONE_STAT_COLUMNS
+				: ZONE_STAT_COLUMNS.filter((column) => column !== "NPCWeight")
+		);
+		if (shared) {
+			stats.push({
+				label: "Shares this spot with",
+				source: SHARED_SPOT_SOURCE,
+				value: shown
+					.filter((other) => other !== creature)
+					.map((other) => displayName(nameOf(other.group, other.character)))
+					.join(", "),
 			});
 		}
-		markers.push({
-			bounds:
-				placement.tiles > 1 && !unplaced
-					? {
-							maxX: placement.maxX + 1,
-							maxY: placement.maxY + 1,
-							minX: placement.minX,
-							minY: placement.minY,
-							tiles: placement.tiles,
-						}
-					: undefined,
-			id: `z${index}`,
-			label: displayName(nameOf(group, character)),
-			layer: layerFor(group, campaign),
-			outline:
-				placement.tiles > 1 && !unplaced
-					? shapedOutline(placement.outline)
-					: undefined,
-			ref: group,
-			stats: statsFrom(zones.row(placement.zone), "zones", ZONE_STAT_COLUMNS),
-			unplaced,
-			x: placement.x,
-			y: placement.y,
-			zone: placement.zone,
+		return stats;
+	};
+
+	const swatches = planKeySwatches(data, map);
+	map.zones.forEach((placement, index) => {
+		if (swatches.drop.has(index)) {
+			return;
+		}
+		const { all, shown } = spotCreatures(data, placement.zone);
+		const unplaced = swatches.unplaced.has(index) ? true : undefined;
+		for (const { character, group } of all) {
+			for (const found of spawnGroups(group, character)) {
+				spawns.push({
+					character,
+					encounter: false,
+					group: found,
+					unplaced,
+					zone: placement.zone,
+				});
+			}
+		}
+		// A zone of several creatures is one spot with a marker for each: the
+		// same place, shape and `spot`, so the map counts the place once.
+		const spot = `z${index}`;
+		shown.forEach((creature, creatureIndex) => {
+			const { character, group } = creature;
+			markers.push({
+				bounds:
+					placement.tiles > 1 && !unplaced
+						? {
+								maxX: placement.maxX + 1,
+								maxY: placement.maxY + 1,
+								minX: placement.minX,
+								minY: placement.minY,
+								tiles: placement.tiles,
+							}
+						: undefined,
+				id: spotMarkerId(spot, creatureIndex),
+				label: displayName(nameOf(group, character)),
+				layer: layerFor(group, campaign),
+				outline:
+					placement.tiles > 1 && !unplaced
+						? shapedOutline(placement.outline)
+						: undefined,
+				ref: group,
+				spot: shown.length > 1 ? spot : undefined,
+				stats: zoneStats(creature, shown),
+				unplaced,
+				x: placement.x,
+				y: placement.y,
+				zone: placement.zone,
+			});
 		});
 	});
 
@@ -198,47 +271,73 @@ export function buildSceneMarkers(
 			});
 		}
 		spawners.forEach((spawner, spawnerIndex) => {
-			const character = spawner.zone
-				? zoneCharacter(data, spawner.zone)
-				: undefined;
-			const group = characterGroup(data, character);
-			if (!(group && character && spawner.zone)) {
+			if (!spawner.zone) {
 				return;
 			}
-			for (const found of spawnGroups(group, character)) {
-				spawns.push({
-					character,
-					encounter: true,
-					group: found,
+			const { all, shown } = spotCreatures(data, spawner.zone);
+			for (const { character, group } of all) {
+				for (const found of spawnGroups(group, character)) {
+					spawns.push({
+						character,
+						encounter: true,
+						group: found,
+						zone: spawner.zone,
+					});
+				}
+			}
+			const { x, y } = spawner;
+			if (typeof x !== "number" || typeof y !== "number") {
+				return;
+			}
+			// Only bosses of an encounter get a pin; a spawner of several bosses is one spot.
+			const bosses = shown.filter(({ group }) => group.kind === "boss");
+			const spot = `${fogId}b${spawnerIndex}`;
+			bosses.forEach((creature, creatureIndex) => {
+				const { character, group } = creature;
+				markers.push({
+					id: spotMarkerId(spot, creatureIndex),
+					label: displayName(nameOf(group, character)),
+					layer: campaign ? "campaignBoss" : "boss",
+					ref: group,
+					spot: bosses.length > 1 ? spot : undefined,
+					stats: [
+						{
+							label: "Chaos Fog encounter",
+							source: "map script.encounters.code",
+							value: encounter.code ?? index + 1,
+						},
+						...zoneStats(creature, bosses),
+					],
+					x: x + 0.5,
+					y: y + 0.5,
 					zone: spawner.zone,
 				});
-			}
-			if (
-				group.kind !== "boss" ||
-				typeof spawner.x !== "number" ||
-				typeof spawner.y !== "number"
-			) {
-				return;
-			}
-			markers.push({
-				id: `${fogId}b${spawnerIndex}`,
-				label: displayName(nameOf(group, character)),
-				layer: campaign ? "campaignBoss" : "boss",
-				ref: group,
-				stats: [
-					{
-						label: "Chaos Fog encounter",
-						source: "map script.encounters.code",
-						value: encounter.code ?? index + 1,
-					},
-					...statsFrom(zones.row(spawner.zone), "zones", ZONE_STAT_COLUMNS),
-				],
-				x: spawner.x + 0.5,
-				y: spawner.y + 0.5,
-				zone: spawner.zone,
 			});
 		});
 	});
+
+	// Random map events have no fixed spot: listed with the map, no pin. Their
+	// ids start with "r": "e" is a Chaos Fog's (quest steps look those up).
+	const events = new Set<string>();
+	for (const { character, group } of sceneRow
+		? randomEventSpawns(data, sceneRow)
+		: []) {
+		if (events.has(character)) {
+			continue;
+		}
+		events.add(character);
+		markers.push({
+			id: `r${events.size}`,
+			label: displayName(nameOf(group, character)),
+			layer: layerFor(group, campaign),
+			randomEvent: true,
+			ref: group,
+			stats: [],
+			unplaced: true,
+			x: 0,
+			y: 0,
+		});
+	}
 
 	map.prefabs.forEach((prefab, index) => {
 		// Props the developers left on a map with a test name are not landmarks.

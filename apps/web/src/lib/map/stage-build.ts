@@ -8,7 +8,14 @@ import {
 	toFacts,
 	toGroup,
 } from "./marker-sort";
-import type { Fact, Glyph, StageGroup, StageMarker, StageZone } from "./model";
+import type {
+	Category,
+	Fact,
+	Glyph,
+	StageGroup,
+	StageMarker,
+	StageZone,
+} from "./model";
 import { zoneEntries } from "./stage-zones";
 
 /**
@@ -21,6 +28,8 @@ export interface BuiltStage {
 	facts: Fact[][];
 	groups: StageGroup[];
 	markers: StageMarker[];
+	/** Pins per category on a spot an earlier pin of the category already holds (Stage.shared). */
+	shared: Partial<Record<Category, number>>;
 	unplaced: StageGroup[];
 	zones: StageZone[];
 }
@@ -54,15 +63,30 @@ export function buildStage(
 		return id;
 	};
 	const { sheetOf, sheets } = factSheets();
+	/** Unplaced groups with something that is not a random event. */
+	const fixed = new Set<string>();
+	const spots = new Set<string>();
+	const shared: Partial<Record<Category, number>> = {};
 	for (const marker of map.markers) {
 		const sorted = sortMarker(marker, links);
 		if (!sorted) {
 			continue;
 		}
 		// The data names it for this place and gives it no spot: no pin.
-		if ((marker as { unplaced?: boolean }).unplaced) {
-			tally(unplaced, sorted);
+		if (marker.unplaced) {
+			const id = tally(unplaced, sorted);
+			if (!marker.randomEvent) {
+				fixed.add(id);
+			}
 			continue;
+		}
+		// Creatures of one spawn zone are a pin each on one spot: the category counts the spot once.
+		if (marker.spot) {
+			const spot = `${sorted.cat}|${marker.spot}`;
+			if (spots.has(spot)) {
+				shared[sorted.cat] = (shared[sorted.cat] ?? 0) + 1;
+			}
+			spots.add(spot);
 		}
 		const b = marker.bounds;
 		markers.push({
@@ -90,9 +114,14 @@ export function buildStage(
 		facts: sheets,
 		groups: [...groups.values()].sort(byCountThenName),
 		markers,
+		shared,
 		// What also has pins is already in the lists above.
 		unplaced: [...unplaced.values()]
 			.filter((group) => !groups.has(group.id))
+			.map(
+				(group): StageGroup =>
+					fixed.has(group.id) ? group : { ...group, random: true }
+			)
 			.sort(byCountThenName),
 		zones,
 	};

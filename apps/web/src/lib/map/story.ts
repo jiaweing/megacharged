@@ -4,6 +4,7 @@ import type { Point } from "@mocodb/game-data/geometry/ring";
 import { factSheets } from "./fact-sheets";
 import { groupIdFor } from "./marker-sort";
 import type {
+	Category,
 	Stage,
 	StageGroup,
 	StageMarker,
@@ -129,12 +130,17 @@ export function mergeStory(
 	const zones: StageZone[] = [];
 	const groups = new Map<string, StageGroup>();
 	const unplaced = new Map<string, StageGroup>();
+	const shared: Partial<Record<Category, number>> = {};
 	/** Adds an area's group to the story's; returns the id it has on the story map. */
 	const add = (into: Map<string, StageGroup>, group: StageGroup): string => {
 		const id = groupIdFor(group.id, group.type, (other) => into.get(other));
 		const known = into.get(id);
 		if (known) {
 			known.count += group.count;
+			// Random only while every area has it as a random event.
+			if (!group.random) {
+				known.random = undefined;
+			}
 		} else {
 			into.set(id, { ...group, id });
 		}
@@ -166,6 +172,12 @@ export function mergeStory(
 		for (const group of stage.unplaced) {
 			add(unplaced, group);
 		}
+		for (const [cat, extra] of Object.entries(stage.shared ?? {}) as [
+			Category,
+			number,
+		][]) {
+			shared[cat] = (shared[cat] ?? 0) + extra;
+		}
 	});
 
 	const byCountThenName = (a: StageGroup, b: StageGroup): number =>
@@ -185,6 +197,7 @@ export function mergeStory(
 		param: `${CAMPAIGN_PARAM}${campaign.slug}`,
 		places: parts.map((part, p) => placeOf(part, shifts[p] as Shift)),
 		routes: storyRoutes(links, parts, shifts),
+		shared,
 		unplaced: [...unplaced.values()]
 			.filter((group) => !groups.has(group.id))
 			.sort(byCountThenName),

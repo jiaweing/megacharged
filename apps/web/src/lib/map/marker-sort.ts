@@ -115,6 +115,8 @@ const SPAWN_TIMER = "zones.NPCSpawnFrequencySec";
  * show a player any of them, so their meaning cannot be confirmed.
  */
 const SCRIPT_FACTS = new Set(["map script quests"]);
+/** The other creatures of a spawn zone that can spawn more than one; the stat registry words it. */
+const SHARED_SPOT = "map shared spot";
 
 /** One card line; a long value takes the card's whole width. */
 export const fact = (label: string, value: string): Fact =>
@@ -130,7 +132,7 @@ export const fact = (label: string, value: string): Fact =>
 export function toFacts(stats: Stat[]): Fact[] {
 	const facts: Fact[] = [];
 	for (const stat of stats) {
-		if (!stat.source.startsWith(ZONE_TABLE)) {
+		if (!(stat.source.startsWith(ZONE_TABLE) || stat.source === SHARED_SPOT)) {
 			if (SCRIPT_FACTS.has(stat.source)) {
 				const shown = showStat(stat);
 				facts.push(fact(shown.label, shown.value));

@@ -169,6 +169,12 @@ export interface StageGroup {
 	id: string;
 	name: string;
 	/**
+	 * Set on an unplaced group when all of it is random map events
+	 * (battle_scenes.RandomEvent1 to RandomEvent6): the game rolls it now and
+	 * then, at no fixed spot.
+	 */
+	random?: true;
+	/**
 	 * Still of the 3D model of the thing that spawns here, when it has one:
 	 * lists of the map show it in place of the icon or the sign.
 	 */
@@ -223,6 +229,12 @@ export interface Stage {
 	places?: StagePlace[];
 	/** The paths between `places` on a story map. */
 	routes?: StoryRoute[];
+	/**
+	 * Pins per category that stand on a spot another pin of the category
+	 * already holds: the creatures of a spawn zone that can spawn more than
+	 * one. The legend counts the spot once.
+	 */
+	shared?: Partial<Record<Category, number>>;
 	/**
 	 * Things the game data names for this place without a spot on the map, such
 	 * as the swatches of a level's zone key. Listed in the panel, never pinned.

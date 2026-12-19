@@ -11,6 +11,30 @@ layer (`src/map-zones.ts`), looked up in `csv_logic/zones`. Chaos Fog markers
 and their boss spawners come from the map's scripts, landmarks from its
 prefabs.
 
+A zone can have several rows in `csv_logic/zones`, one per creature it can
+spawn (619 of the 3,417 zones of 14.4.0 have more than one row). W01_OA2_DragonlingBossEasyTop in
+Overgrown Ruins has Juggler, Smasher and Heavy Boomer. `src/import/zone-creatures.ts`
+reads every row; a later row carries only the creature's own columns (`NPC`,
+`CharacterName`, `Level`, `EliteChance`, `MegaEliteChance`, `NPCWeight`) and
+takes the zone's other columns, such as the spawn timer, from the first row
+when it leaves them empty.
+
+- Each creature with a record gets a marker on the same place with the same
+  `spot`. The first keeps the zone's id (`z3`), the others add a number (`z3-2`,
+  `z3-3`). A Chaos Fog boss spawner does the same (`e7b0`, `e7b0-2`).
+- Their cards say "Shares this spot with" and the other names. `NPCWeight` is
+  stored but not shown: how the game rolls it is not confirmed.
+- The web counts a spot once in the legend (`Stage.shared`); the pins of one
+  spot pile up, and the pile lists them all.
+- Every row also counts for the creature pages, so Smasher lists Overgrown
+  Ruins.
+
+Random map events of a scene (battle_scenes `RandomEvent1` to `RandomEvent6`
+with a chance above 0, such as Chaos Smasher in Overgrown Ruins) are markers
+`r1`, `r2` and so on, with `randomEvent: true` and `unplaced: true` at 0, 0.
+The web lists them under "No fixed spot on this map", marked Random. They do
+not start with `e`, which is a Chaos Fog's id.
+
 Level designers also paint a key in an empty corner of the zones layer: one or
 two tiles of each zone, stacked in columns (for example x 0 to 2, y 0 to 16 on
 `c01_m04`, Tangled Tunnels). The game never meets a player there.

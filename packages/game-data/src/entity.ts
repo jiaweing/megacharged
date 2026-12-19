@@ -65,12 +65,25 @@ export interface MapMarker {
 	 * spots without an area and in data extracted before outlines existed.
 	 */
 	outline?: Ring[];
+	/**
+	 * A random map event of the scene (battle_scenes.RandomEvent1 to
+	 * RandomEvent6 with a chance above 0, such as Chaos Smasher in Overgrown
+	 * Ruins): it has no fixed spot, so it is also `unplaced`, at 0, 0.
+	 */
+	randomEvent?: true;
 	ref?: EntityRef;
+	/**
+	 * Set on each marker of a spawn zone that can spawn more than one creature
+	 * (several zones.csv rows): the id of the spot they share. The markers sit
+	 * on the same place and count as one spot.
+	 */
+	spot?: string;
 	stats: Stat[];
 	/**
 	 * Set when the map has no real place for this spawn: the zone is painted
 	 * only as a key swatch far off the ground (see tools/extract README, "Map
-	 * markers"). List it with the area, draw no pin; x and y are the swatch.
+	 * markers"), or it is a random event. List it with the area, draw no pin;
+	 * x and y are the swatch.
 	 */
 	unplaced?: true;
 	/** Position in tiles from the top left corner of the area. */

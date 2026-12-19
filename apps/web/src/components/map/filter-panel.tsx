@@ -115,6 +115,9 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 			<p className="px-2 pt-0.5 pb-1.5 font-medium text-[0.7rem] text-muted-foreground leading-snug">
 				The game data lists these for this place without a position, so they
 				have no pin.
+				{groups.some((group) => group.random)
+					? " Random ones are map events the game rolls now and then."
+					: null}
 			</p>
 			<ul className="flex flex-col gap-0.5">
 				{groups.map((group) => {
@@ -132,6 +135,11 @@ function Unplaced({ groups }: { groups: StageGroup[] }) {
 							<span className="min-w-0 flex-1 truncate font-bold text-sm">
 								{group.name}
 							</span>
+							{group.random ? (
+								<span className="shrink-0 rounded-md bg-moco-orange px-1.5 py-0.5 font-black font-heading text-[0.6rem] text-white uppercase tracking-wider">
+									Random
+								</span>
+							) : null}
 							<span className="font-semibold text-muted-foreground text-xs">
 								{CATEGORY_STYLE[group.cat].plural}
 							</span>

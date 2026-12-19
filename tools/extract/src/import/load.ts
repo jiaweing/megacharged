@@ -52,6 +52,11 @@ export class Table {
 	row(name: string | undefined): CsvRow | undefined {
 		return this.get(name)?.rows[0];
 	}
+
+	/** Every row of an entry, the named one first; empty when there is none. */
+	rows(name: string | undefined): CsvRow[] {
+		return this.get(name)?.rows ?? [];
+	}
 }
 
 const readJson = <T>(path: string): T =>
