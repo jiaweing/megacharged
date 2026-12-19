@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@mocodb/ui/components/button";
+import { Button } from "@mocodb/ui/components/button";
 import {
 	DropDrawer,
 	DropDrawerContent,
@@ -9,9 +9,9 @@ import {
 	DropDrawerTrigger,
 } from "@mocodb/ui/components/drop-drawer";
 import { Skeleton } from "@mocodb/ui/components/skeleton";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { SignInLink } from "@/components/sign-in-link";
 import { authClient } from "@/lib/auth-client";
 
 export default function UserMenu() {
@@ -23,14 +23,7 @@ export default function UserMenu() {
 	}
 
 	if (!session) {
-		return (
-			<Link
-				className={buttonVariants({ size: "sm", variant: "cta" })}
-				href="/login"
-			>
-				Sign In
-			</Link>
-		);
+		return <SignInLink />;
 	}
 
 	return (

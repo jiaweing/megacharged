@@ -2,14 +2,27 @@
 
 import { Wordmark } from "@mocodb/ui/components/wordmark";
 import { cn } from "@mocodb/ui/lib/utils";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ModeToggle } from "@/components/mode-toggle";
-import UserMenu from "@/components/user-menu";
+import { SignInLink } from "@/components/sign-in-link";
 import { ACCOUNTS_ENABLED } from "@/lib/features";
 
 import { GitHubButton } from "./github-button";
+
+/**
+ * The account menu, loaded only when it shows: while accounts are off
+ * (lib/features.ts) no page loads it or the auth library behind it. That
+ * library reads its settings as it loads and throws in a browser that has a
+ * `Deno` global without `Deno.env`, which put the error screen over whole
+ * pages (issue #40). Should it fail to load, the bar shows a plain Sign In
+ * link instead.
+ */
+const UserMenu = dynamic(() =>
+	import("@/components/user-menu").catch(() => ({ default: SignInLink }))
+);
 
 /**
  * The one row on top of every screen, as a rounded island: our mark, then
