@@ -1,7 +1,7 @@
 import type { GearData, Stat } from "@mocodb/game-data/entity";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { isAllowlisted, isNotLiveKey } from "@mocodb/game-data/release";
-import { displayName } from "@mocodb/game-data/text";
+import { displayName, plainGameText } from "@mocodb/game-data/text";
 
 import type { CsvRow, TableEntry } from "../csv";
 import { GEAR, SKILLS } from "./creatures";
@@ -11,6 +11,7 @@ import {
 	type Release,
 	statsFrom,
 } from "./entity-factory";
+import { type KitWeapon, kitWeapons } from "./kit-weapons";
 import { kitAccess, LOCKED_KIT } from "./kits";
 import { type ExtractedData, num, str } from "./load";
 import { type NamedItem, resolveSameNames } from "./same-names";
@@ -52,6 +53,11 @@ const NEEDS_PROGRESSION_LEVEL = new Set<EntityKind>([
 const NEVER_UNLOCK_LEVEL = 9999;
 const NEVER_BLUEPRINT_WEIGHT = 999;
 const EVENT_PREFIX = "Event_";
+/** The release blocker of an older weapon row while the game has battle kits. */
+export const NOT_KIT_WEAPON =
+	"not the weapon of a battle kit players can unlock";
+const KIT_WEAPON_RULE =
+	"weapon of a battle kit players can unlock (kits.ts, kit-weapons.ts)";
 
 /** gear.csv bookkeeping columns that are not stats. */
 const NOT_STATS = new Set([
@@ -90,7 +96,12 @@ export function gearRelease(
 	row: CsvRow,
 	hasEnglishName: boolean,
 	/** The row belongs only to battle kits players cannot unlock (kits.ts). */
-	kitLocked = false
+	kitLocked = false,
+	/**
+	 * A weapon row that is no kit's weapon, in a game whose weapons are its
+	 * battle kits (kit-weapons.ts).
+	 */
+	notKitWeapon = false
 ): Release {
 	const blockers: string[] = [];
 	if (row.Disabled === true) {
@@ -98,6 +109,9 @@ export function gearRelease(
 	}
 	if (kitLocked) {
 		blockers.push(LOCKED_KIT);
+	}
+	if (notKitWeapon) {
+		blockers.push(NOT_KIT_WEAPON);
 	}
 	if (row.ForPlayer !== true) {
 		blockers.push("not ForPlayer");
@@ -139,6 +153,8 @@ export function gearRelease(
 interface GearItem extends NamedItem {
 	entry: TableEntry;
 	kind: EntityKind;
+	/** Of a weapon of the current game: its battle kit (kit-weapons.ts). */
+	kitWeapon?: KitWeapon;
 }
 
 /** The record kind of a gear.csv row, or undefined when it is no player gear. */
@@ -148,10 +164,24 @@ export const playerGearKind = (row: CsvRow): EntityKind | undefined =>
 function readGear(data: ExtractedData): GearItem[] {
 	const items: GearItem[] = [];
 	const kits = kitAccess(data);
+	const weapons = kitWeapons(data);
 	for (const entry of data.table(GEAR).entries) {
 		const row = entry.rows[0] ?? {};
 		const kind = playerGearKind(row);
 		if (!kind) {
+			continue;
+		}
+		const kitWeapon = kind === "weapon" ? weapons.get(entry.name) : undefined;
+		if (kitWeapon) {
+			items.push({
+				entry,
+				key: entry.name,
+				kind,
+				kitWeapon,
+				name: kitWeapon.name,
+				rank: 1,
+				release: { released: true, rule: KIT_WEAPON_RULE },
+			});
 			continue;
 		}
 		const name = data.text(row.TID);
@@ -165,21 +195,34 @@ function readGear(data: ExtractedData): GearItem[] {
 				entry.name,
 				row,
 				name !== undefined,
-				kits.gearLocked(entry.name)
+				kits.gearLocked(entry.name),
+				kind === "weapon" && weapons.size > 0
 			),
 		});
 	}
 	return items;
 }
 
+/**
+ * The gear.csv entry a record's stats come from: a kit weapon's attack row
+ * (an older row the record may be keyed by has outdated numbers), else its own.
+ */
+const statsEntry = (data: ExtractedData, item: GearItem): TableEntry =>
+	(item.kitWeapon && data.table(GEAR).get(item.kitWeapon.attack)) || item.entry;
+
 export function buildGear(data: ExtractedData): DraftEntity[] {
 	const items = readGear(data);
 	for (const kind of new Set(items.map((item) => item.kind))) {
-		// Gear has no flag that tells same-named rows apart: the first row is shown.
+		// Gear has no flag that tells same-named rows apart: the first row is
+		// shown, a kit's weapon before any older row of the same name.
 		resolveSameNames(items.filter((item) => item.kind === kind));
 	}
-	return items.map(({ entry, kind, name, release }) => {
+	return items.map((item) => {
+		const { kind, kitWeapon, name, release } = item;
+		const entry = statsEntry(data, item);
 		const row = entry.rows[0] ?? {};
+		const kitRow = kitWeapon?.kit.rows[0];
+		const textRow = kitRow ?? row;
 		const gearType = str(row.Type) ?? "";
 		const skillName = str(row.Skill);
 		const skillStats: Stat[] = statsFrom(
@@ -194,16 +237,23 @@ export function buildGear(data: ExtractedData): DraftEntity[] {
 					)
 				: [];
 		const gearData: GearData = { gearType, levels, skill: skillName };
+		const description = data.text(textRow.InfoTID);
 		return draftEntity({
 			data: gearData,
-			description: data.text(row.InfoTID),
-			descriptionKey: str(row.InfoTID),
+			// A kit's text can carry the game's paragraph tags (Pyro's <P>).
+			description:
+				kitRow && description ? plainGameText(description) : description,
+			descriptionKey: str(textRow.InfoTID),
 			gameVersion: data.manifest.gameVersion,
-			key: entry.name,
-			keywords: [gearType, str(row.Role) ?? ""],
+			key: item.key,
+			keywords: [
+				gearType,
+				str(row.Role) ?? "",
+				...(kitRow ? [str(kitRow.Category) ?? ""] : []),
+			],
 			kind,
 			name,
-			nameKey: str(row.TID),
+			nameKey: str(textRow.TID),
 			release,
 			stats: [...statsFrom(row, "gear", numericColumns(row)), ...skillStats],
 		});

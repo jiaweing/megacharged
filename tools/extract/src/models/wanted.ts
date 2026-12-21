@@ -9,7 +9,7 @@ import { playerGearKind } from "../import/gear";
 import { kitAccess } from "../import/kits";
 import { type ExtractedData, str } from "../import/load";
 import { goldenKey, isWeaponSkin, skinRelease } from "../import/weapon-skins";
-import { ASSET_LIST, idKind, readAssetIds } from "./asset-ids";
+import { ASSET_LIST, idKind, readAssetIds, readSetIdles } from "./asset-ids";
 import { type GraphOutput, readGraph } from "./graph";
 import type { ModelManifest } from "./manifest";
 import { readPrefab } from "./prefab";
@@ -28,7 +28,10 @@ import { type PrefabVariant, prefabVariant } from "./variant";
  * idle (OUTFIT_IDLE), whose skeleton every outfit shares, and never a clip
  * the naming finds: its rig has none of its own, so that clip is of a
  * creature with the same word in its name, on another skeleton (the Engineer
- * outfits would take the Engineer's and fold in half).
+ * outfits would take the Engineer's and fold in half). A rig whose clips the
+ * naming does not find plays the idle of the prefab's animation set
+ * (variant.ts): the clips the game gives it, named for another creature of
+ * the same skeleton (the Incinerator plays cat_stronglaser_idle_a).
  */
 
 export const PREFAB_EXT = ".scene_bin";
@@ -90,7 +93,9 @@ function variantReader(
 	source: ApkSource,
 	manifest: ModelManifest
 ): (graphicsAsset: string) => PrefabVariant | undefined {
-	const ids = readAssetIds(source.readAsset(ASSET_LIST));
+	const list = source.readAsset(ASSET_LIST);
+	const ids = readAssetIds(list);
+	const setIdles = readSetIdles(list, ids);
 	const kindOf = idKind(ids);
 	const graphs = new Map<string, GraphOutput[]>();
 	const outputsOf = (graph: string): GraphOutput[] => {
@@ -104,7 +109,7 @@ function variantReader(
 	return (graphicsAsset) => {
 		try {
 			const bytes = source.readAsset(`${graphicsAsset}${PREFAB_EXT}`);
-			return prefabVariant(readPrefab(bytes, kindOf), ids, outputsOf);
+			return prefabVariant(readPrefab(bytes, kindOf), ids, outputsOf, setIdles);
 		} catch (error) {
 			manifest.failures.push(failure(`prefab ${graphicsAsset}`, error));
 		}
@@ -238,7 +243,8 @@ function wantedEntry(
  * The files of every wanted prefab; fills `gear`, `cosmetics`, `characters`
  * and `unresolved`. Gear is shown still: the clips next to a weapon's rig are
  * the moves of the player who holds it, so no idle clip is copied onto it.
- * `setIdle` is the clip a model plays whatever the naming finds for its rig.
+ * `setIdle` is the clip a model plays whatever the naming finds for its rig;
+ * the prefab's animation set gives the idle only when the naming finds none.
  */
 export function wantedModels(
 	source: ApkSource,
@@ -279,7 +285,7 @@ export function wantedModels(
 			modelName(files.prefab),
 			wantedEntry(files, {
 				golden,
-				idle: usable(setIdle) ?? own,
+				idle: usable(setIdle) ?? own ?? usable(variant?.idle),
 				prefab,
 				still,
 				variant,

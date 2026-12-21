@@ -1,15 +1,20 @@
 /**
  * Reads what the models step needs from a prefab (`sc3d/pf_*.scene_bin`):
  * the rig it draws and, per material, the texture graph outputs it puts in
- * the material's texture slots. Everything in a prefab points at other
- * assets by 16 byte id; asset-ids.ts says which ids are rigs and texture
- * graphs and where their files are.
+ * the material's texture slots, and the animation set it plays. Everything
+ * in a prefab points at other assets by 16 byte id; asset-ids.ts says which
+ * ids are rigs, texture graphs and animation sets and where they are.
  *
  * The file is a binary scene whose full layout is not published. What this
  * reads was worked out from the 14.4.0 prefabs and is checked as it goes:
- * - The rig: the bytes BA 2E, a field of one byte (02) or two (the first
- *   with its top bit set: D3 03 on the Pyro skins pf_flamethrower and
+ * - The rig: the bytes BA 2E, a field of one byte (02, or 03 on the outfits
+ *   pf_playerskin_field_warrior_a_01 and
+ *   pf_w0014_medicine_ball_body_epic_01_a) or two (the first with its top
+ *   bit set: D3 03 on the Pyro skins pf_flamethrower and
  *   pf_w0016_sparky_weapon_epic_01_a), then the id of a rig.
+ * - The animation set: its id, somewhere after the rig (where depends on
+ *   the fields before it). Any 16 bytes that are the id of an animation set
+ *   are it; a prefab naming two different sets throws.
  * - Material settings: one block per group of materials, starting BB 2E.
  *   After one to four flag bytes come the material names (a count byte,
  *   then per name a big endian u32 length and the text; the name
@@ -30,7 +35,7 @@ const MAX_NAMES = 32;
 const MAX_NAME_BYTES = 128;
 const MAX_SETTING_BYTES = 512;
 const RIG_TAG = [0xba, 0x2e] as const;
-const RIG_FIELD = 0x02;
+const RIG_FIELDS: ReadonlySet<number> = new Set([0x02, 0x03]);
 const MORE_BIT = 0x80;
 const BLOCK_TAG = [0xbb, 0x2e] as const;
 const SLOTS_TAG = [0x84, 0x01, 0x00, 0x00, 0x00, 0x00] as const;
@@ -49,7 +54,7 @@ export const PREFAB_SLOTS = [
 export type PrefabSlot = (typeof PREFAB_SLOTS)[number];
 
 /** What an id is, by the game's asset list. */
-export type IdKind = "graph" | "rig" | undefined;
+export type IdKind = "animations" | "graph" | "rig" | undefined;
 
 export interface PrefabMaterial {
 	/** Texture graph ids the block names. */
@@ -61,6 +66,8 @@ export interface PrefabMaterial {
 }
 
 export interface Prefab {
+	/** Id of the animation set, when the prefab names one. */
+	animations?: string;
 	materials: PrefabMaterial[];
 	/** Id of the rig, when the prefab draws one. */
 	rig?: string;
@@ -204,7 +211,7 @@ function readBlock(
 /** Where the rig id starts after BA 2E: past its one or two byte field. */
 function rigIdStart(bytes: Uint8Array, field: number): number | undefined {
 	const first = bytes[field];
-	if (first === RIG_FIELD) {
+	if (first !== undefined && RIG_FIELDS.has(first)) {
 		return field + 1;
 	}
 	const second = bytes[field + 1];
@@ -258,5 +265,30 @@ export function readPrefab(
 		materials.push(block);
 		pos = end;
 	}
-	return rig ? { materials, rig } : { materials };
+	const animations = animationSet(bytes, kindOf);
+	return {
+		...(animations ? { animations } : {}),
+		materials,
+		...(rig ? { rig } : {}),
+	};
+}
+
+/** The one animation set the prefab names, if any. */
+function animationSet(
+	bytes: Uint8Array,
+	kindOf: (id: string) => IdKind
+): string | undefined {
+	let set: string | undefined;
+	for (let at = 0; at + UUID_BYTES <= bytes.length; at += 1) {
+		const id = idAt(bytes, at) as string;
+		if (kindOf(id) !== "animations") {
+			continue;
+		}
+		if (set && set !== id) {
+			throw new Error(`two animation sets, ${set} and ${id}`);
+		}
+		set = id;
+		at += UUID_BYTES - 1;
+	}
+	return set;
 }

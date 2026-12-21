@@ -113,8 +113,9 @@ function readEvents(data: ExtractedData): EventFile[] {
  * TempMutant_ kits of single missions), it is not Disabled, and its main
  * attack (battle_kits.Weapon) is a gear.csv row for players that is not
  * Disabled.
- * The gear record of that attack itself stays hidden in mocodb (a kit's
- * attack has no EstimatedXpLevel), so the kit's own flags decide.
+ * The kit's own flags decide, not its attack's gear row (which has no
+ * EstimatedXpLevel). The weapon records are the kits this names
+ * (kit-weapons.ts), so a time goal's weapon is always one of them.
  */
 export function kitName(
 	data: ExtractedData,

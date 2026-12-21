@@ -58,9 +58,14 @@ export async function generateMetadata({
 
 /**
  * Kinds whose records moved to a kind of their own: the dojos were listed
- * with the rifts until the 14.4.0 data told them apart.
+ * with the rifts until the 14.4.0 data told them apart, and the Bedrock Lava
+ * Shield was listed as a weapon until the weapons came from the battle kits;
+ * it is a Lava Shield skin of the same name.
  */
-const MOVED_TO: Partial<Record<EntityKind, EntityKind>> = { rift: "dojo" };
+const MOVED_TO: Partial<Record<EntityKind, EntityKind>> = {
+	rift: "dojo",
+	weapon: "weaponSkin",
+};
 
 /** Sends the old address of a record that changed kind to its new one; else a 404. */
 async function movedOrMissing(

@@ -512,6 +512,17 @@ skins made for it (by `gearName`, by `group`, else by the kit name in the
 skin's English name), the dojos named after it (`W00_DG_DOJO_<KIT>N`), and the
 weapon name on dojo time goals. The models step makes no models for them.
 
+The weapons are the battle kits players can unlock (`src/import/kit-weapons.ts`),
+one record each: the kit's English name, icon (`battle_kits.IconAsset`) and
+description, and the stats of its attack row (`battle_kits.Weapon`). The older
+gear.csv weapon rows (`EstimatedXpLevel`) are no list of weapons once the game
+has battle kits: seven of the sixteen 14.4.0 kits have none, and a Lava Shield
+skin (Bedrock Lava Shield) has one of its own. A weapon record keeps the key of
+the older row that wears its kit attack's prefab, so its page, history and
+skins carry on (Spinsickle is now Storm Weaver); a kit without one is keyed by
+its attack row. Every other weapon row is hidden. Data without battle kits keeps
+the gear.csv progression rows as its weapons.
+
 Outfits and rides come from `tables/cosmetics.json` (`src/import/cosmetic-items.ts`).
 One is shown when the game enables it for players, it has a real English name, it
 is not made only for a locked battle kit, and its model (a ride: its Mount

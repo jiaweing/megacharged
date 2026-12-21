@@ -1,6 +1,7 @@
 import type { UiArtGroup } from "@mocodb/game-data/art";
 import type { CellValue } from "../csv";
 import { GEAR } from "../import/creatures";
+import { BATTLE_KITS } from "../import/kits";
 import { type ExtractedData, str } from "../import/load";
 import { BATTLE_SCENES, sceneMapName } from "../import/scene-release";
 
@@ -123,7 +124,10 @@ const ICON_TABLES = [GEAR, RESOURCES] as const;
 
 type Want = (role: SpriteRole, id: string | undefined) => void;
 
-/** IconAsset of every gear and resource row, and currency icons as UI art. */
+/**
+ * IconAsset of every gear, resource and battle kit row (a weapon shows its
+ * kit's icon, kit-weapons.ts), and currency icons as UI art.
+ */
 function wantTableIcons(data: ExtractedData, want: Want): void {
 	for (const table of ICON_TABLES) {
 		for (const entry of data.table(table).entries) {
@@ -131,6 +135,9 @@ function wantTableIcons(data: ExtractedData, want: Want): void {
 				want("icon", spriteRef(row.IconAsset));
 			}
 		}
+	}
+	for (const entry of data.optionalTable(BATTLE_KITS).entries) {
+		want("icon", spriteRef(entry.rows[0]?.IconAsset));
 	}
 	for (const entry of currencyEntries(data)) {
 		want("ui", spriteRef(entry.rows[0]?.IconAsset));

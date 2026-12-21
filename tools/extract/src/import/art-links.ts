@@ -31,13 +31,15 @@ import { GEAR } from "./creatures";
 import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
 import { GEAR_RECORD_KINDS, ICON_ONLY_GEAR_KINDS } from "./gear";
+import { weaponIconAssets } from "./kit-weapons";
 import type { ExtractedData } from "./load";
 import { BATTLE_SCENES } from "./scene-release";
 
 /**
  * Links the drawn art (art/manifest.json of the art step) to records by the
  * game's own keys:
- * - gear: the IconAsset of its gear.csv row;
+ * - gear: the IconAsset of its gear.csv row; a weapon of a battle kit the
+ *   kit's own (kit-weapons.ts);
  * - areas and rifts: the IconAsset of their battle_scenes.csv row (scenic
  *   cover) and the map base of their map;
  * - monsters, bosses, events, friendlies: the icon of the item their character drops
@@ -136,6 +138,11 @@ function artOf(
 ): StoredArt | undefined {
 	switch (entity.kind) {
 		case "weapon":
+			return {
+				icon: weaponIconAssets(data, entity.key)
+					.map((icon) => image(manifest, "icon", spriteRef(icon)))
+					.find((art) => art !== undefined),
+			};
 		case "gadget":
 		case "passive":
 		case "upgradeCore":
