@@ -59,7 +59,10 @@ function game() {
 /** Game files by name only: an asset list without rows, and no readable prefab. */
 function apk(files: string[]): ApkSource {
 	const db = new Database(":memory:");
-	db.run("CREATE TABLE meta(assetFilename TEXT, assetType TEXT, uuid TEXT)");
+	db.run(
+		"CREATE TABLE meta(path TEXT, assetFilename TEXT, assetType TEXT, uuid TEXT)"
+	);
+	db.run("CREATE TABLE asset(path TEXT, data BLOB)");
 	const list = db.serialize();
 	db.close();
 	return {
