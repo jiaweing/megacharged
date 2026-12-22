@@ -2,6 +2,12 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
+  "imports": {
+    "#env-address": {
+      "browser": "./src/lib/env-address.browser.ts",
+      "default": "./src/lib/env-address.ts"
+    }
+  },
   "scripts": {
     "build": "next build",
     "check-types": "tsc --noEmit",

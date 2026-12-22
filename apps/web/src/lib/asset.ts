@@ -1,30 +1,22 @@
 import { EMPTY_MODEL_BYTES, type StillArt } from "@mocodb/game-data/art";
-import { ENV } from "@/env";
+import { envAddress } from "#env-address";
 
 const TRAILING_SLASH = /\/$/;
 
-/** The environment value, or nothing where the environment is not loaded. */
-const fromEnv = (): string | undefined => {
-	try {
-		return ENV.NEXT_PUBLIC_SERVER_URL as string | undefined;
-	} catch {
-		// No environment here, such as a browser bundle without it.
-	}
-};
-
 /**
  * The address of the game API, without a trailing slash. Works in server and
- * client components. On the server it is the environment value. A production
- * browser bundle does not carry that value, so the root layout writes it on
- * the page as `<html data-api>` and the browser reads it from there. Never
- * throws: with no address at all, paths stay relative.
+ * client components. On the server it is the environment value. The browser
+ * bundle carries neither that value nor the environment loader
+ * (./env-address), so the root layout writes it on the page as
+ * `<html data-api>` and the browser reads it from there. Never throws: with
+ * no address at all, paths stay relative.
  */
 export const apiBase = (): string => {
 	const onPage =
 		typeof document === "undefined"
 			? undefined
 			: document.documentElement.dataset.api;
-	return (onPage || fromEnv() || "").replace(TRAILING_SLASH, "");
+	return (onPage || envAddress() || "").replace(TRAILING_SLASH, "");
 };
 
 /**
