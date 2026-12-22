@@ -7,7 +7,7 @@ import { ogFonts } from "@/lib/og-fonts";
  * site holds, and the fan site notice. Night ground with blue, aqua and
  * yellow shards, the chaos lightning colours of mo.co's key art. No Supercell or mo.co art. The label,
  * headline and notice are set in mocoSans like the site's titles; the wordmark
- * stays in Golos Text. Drawn once at build time.
+ * stays in Golos Text.
  */
 
 export const alt = "Megacharged, the unofficial mo.co field guide";
@@ -22,7 +22,13 @@ export const contentType = "image/png";
 const MARK_GLYPH =
 	"M34.92 9.57C25.4 11.04 17.72 20.88 10.91 40.31C24.55 26.21 32.23 16.38 34.92 9.57ZM46.34 13.8C35.6 16.83 25.75 29.44 15.56 53.2C32.58 34.77 42.43 22.16 46.34 13.8ZM53.2 23.86C43.68 25.33 36 35.16 29.19 54.59C42.83 40.5 50.51 30.66 53.2 23.86Z";
 
-// The card is drawn once at build time, with the fonts of ../lib/og-fonts.ts.
+/**
+ * Drawn by the running server, not by the build: the build has no mocoSans, the
+ * live server adds it (see ../lib/og-fonts.ts).
+ */
+export const dynamic = "force-dynamic";
+
+// The fonts are those of ../lib/og-fonts.ts.
 export default async function OpenGraphImage() {
 	const fonts = await ogFonts();
 
