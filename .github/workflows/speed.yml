@@ -1,0 +1,48 @@
+# Speed of the live site, measured by hand from a GitHub runner: Lighthouse on
+# an emulated mid-range phone, a tap test for INP, and the time of each API
+# route. Reads only, one page at a time per job. Never runs on a push.
+name: speed
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Lighthouse runs per page (the median is reported)
+        default: "5"
+permissions:
+  contents: read
+concurrency:
+  group: speed
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        path:
+          - /
+          - /?a=overgrown-ruins
+          - /db
+          - /db/bosses
+          - /db/outfits
+          - /db/bosses/chaos-smasher
+          - /db/outfits/warp-drip-crush
+          - /patches/14.4.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/speed
+      - run: npm install --no-save --no-audit --no-fund --prefix .github/speed lighthouse@12.8.2 puppeteer-core@24
+      - run: node .github/speed/page.mjs
+        env:
+          PAGE: ${{ matrix.path }}
+          RUNS: ${{ inputs.runs }}
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/speed
+      - run: node .github/speed/api.mjs
