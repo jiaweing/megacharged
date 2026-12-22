@@ -10,6 +10,7 @@ import {
 	stageModel,
 	turnDistance,
 } from "./model-stage";
+import { startParticles } from "./particle-loader";
 
 /**
  * The live part of the model viewer, loaded on demand (model-viewer.tsx and
@@ -20,7 +21,7 @@ import {
  */
 
 export interface SceneOptions {
-	/** Play the idle clip and turn slowly; off for reduced motion. */
+	/** Play the idle clip and effects, and turn slowly; off for reduced motion. */
 	motion: boolean;
 	/** The browser took the WebGL context away (false) or gave it back (true). */
 	onContext?: (alive: boolean) => void;
@@ -111,6 +112,11 @@ export async function mountModel(
 	renderer.domElement.addEventListener("webglcontextlost", onLost);
 	renderer.domElement.addEventListener("webglcontextrestored", onRestored);
 
+	const particles = startParticles(stage, {
+		motion: options.motion,
+		onError: options.onTextureError,
+	});
+
 	const timer = new Timer();
 	let visible = true;
 	const tick = () => {
@@ -121,6 +127,7 @@ export async function mountModel(
 			if (stage.chaos) {
 				stage.chaos.time.value += timer.getDelta();
 			}
+			particles.step(timer.getDelta());
 		}
 		controls.update(timer.getDelta());
 		follow();
@@ -133,6 +140,7 @@ export async function mountModel(
 			renderer.setAnimationLoop(null);
 			observer.disconnect();
 			controls.dispose();
+			particles.dispose();
 			disposeStage(stage);
 			renderer.dispose();
 			// The context given up here is not one the browser took away.
