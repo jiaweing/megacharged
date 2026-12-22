@@ -40,7 +40,7 @@ test("an import sees what it just wrote; the server remembers for a while", asyn
 	expect(await names()).toEqual(["Fern Fox", "Moss Mole"]);
 
 	let clock = 0;
-	rememberReleasedIndexes(TTL_MS, () => clock);
+	rememberReleasedIndexes(TTL_MS, { now: () => clock });
 	const first = releasedIndex(VERSION);
 	expect(releasedIndex(VERSION)).toBe(first);
 	await first;
@@ -49,4 +49,26 @@ test("an import sees what it just wrote; the server remembers for a while", asyn
 	expect(await names()).toEqual(["Fern Fox", "Moss Mole"]);
 	clock = TTL_MS;
 	expect(await names()).toEqual(["Fern Fox", "Moss Mole", "Reed Ray"]);
+});
+
+test("a reader never waits for the next index while the old one may answer", async () => {
+	let clock = 0;
+	rememberReleasedIndexes(TTL_MS, { now: () => clock, staleMs: TTL_MS });
+	const before = await names();
+	await add("sand_seal", "Sand Seal");
+	clock = TTL_MS;
+	const old = releasedIndex(VERSION);
+	expect([...(await old).values()].map(({ name }) => name).sort()).toEqual(
+		before
+	);
+	// The read behind it lands a moment later.
+	while (releasedIndex(VERSION) === old) {
+		// biome-ignore lint/performance/noAwaitInLoops: asks again until the read behind it is in
+		await new Promise((done) => setTimeout(done, 5));
+	}
+	expect(await names()).toContain("Sand Seal");
+
+	await add("tide_toad", "Tide Toad");
+	clock = TTL_MS * 3;
+	expect(await names()).toContain("Tide Toad");
 });

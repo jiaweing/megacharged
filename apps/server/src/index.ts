@@ -23,9 +23,14 @@ const identifyUser = createAuthMiddleware(auth as BetterAuthInstance, {
 	maskEmail: true,
 });
 
-/** A page names other records from an index read at most once a minute. */
+/**
+ * A page names other records from an index read at most once a minute. For
+ * the four minutes after, the old one answers while the new one is read, so
+ * no reader waits for it; five in all, as long as the answers may be cached.
+ */
 const INDEX_MEMORY_MS = 60 * 1000;
-rememberReleasedIndexes(INDEX_MEMORY_MS);
+const INDEX_STALE_MS = 4 * INDEX_MEMORY_MS;
+rememberReleasedIndexes(INDEX_MEMORY_MS, { staleMs: INDEX_STALE_MS });
 
 const build = serverBuild();
 const app = new Hono<EvlogVariables>();

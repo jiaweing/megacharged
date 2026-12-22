@@ -286,10 +286,20 @@ const shortcutsOf = (doc: {
 	slug: string;
 }) => artShortcuts(doc.kind as EntityKind, doc.slug, doc.art ?? undefined);
 
+interface RememberedIndex {
+	/** When its reading began. */
+	at: number;
+	index: Promise<ReleasedIndex>;
+	/** The read that will replace it, while one runs. */
+	refresh?: Promise<void>;
+}
+
 /** The remembered indexes by version, once `rememberReleasedIndexes` ran. */
 interface IndexMemory {
-	entries: Map<string, { at: number; index: Promise<ReleasedIndex> }>;
+	entries: Map<string, RememberedIndex>;
 	now: () => number;
+	/** How long past `ttlMs` an index is still handed out while a new one is read. */
+	staleMs: number;
 	ttlMs: number;
 }
 
@@ -299,13 +309,15 @@ let indexMemory: IndexMemory | undefined;
  * Remembers each version's index for `ttlMs`, so a page does not read every
  * record of the version again. Off by default: an import writes records and
  * reads them back, and must see what it just wrote. Only the API server turns
- * it on; 0 turns it off again.
+ * it on; 0 turns it off again. For `staleMs` after that nobody waits either:
+ * the old index answers while the new one is read.
  */
 export function rememberReleasedIndexes(
 	ttlMs: number,
-	now: () => number = Date.now
+	{ now = Date.now, staleMs = 0 }: { now?: () => number; staleMs?: number } = {}
 ): void {
-	indexMemory = ttlMs > 0 ? { entries: new Map(), now, ttlMs } : undefined;
+	indexMemory =
+		ttlMs > 0 ? { entries: new Map(), now, staleMs, ttlMs } : undefined;
 }
 
 /**
@@ -316,19 +328,23 @@ export function releasedIndex(gameVersion: string): Promise<ReleasedIndex> {
 	if (!indexMemory) {
 		return readReleasedIndex(gameVersion);
 	}
-	const { entries, now, ttlMs } = indexMemory;
+	const { entries, now, staleMs, ttlMs } = indexMemory;
 	const at = now();
 	const known = entries.get(gameVersion);
 	if (known && at - known.at < ttlMs) {
 		return known.index;
 	}
+	if (known && at - known.at < ttlMs + staleMs) {
+		refreshIndex(known, gameVersion, now);
+		return known.index;
+	}
 	// Versions nobody asks for any more do not stay in memory.
 	for (const [version, old] of entries) {
-		if (at - old.at >= ttlMs) {
+		if (at - old.at >= ttlMs + staleMs) {
 			entries.delete(version);
 		}
 	}
-	const entry = { at, index: readReleasedIndex(gameVersion) };
+	const entry: RememberedIndex = { at, index: readReleasedIndex(gameVersion) };
 	entries.set(gameVersion, entry);
 	entry.index.catch(() => {
 		if (entries.get(gameVersion) === entry) {
@@ -336,6 +352,29 @@ export function releasedIndex(gameVersion: string): Promise<ReleasedIndex> {
 		}
 	});
 	return entry.index;
+}
+
+/** Reads an index again behind the answers, one read at a time; a failed read keeps the old one. */
+function refreshIndex(
+	entry: RememberedIndex,
+	gameVersion: string,
+	now: () => number
+): void {
+	if (entry.refresh) {
+		return;
+	}
+	const at = now();
+	entry.refresh = readReleasedIndex(gameVersion)
+		.then(
+			(index) => {
+				entry.at = at;
+				entry.index = Promise.resolve(index);
+			},
+			() => undefined
+		)
+		.finally(() => {
+			entry.refresh = undefined;
+		});
 }
 
 async function readReleasedIndex(gameVersion: string): Promise<ReleasedIndex> {
