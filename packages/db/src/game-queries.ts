@@ -286,9 +286,59 @@ const shortcutsOf = (doc: {
 	slug: string;
 }) => artShortcuts(doc.kind as EntityKind, doc.slug, doc.art ?? undefined);
 
-export async function releasedIndex(
-	gameVersion: string
-): Promise<ReleasedIndex> {
+/** The remembered indexes by version, once `rememberReleasedIndexes` ran. */
+interface IndexMemory {
+	entries: Map<string, { at: number; index: Promise<ReleasedIndex> }>;
+	now: () => number;
+	ttlMs: number;
+}
+
+let indexMemory: IndexMemory | undefined;
+
+/**
+ * Remembers each version's index for `ttlMs`, so a page does not read every
+ * record of the version again. Off by default: an import writes records and
+ * reads them back, and must see what it just wrote. Only the API server turns
+ * it on; 0 turns it off again.
+ */
+export function rememberReleasedIndexes(
+	ttlMs: number,
+	now: () => number = Date.now
+): void {
+	indexMemory = ttlMs > 0 ? { entries: new Map(), now, ttlMs } : undefined;
+}
+
+/**
+ * Every released record of a version by reference id. Callers share the map
+ * and must not change it.
+ */
+export function releasedIndex(gameVersion: string): Promise<ReleasedIndex> {
+	if (!indexMemory) {
+		return readReleasedIndex(gameVersion);
+	}
+	const { entries, now, ttlMs } = indexMemory;
+	const at = now();
+	const known = entries.get(gameVersion);
+	if (known && at - known.at < ttlMs) {
+		return known.index;
+	}
+	// Versions nobody asks for any more do not stay in memory.
+	for (const [version, old] of entries) {
+		if (at - old.at >= ttlMs) {
+			entries.delete(version);
+		}
+	}
+	const entry = { at, index: readReleasedIndex(gameVersion) };
+	entries.set(gameVersion, entry);
+	entry.index.catch(() => {
+		if (entries.get(gameVersion) === entry) {
+			entries.delete(gameVersion);
+		}
+	});
+	return entry.index;
+}
+
+async function readReleasedIndex(gameVersion: string): Promise<ReleasedIndex> {
 	const docs = await GameEntityModel.find(
 		{ gameVersion, ...RELEASED },
 		{

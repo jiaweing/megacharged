@@ -1,3 +1,4 @@
+import { rememberReleasedIndexes } from "@mocodb/db/game-queries";
 import { initLogger } from "evlog";
 import {
 	type BetterAuthInstance,
@@ -21,6 +22,10 @@ const identifyUser = createAuthMiddleware(auth as BetterAuthInstance, {
 	exclude: ["/api/auth/**"],
 	maskEmail: true,
 });
+
+/** A page names other records from an index read at most once a minute. */
+const INDEX_MEMORY_MS = 60 * 1000;
+rememberReleasedIndexes(INDEX_MEMORY_MS);
 
 const build = serverBuild();
 const app = new Hono<EvlogVariables>();
