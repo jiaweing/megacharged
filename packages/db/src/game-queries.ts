@@ -672,9 +672,11 @@ export async function mapImage(
 	if (!version) {
 		return;
 	}
+	// Only its scene and that it has a map: a whole map is hundreds of KB, and
+	// reading one for every picture held up every other answer.
 	const doc = await GameEntityModel.findOne(
 		{ gameVersion: version, kind, slug, ...RELEASED },
-		{ data: 1 }
+		{ "data.map.width": 1, "data.scene": 1 }
 	).lean();
 	const scene = (doc?.data as { scene?: unknown; map?: unknown } | undefined)
 		?.scene;
