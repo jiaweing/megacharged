@@ -124,17 +124,21 @@ export function neighbours(
 	};
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-	day: "numeric",
-	month: "short",
-	timeZone: "UTC",
-	year: "numeric",
-});
+const dateFormat = (timeZone: string) =>
+	new Intl.DateTimeFormat("en-GB", {
+		day: "numeric",
+		month: "short",
+		timeZone,
+		year: "numeric",
+	});
 
-/** Import date as "3 Dec 2026" (UTC, so server and browser agree). */
-export const importedOn = (info: VersionInfo): string =>
-	dateFormat.format(new Date(info.importedAt));
+/** Release days are calendar days, so they never move with the reader's zone. */
+const calendarDay = dateFormat("UTC");
+
+/** Import date as "3 Dec 2026", on the day it was in the given time zone. */
+export const importedOn = (info: VersionInfo, timeZone: string): string =>
+	dateFormat(timeZone).format(new Date(info.importedAt));
 
 /** A store release day (YYYY-MM-DD) as "1 Dec 2026". */
 export const releaseDay = (day: string): string =>
-	dateFormat.format(new Date(`${day}T00:00:00Z`));
+	calendarDay.format(new Date(`${day}T00:00:00Z`));

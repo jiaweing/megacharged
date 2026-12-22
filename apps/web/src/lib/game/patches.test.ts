@@ -84,8 +84,11 @@ describe("version helpers", () => {
 		expect(neighbours(list, "9.9.9")).toEqual({});
 	});
 
-	test("the import date is the UTC day", () => {
-		expect(importedOn(version("1.0.0"))).toBe("3 Dec 2026");
+	test("the import date is the day in the reader's time zone", () => {
+		const info = version("1.0.0");
+		expect(importedOn(info, "UTC")).toBe("3 Dec 2026");
+		expect(importedOn(info, "Asia/Singapore")).toBe("4 Dec 2026");
+		expect(importedOn(info, "America/Los_Angeles")).toBe("3 Dec 2026");
 	});
 
 	test("a release day reads as a date, never shifted by time zone", () => {

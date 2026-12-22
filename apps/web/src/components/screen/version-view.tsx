@@ -26,6 +26,7 @@ import {
 } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import { type DiffStatus, useDiff } from "@/lib/screen/use-diff";
+import { useTimeZone } from "@/lib/use-time-zone";
 
 import {
 	BACK,
@@ -218,6 +219,8 @@ function VersionFacts({
 	versions: VersionInfo[];
 }) {
 	const { newer, older } = neighbours(versions, info.gameVersion);
+	const read = importedOn(info, useTimeZone());
+	const day = info.releasedAt ? releaseDay(info.releasedAt) : read;
 	return (
 		<>
 			<dl className="grid grid-cols-2 gap-2">
@@ -229,11 +232,11 @@ function VersionFacts({
 				</div>
 				<div className="flex flex-col gap-1 rounded-xl bg-muted p-3">
 					<dd className="font-black font-heading text-2xl text-heading tabular-nums leading-none">
-						{info.releasedAt ? releaseDay(info.releasedAt) : importedOn(info)}
+						{day}
 					</dd>
 					<dt className="font-label font-semibold text-muted-foreground text-xs">
 						{info.releasedAt
-							? `Released in the store, read by Megacharged ${importedOn(info)}`
+							? `Released in the store, read by Megacharged ${read}`
 							: `Read by Megacharged, content ${info.contentVersion}`}
 					</dt>
 				</div>

@@ -13,6 +13,7 @@ import {
 	splitQuiet,
 	versionTotal,
 } from "@/lib/game/patches";
+import { useTimeZone } from "@/lib/use-time-zone";
 
 import { BACK, LATEST_TAG, NOTE, number, ROW } from "./panel-styles";
 
@@ -38,11 +39,11 @@ function changeLine(
 }
 
 /** "Released 1 Dec 2026. Read 3 Dec 2026, 870 released entries." */
-function versionFacts(info: VersionInfo): string {
+function versionFacts(info: VersionInfo, timeZone: string): string {
 	const released = info.releasedAt
 		? `Released ${releaseDay(info.releasedAt)}. `
 		: "";
-	return `${released}Read ${importedOn(info)}, ${number.format(versionTotal(info))} released entries.`;
+	return `${released}Read ${importedOn(info, timeZone)}, ${number.format(versionTotal(info))} released entries.`;
 }
 
 function VersionRow({
@@ -54,6 +55,7 @@ function VersionRow({
 	latest: boolean;
 	onOpen: () => void;
 }) {
+	const timeZone = useTimeZone();
 	return (
 		<button
 			className={cn(ROW, "items-start gap-3 p-3")}
@@ -68,7 +70,7 @@ function VersionRow({
 					{latest ? <span className={LATEST_TAG}>Latest</span> : null}
 				</span>
 				<span className="mt-1.5 block font-label font-medium text-muted-foreground text-xs/snug">
-					{versionFacts(info)}
+					{versionFacts(info, timeZone)}
 				</span>
 				<span className="mt-1 block font-label font-semibold text-foreground text-xs/snug">
 					{changeLine(info.changes, info.previousVersion)}
