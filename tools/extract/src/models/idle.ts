@@ -87,11 +87,38 @@ function holdStill(nodes: Map<string, Node>, clip: Document): void {
 }
 
 /**
+ * Whether the clip is of another object: none of the joints that shape the
+ * rig's meshes is in it. A prefab's animation set can name such a clip as its
+ * idle: the practice dummy's set is that of a sword, the pet mine's names the
+ * clip of another mine, whose outer nodes alone match by name and would
+ * shrink the pet to a centimetre.
+ */
+function isOfAnotherObject(doc: Document, clip: Document): boolean {
+	const joints = doc
+		.getRoot()
+		.listSkins()
+		.flatMap((skin) => skin.listJoints());
+	const inClip = new Set(
+		clip
+			.getRoot()
+			.listNodes()
+			.map((node) => node.getName())
+	);
+	return (
+		joints.length > 0 && !joints.some((joint) => inClip.has(joint.getName()))
+	);
+}
+
+/**
  * Poses the rig as the clip does, matched by node name (the clip files carry
  * the same skeleton): still joints are placed, moving ones get the clip's
- * channels. Returns whether any channel was added.
+ * channels. A clip of another object leaves the rig as it is. Returns whether
+ * any channel was added.
  */
 export function addIdle(doc: Document, clip: Document): boolean {
+	if (isOfAnotherObject(doc, clip)) {
+		return false;
+	}
 	const nodes = new Map(
 		doc
 			.getRoot()

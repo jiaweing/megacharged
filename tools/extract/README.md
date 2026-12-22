@@ -81,7 +81,11 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   rig is copied onto it, with the place and size of the joints the clip
   holds still: that is how the game puts away what a pose does not use (the
   Groundskeeper's hammer and pot, shrunk to a hundredth inside his body,
-  `src/models/idle.ts`). A mesh that stays wholly below the ground for the
+  `src/models/idle.ts`). A rig without a clip named like it plays the idle of
+  the animation set its prefab names (the Incinerator plays
+  `cat_stronglaser_idle_a`), unless none of its joints is in that clip: the
+  Practice Target's set is that of a sword, so it stands still, as in the
+  game. A mesh that stays wholly below the ground for the
   whole clip (the fish of Luna's cat) is left out, since the game's floor
   covers it and the site has none (`src/models/buried.ts`). Every texture slot a prefab fills takes that graph
   output (the tinted colours); the others keep the rig's own texture. A

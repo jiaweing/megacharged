@@ -122,6 +122,33 @@ describe("addIdle", () => {
 		expect(nodeNamed(rig, "body_geo").getTranslation()).toEqual([1, 2, 3]);
 		expect(nodeNamed(rig, "antenna").getTranslation()).toEqual([3, 0, 0]);
 	});
+
+	test("a clip with none of the skin's joints is of another object and changes nothing", () => {
+		const rig = skeleton({ body: [0, 0, 10], root: [0, 0, 1] });
+		skinned(rig, "body", "body_geo");
+		const clip = skeleton({ blade: [0, 0, 5], root: [0, 0, 1] });
+		nodeNamed(clip, "root").setScale([0.05, 0.05, 0.05]);
+		move(clip, "root", [
+			[0, 0, 1],
+			[0, 0, 9],
+		]);
+		expect(addIdle(rig, clip)).toBe(false);
+		expect(nodeNamed(rig, "root").getScale()).toEqual([1, 1, 1]);
+		expect(rig.getRoot().listAnimations()).toEqual([]);
+	});
+
+	test("one joint of the skin in the clip is enough", () => {
+		const rig = skeleton({ body: [0, 0, 10], cape: [0, 0, 1] });
+		skinned(rig, "body", "body_geo");
+		skinned(rig, "cape", "cape_geo");
+		const clip = skeleton({ body: [0, 0, 10] });
+		move(clip, "body", [
+			[0, 0, 10],
+			[0, 0, 12],
+		]);
+		expect(addIdle(rig, clip)).toBe(true);
+		expect(rig.getRoot().listAnimations()).toHaveLength(1);
+	});
 });
 
 describe("dropBuried", () => {
