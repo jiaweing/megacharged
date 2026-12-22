@@ -30,7 +30,7 @@ export function useLabelMeasure(): Measure | undefined {
 		}
 		let live = true;
 		const late = setTimeout(
-			() => setMeasure((known) => known ?? estimateWidth),
+			() => setMeasure((known: Measure | undefined) => known ?? estimateWidth),
 			FONT_WAIT_MS
 		);
 		const ready = () => {

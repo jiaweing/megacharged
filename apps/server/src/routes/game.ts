@@ -5,6 +5,7 @@ import {
 	listEntities,
 	mapImage,
 	searchEntities,
+	searchIndex,
 	sitemapEntries,
 } from "@mocodb/db/game-queries";
 import {
@@ -26,6 +27,8 @@ import { memoize } from "../memo";
 const CACHE_SHORT = "public, max-age=300";
 /** /api/status is read from the database at most once per 5 minutes. */
 const STATUS_MEMO_MS = 5 * 60 * 1000;
+/** The words a search looks through are read at most once a minute. */
+const SEARCH_MEMO_MS = 60 * 1000;
 const CACHE_IMAGE = "public, max-age=86400";
 const PNG_SUFFIX = ".png";
 
@@ -34,7 +37,7 @@ const PNG_SUFFIX = ".png";
  * which only returns released records.
  */
 export interface GameRouteOptions {
-	/** Clock of the /api/status memo (tests). */
+	/** Clock of what is remembered (tests). */
 	now?: () => number;
 	/** How long /api/status is remembered; 5 minutes by default. */
 	statusMemoMs?: number;
@@ -47,6 +50,8 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 		options.statusMemoMs ?? STATUS_MEMO_MS,
 		options.now
 	);
+
+	const words = memoize(searchIndex, SEARCH_MEMO_MS, options.now);
 
 	routes.get("/versions", async (c) => {
 		c.header("Cache-Control", CACHE_SHORT);
@@ -107,7 +112,9 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 
 	routes.get("/search", async (c) => {
 		const query = (c.req.query("q") ?? "").trim().slice(0, 100);
-		return c.json({ query, results: await searchEntities(query) });
+		const results = await searchEntities(query, words);
+		c.header("Cache-Control", CACHE_SHORT);
+		return c.json({ query, results });
 	});
 
 	routes.get("/diff/:version", async (c) => {

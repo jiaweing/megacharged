@@ -38,7 +38,11 @@ import {
 	type QuestlineDetails,
 } from "@mocodb/game-data/questline";
 import type { GameEntityRecord } from "@mocodb/game-data/records";
-import { rankSearchScored, searchWords } from "@mocodb/game-data/search";
+import {
+	rankSearchScored,
+	type SearchCandidate,
+	searchWords,
+} from "@mocodb/game-data/search";
 import { oldestFirst } from "@mocodb/game-data/versions";
 
 import {
@@ -497,39 +501,62 @@ export async function getEntity(
 	return doc ? entityDetail(doc, await releasedIndex(version)) : undefined;
 }
 
+/** The words of every released record of one game version, to search in. */
+export interface SearchIndex {
+	candidates: (SearchCandidate & { id: string })[];
+	version: string;
+}
+
 /**
- * The released records a query finds, best match first (see
- * `@mocodb/game-data/search`). The words of every released record are read,
- * as a name typed a letter off cannot be looked up by a database pattern;
- * only the best ones are then read in full.
+ * What a search looks through. Every record's words are read, as a name typed
+ * a letter off cannot be looked up by a database pattern. That is the slow
+ * part of a search and the same for all of them, so the API keeps it for a
+ * minute (apps/server/src/routes/game.ts).
  */
-export async function searchEntities(
-	query: string,
-	gameVersion?: string
-): Promise<SearchResult[]> {
-	const version = await resolveVersion(gameVersion);
-	if (!version || searchWords(query).length === 0) {
-		return [];
+export async function searchIndex(): Promise<SearchIndex | undefined> {
+	const version = await latestVersion();
+	if (!version) {
+		return;
 	}
 	const words = await GameEntityModel.find(
 		{ gameVersion: version, ...RELEASED },
 		{ key: 1, kind: 1, name: 1, searchText: 1, variant: 1 }
 	).lean();
-	const best = rankSearchScored(
-		query,
-		words.map((doc) => ({
+	return {
+		candidates: words.map((doc) => ({
 			id: String(doc._id),
 			key: `${doc.kind}:${doc.key}`,
 			name: doc.name,
 			text: doc.searchText,
 			variant: doc.variant ?? undefined,
-		}))
-	).slice(0, SEARCH_LIMIT);
+		})),
+		version,
+	};
+}
+
+/**
+ * The released records a query finds, best match first (see
+ * `@mocodb/game-data/search`). Only the best ones are read in full, and a
+ * record hidden since the index was made is left out.
+ */
+export async function searchEntities(
+	query: string,
+	getIndex: () => Promise<SearchIndex | undefined> = searchIndex
+): Promise<SearchResult[]> {
+	if (searchWords(query).length === 0) {
+		return [];
+	}
+	const known = await getIndex();
+	if (!known) {
+		return [];
+	}
+	const { candidates, version } = known;
+	const best = rankSearchScored(query, candidates).slice(0, SEARCH_LIMIT);
 	if (best.length === 0) {
 		return [];
 	}
 	const docs = await GameEntityModel.find(
-		{ _id: { $in: best.map((hit) => hit.candidate.id) } },
+		{ _id: { $in: best.map((hit) => hit.candidate.id) }, ...RELEASED },
 		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
 	).lean();
 	const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
