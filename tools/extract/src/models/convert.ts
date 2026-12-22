@@ -15,6 +15,7 @@ import sharp from "sharp";
 import type { RgbaImage } from "../art/image";
 import { dropBuried } from "./buried";
 import { checkColour, colourlessError } from "./colour-check";
+import { addEffects, type ModelEffects } from "./effects";
 import { alignGlb, glbJson } from "./glb";
 import { applyGolden } from "./golden";
 import { addIdle } from "./idle";
@@ -48,6 +49,8 @@ export interface MaterialOverride {
 }
 
 export interface ConvertInput {
+	/** The prefab's particle effects (effects.ts), when it has some. */
+	effects?: ModelEffects;
 	/** The golden variant of a weapon skin (golden.ts). */
 	golden?: boolean;
 	/** Plain glb of the idle clip, when there is one. */
@@ -75,7 +78,10 @@ export interface ConvertedModel {
 	bytes: Uint8Array;
 	/** Material texture slots filled from the prefab's texture graphs. */
 	graphTextures: number;
-	/** Materials whose look is not carried (materials.ts otherShader). */
+	/**
+	 * What is not carried: the look of a material (materials.ts otherShader),
+	 * or an effect (effects.ts).
+	 */
 	notCarried: string[];
 	/** Size of the model's bounding box, in the file's units. */
 	size: [number, number, number];
@@ -188,11 +194,15 @@ export async function convertModel(
 	if (input.idle) {
 		dropBuried(doc);
 	}
+	if (input.effects) {
+		notCarried.push(...addEffects(doc, input.effects));
+	}
 	makeYUp(doc, input.turn);
 
 	await doc.transform(
 		dedup(),
-		prune({ keepLeaves: false }),
+		// An effect is an empty node that only its extras keep.
+		prune({ keepExtras: Boolean(input.effects), keepLeaves: false }),
 		weld(),
 		resample(),
 		textureCompress({

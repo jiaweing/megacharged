@@ -169,7 +169,7 @@ export function gearModelPrefab(row: CsvRow): string | undefined {
  * Player gear with its prefab, in table order, but none of the gear of
  * battle kits players cannot unlock (the import hides it, kits.ts).
  */
-function gearPrefabs(data: ExtractedData): Map<string, string> {
+export function gearPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	const kits = kitAccess(data);
 	for (const entry of data.table(GEAR).entries) {
@@ -186,7 +186,7 @@ function gearPrefabs(data: ExtractedData): Map<string, string> {
  * Released weapon skins with their prefab, in table order (the import's
  * rule, weapon-skins.ts).
  */
-function skinPrefabs(data: ExtractedData): Map<string, string> {
+export function skinPrefabs(data: ExtractedData): Map<string, string> {
 	const out = new Map<string, string>();
 	const kits = kitAccess(data);
 	for (const entry of data.optionalTable(COSMETICS_TABLE).entries) {

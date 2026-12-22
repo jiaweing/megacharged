@@ -112,6 +112,14 @@ bun tools/extract/models.ts --apk <same apk> --data <folder written by run.ts> -
   only its plain values and is listed in `failures`. Textures are written as WebP at 512 px and the
   meshes are compressed with meshopt (`EXT_meshopt_compression`), so the site
   needs the meshopt decoder and nothing else.
+- Particle effects (the Singularity's orb, the Pyro skin's flames) are not in
+  the models yet. `convertModel` can store them on their bone
+  (`src/models/effects.ts`, in the form of
+  `packages/game-data/src/model-effects.ts`), but the fields of the game's
+  effect assets are still to be read.
+  `bun tools/extract/effects-dump.ts --apk <same apk> --data <folder written by run.ts> --out <folder outside the repo>`
+  copies the assets that the weapon and skin prefabs lead to, for that. A
+  value the files do not make certain is left out, never guessed.
 - The game's GLB files use Supercell's own layout (a FlatBuffer chunk, packed
   vertices and animations). They are read by Supercell-Flat-Converter
   (github.com/Daniil-SV/Supercell-Flat-Converter, commit a0ac5f47b8e2088c088b0043f49508611f7bc660), run as a

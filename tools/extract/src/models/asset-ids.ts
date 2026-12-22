@@ -54,7 +54,7 @@ const safePath = (path: string): boolean =>
 	!path.split("/").includes("..");
 
 /** Opens the asset list read only, with the schema's own code off. */
-function openList(list: Uint8Array): Database {
+export function openList(list: Uint8Array): Database {
 	if (list.length > MAX_LIST_BYTES) {
 		throw new Error(
 			`${ASSET_LIST} of ${list.length} bytes is over ${MAX_LIST_BYTES}`
@@ -66,7 +66,7 @@ function openList(list: Uint8Array): Database {
 }
 
 /** Throws unless `name` is a plain table with every one of `columns`. */
-function checkTable(
+export function checkTable(
 	db: Database,
 	name: string,
 	columns: readonly string[]
