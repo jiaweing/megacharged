@@ -99,6 +99,8 @@
 	   which decides whether a name fits inside its zone. */
 	.moco-zone-label {
 		position: absolute;
+		top: 0;
+		left: 0;
 		padding: 2px 4px;
 		font-family: var(--font-moco-heading);
 		font-size: 11px;
@@ -124,7 +126,7 @@
 		border: 0;
 		border-radius: 6px;
 		scale: var(--inv);
-		translate: -50% -50%;
+		/* The map sets `translate` on each name: its spot, less half its size. */
 	}
 	.moco-zone-label:focus-visible {
 		box-shadow: 0 0 0 2px var(--ring);

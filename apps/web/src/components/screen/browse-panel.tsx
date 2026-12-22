@@ -1,6 +1,5 @@
 "use client";
 
-import type { EntitySummary } from "@mocodb/game-data/api";
 import { CARD_ART_KINDS } from "@mocodb/game-data/card-art";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import {
@@ -16,7 +15,7 @@ import {
 	type LucideIcon,
 	RotateCwIcon,
 } from "lucide-react";
-import { type RefObject, useMemo, useState } from "react";
+import { type RefObject, useEffect, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
 import {
@@ -27,13 +26,17 @@ import { RecordCollection } from "@/components/records/record-collection";
 import { KIND_STYLE } from "@/lib/kind-style";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import type { Glyph } from "@/lib/map/model";
-import { useRecords } from "@/lib/records/use-records";
+import { type RecordsStatus, useRecords } from "@/lib/records/use-records";
 import type { KindFace, KindFaces } from "@/lib/screen/faces";
+import { LIST_PAGE, type ListSeed } from "@/lib/screen/list-seed";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
 import { BACK, HEAD, number, PANEL_TITLE, ROW } from "./panel-styles";
 
-const PAGE = 48;
+const PAGE = LIST_PAGE;
+
+/** How long after a list came with the page the rest of it is fetched, in milliseconds. */
+const REST_WAIT_MS = 4000;
 
 /** Tiles of the browse index whose pictures load at once: the first two rows. */
 const EAGER_TILES = 4;
@@ -265,6 +268,94 @@ export function BrowseIndex({
 	);
 }
 
+/** What the button under a list says: how many more it shows, or how getting them goes. */
+function moreLabel(status: RecordsStatus, left: number): string {
+	if (status === "loading") {
+		return "Loading the rest";
+	}
+	if (status === "error") {
+		return "The rest did not load. Try again";
+	}
+	return left > PAGE
+		? `Show ${number.format(PAGE)} more, ${number.format(left)} left`
+		: `Show ${number.format(left)} more`;
+}
+
+/**
+ * The records of a kind. A page opened on the list holds its first cards
+ * only: the rest is fetched once the page has settled, or as soon as the
+ * reader has `asked` for more of it, and `status` speaks of it from then on.
+ */
+function useKindList(
+	kind: EntityKind,
+	seed: ListSeed | undefined,
+	asked: boolean
+) {
+	const [settled, setSettled] = useState(false);
+	useEffect(() => {
+		const timer = setTimeout(() => setSettled(true), REST_WAIT_MS);
+		return () => clearTimeout(timer);
+	}, []);
+	const { records, reload, status } = useRecords(
+		kind,
+		undefined,
+		!seed || settled || asked
+	);
+	const whole = status === "ready" ? records : undefined;
+	const total = whole?.length ?? seed?.total ?? 0;
+	if (seed && !asked) {
+		return {
+			items: seed.items,
+			reload,
+			status: "ready" as const,
+			total,
+			whole,
+		};
+	}
+	return { items: whole ?? seed?.items ?? [], reload, status, total, whole };
+}
+
+/** Why a list is not on screen yet, with a way to ask again. */
+function ListNotice({
+	onRetry,
+	plural,
+	status,
+}: {
+	onRetry: () => void;
+	plural: string;
+	status: RecordsStatus;
+}) {
+	if (status === "loading") {
+		return (
+			<p
+				aria-live="polite"
+				className="font-label font-medium text-muted-foreground text-sm"
+			>
+				Loading the {plural.toLowerCase()}.
+			</p>
+		);
+	}
+	if (status === "error") {
+		return (
+			<div className="flex flex-col items-start gap-3 rounded-xl bg-muted p-4">
+				<p className="font-label font-medium text-foreground text-sm">
+					The {plural.toLowerCase()} did not load. The game data server did not
+					answer.
+				</p>
+				<button
+					className="flex h-8 items-center gap-1.5 rounded-lg bg-moco-action px-3 font-bold font-label text-white text-xs outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/60"
+					onClick={onRetry}
+					type="button"
+				>
+					<RotateCwIcon className="size-3.5 stroke-3" />
+					Try again
+				</button>
+			</div>
+		);
+	}
+	return null;
+}
+
 /** One kind as a grid of pictures, sorted, a page at a time. */
 export function BrowseKind({
 	glyphs,
@@ -283,37 +374,43 @@ export function BrowseKind({
 	onBack: () => void;
 	onOpenRecord: (record: RecordItem) => void;
 	scrollRoot?: RefObject<HTMLElement | null>;
-	/** The list the page was opened with, when it is this kind. */
-	seed?: EntitySummary[];
+	/** The start of the list the page was opened with, when it is this kind. */
+	seed?: ListSeed;
 	selectedId?: string;
 }) {
-	const fetched = useRecords(kind);
-	const items = seed ?? fetched.records;
-	const status = seed ? "ready" : fetched.status;
 	const [sort, setSort] = useState<Sort>("name");
 	const [limit, setLimit] = useState(PAGE);
+	const { items, reload, status, total, whole } = useKindList(
+		kind,
+		seed,
+		sort === "stat" || limit > PAGE
+	);
 	const info = KIND_INFO[kind];
 	// The registry names the sort when one helps ("Most damage"); a kind
 	// whose lead stat sorts nothing useful gets A to Z only.
-	const statSort = useMemo(() => shelfSort(kind, items), [kind, items]);
+	const statSort = useMemo(
+		() => (seed ? seed.sort : shelfSort(kind, items)),
+		[kind, items, seed]
+	);
 	const sortLabel = statSort?.label;
 	const sorted = useMemo(
 		() =>
-			sort === "stat" && statSort
+			sort === "stat" && statSort && whole
 				? [...items].sort(
 						(a, b) =>
 							statNumber(b.stats, statSort.source) -
 							statNumber(a.stats, statSort.source)
 					)
 				: items,
-		[items, sort, statSort]
+		[items, sort, statSort, whole]
 	);
 	// Every card shows the stat the list is sorted by, or the one most of the
 	// kind have, so the cards read alike.
-	const statSource =
-		sort === "stat" && statSort ? statSort.source : listLead(kind, items);
-	const left = sorted.length - Math.min(limit, sorted.length);
+	const lead = seed ? seed.lead : listLead(kind, items);
+	const statSource = sort === "stat" && statSort ? statSort.source : lead;
 	const shown = sorted.slice(0, limit);
+	const left = total - shown.length;
+	const more = moreLabel(status, left);
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -327,9 +424,9 @@ export function BrowseKind({
 					<ChevronLeftIcon className="size-4.5 stroke-3" />
 				</button>
 				<h2 className="min-w-0 flex-1 truncate text-2xl">{info.plural}</h2>
-				{status === "ready" ? (
+				{seed || status === "ready" ? (
 					<span className="font-bold font-label text-count text-sm tabular-nums">
-						{number.format(items.length)}
+						{number.format(total)}
 					</span>
 				) : null}
 			</div>
@@ -337,7 +434,7 @@ export function BrowseKind({
 				{KIND_STYLE[kind].blurb}
 			</p>
 
-			{sortLabel && items.length > 1 ? (
+			{sortLabel && total > 1 ? (
 				<fieldset className="flex gap-1.5 border-0">
 					<legend className="sr-only">Sort</legend>
 					{(
@@ -367,33 +464,12 @@ export function BrowseKind({
 				</fieldset>
 			) : null}
 
-			{status === "error" ? (
-				<div className="flex flex-col items-start gap-3 rounded-xl bg-muted p-4">
-					<p className="font-label font-medium text-foreground text-sm">
-						The {info.plural.toLowerCase()} did not load. The game data server
-						did not answer.
-					</p>
-					<button
-						className="flex h-8 items-center gap-1.5 rounded-lg bg-moco-action px-3 font-bold font-label text-white text-xs outline-none hover:brightness-110 focus-visible:ring-3 focus-visible:ring-ring/60"
-						onClick={fetched.reload}
-						type="button"
-					>
-						<RotateCwIcon className="size-3.5 stroke-3" />
-						Try again
-					</button>
-				</div>
-			) : null}
+			{/* Under a list that is there, its button says how the rest is doing. */}
+			{seed && sort === "name" && status === "loading" ? null : (
+				<ListNotice onRetry={reload} plural={info.plural} status={status} />
+			)}
 
-			{status === "loading" ? (
-				<p
-					aria-live="polite"
-					className="font-label font-medium text-muted-foreground text-sm"
-				>
-					Loading the {info.plural.toLowerCase()}.
-				</p>
-			) : null}
-
-			{status === "ready" ? (
+			{seed || status === "ready" ? (
 				<RecordCollection
 					className={cn("gap-2", gridClassName)}
 					glyphs={glyphs}
@@ -407,15 +483,19 @@ export function BrowseKind({
 				/>
 			) : null}
 
-			{left > 0 ? (
+			{left > 0 && (seed || status === "ready") ? (
 				<button
 					className="h-10 rounded-xl bg-muted font-bold font-label text-foreground text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
-					onClick={() => setLimit((n) => n + PAGE)}
+					onClick={() => {
+						if (status === "error") {
+							reload();
+						} else if (status === "ready") {
+							setLimit((n) => n + PAGE);
+						}
+					}}
 					type="button"
 				>
-					{left > PAGE
-						? `Show ${number.format(PAGE)} more, ${number.format(left)} left`
-						: `Show ${number.format(left)} more`}
+					{more}
 				</button>
 			) : null}
 		</div>

@@ -8,6 +8,7 @@ import type {
 
 import { artOf, artUrl, assetUrl, coverUrlOf, iconUrlOf } from "@/lib/asset";
 import { apiAsset, getEntities, getEntity, getVersions } from "@/lib/game-api";
+import { kept } from "@/lib/kept";
 
 import { getGlyphs } from "./glyphs";
 import { LANDMARK_NAMES, refId } from "./marker-sort";
@@ -117,7 +118,7 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 		if (resolved) {
 			stops.push({
 				area: toArea(resolved),
-				artUrl: apiAsset(`/api/art/map/area/${resolved.slug}.webp`),
+				artUrl: `/ground/384/area/${resolved.slug}.webp`,
 				code: placed.code,
 				height: placed.height,
 				order: placed.story?.order,
@@ -144,14 +145,19 @@ function toCampaign(campaign: EntityDetail): AtlasCampaign {
 	};
 }
 
-const ATLAS_TTL_MS = 300_000;
-let atlasCache: { at: number; value: Atlas } | undefined;
+/** How long built maps are reused: made anew after five minutes, like the API's own cache, and never shown past an hour. */
+const KEPT = { staleMs: 3_600_000, ttlMs: 300_000 };
 
-/** Every world and campaign with its areas. Kept for five minutes, like the API's own cache. */
-export async function getAtlas(): Promise<Atlas | undefined> {
-	if (atlasCache && Date.now() - atlasCache.at < ATLAS_TTL_MS) {
-		return atlasCache.value;
-	}
+const keptAtlas = kept(readAtlas, {
+	...KEPT,
+	isGood: (atlas) => atlas !== undefined,
+	max: 1,
+});
+
+/** Every world and campaign with its areas. */
+export const getAtlas = (): Promise<Atlas | undefined> => keptAtlas("");
+
+async function readAtlas(): Promise<Atlas | undefined> {
 	const [worlds, campaigns, versions, areas] = await Promise.all([
 		getEntities("world"),
 		getEntities("campaign"),
@@ -209,15 +215,13 @@ export async function getAtlas(): Promise<Atlas | undefined> {
 		);
 	const fallbackArea = firstPlain?.slug ?? atlasWorlds[0]?.areas[0]?.slug;
 	const story = atlasCampaigns.find((campaign) => campaign.stops.length > 0);
-	const value: Atlas = {
+	return {
 		campaigns: atlasCampaigns,
 		defaultArea: story ? `${CAMPAIGN_PARAM}${story.slug}` : fallbackArea,
 		fallbackArea,
 		gameVersion: versions?.latest,
 		worlds: atlasWorlds,
 	};
-	atlasCache = { at: Date.now(), value };
-	return value;
 }
 
 /** The address value of a map: the slug of an area, or "rift:" or "dojo:" and the slug of that record. */
@@ -227,10 +231,17 @@ const paramOf = (entity: EntityDetail): string =>
 /** Kinds whose maps are addressed with their kind as a prefix. */
 const PREFIXED_PLACES = ["rift", "dojo"] as const;
 
+/** Built maps kept at most: a story map alone is made of a dozen records and 2,500 markers. */
+const STAGES_KEPT = 48;
+
 /** One area, rift, dojo or story map ready for the map, or null when no released place has that address value. */
-export async function getStage(
-	param: string
-): Promise<Stage | null | undefined> {
+export const getStage = kept(readStage, {
+	...KEPT,
+	isGood: (stage) => Boolean(stage),
+	max: STAGES_KEPT,
+});
+
+async function readStage(param: string): Promise<Stage | null | undefined> {
 	if (param.startsWith(CAMPAIGN_PARAM)) {
 		return storyStage(param.slice(CAMPAIGN_PARAM.length));
 	}
@@ -275,6 +286,7 @@ async function importStageOf(entity: EntityDetail): Promise<Stage | null> {
 		facts: built.facts,
 		glyphs: glyphs.byCategory,
 		ground: {
+			art: art.map ? { path: art.map.url, width: art.map.width } : undefined,
 			artUrl: art.map ? assetUrl(art.map.url) : undefined,
 			maskUrl: entity.mapImageUrl ? apiAsset(entity.mapImageUrl) : undefined,
 		},

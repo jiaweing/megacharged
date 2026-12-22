@@ -1,6 +1,9 @@
+import { headers } from "next/headers";
+
 import { Offline } from "@/components/game/bits";
 import { MapApp } from "@/components/map/map-app";
 import { seedMarkers, stageSig } from "@/lib/map/seed-markers";
+import { isPhoneAgent } from "@/lib/phone-agent";
 import { loadScreen, type ScreenSeed } from "@/lib/screen/load";
 
 import { TopBar } from "./top-bar";
@@ -23,7 +26,7 @@ export async function MapScreen({
 	query: ScreenQuery;
 	seed?: ScreenSeed;
 }) {
-	const data = await loadScreen(query, home);
+	const [data, asker] = await Promise.all([loadScreen(query, home), headers()]);
 	if (!data) {
 		return (
 			<>
@@ -49,6 +52,7 @@ export async function MapScreen({
 			key={data.stage.param}
 			latest={data.gameVersion}
 			link={data.link}
+			phoneAsks={isPhoneAgent(asker.get("user-agent"))}
 			seed={seed}
 			stage={stage}
 			versions={data.versions}

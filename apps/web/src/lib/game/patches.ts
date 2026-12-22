@@ -41,7 +41,12 @@ const shelfIndex = (kind: EntityKind): number => {
 export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
 	const groups = new Map<EntityKind, DiffChange[]>();
 	for (const change of changes) {
-		groups.set(change.kind, [...(groups.get(change.kind) ?? []), change]);
+		const group = groups.get(change.kind);
+		if (group) {
+			group.push(change);
+		} else {
+			groups.set(change.kind, [change]);
+		}
 	}
 	return [...groups.entries()]
 		.sort(([a], [b]) => shelfIndex(a) - shelfIndex(b))
@@ -55,6 +60,41 @@ export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
 			),
 			kind,
 		}));
+}
+
+/** One kind of change of a version, and how many records it took in. */
+export interface ChangeSection {
+	count: number;
+	/** `total` is every change of the kind; `items` may hold only the first. */
+	groups: (KindGroup & { total: number })[];
+	type: ChangeType;
+}
+
+/**
+ * What a version changed, section by section, with the first `limit` changes
+ * in reading order. The counts are always of all of them; a kind none of
+ * whose changes made it is left out.
+ */
+export function changeSections(
+	diff: VersionDiff,
+	limit = Number.POSITIVE_INFINITY
+): ChangeSection[] {
+	const sections: ChangeSection[] = [];
+	let left = limit;
+	for (const type of CHANGE_TYPES) {
+		const groups: ChangeSection["groups"] = [];
+		for (const { items, kind } of groupByKind(diff[type])) {
+			const first = items.slice(0, left);
+			left -= first.length;
+			if (first.length > 0) {
+				groups.push({ items: first, kind, total: items.length });
+			}
+		}
+		if (diff[type].length > 0) {
+			sections.push({ count: diff[type].length, groups, type });
+		}
+	}
+	return sections;
 }
 
 /** Added, changed and removed record counts of a diff. */

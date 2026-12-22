@@ -106,11 +106,14 @@ function useOpenRecord(
 export function useMapScreen({
 	atlas,
 	link,
+	phoneAsks,
 	seed,
 	stage,
 }: {
 	atlas: Atlas;
 	link: LinkState;
+	/** The browser that asked for the page says it is a phone. */
+	phoneAsks: boolean;
 	seed?: ScreenSeed;
 	stage: Stage;
 }) {
@@ -123,9 +126,9 @@ export function useMapScreen({
 	const [pending, startTransition] = useTransition();
 	// Before the browser has said which, both layouts are in the page and CSS
 	// shows one; after that only the one in use is drawn, so a list is never
-	// built twice.
+	// built twice. A browser that says it is a phone gets the phone's alone.
 	const wideScreen = useWideScreen();
-	const desktop = wideScreen !== false;
+	const desktop = wideScreen ?? !phoneAsks;
 	const phone = wideScreen !== true;
 
 	const filters = useMapFilters(stage);

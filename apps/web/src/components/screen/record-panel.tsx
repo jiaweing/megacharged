@@ -3,7 +3,6 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { showStats } from "@mocodb/game-data/stats/registry";
-import { cn } from "@mocodb/ui/lib/utils";
 
 import { ImageViewer, ViewerTrigger } from "@/components/game/image-viewer";
 import { ModelViewer } from "@/components/game/model-viewer";
@@ -32,6 +31,7 @@ import { PlaceLists, Residents } from "./record-place";
 import { SkinFacts, WeaponSkins } from "./record-skins";
 import { QuestSteps, StoryChat } from "./record-story";
 import { RecordTargets } from "./record-targets";
+import { RecordTitle } from "./record-title";
 
 export type { RecordActions } from "./record-bits";
 
@@ -149,44 +149,6 @@ export function RecordHero({ entity }: { entity: EntityDetail }) {
 			{flat}
 		</div>
 	) : null;
-}
-
-/** Kind, variant and name of a record: the head of the panel and of the phone sheet. */
-export function RecordTitle({
-	compact = false,
-	kind,
-	name,
-	variant,
-}: {
-	/** One line each, for the phone sheet's title row. */
-	compact?: boolean;
-	kind: EntityKind;
-	name?: string;
-	variant?: string;
-}) {
-	const info = KIND_INFO[kind];
-	return (
-		<header
-			className={cn("flex min-w-0 flex-col", compact ? "gap-1" : "gap-1.5")}
-		>
-			<p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold font-label text-heading-accent text-xs uppercase tracking-wider">
-				{info.label}
-				{variant ? (
-					<span className="rounded-md bg-muted px-1.5 py-0.5 text-foreground normal-case tracking-normal">
-						{variant}
-					</span>
-				) : null}
-			</p>
-			<h2
-				className={cn(
-					"break-words",
-					compact ? "line-clamp-2 text-xl" : "text-3xl"
-				)}
-			>
-				{name ?? info.label}
-			</h2>
-		</header>
-	);
 }
 
 /** Why there is no record to show yet, or at all. */

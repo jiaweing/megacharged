@@ -6,7 +6,7 @@ import { hasPatchHistory } from "@mocodb/game-data/site";
 import { type ReactNode, type RefObject, useState } from "react";
 
 import { BrowseIndex, BrowseKind } from "@/components/screen/browse-panel";
-import { RecordPanel, RecordTitle } from "@/components/screen/record-panel";
+import { RecordTitle } from "@/components/screen/record-title";
 import {
 	MapPicker,
 	MapTools,
@@ -19,8 +19,6 @@ import {
 import { ScreenSearch } from "@/components/screen/screen-search";
 import { Sheet } from "@/components/screen/sheet";
 import { TopBar } from "@/components/screen/top-bar";
-import { VersionView } from "@/components/screen/version-view";
-import { VersionList } from "@/components/screen/versions-list";
 import { splitQuiet } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import {
@@ -36,11 +34,17 @@ import type { ScreenSeed } from "@/lib/screen/load";
 import { isVersionRoute } from "@/lib/screen/panel-state";
 
 import { AreaAtlas } from "./area-atlas";
-import { DailyJobs } from "./daily-jobs";
 import { FilterPanel } from "./filter-panel";
 import { GroundPriority } from "./ground-picture";
 import { MapStage } from "./map-stage";
 import { MarkerCard } from "./marker-card";
+import {
+	DailyJobs,
+	RecordPanel,
+	usePanelParts,
+	VersionList,
+	VersionView,
+} from "./panel-parts";
 import { StoryGround } from "./story-ground";
 import { useMapScreen } from "./use-map-screen";
 import { useStageMarkers } from "./use-stage-markers";
@@ -65,6 +69,7 @@ export function MapApp({
 	initialQuery,
 	latest,
 	link: served,
+	phoneAsks,
 	seed,
 	stage: seedStage,
 	versions,
@@ -82,6 +87,8 @@ export function MapApp({
 	latest?: string;
 	/** Map state read from the address the page was opened with. */
 	link: LinkState;
+	/** The browser that asked for the page says it is a phone (lib/phone-agent.ts). */
+	phoneAsks: boolean;
 	/** The record or list the address names, already fetched. */
 	seed?: ScreenSeed;
 	/** The map, with only its first view's markers; the rest load here. */
@@ -90,6 +97,7 @@ export function MapApp({
 	versions: VersionInfo[];
 }) {
 	const stage = useStageMarkers(seedStage);
+	usePanelParts();
 	// Back from another page renders the map as it was first served, while the
 	// address bar still holds the pin and view the reader had. On the server,
 	// and on a first load, both say the same.
@@ -152,7 +160,7 @@ export function MapApp({
 		tab,
 		toggleItem,
 		visible,
-	} = useMapScreen({ atlas, link, seed, stage });
+	} = useMapScreen({ atlas, link, phoneAsks, seed, stage });
 
 	/** `compact`: the phone sheet, where every category starts folded. */
 	const legend = (compact = false) => (
@@ -293,7 +301,7 @@ export function MapApp({
 					)
 				}
 				scrollRoot={scrollRoot}
-				seed={seed?.list?.kind === browseKind ? seed.list.items : undefined}
+				seed={seed?.list?.kind === browseKind ? seed.list : undefined}
 				selectedId={recordId}
 			/>
 		) : (

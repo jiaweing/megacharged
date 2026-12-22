@@ -8,9 +8,10 @@ import { cn } from "@mocodb/ui/lib/utils";
 import { ArrowRightIcon, RouteIcon, XIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useRef } from "react";
 
 import { PlacePicture } from "@/components/game/place-picture";
+import { touchOnly } from "@/components/records/in-view";
 import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
 
 import { RouteDrawing, routeBox } from "./campaign-route";
@@ -192,6 +193,9 @@ export function AreaAtlas({
 }) {
 	const list = useRef<HTMLDivElement>(null);
 	const phone = useCredenzaPhone();
+	// The card opens at once with its title; its hundred pictures and cards
+	// follow in the next render, so the press does not wait for them.
+	const ready = useDeferredValue<boolean>(true, false);
 
 	// Arrow keys move between the cards of the list.
 	useEffect(() => {
@@ -206,6 +210,9 @@ export function AreaAtlas({
 
 	// Open on the area on screen, so a neighbour is one arrow key away.
 	useLayoutEffect(() => {
+		if (!ready) {
+			return;
+		}
 		const here = list.current?.querySelector<HTMLElement>(
 			'[data-pick][aria-current="true"]'
 		);
@@ -222,8 +229,13 @@ export function AreaAtlas({
 				top += node.offsetTop;
 			}
 			box.scrollTop = top - box.clientHeight / 2 + here.offsetHeight / 2;
+			// The picker took the focus before its cards were there: hand it to
+			// the map on screen. Not on touch: no keyboard to use it there.
+			if (!touchOnly()) {
+				here.focus({ preventScroll: true });
+			}
 		}
-	}, []);
+	}, [ready]);
 
 	return (
 		<>
@@ -252,93 +264,115 @@ export function AreaAtlas({
 				className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-1 pb-5"
 				ref={list}
 			>
-				{atlas.campaigns.length > 0 ? (
-					<section aria-label="Story maps" className="flex flex-col gap-3">
-						{atlas.campaigns.map((item) => (
-							<StoryCard
-								campaign={item}
-								current={current === `campaign:${item.slug}`}
-								key={item.slug}
-								onOpen={() => onPick(`campaign:${item.slug}`)}
-							/>
-						))}
-					</section>
-				) : null}
-
-				{atlas.worlds.map((world) => {
-					const plain = world.areas.filter((area) => !area.variant);
-					const copies = world.areas.filter((area) => area.variant);
-					return (
-						<section
-							aria-labelledby={`world-${world.slug}`}
-							className="flex flex-col gap-3"
-							key={world.slug}
-						>
-							<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
-								<h3
-									className="flex items-center gap-2.5 text-lg"
-									id={`world-${world.slug}`}
-								>
-									{world.iconUrl ? (
-										// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
-										<img
-											alt=""
-											className="size-8 object-contain"
-											decoding="async"
-											height={96}
-											src={world.iconUrl}
-											width={96}
-										/>
-									) : null}
-									{world.name}
-									<span className="font-black font-heading text-muted-foreground text-sm">
-										{world.areas.length}
-									</span>
-								</h3>
-								<Link
-									className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-									href={`/map/${world.slug}` as Route}
-								>
-									Who spawns where
-									<ArrowRightIcon
-										aria-hidden="true"
-										className="size-3.5 stroke-3"
-									/>
-								</Link>
-							</div>
-							<ul className={GRID}>
-								{plain.map((area) => (
-									<li key={area.slug}>
-										<AreaCard
-											area={area}
-											current={area.slug === current}
-											onPick={onPick}
-										/>
-									</li>
-								))}
-							</ul>
-							{copies.length > 0 ? (
-								<>
-									<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
-										Story and tutorial copies
-									</h4>
-									<ul className={GRID}>
-										{copies.map((area) => (
-											<li key={area.slug}>
-												<AreaCard
-													area={area}
-													current={area.slug === current}
-													onPick={onPick}
-												/>
-											</li>
-										))}
-									</ul>
-								</>
-							) : null}
-						</section>
-					);
-				})}
+				{ready ? (
+					<AtlasList atlas={atlas} current={current} onPick={onPick} />
+				) : (
+					// Holds the card at its full height until then.
+					<div aria-hidden="true" className="h-dvh shrink-0" />
+				)}
 			</div>
+		</>
+	);
+}
+
+/** Every map there is: the story maps, then each world with its areas. */
+function AtlasList({
+	atlas,
+	current,
+	onPick,
+}: {
+	atlas: Atlas;
+	current: string;
+	onPick: (slug: string) => void;
+}) {
+	return (
+		<>
+			{atlas.campaigns.length > 0 ? (
+				<section aria-label="Story maps" className="flex flex-col gap-3">
+					{atlas.campaigns.map((item) => (
+						<StoryCard
+							campaign={item}
+							current={current === `campaign:${item.slug}`}
+							key={item.slug}
+							onOpen={() => onPick(`campaign:${item.slug}`)}
+						/>
+					))}
+				</section>
+			) : null}
+
+			{atlas.worlds.map((world) => {
+				const plain = world.areas.filter((area) => !area.variant);
+				const copies = world.areas.filter((area) => area.variant);
+				return (
+					<section
+						aria-labelledby={`world-${world.slug}`}
+						className="flex flex-col gap-3"
+						key={world.slug}
+					>
+						<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
+							<h3
+								className="flex items-center gap-2.5 text-lg"
+								id={`world-${world.slug}`}
+							>
+								{world.iconUrl ? (
+									// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
+									<img
+										alt=""
+										className="size-8 object-contain"
+										decoding="async"
+										height={96}
+										src={world.iconUrl}
+										width={96}
+									/>
+								) : null}
+								{world.name}
+								<span className="font-black font-heading text-muted-foreground text-sm">
+									{world.areas.length}
+								</span>
+							</h3>
+							<Link
+								className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+								href={`/map/${world.slug}` as Route}
+							>
+								Who spawns where
+								<ArrowRightIcon
+									aria-hidden="true"
+									className="size-3.5 stroke-3"
+								/>
+							</Link>
+						</div>
+						<ul className={GRID}>
+							{plain.map((area) => (
+								<li key={area.slug}>
+									<AreaCard
+										area={area}
+										current={area.slug === current}
+										onPick={onPick}
+									/>
+								</li>
+							))}
+						</ul>
+						{copies.length > 0 ? (
+							<>
+								<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
+									Story and tutorial copies
+								</h4>
+								<ul className={GRID}>
+									{copies.map((area) => (
+										<li key={area.slug}>
+											<AreaCard
+												area={area}
+												current={area.slug === current}
+												onPick={onPick}
+											/>
+										</li>
+									))}
+								</ul>
+							</>
+						) : null}
+					</section>
+				);
+			})}
 		</>
 	);
 }

@@ -68,7 +68,7 @@ function StopGround({
 				)}
 				style={shape}
 			/>
-			{/* biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size */}
+			{/* biome-ignore lint/performance/noImgElement: the map art's outline comes in its own small size (lib/map/ground-src.ts) */}
 			<img
 				alt=""
 				className={cn(
@@ -79,6 +79,7 @@ function StopGround({
 				decoding="async"
 				draggable={false}
 				height={stop.height}
+				loading="lazy"
 				src={stop.artUrl}
 				width={stop.width}
 			/>

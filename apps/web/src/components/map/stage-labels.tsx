@@ -44,8 +44,7 @@ export function PinLabels({
 						"--label-dx": `${spot.dx}px`,
 						"--label-dy": `${spot.dy}px`,
 						"--label-w": `${spot.width}px`,
-						left: spot.x * UNIT,
-						top: spot.y * UNIT,
+						translate: `${spot.x * UNIT}px ${spot.y * UNIT}px`,
 					} as CSSProperties
 				}
 			>

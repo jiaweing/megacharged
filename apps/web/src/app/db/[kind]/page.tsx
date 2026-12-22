@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/json-ld";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 import { getEntities } from "@/lib/game-api";
 import { kindDescription, kindHref } from "@/lib/kind-style";
+import { listSeed } from "@/lib/screen/list-seed";
 
 type Params = Promise<{ kind: string }>;
 
@@ -60,7 +61,7 @@ export default async function KindPage({
 			{items ? <JsonLd data={kindListLd(kind, items)} /> : null}
 			<MapScreen
 				query={query}
-				seed={items ? { list: { items, kind } } : undefined}
+				seed={items ? { list: listSeed(kind, items) } : undefined}
 			/>
 		</>
 	);

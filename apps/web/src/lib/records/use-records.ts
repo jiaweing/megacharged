@@ -30,7 +30,9 @@ export const recordsUrl = (kind: EntityKind, gameVersion?: string): string =>
 
 export function useRecords(
 	kind: EntityKind,
-	gameVersion?: string
+	gameVersion?: string,
+	/** False: asks nothing yet, and says it is loading. */
+	wanted = true
 ): RecordsResult {
 	const [records, setRecords] = useState<EntitySummary[]>([]);
 	const [status, setStatus] = useState<RecordsStatus>("loading");
@@ -38,6 +40,9 @@ export function useRecords(
 	const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
 	useEffect(() => {
+		if (!wanted) {
+			return;
+		}
 		const controller = new AbortController();
 		setStatus("loading");
 		const load = async () => {
@@ -64,7 +69,7 @@ export function useRecords(
 		};
 		load();
 		return () => controller.abort();
-	}, [kind, gameVersion, attempt]);
+	}, [kind, gameVersion, attempt, wanted]);
 
 	return { records, reload, status };
 }

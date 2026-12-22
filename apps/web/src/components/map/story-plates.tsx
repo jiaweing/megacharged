@@ -61,8 +61,7 @@ export function StoryPlates({
 								"--label-dx": `${spot.dx}px`,
 								"--label-dy": `${spot.dy}px`,
 								"--label-w": `${spot.hw * 2}px`,
-								left: spot.x * UNIT,
-								top: spot.y * UNIT,
+								translate: `${spot.x * UNIT}px ${spot.y * UNIT}px`,
 							} as CSSProperties
 						}
 						title={`Open ${place.name} on its own (${describe(place)})`}

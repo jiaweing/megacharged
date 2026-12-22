@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { DiffChange, VersionInfo } from "@mocodb/game-data/api";
 
 import {
+	changeSections,
 	countTotal,
 	diffSize,
 	groupByKind,
@@ -45,6 +46,40 @@ describe("groupByKind", () => {
 
 	test("is empty for no changes", () => {
 		expect(groupByKind([])).toEqual([]);
+	});
+});
+
+describe("changeSections", () => {
+	const diff = {
+		added: [change("weapon", "Axe"), change("boss", "Bell")],
+		changed: [change("boss", "Ogre"), change("boss", "Crab")],
+		gameVersion: "2.0.0",
+		linked: {},
+		previousVersion: "1.0.0",
+		removed: [],
+	};
+	const names = (limit?: number) =>
+		changeSections(diff, limit).map((section) =>
+			section.groups.flatMap((group) => group.items.map((item) => item.name))
+		);
+
+	test("holds every change, without the kinds of change there were none of", () => {
+		expect(changeSections(diff).map((section) => section.type)).toEqual([
+			"added",
+			"changed",
+		]);
+		expect(names()).toEqual([
+			["Bell", "Axe"],
+			["Crab", "Ogre"],
+		]);
+	});
+
+	test("cuts to the first ones and still counts them all", () => {
+		expect(names(3)).toEqual([["Bell", "Axe"], ["Crab"]]);
+		expect(names(1)).toEqual([["Bell"], []]);
+		const [added, changed] = changeSections(diff, 3);
+		expect([added?.count, changed?.count]).toEqual([2, 2]);
+		expect(changed?.groups[0]?.total).toBe(2);
 	});
 });
 

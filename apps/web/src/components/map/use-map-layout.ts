@@ -186,7 +186,7 @@ export function useMapLayout({
 	// The names: placed a slice at a time (./use-sliced.ts), as on a story map
 	// close up the pass is longer than a phone's frame.
 	const labelJob = useMemo(() => {
-		if (!Number.isFinite(level)) {
+		if (!(measure && Number.isFinite(level))) {
 			return;
 		}
 		const zoneInputs: ZoneLabelInput[] = shapes.map(({ marker, shape }) => ({

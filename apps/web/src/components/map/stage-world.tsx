@@ -4,7 +4,9 @@ import {
 	type ReactNode,
 	type Ref,
 	useCallback,
+	useDeferredValue,
 	useId,
+	useMemo,
 	useState,
 } from "react";
 
@@ -20,7 +22,7 @@ import type {
 import { UNIT } from "@/lib/map/zoom-level";
 
 import { CATEGORY_STYLE } from "./category-style";
-import { GroundPicture } from "./ground-picture";
+import { GroundPicture, GroundViewContext } from "./ground-picture";
 import { PileList } from "./pile-list";
 import { inBox, type TileBox } from "./stage-fit";
 import { PinLabels } from "./stage-labels";
@@ -101,8 +103,11 @@ export function StageWorld({
 	worldW,
 	zones,
 }: StageWorldProps) {
+	// The pick shows at once (its card, its patch, its zone); what it moves on
+	// the map, every mark and name, is worked out right after, so a tap never
+	// waits for it.
 	const layout = useMapLayout({
-		focus,
+		focus: useDeferredValue(focus),
 		grouped,
 		groups,
 		hidden,
@@ -110,7 +115,7 @@ export function StageWorld({
 		markers,
 		names,
 		places,
-		selectedId,
+		selectedId: useDeferredValue(selectedId),
 		zones,
 	});
 	const { byGroup, byId, labels, marks } = layout;
@@ -133,6 +138,10 @@ export function StageWorld({
 		}
 	};
 
+	const groundView = useMemo(
+		() => ({ level, worldH, worldW }),
+		[level, worldH, worldW]
+	);
 	const selected = markers.find((marker) => marker.id === selectedId);
 	const patches = layout.spots.filter(
 		(marker) =>
@@ -185,12 +194,14 @@ export function StageWorld({
 			ref={ref}
 			style={{ height: worldH, width: worldW }}
 		>
-			<GroundPicture
-				ground={ground}
-				style={{ height: worldH, left: 0, top: 0, width: worldW }}
-			/>
+			<GroundViewContext value={groundView}>
+				<GroundPicture
+					ground={ground}
+					style={{ height: worldH, left: 0, top: 0, width: worldW }}
+				/>
 
-			{children}
+				{children}
+			</GroundViewContext>
 
 			<ZoneLayer
 				drawn={layout.shapes}

@@ -185,6 +185,8 @@ export interface StageGroup {
 
 /** The picture under the markers. */
 export interface Ground {
+	/** The API path of the map art and its width in pixels, for its smaller sizes (./ground-src.ts). */
+	art?: { path: string; width: number };
 	/** Real map art, when the API has it. Drawn over the whole tile grid. */
 	artUrl?: string;
 	/**
@@ -269,7 +271,7 @@ export interface AtlasWorld {
 
 export interface AtlasCampaignStop {
 	area: AtlasArea;
-	/** The area's top-down map base in its own colours, from the art API. */
+	/** The outline of the area's top-down map base (./ground-src.ts), small enough for a card. */
 	artUrl: string;
 	code: number;
 	/** Flipped with its campaign's map (./story-shift.ts): its pictures are drawn flipped. */

@@ -134,8 +134,7 @@ export function ZoneLayer({
 							style={
 								{
 									"--label-w": `${spot.hw * 2}px`,
-									left: spot.x * UNIT,
-									top: spot.y * UNIT,
+									translate: `calc(${spot.x * UNIT}px - 50%) calc(${spot.y * UNIT}px - 50%)`,
 								} as CSSProperties
 							}
 							tabIndex={zone.active ? 0 : -1}

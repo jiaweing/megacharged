@@ -1,6 +1,11 @@
 import { cn } from "@mocodb/ui/lib/utils";
-import { type CSSProperties, createContext, useContext } from "react";
+import { type CSSProperties, createContext, useContext, useState } from "react";
 
+import {
+	type GroundView,
+	groundSizes,
+	groundSrcSet,
+} from "@/lib/map/ground-src";
 import type { Ground } from "@/lib/map/model";
 
 /**
@@ -9,6 +14,11 @@ import type { Ground } from "@/lib/map/model";
  * waits behind them on a slow connection.
  */
 export const GroundPriority = createContext<"low" | undefined>(undefined);
+
+/** The map a ground lies on: how wide the ground shows, so which size of its art to load. */
+export const GroundViewContext = createContext<GroundView | undefined>(
+	undefined
+);
 
 /**
  * The ground under a map's markers: the game's map art when there is one,
@@ -25,12 +35,17 @@ export function GroundPicture({
 	style: { height: number; left: number; top: number; width: number };
 }) {
 	const priority = useContext(GroundPriority);
+	const view = useContext(GroundViewContext);
+	// A size that did not load: the art itself, from the game API, takes over.
+	const [whole, setWhole] = useState(false);
 	const className = cn("absolute", ground.flipped && "moco-ground-flipped");
 	const { artUrl, maskUrl } = ground;
 	if (artUrl) {
+		const srcSet = view && !whole ? groundSrcSet(ground) : undefined;
 		return (
 			<div aria-hidden="true" className={className} style={style}>
-				{/* biome-ignore lint/performance/noImgElement: map art comes from the game API at its own size */}
+				{/* biome-ignore lint/performance/noImgElement: map art comes in its own sizes (lib/map/ground-src.ts) */}
+				{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: a failed size falls back to the whole art */}
 				<img
 					alt=""
 					className="moco-ground-art"
@@ -38,7 +53,10 @@ export function GroundPicture({
 					draggable={false}
 					fetchPriority={priority}
 					height={style.height}
+					onError={srcSet ? () => setWhole(true) : undefined}
+					sizes={srcSet && view ? groundSizes(style.width, view) : undefined}
 					src={artUrl}
+					srcSet={srcSet}
 					width={style.width}
 				/>
 			</div>

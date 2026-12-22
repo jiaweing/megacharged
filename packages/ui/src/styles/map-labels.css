@@ -57,11 +57,15 @@
 		pointer-events: auto;
 	}
 
-	/* A placed name: its anchor is left and top; its centre sits
-	   --label-dx, --label-dy screen pixels from there. */
+	/* A placed name: its anchor is the inline `translate`; its centre sits
+	   --label-dx, --label-dy screen pixels from there. Not left and top: a
+	   name placed again (another zoom, the font just in) would count as the
+	   page's layout jumping. */
 	.moco-pin-label,
 	.moco-story-plate {
 		position: absolute;
+		top: 0;
+		left: 0;
 		width: var(--label-w);
 		transform: translate(var(--label-dx), var(--label-dy)) translate(-50%, -50%);
 		transform-origin: 0 0;

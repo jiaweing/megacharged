@@ -14,10 +14,6 @@ import { recordPicture } from "@/components/records/record-art";
 export const FACES = 3;
 
 export interface KindFace {
-	/** Tiny blurred still (data URL), shown under it while it loads. */
-	blur?: string;
-	/** Main colour of the still, shown under it while it loads. */
-	color?: string;
 	name: string;
 	/** Absolute URL of the 1x still, icon or cover. */
 	src: string;
@@ -38,8 +34,6 @@ const faceOf = (record: EntitySummary): KindFace | undefined => {
 		return;
 	}
 	return {
-		blur: picture.blur,
-		color: picture.color,
 		name: record.name,
 		src: picture.src,
 		srcSet: picture.srcSet,

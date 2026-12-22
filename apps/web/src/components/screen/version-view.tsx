@@ -6,9 +6,10 @@ import type {
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
-import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
+import type { ChangeType } from "@mocodb/game-data/records";
 import { cn } from "@mocodb/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
 import { FieldChanges } from "@/components/game/field-changes";
@@ -16,8 +17,9 @@ import { RecordStill } from "@/components/records/record-still";
 import { iconUrlOf } from "@/lib/asset";
 import {
 	CHANGE_LABEL,
+	type ChangeSection,
+	changeSections,
 	diffSize,
-	groupByKind,
 	importedOn,
 	kindCounts,
 	neighbours,
@@ -154,29 +156,26 @@ function ChangedItem({
 }
 
 function Changes({
-	diff,
+	linked,
 	onOpenRecord,
-	type,
+	section: { count, groups, type },
 }: {
-	diff: VersionDiff;
+	linked: VersionDiff["linked"];
 	onOpenRecord: (change: DiffChange) => void;
-	type: ChangeType;
+	section: ChangeSection;
 }) {
-	const items = diff[type];
 	return (
 		<section className="flex flex-col gap-2">
 			<h3 className={cn(HEAD, "px-1")}>
 				{CHANGE_LABEL[type]},{" "}
-				<span className={CHANGE_INK[type]}>{number.format(items.length)}</span>
+				<span className={CHANGE_INK[type]}>{number.format(count)}</span>
 			</h3>
 			<p className={cn(NOTE, "px-1")}>{CHANGE_NOTE[type]}</p>
-			{groupByKind(items).map((group) => (
+			{groups.map((group) => (
 				<div className="flex flex-col gap-1.5 px-1" key={group.kind}>
 					<h4 className="font-bold font-label text-foreground text-xs">
 						{KIND_INFO[group.kind].plural},{" "}
-						<span className="text-count">
-							{number.format(group.items.length)}
-						</span>
+						<span className="text-count">{number.format(group.total)}</span>
 					</h4>
 					{type === "changed" ? (
 						<ul className="flex flex-col gap-2">
@@ -184,7 +183,7 @@ function Changes({
 								<ChangedItem
 									item={item}
 									key={`${item.kind}:${item.key}`}
-									linked={diff.linked}
+									linked={linked}
 									onOpen={() => onOpenRecord(item)}
 								/>
 							))}
@@ -267,6 +266,12 @@ function VersionFacts({
 	);
 }
 
+/** Changes a version opens with: more than a screen of them. */
+const FIRST_CHANGES = 40;
+
+/** How long after it opened the rest of its changes are drawn. A version can have a thousand. */
+const REST_MS = 1500;
+
 /** What a version changed against the one before it, or why nothing is listed. */
 function VersionChanges({
 	diff,
@@ -275,6 +280,18 @@ function VersionChanges({
 	diff: VersionDiff;
 	onOpenRecord: (change: DiffChange) => void;
 }) {
+	const [all, setAll] = useState(false);
+	useEffect(() => {
+		const timer = setTimeout(
+			() => startTransition(() => setAll(true)),
+			REST_MS
+		);
+		return () => clearTimeout(timer);
+	}, []);
+	const sections = useMemo(
+		() => changeSections(diff, all ? undefined : FIRST_CHANGES),
+		[all, diff]
+	);
 	if (!diff.previousVersion) {
 		return (
 			<p className={PLAIN_NOTE}>
@@ -292,12 +309,12 @@ function VersionChanges({
 	}
 	return (
 		<>
-			{CHANGE_TYPES.filter((type) => diff[type].length > 0).map((type) => (
+			{sections.map((section) => (
 				<Changes
-					diff={diff}
-					key={type}
+					key={section.type}
+					linked={diff.linked}
 					onOpenRecord={onOpenRecord}
-					type={type}
+					section={section}
 				/>
 			))}
 		</>
@@ -431,7 +448,9 @@ export function VersionView({
 				/>
 			) : null}
 			<DiffNotice status={status} version={version} />
-			{diff ? <VersionChanges diff={diff} onOpenRecord={onOpenRecord} /> : null}
+			{diff ? (
+				<VersionChanges diff={diff} key={version} onOpenRecord={onOpenRecord} />
+			) : null}
 			{/* The lists show the latest data, so only the latest version opens them. */}
 			{info && isLatest ? (
 				<LiveKinds glyphs={glyphs} info={info} onOpenKind={onOpenKind} />

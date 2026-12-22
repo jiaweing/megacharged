@@ -1,12 +1,12 @@
 import type {
 	EntityDetail,
-	EntitySummary,
 	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
 import { getEntities, getVersions } from "@/lib/game-api";
+import { kept } from "@/lib/kept";
 import { getAtlas, getStage } from "@/lib/map/atlas";
 import { mapTarget, toLinks } from "@/lib/map/entry-links";
 import { getKindGlyphs, type KindGlyphs } from "@/lib/map/glyphs";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/map/model";
 
 import { type KindFaces, kindFaces } from "./faces";
+import type { ListSeed } from "./list-seed";
 import { KIND_GROUPS } from "./panel-path";
 
 /**
@@ -43,17 +44,18 @@ export interface ScreenSeed {
 	/** What changed in the game version the address names. */
 	diff?: VersionDiff;
 	entity?: EntityDetail;
-	list?: { items: EntitySummary[]; kind: EntityKind };
+	list?: ListSeed;
 }
 
 type Query = Record<string, string | string[] | undefined>;
 
+const FACE_KINDS = KIND_GROUPS.flatMap((group) => group.kinds);
+
 /** The faces of every kind the browse index shows; a kind whose list did not load has none. */
-async function loadFaces(): Promise<KindFaces> {
-	const kinds = KIND_GROUPS.flatMap((group) => group.kinds);
-	const lists = await Promise.all(kinds.map((kind) => getEntities(kind)));
+async function readFaces(): Promise<KindFaces> {
+	const lists = await Promise.all(FACE_KINDS.map((kind) => getEntities(kind)));
 	const faces: KindFaces = {};
-	kinds.forEach((kind, index) => {
+	FACE_KINDS.forEach((kind, index) => {
 		const list = lists[index];
 		if (list) {
 			faces[kind] = kindFaces(kind, list);
@@ -61,6 +63,14 @@ async function loadFaces(): Promise<KindFaces> {
 	});
 	return faces;
 }
+
+/** The faces take every list of the database to pick, so they are kept once all are in. */
+const loadFaces = kept(readFaces, {
+	isGood: (faces) => FACE_KINDS.every((kind) => faces[kind]),
+	max: 1,
+	staleMs: 3_600_000,
+	ttlMs: 300_000,
+});
 
 /**
  * The map a record opens on when its address names none: a place opens its
@@ -93,7 +103,7 @@ export async function loadScreen(
 		link.area ? getStage(link.area) : undefined,
 		getVersions(),
 		getKindGlyphs(),
-		loadFaces(),
+		loadFaces(""),
 	]);
 	if (!atlas) {
 		return;
