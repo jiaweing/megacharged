@@ -76,6 +76,9 @@ async function audit() {
 	}
 }
 
+// What moved while the page loaded, from the last tap run.
+let shifts = [];
+
 // INP: taps what a reader taps, on a 4x slower CPU, and keeps the slowest answer.
 async function taps() {
 	const browser = await launch();
@@ -95,6 +98,21 @@ async function taps() {
 		await tab.emulateCPUThrottling(4);
 		await tab.evaluateOnNewDocument(() => {
 			window.__taps = [];
+			window.__shifts = [];
+			const at = (r) => [r.x, r.y, r.width, r.height].map(Math.round).join(",");
+			new PerformanceObserver((list) => {
+				for (const e of list.getEntries()) {
+					window.__shifts.push(
+						`${e.value.toFixed(4)} at ${Math.round(e.startTime)}ms ${e.sources
+							.map(({ currentRect, node, previousRect }) => {
+								const el = node?.nodeType === 1 ? node : node?.parentElement;
+								const name = el?.getAttribute("class")?.slice(0, 50) ?? "";
+								return `[${el?.tagName} ${name}: ${at(previousRect)} to ${at(currentRect)}]`;
+							})
+							.join(" ")}`
+					);
+				}
+			}).observe({ buffered: true, type: "layout-shift" });
 			new PerformanceObserver((list) => {
 				for (const e of list.getEntries()) {
 					if (e.interactionId) {
@@ -110,6 +128,7 @@ async function taps() {
 		});
 		await tab.goto(ORIGIN + page, { timeout: 60_000, waitUntil: "load" });
 		await new Promise((r) => setTimeout(r, 6000));
+		shifts = await tab.evaluate(() => window.__shifts);
 		const seen = [];
 		const tapped = new Set();
 		for (let i = 0; i < 12; i += 1) {
@@ -207,6 +226,7 @@ console.log(`LCP ${mid.lcpNode}`);
 for (const [name, list] of Object.entries({
 	BIG: mid.big,
 	BOOT: mid.bootup,
+	SHIFT: shifts,
 	TAP: slowest.map((t) => JSON.stringify(t)),
 	WORK: mid.work,
 })) {
