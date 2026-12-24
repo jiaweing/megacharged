@@ -13,6 +13,15 @@ type Bytes = Uint8Array<ArrayBuffer>;
 
 const made = new Map<string, Promise<Bytes>>();
 
+/** The last outline in line: they are made one at a time, as each unpacks a whole map and several at once run the server out of memory. */
+let last: Promise<unknown> = Promise.resolve();
+
+function inLine<T>(work: () => Promise<T>): Promise<T> {
+	const turn = last.then(work);
+	last = turn.catch(() => undefined);
+	return turn;
+}
+
 async function encode(art: Bytes, width: number | undefined): Promise<Bytes> {
 	const { default: sharp } = await import("sharp");
 	const { data, info } = await sharp(art)
@@ -43,7 +52,7 @@ export function groundOutline(art: Bytes, width?: number): Promise<Bytes> {
 	if (known) {
 		return known;
 	}
-	const outline = encode(art, width);
+	const outline = inLine(() => encode(art, width));
 	made.set(key, outline);
 	outline.catch(() => made.delete(key));
 	const [oldest] = made.keys();
