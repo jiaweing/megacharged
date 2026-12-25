@@ -4,7 +4,7 @@ import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { KIND_LOOK } from "@/lib/screen/filler";
+import { fillerSort, KIND_LOOK } from "@/lib/screen/filler";
 
 import { LoadingShape } from "./loading-shape";
 import { DailyJobs } from "./map/daily-jobs";
@@ -76,6 +76,15 @@ describe("loading shapes", () => {
 			})
 		);
 		expect(html.match(/<li>/g)).toHaveLength(12);
+	});
+
+	test("a list that sorts by its lead number names that sort at once", () => {
+		expect(fillerSort("monster")?.label).toBe("Most damage");
+		expect(fillerSort("area")?.label).toBe("Most hunters");
+		expect(fillerSort("event")).toBeUndefined();
+		for (const kind of KINDS) {
+			expect(Boolean(fillerSort(kind))).toBe(KIND_LOOK[kind].sorted ?? false);
+		}
 	});
 
 	test("the daily jobs keep their title and link nowhere while they load", () => {

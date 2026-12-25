@@ -49,6 +49,7 @@ import type { KindGlyphs } from "@/lib/map/glyphs";
 import type { Glyph } from "@/lib/map/model";
 import type { RecordsStatus } from "@/lib/records/use-records";
 import type { KindFace, KindFaces } from "@/lib/screen/faces";
+import { fillerSort } from "@/lib/screen/filler";
 import { LIST_PAGE, type ListSeed } from "@/lib/screen/list-seed";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
@@ -386,20 +387,22 @@ export function BrowseKind({
 
 	const info = KIND_INFO[kind];
 	const noun = info.plural.toLowerCase();
+	// Nothing of the list is here yet: its shape stands in for it, and what is
+	// known of it sets the controls, so they do not grow when it comes.
+	const waiting = status === "loading" && !(seed || whole);
 	// The registry names the sort when one helps ("Most damage"); a kind
 	// whose lead stat sorts nothing useful is not sorted by it.
-	const statSort = useMemo(
-		() => (seed ? seed.sort : shelfSort(kind, whole ?? [])),
-		[kind, seed, whole]
-	);
+	const statSort = useMemo(() => {
+		if (seed) {
+			return seed.sort;
+		}
+		return waiting ? fillerSort(kind) : shelfSort(kind, whole ?? []);
+	}, [kind, seed, waiting, whole]);
 	const spec = useMemo(() => kindSpec(kind, statSort), [kind, statSort]);
 	const view = useMemo(
 		() => (whole ? viewList(whole, spec, state) : undefined),
 		[spec, state, whole]
 	);
-	// Nothing of the list is here yet: its shape stands in for it, and what is
-	// known of it sets the controls, so they do not grow when it comes.
-	const waiting = status === "loading" && !(seed || whole);
 	const filterable = useMemo(() => {
 		if (seed) {
 			return seed.filters;

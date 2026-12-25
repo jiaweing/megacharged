@@ -10,7 +10,7 @@ import {
 	type RecordItem,
 } from "@/components/records/record-art";
 import { RecordText } from "@/components/records/record-text";
-import { fillerName, fillerStats, KIND_LOOK } from "@/lib/screen/filler";
+import { fillerCardStats, fillerName, KIND_LOOK } from "@/lib/screen/filler";
 
 /** Cards of a list that fill the screen under its controls. */
 const CARDS = 12;
@@ -27,13 +27,13 @@ export function ListShape({
 	kind: EntityKind;
 	label: string;
 }) {
-	const { numbers, tag } = KIND_LOOK[kind];
+	const { tag } = KIND_LOOK[kind];
 	const cards = Array.from({ length: Math.min(count, CARDS) }, (_, index) => ({
 		key: `${kind}-${index}`,
 		kind,
 		name: fillerName(kind, index),
 		slug: `${index}`,
-		stats: numbers > 0 ? fillerStats(kind) : [],
+		stats: fillerCardStats(kind),
 		variant: tag ? "Stand in" : undefined,
 	}));
 	return (
