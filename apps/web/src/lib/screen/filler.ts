@@ -22,6 +22,8 @@ interface Look {
 	/** The facts a skin lists, by their labels. */
 	facts?: readonly string[];
 	hero?: Hero;
+	/** The column whose words take the most lines on a card, when the first one's take fewer. */
+	lead?: string;
 	/** How many numbers most records of the kind show. */
 	numbers: number;
 	/** Every name fits one line of a card. */
@@ -51,7 +53,7 @@ export const KIND_LOOK: Record<EntityKind, Look> = {
 	material: { hero: "icon", numbers: 2 },
 	monster: { hero: "model", numbers: 2, sorted: true, value: LONG_VALUE },
 	outfit: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
-	passive: { hero: "icon", numbers: 2, value: LONG_VALUE },
+	passive: { hero: "icon", lead: "gear.DamagePerSpell", numbers: 2 },
 	questline: { numbers: 1, sorted: true },
 	ride: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
 	rift: { hero: "cover", numbers: 3, sorted: true, tag: true },
@@ -94,8 +96,12 @@ export const fillerNumbers = (kind: EntityKind, amount: number): ShownStat[] =>
 
 /** The number of a card on its way, as long as the kind's own. */
 export const fillerCardStats = (kind: EntityKind): Stat[] => {
-	const { numbers, value } = KIND_LOOK[kind];
-	return numbers > 0 ? fillerStats(kind, value) : [];
+	const { lead, numbers, value } = KIND_LOOK[kind];
+	if (numbers === 0) {
+		return [];
+	}
+	const stats = fillerStats(kind, value);
+	return lead ? stats.filter((stat) => stat.source === lead) : stats;
 };
 
 /** The sort by number the list will have once it is here, for its controls. */

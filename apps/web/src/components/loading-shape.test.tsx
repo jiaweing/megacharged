@@ -78,6 +78,17 @@ describe("loading shapes", () => {
 		expect(html.match(/<li>/g)).toHaveLength(12);
 	});
 
+	test("a card on its way leads with the longest words of its kind", () => {
+		const html = markup(
+			createElement(ListShape, {
+				gridClassName: "",
+				kind: "passive",
+				label: "Loading.",
+			})
+		);
+		expect(html).toContain("zap damage per gadget use");
+	});
+
 	test("a list that sorts by its lead number names that sort at once", () => {
 		expect(fillerSort("monster")?.label).toBe("Most damage");
 		expect(fillerSort("area")?.label).toBe("Most hunters");
