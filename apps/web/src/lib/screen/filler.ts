@@ -53,7 +53,7 @@ export const KIND_LOOK: Record<EntityKind, Look> = {
 	material: { hero: "icon", numbers: 2 },
 	monster: { hero: "model", numbers: 2, sorted: true, value: LONG_VALUE },
 	outfit: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
-	passive: { hero: "icon", lead: "gear.DamagePerSpell", numbers: 2 },
+	passive: { hero: "icon", lead: "gear.AoeDamagePerHalfSecond", numbers: 2 },
 	questline: { numbers: 1, sorted: true },
 	ride: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
 	rift: { hero: "cover", numbers: 3, sorted: true, tag: true },

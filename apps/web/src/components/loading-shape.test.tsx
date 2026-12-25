@@ -86,7 +86,7 @@ describe("loading shapes", () => {
 				label: "Loading.",
 			})
 		);
-		expect(html).toContain("zap damage per gadget use");
+		expect(html).toContain("area damage every 0.5 s");
 	});
 
 	test("a list that sorts by its lead number names that sort at once", () => {
