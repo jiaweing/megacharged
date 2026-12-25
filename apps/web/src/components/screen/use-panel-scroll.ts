@@ -12,6 +12,10 @@ const SETTLED_MS = 2000;
 /** The reader took over: the panel stops holding its place. */
 const READER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
 
+/** Kept outside the screen: another map draws the whole screen anew. */
+const places = new Map<string, number>();
+let lastName: string | undefined;
+
 /**
  * Keeps the box at one place while its width still changes. Lines wrap
  * differently at every width, so the browser would drift from the place it
@@ -50,7 +54,6 @@ export function usePanelScroll(
 	name: string,
 	scroller: RefObject<HTMLElement | null>
 ) {
-	const places = useRef(new Map<string, number>());
 	const letGo = useRef<(() => void) | undefined>(undefined);
 	const shown = useRef<{ box: HTMLElement; name: string } | undefined>(
 		undefined
@@ -59,28 +62,27 @@ export function usePanelScroll(
 	// After every draw: the box can come and go without a change of name.
 	useLayoutEffect(() => {
 		const box = scroller.current;
-		const last = shown.current;
-		if (!box || (last?.box === box && last.name === name)) {
+		const before = shown.current;
+		if (!box || (before?.box === box && before.name === name)) {
 			return;
 		}
 		shown.current = { box, name };
-		if (last?.box !== box) {
+		if (before?.box !== box) {
 			box.addEventListener(
 				"scroll",
 				() => {
-					if (shown.current?.box === box) {
-						places.current.set(shown.current.name, box.scrollTop);
+					if (box.isConnected && shown.current?.box === box) {
+						places.set(shown.current.name, box.scrollTop);
 					}
 				},
 				{ passive: true }
 			);
 		}
-		if (last) {
+		if (lastName !== undefined) {
 			letGo.current?.();
-			const place = startsAtTop(last.name, name)
-				? 0
-				: (places.current.get(name) ?? 0);
+			const place = startsAtTop(lastName, name) ? 0 : (places.get(name) ?? 0);
 			letGo.current = holdPlace(box, place);
 		}
+		lastName = name;
 	});
 }

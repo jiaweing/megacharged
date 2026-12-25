@@ -92,3 +92,13 @@ test("a phone list keeps its place behind an open record", async () => {
 	await show("/db/passives", true);
 	expect(box().scrollTop).toBe(300);
 });
+
+test("a list keeps its place when another map draws the screen anew", async () => {
+	await show("/db/areas");
+	scrollTo(300);
+	await act(async () => root.unmount());
+	const { createRoot } = await import("react-dom/client");
+	root = createRoot(dom.container);
+	await show("/db/areas");
+	expect(box().scrollTop).toBe(300);
+});
