@@ -2,14 +2,16 @@ import mongoose from "mongoose";
 
 const SERVER_SELECTION_TIMEOUT_MS = 15_000;
 const SCHEME = /^mongodb(\+srv)?:\/\//;
-const CREDENTIALS = /^[^@/]*@/;
 
 /**
  * Host and database name of a MongoDB address, for logs and summaries. The
- * address itself (with its credentials) is never printed.
+ * address itself (with its credentials) is never printed: everything up to
+ * the last "@" is dropped, so a password that holds "@", ":" or "/" without
+ * its percent form cannot show up as a host.
  */
 export function describeDatabase(url: string): string {
-	const rest = url.replace(SCHEME, "").replace(CREDENTIALS, "");
+	const address = url.replace(SCHEME, "");
+	const rest = address.slice(address.lastIndexOf("@") + 1);
 	const [hosts = "", path = ""] = rest.split("/", 2);
 	const name = path.split("?")[0] || "test";
 	return `${hosts}/${name}`;

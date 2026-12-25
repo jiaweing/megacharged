@@ -200,6 +200,8 @@ export interface UnpackLimits {
 	allowedTop: ReadonlySet<string>;
 	/** Largest total size of the unpacked files. */
 	maxBytes: number;
+	/** Largest size of one unpacked file. */
+	maxFileBytes: number;
 }
 
 /** State of one streaming unpack: header, file body or padding. */
@@ -285,6 +287,11 @@ class TarUnpacker {
 		}
 		if (entry.type !== FILE && entry.type !== OLD_FILE) {
 			refuse(`entry ${entry.name} is not a plain file or folder`);
+		}
+		if (entry.size > this.limits.maxFileBytes) {
+			refuse(
+				`the file ${entry.name} is over ${this.limits.maxFileBytes} bytes`
+			);
 		}
 		this.bytes += entry.size;
 		if (this.bytes > this.limits.maxBytes) {

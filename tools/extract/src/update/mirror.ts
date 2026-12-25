@@ -1,6 +1,7 @@
 import type { UpdateStateRecord } from "@mocodb/game-data/update";
 import { compareVersions } from "@mocodb/game-data/versions";
 
+import { fetchFollowing } from "./download";
 import { attemptFor, recordAttempt } from "./fetch-policy";
 import type { FetchOutcome, FetchSource } from "./sources";
 import type { Fetcher } from "./store-version";
@@ -37,30 +38,40 @@ const versionInName = (name: string | undefined): string | undefined =>
  * Content-Disposition header, else the last path part of the final URL
  * after redirects. Undefined when the answer names none.
  */
-export function offeredVersion(response: Response): string | undefined {
+export function offeredVersion(
+	response: Response,
+	finalUrl?: URL
+): string | undefined {
 	const disposition = response.headers.get("content-disposition") ?? "";
-	const fromHeader = versionInName(DISPOSITION_NAME.exec(disposition)?.[1]);
-	if (fromHeader || !response.url) {
-		return fromHeader;
-	}
-	return versionInName(new URL(response.url).pathname.split("/").at(-1));
+	return (
+		versionInName(DISPOSITION_NAME.exec(disposition)?.[1]) ??
+		versionInName(finalUrl?.pathname.split("/").at(-1))
+	);
 }
 
-/** One HEAD request to the mirror; undefined when it does not say or cannot be asked. */
+/**
+ * One HEAD request to the mirror, redirects followed like the download's
+ * (https only, at most five); undefined when it does not say or cannot be
+ * asked.
+ */
 export async function peekMirrorVersion(
 	fetcher: Fetcher,
 	url: string,
 	headers: Record<string, string>
 ): Promise<string | undefined> {
 	try {
-		const response = await fetcher(url, {
+		const followed = await fetchFollowing(fetcher, url, {
 			headers,
 			method: "HEAD",
-			redirect: "follow",
 			signal: AbortSignal.timeout(PEEK_TIMEOUT_MS),
 		});
-		await response.body?.cancel();
-		return response.ok ? offeredVersion(response) : undefined;
+		if (!followed.ok) {
+			return;
+		}
+		await followed.response.body?.cancel();
+		return followed.response.ok
+			? offeredVersion(followed.response, followed.url)
+			: undefined;
 	} catch {
 		/* A mirror that cannot be asked says nothing; the download decides. */
 	}
@@ -88,12 +99,16 @@ export class MirrorCheckedSource implements FetchSource {
 		this.peek = peek;
 	}
 
-	async fetch(version: string, inbox: string): Promise<FetchOutcome> {
+	async fetch(
+		version: string,
+		inbox: string,
+		maxBytes: number
+	): Promise<FetchOutcome> {
 		const offered = await this.peek();
 		if (offered && compareVersions(offered, version) < 0) {
 			return mirrorBehind(offered, version);
 		}
-		return await this.inner.fetch(version, inbox);
+		return await this.inner.fetch(version, inbox, maxBytes);
 	}
 }
 

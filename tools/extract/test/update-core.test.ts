@@ -181,13 +181,16 @@ describe("configuration", () => {
 		});
 		expect(config.minFreeBytes).toBe(10 * 1024 ** 3);
 		expect(config.maxTarballBytes).toBe(512 * 1024 ** 2);
+		expect(config.maxBundleBytes).toBe(8 * 1024 ** 3);
 	});
 
 	test("takes the settings Infra tunes", () => {
 		const config = parseConfig(["check"], {
+			MOCODB_UPDATE_MAX_BUNDLE_GB: "5",
 			MOCODB_UPDATE_MIN_FREE_GB: "6",
 			MOCODB_UPDATE_NEW_RECORDS: "hold",
 		});
+		expect(config.maxBundleBytes).toBe(5 * 1024 ** 3);
 		expect(config.minFreeBytes).toBe(6 * 1024 ** 3);
 		expect(config.newRecords).toBe("hold");
 		expect(() =>
@@ -238,6 +241,14 @@ describe("database description", () => {
 		expect(describeDatabase("mongodb://127.0.0.1:27019")).toBe(
 			"127.0.0.1:27019/test"
 		);
+	});
+
+	test("shows nothing of a password that is not percent-encoded", () => {
+		for (const password of ["se@cret", "se/cret", "se:cret", "s/e@c:r@et"]) {
+			expect(
+				describeDatabase(`mongodb://user:${password}@mongo:27017/mocodb`)
+			).toBe("mongo:27017/mocodb");
+		}
 	});
 });
 

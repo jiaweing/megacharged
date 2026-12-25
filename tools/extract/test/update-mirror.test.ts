@@ -11,6 +11,7 @@ import {
 } from "../src/update/mirror";
 import type { FetchSource } from "../src/update/sources";
 import { emptyState } from "../src/update/state";
+import type { Fetcher } from "../src/update/store-version";
 
 /* A mirror that still offers an older version, against a local server only. */
 
@@ -18,6 +19,10 @@ const NOW = new Date("2026-12-05T06:00:00Z");
 let server: Server<undefined> | undefined;
 let base = "";
 const methods: string[] = [];
+
+/** The job asks https addresses only; the local server speaks http. */
+const localFetch: Fetcher = (address, init) =>
+	fetch(address.replace("https://", "http://"), init);
 
 beforeAll(() => {
 	server = serve({
@@ -38,11 +43,14 @@ beforeAll(() => {
 					302
 				);
 			}
+			if (path === "/plain-http") {
+				return Response.redirect("http://files.test/Mo.co_14.5.0.xapk", 302);
+			}
 			return new Response(null, { status: path === "/missing" ? 404 : 200 });
 		},
 		port: 0,
 	});
-	base = `http://127.0.0.1:${server.port}`;
+	base = `https://127.0.0.1:${server.port}`;
 });
 
 afterAll(() => {
@@ -52,24 +60,36 @@ afterAll(() => {
 describe("the version the mirror offers", () => {
 	test("is read from Content-Disposition with one HEAD request", async () => {
 		methods.length = 0;
-		expect(await peekMirrorVersion(fetch, `${base}/named`, {})).toBe("14.4.0");
+		expect(await peekMirrorVersion(localFetch, `${base}/named`, {})).toBe(
+			"14.4.0"
+		);
 		expect(methods).toEqual(["HEAD"]);
 	});
 
 	test("is read from the final URL after a redirect", async () => {
-		expect(await peekMirrorVersion(fetch, `${base}/redirect`, {})).toBe(
+		expect(await peekMirrorVersion(localFetch, `${base}/redirect`, {})).toBe(
 			"14.5.0"
 		);
 	});
 
 	test("is unknown when the answer names none or fails", async () => {
-		expect(await peekMirrorVersion(fetch, `${base}/plain`, {})).toBeUndefined();
 		expect(
-			await peekMirrorVersion(fetch, `${base}/missing`, {})
+			await peekMirrorVersion(localFetch, `${base}/plain`, {})
 		).toBeUndefined();
 		expect(
-			await peekMirrorVersion(fetch, "http://127.0.0.1:1/x", {})
+			await peekMirrorVersion(localFetch, `${base}/missing`, {})
 		).toBeUndefined();
+		expect(
+			await peekMirrorVersion(localFetch, "https://127.0.0.1:1/x", {})
+		).toBeUndefined();
+	});
+
+	test("is unknown when the redirect leaves https", async () => {
+		methods.length = 0;
+		expect(
+			await peekMirrorVersion(localFetch, `${base}/plain-http`, {})
+		).toBeUndefined();
+		expect(methods).toEqual(["HEAD"]);
 	});
 
 	test("takes RFC 5987 file names", () => {
@@ -84,9 +104,10 @@ describe("the version the mirror offers", () => {
 });
 
 describe("mirror not updated yet", () => {
+	const MAX_BYTES = 1000;
 	const inner = (calls: string[]): FetchSource => ({
-		fetch: (version) => {
-			calls.push(version);
+		fetch: (version, _inbox, maxBytes) => {
+			calls.push(`${version} up to ${maxBytes}`);
 			return Promise.resolve({ file: "/inbox/x.xapk", ok: true });
 		},
 		name: "fake",
@@ -97,7 +118,7 @@ describe("mirror not updated yet", () => {
 		const behind = new MirrorCheckedSource(inner(calls), () =>
 			Promise.resolve("14.4.0")
 		);
-		expect(await behind.fetch("14.5.0", "/inbox")).toMatchObject({
+		expect(await behind.fetch("14.5.0", "/inbox", MAX_BYTES)).toMatchObject({
 			error: "mirror not updated yet: it offers 14.4.0, the store has 14.5.0",
 			hard: false,
 			mirrorBehind: true,
@@ -108,9 +129,10 @@ describe("mirror not updated yet", () => {
 				Promise.resolve(offer)
 			);
 			// biome-ignore lint/performance/noAwaitInLoops: one source after the other
-			expect((await source.fetch("14.5.0", "/inbox")).ok).toBe(true);
+			const outcome = await source.fetch("14.5.0", "/inbox", MAX_BYTES);
+			expect(outcome.ok).toBe(true);
 		}
-		expect(calls).toEqual(["14.5.0", "14.5.0"]);
+		expect(calls).toEqual(["14.5.0 up to 1000", "14.5.0 up to 1000"]);
 	});
 
 	test("is retried next run and never counts towards giving up", () => {

@@ -29,6 +29,8 @@ export interface UpdateConfig {
 	force: boolean;
 	from?: string;
 	inbox?: string;
+	/** Largest game file `fetch` and `run` download. */
+	maxBundleBytes: number;
 	/** Largest tarball `import --stdin` and `forced-import` accept. */
 	maxTarballBytes: number;
 	minFreeBytes: number;
@@ -61,6 +63,8 @@ const COMMANDS: readonly UpdateCommand[] = [
 const MB = 1024 ** 2;
 const DEFAULT_MIN_FREE_GB = 10;
 const DEFAULT_MAX_TARBALL_MB = 512;
+/** The 14.4.0 bundle is 3.9 GB. */
+const DEFAULT_MAX_BUNDLE_GB = 8;
 /** A SHA-256 as the job takes it: 64 lower-case hex digits. */
 export const SHA256_HEX = /^[0-9a-f]{64}$/;
 
@@ -221,6 +225,8 @@ export function parseConfig(argv: string[], env: Env): UpdateConfig {
 		force: switches.has("force"),
 		from: path(values.get("from")),
 		inbox: path(env.MOCODB_UPDATE_INBOX),
+		maxBundleBytes:
+			number(env, "MOCODB_UPDATE_MAX_BUNDLE_GB", DEFAULT_MAX_BUNDLE_GB) * GB,
 		maxTarballBytes:
 			number(env, "MOCODB_UPDATE_MAX_TARBALL_MB", DEFAULT_MAX_TARBALL_MB) * MB,
 		minFreeBytes:

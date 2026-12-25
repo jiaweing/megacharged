@@ -3,7 +3,9 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	renameSync,
 	rmSync,
+	statSync,
 } from "node:fs";
 import { join } from "node:path";
 
@@ -75,6 +77,29 @@ function assertArtFileNames(
 	);
 }
 
+/** Ending of a file that is still being copied; never served, never linked. */
+const COPYING = ".copying";
+
+/** Removes the half-written files a killed copy left in the served folder. */
+function removeLeftoverCopies(target: string): void {
+	for (const file of readdirSync(target)) {
+		if (
+			file.endsWith(COPYING) &&
+			isServedFileName(file.slice(0, -COPYING.length))
+		) {
+			rmSync(join(target, file), { force: true });
+		}
+	}
+}
+
+/**
+ * True when the served folder holds the whole file. The name is a content
+ * hash, so another size than the source's means a copy that was cut.
+ */
+const isWholeCopy = (from: string, to: string): boolean =>
+	existsSync(to) &&
+	(!existsSync(from) || statSync(to).size === statSync(from).size);
+
 /**
  * Copies the art files that released records and UI items use from the art
  * step's output into the folder the server serves (ART_DIR). Files of hidden
@@ -84,6 +109,9 @@ function assertArtFileNames(
  * refused set copies nothing and does not even create the target folder: a
  * name such as "../../x" would otherwise read outside art/files and write
  * outside the served folder.
+ *
+ * A file is written under a temporary name and then renamed, so the server
+ * never sees half a file, and a cut file of an earlier run is replaced.
  */
 export function copyArtFiles(
 	dataDir: string,
@@ -93,15 +121,18 @@ export function copyArtFiles(
 	assertArtFileNames(files);
 	const source = join(dataDir, ART_DIR, ART_FILES_DIR);
 	mkdirSync(target, { recursive: true });
+	removeLeftoverCopies(target);
 	let copied = 0;
 	let present = 0;
 	for (const file of files) {
+		const from = join(source, file);
 		const to = join(target, file);
-		if (existsSync(to)) {
+		if (isWholeCopy(from, to)) {
 			present += 1;
 			continue;
 		}
-		copyFileSync(join(source, file), to);
+		copyFileSync(from, `${to}${COPYING}`);
+		renameSync(`${to}${COPYING}`, to);
 		copied += 1;
 	}
 	return { copied, present };

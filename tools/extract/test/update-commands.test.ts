@@ -11,10 +11,11 @@ import { join, resolve } from "node:path";
 import { latestVersion } from "@mocodb/db/game-queries";
 import { UpdateRunModel, UpdateStateModel } from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
-import type { UpdateSummary } from "@mocodb/game-data/update";
+import type { FetchAttempt, UpdateSummary } from "@mocodb/game-data/update";
 
 import { STILLS_CACHE_DIR } from "../src/stills/manifest";
 import type { DataOptions } from "../src/update/extract-step";
+import { KILLED_RUN } from "../src/update/game-file";
 import { LOCK_FILE, systemLockDeps } from "../src/update/lock";
 import type { FetchSource } from "../src/update/sources";
 import { tempDir } from "./helpers";
@@ -227,6 +228,18 @@ describe("two hosts: extract on build-1, import on the box", () => {
 		expect(withArgument).toMatchObject({ exitCode: 13, result: "refused" });
 	});
 
+	test("forced-import takes only the version the box waits for", async () => {
+		expect(
+			(await update(["check"], { fetcher: storeAt("1.0.5") })).waitingFor
+		).toBe("1.0.5");
+		const other = await update(["forced-import"], {
+			sshCommand: handover.sha256,
+			stdin: () => createReadStream(handover.tarball),
+		});
+		expect(other).toMatchObject({ exitCode: 13, result: "refused" });
+		expect(other.error).toContain("holds 1.0.0, but only 1.0.5");
+	});
+
 	test("check is up to date now, and a good run makes failures reportable again", async () => {
 		expect(await update(["check"])).toMatchObject({
 			exitCode: 0,
@@ -311,6 +324,29 @@ describe("run, the one-host form", () => {
 		const summary = await update(["run"], { fetcher: storeAt("1.2.0") });
 		expect(summary.result).toBe("rejected");
 		expect(summary.error).toContain("holds 1.1.5, the store has 1.2.0");
+	});
+
+	test("a download saves its attempt first, so a killed run counts", async () => {
+		let during: FetchAttempt | undefined;
+		let limit = 0;
+		const failing: FetchSource = {
+			fetch: async (version, _inbox, maxBytes) => {
+				limit = maxBytes;
+				const state = await UpdateStateModel.findOne().lean();
+				during = state?.fetches.find((item) => item.version === version);
+				return { error: "503", hard: false, ok: false };
+			},
+			name: "fake",
+		};
+		const deps = { fetcher: storeAt("1.2.5"), fetchSource: failing };
+		for (const failedRuns of [1, 2]) {
+			// biome-ignore lint/performance/noAwaitInLoops: the second run counts on the first one's state
+			const summary = await update(["run"], deps);
+			expect(during).toMatchObject({ error: KILLED_RUN, failedRuns });
+			/* A run that comes back is counted once, with its own error. */
+			expect(summary.fetch).toMatchObject({ error: "503", failedRuns });
+		}
+		expect(limit).toBe(8 * 1024 ** 3);
 	});
 
 	test("waits when the download fails, and gives the version up once", async () => {

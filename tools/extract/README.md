@@ -317,6 +317,7 @@ except writing to the database, the art folder, the inbox and the state, and
 | `MOCODB_UPDATE_WORK_DIR` | `<os temp>/mocodb-update` | all (lock, per-run folder, hand-over output) |
 | `MOCODB_UPDATE_NEW_RECORDS` | `gate` | `hold` keeps every record the live version does not show hidden unless the allowlist releases it. A held record stays held in every later import, also with `gate` and with `import.ts`, until the allowlist (`packages/game-data/release-allowlist.json`) names it |
 | `MOCODB_UPDATE_MIN_FREE_GB` | 10 | free disk fetch, extract and run need before they start (import needs 1 GB) |
+| `MOCODB_UPDATE_MAX_BUNDLE_GB` | 8 | size limit of the game file fetch and run download |
 | `MOCODB_UPDATE_MAX_TARBALL_MB` | 512 | size cap of a tarball on stdin |
 | `MOCODB_UPDATE_STATUS_URL` | none | fetch, and extract with an empty inbox, read the live version from this `GET /api/status` URL when there is no database |
 | `SSH_ORIGINAL_COMMAND` | set by sshd | forced-import |
@@ -330,7 +331,7 @@ except writing to the database, the art folder, the inbox and the state, and
 | 10 | `waiting`: a newer store version and no game file for it yet |
 | 11 | `check-failed`: the store page could not be read or parsed (never "no new version") |
 | 12 | `brake-tripped`: nothing published, the reasons are in `brakes` |
-| 13 | `refused`: a bad SHA-256, `SSH_ORIGINAL_COMMAND` not exactly 64 lower-case hex digits, an argument to forced-import, a tarball over the cap or with an escaping path; nothing imported |
+| 13 | `refused`: a bad SHA-256, `SSH_ORIGINAL_COMMAND` not exactly 64 lower-case hex digits, an argument to forced-import, a tarball over the cap or with an escaping path, data whose versions or names are not plain, another version than the one the host waits for (forced-import); nothing imported |
 
 Progress lines go to stdout and the last line is always one JSON summary
 (`packages/game-data/src/update.ts`, `UpdateSummary`): result, exit code,
@@ -381,8 +382,11 @@ with browser headers (approved by the site owner) into
 one download per store version (a success or a hard failure is recorded in the
 state record and not repeated), at most 2 retries per run after 2 and 5
 minutes, the version is given up after 3 failed runs, a broken download
-resumes with a range request when the server answers 206. An HTML page, a bot
-check or a body that is not a zip is a failure and is never worked around.
+resumes with a range request when the server answers 206. Redirects are
+followed only to https addresses and at most 5 times. An HTML page, a bot
+check, a body that is not a zip or a file over `MOCODB_UPDATE_MAX_BUNDLE_GB` is
+a failure and is never worked around. The attempt is saved before the download
+starts, so a run that is killed while it downloads counts as a failed run.
 Before downloading, one HEAD request asks which version the mirror offers
 (the file name in `Content-Disposition`, or in the final URL after
 redirects). When that is older than the store version, nothing is downloaded
@@ -446,7 +450,9 @@ command="docker run --rm -i --network mocodb_mocodb --env-file /etc/dokploy/moco
 build-1 then sends `ssh <box> <sha256> < mocodb-<content version>.tar.gz`.
 sshd puts the requested command (the SHA-256) into `SSH_ORIGINAL_COMMAND`;
 anything that is not exactly 64 lower-case hex digits is refused with exit 13
-and nothing is imported.
+and nothing is imported. While the box waits for a store version (its own
+`check` found it), only that version is taken; any other is refused the same
+way.
 
 `DATABASE_URL` comes from the env file and points at `mongo:27017`, database
 `mocodb`. A run reads the newest live version on the next request; no API

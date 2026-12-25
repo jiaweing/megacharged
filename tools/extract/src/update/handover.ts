@@ -26,8 +26,13 @@ export const HANDOVER_ENTRIES = [
 	"events",
 	ART_DIR,
 ] as const;
-/** Largest unpacked size accepted (14.4.0 unpacks to about 85 MB). */
-export const MAX_UNPACKED_BYTES = 2 * 1024 ** 3;
+const MB = 1024 ** 2;
+/**
+ * Largest unpacked size accepted, in all and for one file. 14.4.0 unpacked to
+ * 119 MB with its first 3D models, and its largest file is under 2 MB.
+ */
+export const MAX_UNPACKED_BYTES = 1024 * MB;
+export const MAX_UNPACKED_FILE_BYTES = 64 * MB;
 
 export interface HandoverInfo {
 	bundle: UpdateBundle;
@@ -98,5 +103,6 @@ export async function unpackHandover(
 	await extractTarGz(tarball, dest, {
 		allowedTop: new Set(HANDOVER_ENTRIES),
 		maxBytes: MAX_UNPACKED_BYTES,
+		maxFileBytes: MAX_UNPACKED_FILE_BYTES,
 	});
 }

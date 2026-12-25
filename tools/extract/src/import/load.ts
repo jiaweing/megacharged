@@ -5,6 +5,7 @@ import type { CellValue, CsvRow, TableEntry } from "../csv";
 import type { ExtractManifest } from "../extract";
 import type { MapPrefab, MarkerLayer } from "../map-bin";
 import type { ZonePlacement } from "../map-zones";
+import { isPathPart } from "./names";
 
 export interface ExtractedMap {
 	height: number;
@@ -103,13 +104,25 @@ export class ExtractedData {
 
 	/** Parsed map file; not cached, the files are large and each is read a few times at most. */
 	map(name: string): ExtractedMap | undefined {
-		const path = join(this.dir, "maps", `${name.toLowerCase()}.json`);
-		return existsSync(path) ? readJson<ExtractedMap>(path) : undefined;
+		const path = this.mapPath(name, "json");
+		return path ? readJson<ExtractedMap>(path) : undefined;
 	}
 
 	mapImage(name: string): Uint8Array | undefined {
-		const path = join(this.dir, "maps", `${name.toLowerCase()}.png`);
-		return existsSync(path) ? readFileSync(path) : undefined;
+		const path = this.mapPath(name, "png");
+		return path ? readFileSync(path) : undefined;
+	}
+
+	/**
+	 * Path of a map's file, or undefined when there is none. Map names come
+	 * from table cells, so one that is not a plain file name has no file.
+	 */
+	private mapPath(name: string, extension: "json" | "png"): string | undefined {
+		if (!isPathPart(name)) {
+			return;
+		}
+		const path = join(this.dir, "maps", `${name.toLowerCase()}.${extension}`);
+		return existsSync(path) ? path : undefined;
 	}
 
 	/** English text of a TID, or undefined when the key has no English text. */

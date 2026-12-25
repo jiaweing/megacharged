@@ -14,6 +14,7 @@ import {
 } from "../src/update/fetch-policy";
 import { chooseInboxFile, listInbox } from "../src/update/inbox";
 import { emptyState } from "../src/update/state";
+import type { Fetcher } from "../src/update/store-version";
 import { buildZip, tempDir } from "./helpers";
 
 /*
@@ -25,6 +26,11 @@ const ZIP = Buffer.from(
 	buildZip([{ data: new Uint8Array(4000).fill(7), name: "base.apk" }])
 );
 const HALF = Math.floor(ZIP.length / 2);
+const MAX_BYTES = 1_000_000;
+
+/** The job asks https addresses only; the local servers speak http. */
+const localFetch: Fetcher = (address, init) =>
+	fetch(address.replace("https://", "http://"), init);
 
 type Mode = "ok" | "403" | "html" | "not-zip" | "503";
 let mode: Mode = "ok";
@@ -93,7 +99,7 @@ Connection: close
 const sleeps: number[] = [];
 const source = (from = url) =>
 	new ApkpureSource({
-		fetcher: fetch,
+		fetcher: localFetch,
 		sleep: (ms) => {
 			sleeps.push(ms);
 			return Promise.resolve();
@@ -108,7 +114,7 @@ const reset = (next: Mode) => {
 
 beforeAll(() => {
 	server = serve({ fetch: answer, port: 0 });
-	url = `http://127.0.0.1:${server.port}/b/XAPK/game`;
+	url = `https://127.0.0.1:${server.port}/b/XAPK/game`;
 	const listener = listen({
 		hostname: "127.0.0.1",
 		port: 0,
@@ -130,7 +136,7 @@ beforeAll(() => {
 		},
 	});
 	cutServer = listener;
-	cutUrl = `http://127.0.0.1:${listener.port}/b/XAPK/game`;
+	cutUrl = `https://127.0.0.1:${listener.port}/b/XAPK/game`;
 });
 
 afterAll(() => {
@@ -142,7 +148,7 @@ describe("APKPure download", () => {
 	test("a whole zip lands in the inbox under its version, ready to take", async () => {
 		reset("ok");
 		const inbox = tempDir();
-		const outcome = await source().fetch("14.5.0", inbox);
+		const outcome = await source().fetch("14.5.0", inbox, MAX_BYTES);
 		expect(outcome).toEqual({
 			file: join(inbox, "mo.co-14.5.0.xapk"),
 			ok: true,
@@ -159,7 +165,7 @@ describe("APKPure download", () => {
 	test("a cut download is resumed with a range request", async () => {
 		reset("ok");
 		const inbox = tempDir();
-		const outcome = await source(cutUrl).fetch("14.5.0", inbox);
+		const outcome = await source(cutUrl).fetch("14.5.0", inbox, MAX_BYTES);
 		expect(outcome.ok).toBe(true);
 		expect(readFileSync(join(inbox, "mo.co-14.5.0.xapk"))).toEqual(ZIP);
 		expect(requests.map((r) => r.range)).toEqual([null, `bytes=${HALF}-`]);
@@ -172,8 +178,9 @@ describe("APKPure download", () => {
 		const part = join(inbox, "mo.co-14.5.0.xapk.part");
 		writeFileSync(part, ZIP.subarray(0, HALF));
 		const result = await downloadTo({
-			fetcher: fetch,
+			fetcher: localFetch,
 			headers: {},
+			maxBytes: MAX_BYTES,
 			partPath: part,
 			timeoutMs: 10_000,
 			url,
@@ -190,7 +197,7 @@ describe("APKPure download", () => {
 	] as const)("%s is a hard failure, never retried", async (next, message) => {
 		reset(next);
 		const inbox = tempDir();
-		const outcome = await source().fetch("14.5.0", inbox);
+		const outcome = await source().fetch("14.5.0", inbox, MAX_BYTES);
 		expect(outcome).toMatchObject({ hard: true, ok: false });
 		expect(outcome.ok ? "" : outcome.error).toContain(message);
 		expect(requests).toHaveLength(1);
@@ -199,17 +206,26 @@ describe("APKPure download", () => {
 
 	test("a server error is retried twice with backoff, then the run stops", async () => {
 		reset("503");
-		const outcome = await source().fetch("14.5.0", tempDir());
+		const outcome = await source().fetch("14.5.0", tempDir(), MAX_BYTES);
 		expect(outcome).toMatchObject({ hard: false, ok: false });
 		expect(requests).toHaveLength(3);
 		expect(sleeps).toEqual([...BACKOFF_MS]);
+	});
+
+	test("a file over the size limit is a hard failure, nothing is kept", async () => {
+		reset("ok");
+		const inbox = tempDir();
+		const outcome = await source().fetch("14.5.0", inbox, ZIP.length - 1);
+		expect(outcome).toMatchObject({ hard: true, ok: false });
+		expect(requests).toHaveLength(1);
+		expect(readdirSync(inbox)).toEqual([]);
 	});
 
 	test("a part file of another version is not resumed", async () => {
 		reset("ok");
 		const inbox = tempDir();
 		writeFileSync(join(inbox, "mo.co-14.4.0.xapk.part"), ZIP.subarray(0, 10));
-		await source().fetch("14.5.0", inbox);
+		await source().fetch("14.5.0", inbox, MAX_BYTES);
 		expect(existsSync(join(inbox, "mo.co-14.4.0.xapk.part"))).toBe(false);
 	});
 });

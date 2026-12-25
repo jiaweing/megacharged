@@ -79,6 +79,36 @@ describe("names the art copy refuses", () => {
 	});
 });
 
+describe("a copy that was cut", () => {
+	test("is replaced by the whole file, and its leftovers are removed", () => {
+		const { dataDir, target } = folders([PICTURE, MODEL]);
+		mkdirSync(target);
+		writeFileSync(join(target, PICTURE), "bytes");
+		writeFileSync(join(target, `${MODEL}.copying`), "bytes");
+		writeFileSync(join(target, "notes.copying"), "kept");
+		expect(copyArtFiles(dataDir, target, names(PICTURE))).toEqual({
+			copied: 1,
+			present: 0,
+		});
+		expect(readFileSync(join(target, PICTURE), "utf8")).toBe(
+			`bytes of ${PICTURE}`
+		);
+		expect(readdirSync(target).sort()).toEqual(
+			[PICTURE, "notes.copying"].sort()
+		);
+	});
+
+	test("a file the data folder no longer holds stays as it is", () => {
+		const { dataDir, target } = folders([]);
+		mkdirSync(target);
+		writeFileSync(join(target, PICTURE), "whole");
+		expect(copyArtFiles(dataDir, target, names(PICTURE))).toEqual({
+			copied: 0,
+			present: 1,
+		});
+	});
+});
+
 describe("a refused set of art files", () => {
 	test("reads and writes nothing outside the two folders", () => {
 		/* The file the bad name points at is there, so an unchecked copy would work. */

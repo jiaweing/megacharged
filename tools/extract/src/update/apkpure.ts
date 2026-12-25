@@ -61,7 +61,11 @@ export class ApkpureSource implements FetchSource {
 		this.deps = deps;
 	}
 
-	async fetch(version: string, inbox: string): Promise<FetchOutcome> {
+	async fetch(
+		version: string,
+		inbox: string,
+		maxBytes: number
+	): Promise<FetchOutcome> {
 		const name = `mo.co-${version}.xapk`;
 		const partPath = join(inbox, `${name}.part`);
 		/* A part file of another store version is never resumed. */
@@ -75,6 +79,7 @@ export class ApkpureSource implements FetchSource {
 				downloadTo({
 					fetcher: this.deps.fetcher,
 					headers: { ...BROWSER_HEADERS },
+					maxBytes,
 					partPath,
 					timeoutMs: DOWNLOAD_TIMEOUT_MS,
 					url: this.deps.url,

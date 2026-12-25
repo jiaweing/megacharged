@@ -8,9 +8,11 @@ import type {
 } from "@mocodb/game-data/update";
 import { compareVersions } from "@mocodb/game-data/versions";
 
+import type { ExtractManifest } from "../extract";
 import { loadArtManifest } from "../import/art-links";
 import { copyArtFiles } from "../import/art-store";
 import { ExtractedData } from "../import/load";
+import { manifestProblem } from "../import/names";
 import {
 	type PreparedImport,
 	prepareImport,
@@ -59,6 +61,11 @@ export interface ImportStepOptions {
 	hooks?: StoreHooks;
 	/** Where the import's JSON log line goes; stdout when not given. */
 	log?: (line: string) => void;
+	/**
+	 * The only version taken (forced-import: the version this host waits
+	 * for); any other is refused.
+	 */
+	onlyVersion?: string;
 	steps: StepRecorder;
 }
 
@@ -98,6 +105,26 @@ function brakesFor(input: BrakeInput, accept: readonly BrakeName[]) {
 	return { brakes: evaluateBrakes(input, accept), notes: brakeNotes(input) };
 }
 
+/**
+ * Refuses data whose versions or names are not what the extraction writes
+ * (exit 13), and any other version than `onlyVersion` when that is given.
+ */
+function guardManifest(manifest: ExtractManifest, onlyVersion?: string): void {
+	const problem = manifestProblem(manifest);
+	if (problem) {
+		throw new UpdateFailure(
+			"refused",
+			`the data was refused: ${problem}; nothing imported`
+		);
+	}
+	if (onlyVersion && manifest.gameVersion !== onlyVersion) {
+		throw new UpdateFailure(
+			"refused",
+			`the data holds ${manifest.gameVersion}, but only ${onlyVersion} (the version this host waits for) is taken; nothing imported`
+		);
+	}
+}
+
 /** Refuses an older version, and a changed re-import, unless forced. */
 function guardVersion(
 	gameVersion: string,
@@ -121,6 +148,7 @@ export async function importStep(
 ): Promise<ImportStepResult> {
 	const { steps } = options;
 	const data = new ExtractedData(dataDir);
+	guardManifest(data.manifest, options.onlyVersion);
 	const { gameVersion } = data.manifest;
 	const live = await steps.run("compare", loadLiveSnapshot);
 	const liveVersion = live?.version.gameVersion;

@@ -58,10 +58,14 @@ export function importOutcome(
 	};
 }
 
-/** Runs the import step on extracted data (shared with `run`). */
+/**
+ * Runs the import step on extracted data (shared with `run`); `onlyVersion`
+ * limits it to that one game version.
+ */
 export const importData = async (
 	ctx: RunContext,
-	dataDir: string
+	dataDir: string,
+	onlyVersion?: string
 ): Promise<CommandOutcome> =>
 	importOutcome(
 		ctx,
@@ -73,6 +77,7 @@ export const importData = async (
 			hold: ctx.config.newRecords === "hold",
 			hooks: ctx.deps.hooks,
 			log: ctx.deps.log,
+			onlyVersion,
 			steps: ctx.steps,
 		})
 	);
@@ -83,7 +88,8 @@ export const importData = async (
  */
 export async function runImport(
 	ctx: RunContext,
-	sha256 = ctx.config.sha256
+	sha256 = ctx.config.sha256,
+	onlyVersion?: string
 ): Promise<CommandOutcome> {
 	if (!sha256) {
 		throw new UpdateFailure("refused", "no --sha256 given; nothing imported");
@@ -98,17 +104,19 @@ export async function runImport(
 		}));
 	const dataDir = join(ctx.runDir, "data");
 	await ctx.steps.run("unpack", () => unpackHandover(tarball, sha256, dataDir));
-	return await importData(ctx, dataDir);
+	return await importData(ctx, dataDir, onlyVersion);
 }
 
 /**
  * `forced-import` (an authorized_keys forced command): the SHA-256 only
- * from SSH_ORIGINAL_COMMAND, the tarball only from stdin.
+ * from SSH_ORIGINAL_COMMAND, the tarball only from stdin. When this host's
+ * own check waits for a store version, only that version is taken, so the
+ * key that may send tarballs can publish nothing else.
  */
 export async function runForcedImport(
 	ctx: RunContext
 ): Promise<CommandOutcome> {
 	const sha256 = parseForcedCommand(ctx.deps.sshCommand);
 	ctx.config = { ...ctx.config, from: undefined, stdin: true };
-	return await runImport(ctx, sha256);
+	return await runImport(ctx, sha256, ctx.state.waitingFor);
 }

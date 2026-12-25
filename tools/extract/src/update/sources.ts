@@ -25,8 +25,12 @@ export type FetchOutcome =
 	  };
 
 export interface FetchSource {
-	/** Downloads the game file of `version` into `inbox`. */
-	fetch: (version: string, inbox: string) => Promise<FetchOutcome>;
+	/** Downloads the game file of `version` into `inbox`; a file over `maxBytes` is refused. */
+	fetch: (
+		version: string,
+		inbox: string,
+		maxBytes: number
+	) => Promise<FetchOutcome>;
 	readonly name: string;
 }
 

@@ -62,10 +62,12 @@ export async function fetchIntoInbox(
 		};
 	}
 	ctx.deps.log(`downloading ${storeVersion} from ${ctx.deps.fetchSource.name}`);
+	const before = ctx.state;
+	await saveStartedAttempt(ctx, storeVersion);
 	const outcome = await ctx.steps.run("download", () =>
-		ctx.deps.fetchSource.fetch(storeVersion, inbox)
+		ctx.deps.fetchSource.fetch(storeVersion, inbox, ctx.config.maxBundleBytes)
 	);
-	ctx.state = recordAttempt(ctx.state, storeVersion, outcome, ctx.deps.now());
+	ctx.state = recordAttempt(before, storeVersion, outcome, ctx.deps.now());
 	if (outcome.ok) {
 		return { file: outcome.file, kind: "file" };
 	}
@@ -81,6 +83,30 @@ export async function fetchIntoInbox(
 			waitingFor: storeVersion,
 		},
 	};
+}
+
+/** What the state says of a download whose run never came back. */
+export const KILLED_RUN = "the run ended before the download did";
+
+/**
+ * Saves the download attempt before the first request, counted as a failed
+ * run. A run that is killed while it downloads (a timeout, no memory, a
+ * reboot) has then used one of the version's tries; a run that comes back
+ * replaces the entry with what really happened.
+ */
+async function saveStartedAttempt(
+	ctx: RunContext,
+	storeVersion: string
+): Promise<void> {
+	const started = recordAttempt(
+		ctx.state,
+		storeVersion,
+		{ error: KILLED_RUN, hard: false, ok: false },
+		ctx.deps.now()
+	);
+	await ctx.store.write(started, ctx.initialState);
+	/* The run's last save is compared with what is saved now. */
+	ctx.initialState = started;
 }
 
 /** The waiting outcome when no game file is there for the version. */

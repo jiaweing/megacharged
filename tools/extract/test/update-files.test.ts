@@ -253,6 +253,7 @@ describe("tarball", () => {
 		const unpacked = await extractTarGz(first, out, {
 			allowedTop: allowed,
 			maxBytes: 1000,
+			maxFileBytes: 100,
 		});
 		expect(unpacked.files).toBe(3);
 		expect(readFileSync(join(out, "tables", long), "utf8")).toBe("{}");
@@ -266,6 +267,7 @@ describe("tarball", () => {
 				extractTarGz(rawTarball([{ name }]), tempDir(), {
 					allowedTop: allowed,
 					maxBytes: 100,
+					maxFileBytes: 100,
 				})
 			);
 			expect(message).toMatch(ESCAPE_MESSAGE);
@@ -276,7 +278,7 @@ describe("tarball", () => {
 	});
 
 	test("refuses links, unexpected entries, oversize and cut tarballs", async () => {
-		const limits = { allowedTop: allowed, maxBytes: 4 };
+		const limits = { allowedTop: allowed, maxBytes: 4, maxFileBytes: 100 };
 		expect(
 			await refusal(
 				extractTarGz(
@@ -304,6 +306,15 @@ describe("tarball", () => {
 				)
 			)
 		).toContain("unpacked size");
+		expect(
+			await refusal(
+				extractTarGz(
+					rawTarball([{ body: "too long", name: "manifest.json" }]),
+					tempDir(),
+					{ ...limits, maxBytes: 100, maxFileBytes: 7 }
+				)
+			)
+		).toContain("the file manifest.json is over 7 bytes");
 		const cut = join(tempDir(), "cut.tar.gz");
 		writeFileSync(cut, gzipSync(tarHeader("manifest.json", 10, "0")));
 		expect(
