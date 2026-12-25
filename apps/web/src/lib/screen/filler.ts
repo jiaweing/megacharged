@@ -22,8 +22,6 @@ interface Look {
 	/** The facts a skin lists, by their labels. */
 	facts?: readonly string[];
 	hero?: Hero;
-	/** The number of a card takes two lines, as "100,000 base health" does. */
-	long?: true;
 	/** How many numbers most records of the kind show. */
 	numbers: number;
 	/** Every name fits one line of a card. */
@@ -32,28 +30,33 @@ interface Look {
 	sorted?: true;
 	/** The cards carry a label under the name, such as a skin's finish. */
 	tag?: true;
+	/** The number on a card, when the kind's own are much longer or shorter than 100. */
+	value?: number;
 }
+
+/** Takes two lines of a card, as "100,000 base health" does. */
+const LONG_VALUE = 100_000;
 
 const SKIN_FACTS = ["Rarity", "Collection"] as const;
 
 /** What the records of each kind mostly look like. */
 export const KIND_LOOK: Record<EntityKind, Look> = {
-	area: { hero: "cover", long: true, numbers: 2, sorted: true },
-	boss: { hero: "model", long: true, numbers: 2, sorted: true },
+	area: { hero: "cover", numbers: 2, sorted: true, tag: true, value: 10 },
+	boss: { hero: "model", numbers: 2, sorted: true, value: LONG_VALUE },
 	campaign: { numbers: 1 },
 	dojo: { numbers: 0, tag: true },
-	event: { hero: "model", long: true, numbers: 1 },
-	friendly: { hero: "model", long: true, numbers: 2, sorted: true },
+	event: { hero: "model", numbers: 1, value: LONG_VALUE },
+	friendly: { hero: "model", numbers: 2, sorted: true, value: LONG_VALUE },
 	gadget: { hero: "model", numbers: 2, sorted: true },
 	material: { hero: "icon", numbers: 2 },
-	monster: { hero: "model", long: true, numbers: 2, sorted: true },
+	monster: { hero: "model", numbers: 2, sorted: true, value: LONG_VALUE },
 	outfit: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
-	passive: { hero: "icon", long: true, numbers: 2 },
+	passive: { hero: "icon", numbers: 2, value: LONG_VALUE },
 	questline: { numbers: 1, sorted: true },
 	ride: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
 	rift: { hero: "cover", numbers: 3, sorted: true, tag: true },
 	storyQuest: { numbers: 0, tag: true },
-	upgradeCore: { hero: "icon", long: true, numbers: 1 },
+	upgradeCore: { hero: "icon", numbers: 1, value: LONG_VALUE },
 	weapon: { hero: "model", numbers: 3, sorted: true },
 	weaponSkin: {
 		facts: [...SKIN_FACTS, "Golden"],
@@ -73,7 +76,6 @@ export const fillerName = (kind: EntityKind, index: number): string =>
 		: (NAMES[index % NAMES.length] ?? NAMES[0]);
 
 const FILLER_VALUE = 100;
-const LONG_VALUE = 100_000;
 
 /** A value for every stat a kind of record can show at its own place. */
 export const fillerStats = (
@@ -92,10 +94,8 @@ export const fillerNumbers = (kind: EntityKind, amount: number): ShownStat[] =>
 
 /** The number of a card on its way, as long as the kind's own. */
 export const fillerCardStats = (kind: EntityKind): Stat[] => {
-	const { long, numbers } = KIND_LOOK[kind];
-	return numbers > 0
-		? fillerStats(kind, long ? LONG_VALUE : FILLER_VALUE)
-		: [];
+	const { numbers, value } = KIND_LOOK[kind];
+	return numbers > 0 ? fillerStats(kind, value) : [];
 };
 
 /** The sort by number the list will have once it is here, for its controls. */
