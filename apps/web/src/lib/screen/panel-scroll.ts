@@ -29,21 +29,25 @@ export function panelName({
 	);
 }
 
-/** Steps from the menu: a tab or the menu 0, a list 1, one game version 2. */
+/** A tab beside Browse: the legend or the jobs. */
+const isTab = (name: string): boolean => !name.startsWith("/");
+
+/** Steps from the menu: the menu 0, a list 1, one game version 2. */
 function depthOf(name: string): number {
 	const parts = name.split("/").filter(Boolean);
-	if (!name.startsWith("/")) {
-		return 0;
-	}
 	return parts[0] === "patches" ? parts.length : parts.length - 1;
 }
 
 /**
- * Does the panel start at its top? A list that was just opened does. The
- * one a reader goes back to is where it was left, and so are the menu and
- * the tabs.
+ * Does the panel start at its top? A list just opened from the menu or from
+ * another list does. The one a reader goes back to is where it was left, and
+ * so are the menu, the tabs and a list a tab was open over: an area shows its
+ * jobs in place of the list it was picked from.
  */
 export function startsAtTop(from: string, to: string): boolean {
+	if (isTab(from) || isTab(to)) {
+		return false;
+	}
 	const depth = depthOf(to);
 	return from !== to && depth > 0 && depth >= depthOf(from);
 }

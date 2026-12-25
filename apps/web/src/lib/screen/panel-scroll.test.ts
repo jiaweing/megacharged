@@ -31,7 +31,6 @@ describe("where a panel starts", () => {
 
 	test("a list just opened starts at its top", () => {
 		expect(startsAtTop("/db", "/db/passives")).toBe(true);
-		expect(startsAtTop("legend", "/db/passives")).toBe(true);
 		expect(startsAtTop("/db/rides", "/db/passives")).toBe(true);
 		expect(startsAtTop("/db", "/patches")).toBe(true);
 		expect(startsAtTop("/patches", "/patches/14.4.0")).toBe(true);
@@ -43,5 +42,6 @@ describe("where a panel starts", () => {
 		expect(startsAtTop("/patches/14.4.0", "/patches")).toBe(false);
 		expect(startsAtTop("/db/passives", "/db/passives")).toBe(false);
 		expect(startsAtTop("/db", "legend")).toBe(false);
+		expect(startsAtTop("jobs", "/db/areas")).toBe(false);
 	});
 });
