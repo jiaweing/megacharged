@@ -52,6 +52,7 @@ import type { KindFace, KindFaces } from "@/lib/screen/faces";
 import { LIST_PAGE, type ListSeed } from "@/lib/screen/list-seed";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
+import { ListShape } from "./list-shape";
 import { BACK, HEAD, number, PANEL_TITLE, ROW } from "./panel-styles";
 import { useKindRecords, useListState } from "./use-kind-list";
 
@@ -298,7 +299,7 @@ function moreLabel(status: RecordsStatus, left: number): string {
 		: `Show ${number.format(left)} more`;
 }
 
-/** Why a list is not on screen yet, with a way to ask again. */
+/** Why a list is not on screen as asked, with a way to ask again. */
 function ListNotice({
 	onRetry,
 	plural,
@@ -309,11 +310,9 @@ function ListNotice({
 	status: RecordsStatus;
 }) {
 	if (status === "loading") {
+		// The cards of before stay under it, dimmed, so nothing moves.
 		return (
-			<p
-				aria-live="polite"
-				className="font-label font-medium text-muted-foreground text-sm"
-			>
+			<p aria-live="polite" className="sr-only">
 				Loading the {plural.toLowerCase()}.
 			</p>
 		);
@@ -341,6 +340,7 @@ function ListNotice({
 
 /** One kind as a grid of pictures, searched, filtered and sorted, a page at a time. */
 export function BrowseKind({
+	count,
 	glyphs,
 	gridClassName,
 	kind,
@@ -351,6 +351,8 @@ export function BrowseKind({
 	seed,
 	selectedId,
 }: {
+	/** How many records the kind has, known before its list is here. */
+	count?: number;
 	glyphs: KindGlyphs;
 	/** How many cards across, for the width the list is shown at. */
 	gridClassName: string;
@@ -395,14 +397,18 @@ export function BrowseKind({
 		() => (whole ? viewList(whole, spec, state) : undefined),
 		[spec, state, whole]
 	);
-	const filterable = useMemo(
-		() =>
-			seed
-				? seed.filters
-				: viewList(whole ?? [], spec, EMPTY_LIST).facets.length > 0,
-		[seed, spec, whole]
-	);
-	const total = whole?.length ?? seed?.total ?? 0;
+	// Nothing of the list is here yet: its shape stands in for it, and what is
+	// known of it sets the controls, so they do not grow when it comes.
+	const waiting = status === "loading" && !(seed || whole);
+	const filterable = useMemo(() => {
+		if (seed) {
+			return seed.filters;
+		}
+		return waiting
+			? spec.fields.length > 0
+			: viewList(whole ?? [], spec, EMPTY_LIST).facets.length > 0;
+	}, [seed, spec, waiting, whole]);
+	const total = whole?.length ?? seed?.total ?? (waiting ? (count ?? 0) : 0);
 	const matches = view?.items.length ?? atSeed?.matches;
 	// Until the whole list is here, the cards the page came with stay, dimmed
 	// when they are not what was asked for.
@@ -480,10 +486,20 @@ export function BrowseKind({
 			/>
 
 			{/* Under a list that is there, its button says how the rest is doing. */}
-			{served || (records && !stale && status === "loading") ? null : (
+			{waiting ||
+			served ||
+			(records && !stale && status === "loading") ? null : (
 				<ListNotice onRetry={reload} plural={info.plural} status={status} />
 			)}
 
+			{waiting ? (
+				<ListShape
+					count={count}
+					gridClassName={gridClassName}
+					kind={kind}
+					label={`Loading the ${noun}.`}
+				/>
+			) : null}
 			{records ? (
 				<div
 					aria-busy={stale}

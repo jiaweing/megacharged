@@ -281,6 +281,7 @@ export function MapApp({
 		}
 		return browseKind ? (
 			<BrowseKind
+				count={counts[browseKind]}
 				glyphs={glyphs}
 				gridClassName={gridClassName}
 				key={browseKind}

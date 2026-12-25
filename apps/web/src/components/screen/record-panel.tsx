@@ -3,6 +3,7 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { showStats } from "@mocodb/game-data/stats/registry";
+import { cn } from "@mocodb/ui/lib/utils";
 
 import { ImageViewer, ViewerTrigger } from "@/components/game/image-viewer";
 import { ModelViewer } from "@/components/game/model-viewer";
@@ -28,6 +29,7 @@ import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
 import { RecordJobs } from "./record-jobs";
 import { PlaceLists, Residents } from "./record-place";
+import { HERO_BOX, RecordShape } from "./record-shape";
 import { SkinFacts, WeaponSkins } from "./record-skins";
 import { QuestSteps, StoryChat } from "./record-story";
 import { RecordTargets } from "./record-targets";
@@ -88,7 +90,7 @@ export function RecordHero({ entity }: { entity: EntityDetail }) {
 	if (modelUrl) {
 		return (
 			<ModelViewer
-				className="aspect-[4/3] w-full touch-pan-y rounded-xl max-lg:aspect-[2/1]"
+				className={cn("touch-pan-y", HERO_BOX.model)}
 				name={entity.name}
 				url={assetUrl(modelUrl)}
 			>
@@ -98,7 +100,12 @@ export function RecordHero({ entity }: { entity: EntityDetail }) {
 	}
 	if (still) {
 		return (
-			<div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-moco-night max-lg:aspect-[2/1]">
+			<div
+				className={cn(
+					"flex items-center justify-center overflow-hidden bg-moco-night",
+					HERO_BOX.model
+				)}
+			>
 				{poster}
 			</div>
 		);
@@ -108,7 +115,7 @@ export function RecordHero({ entity }: { entity: EntityDetail }) {
 			// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
 			<img
 				alt=""
-				className="aspect-[5/2] w-full rounded-xl bg-moco-night object-cover"
+				className={cn("bg-moco-night object-cover", HERO_BOX.cover)}
 				decoding="async"
 				height={562}
 				ref={imageRef}
@@ -145,18 +152,25 @@ export function RecordHero({ entity }: { entity: EntityDetail }) {
 		);
 	}
 	return flat ? (
-		<div className="flex h-36 w-full items-center justify-center rounded-xl bg-moco-night lg:h-52 [&_img]:size-auto [&_img]:max-h-[84%] [&_img]:max-w-[84%]">
+		<div
+			className={cn(
+				"flex items-center justify-center bg-moco-night [&_img]:size-auto [&_img]:max-h-[84%] [&_img]:max-w-[84%]",
+				HERO_BOX.icon
+			)}
+		>
 			{flat}
 		</div>
 	) : null;
 }
 
-/** Why there is no record to show yet, or at all. */
+/** The shape of a record on its way, or why there is none. */
 function RecordNotice({
+	history,
 	kind,
 	onRetry,
 	status,
 }: {
+	history: boolean;
 	kind: EntityKind;
 	onRetry: () => void;
 	status: EntityStatus;
@@ -164,12 +178,11 @@ function RecordNotice({
 	const what = KIND_INFO[kind].label.toLowerCase();
 	if (status === "loading") {
 		return (
-			<p
-				aria-live="polite"
-				className="font-label font-medium text-muted-foreground text-sm"
-			>
-				Loading this {what}.
-			</p>
+			<RecordShape
+				history={history}
+				kind={kind}
+				label={`Loading this ${what}.`}
+			/>
 		);
 	}
 	if (status === "missing") {
@@ -289,7 +302,12 @@ export function RecordPanel({
 				/>
 			) : null}
 
-			<RecordNotice kind={kind} onRetry={onRetry} status={status} />
+			<RecordNotice
+				history={history}
+				kind={kind}
+				onRetry={onRetry}
+				status={status}
+			/>
 
 			{entity ? (
 				<>

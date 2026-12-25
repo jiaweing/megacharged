@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { FieldChanges } from "@/components/game/field-changes";
+import { LoadingShape } from "@/components/loading-shape";
 import { firstSeenNote } from "@/lib/game/history";
 import { shownEntries } from "@/lib/game/history-tidy";
 import { CHANGE_TONE, releaseDay } from "@/lib/game/patches";
@@ -103,6 +104,17 @@ function EntryItem({
 	);
 }
 
+/** The room of a history on its way: most records have the one line. */
+export function HistoryShape() {
+	return (
+		<Section title="Version history">
+			<ol className="flex flex-col gap-1.5">
+				<HistoryItem title="In the game since some version or earlier" />
+			</ol>
+		</Section>
+	);
+}
+
 /**
  * When a record came into the game (or "since <oldest version> or earlier"
  * when it was already in the oldest version read), each later version in
@@ -113,9 +125,9 @@ export function RecordHistory({ entity }: { entity: EntityDetail }) {
 	const { status, value: history } = useHistory(entity);
 	if (status === "loading") {
 		return (
-			<p aria-live="polite" className={NOTE}>
-				Loading the version history.
-			</p>
+			<LoadingShape label="Loading the version history.">
+				<HistoryShape />
+			</LoadingShape>
 		);
 	}
 	if (status === "error") {

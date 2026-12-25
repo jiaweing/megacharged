@@ -37,6 +37,8 @@ export function usePanelParts(): void {
 				import("@/components/screen/version-view"),
 				import("@/components/screen/versions-list"),
 				import("./daily-jobs"),
+				// What draws the shape of a panel whose data is still on its way.
+				import("@/components/drawn-shape"),
 			]).catch(() => {
 				// Offline, or a new build is out: the panel asks again when it opens.
 			});

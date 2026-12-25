@@ -80,6 +80,10 @@ export interface RecordCardProps {
 export const RECORD_SURFACE =
 	"group rounded-2xl bg-card p-2.5 text-left text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] data-selected:ring-3 data-selected:ring-ring/60 motion-reduce:transition-none";
 
+/** A grid of record cards, as wide as it is given; `data-layout="grid"` goes with it. */
+export const RECORD_GRID =
+	"moco-record-list grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(var(--record-card-min),1fr))] gap-3 *:min-w-0";
+
 /** Key of a record across kinds; the "selected" value of a list. */
 export const recordId = (record: Pick<RecordItem, "kind" | "slug">): string =>
 	`${record.kind}:${record.slug}`;

@@ -6,7 +6,6 @@ import {
 	type DailyJobTarget,
 	placeJobs,
 } from "@mocodb/game-data/daily-jobs";
-import { Skeleton } from "@mocodb/ui/components/skeleton";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	CheckIcon,
@@ -18,6 +17,11 @@ import {
 import Link from "next/link";
 import { Fragment } from "react";
 
+import {
+	LoadingShape,
+	ShapeBox,
+	useInShape,
+} from "@/components/loading-shape";
 import { PANEL_TITLE } from "@/components/screen/panel-styles";
 import { assetUrl } from "@/lib/asset";
 import { entityHref } from "@/lib/kind-style";
@@ -28,6 +32,7 @@ import {
 	jobGroups,
 	jobMarkers,
 	markOf,
+	NO_CHECKS,
 	placeRewards,
 	rewardAmounts,
 	rewardLabel,
@@ -55,6 +60,7 @@ const LINK_CLASS =
  */
 function Target({ target }: { target: DailyJobTarget }) {
 	const { recipient } = target;
+	const inShape = useInShape();
 	const linked = target.sources.flatMap((source): SourceName[] => {
 		if (source.ref && source.slug) {
 			return [
@@ -71,6 +77,7 @@ function Target({ target }: { target: DailyJobTarget }) {
 	});
 	return (
 		<li className="flex items-start gap-1.5 text-muted-foreground text-xs leading-snug">
+			{inShape ? <ShapeBox className="size-5" /> : null}
 			{target.iconUrl ? (
 				// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
 				<img
@@ -121,6 +128,10 @@ function Target({ target }: { target: DailyJobTarget }) {
  * its item is for, for the card's corner.
  */
 function JobPicture({ targets }: { targets: DailyJobTarget[] }) {
+	const inShape = useInShape();
+	if (inShape) {
+		return <ShapeBox className="size-12 rounded-md" />;
+	}
 	const source = [
 		...targets.flatMap((target) => target.sources),
 		...targets.flatMap((target) =>
@@ -145,6 +156,28 @@ function JobPicture({ targets }: { targets: DailyJobTarget[] }) {
 	);
 }
 
+/** The game icon of a reward item; its name when it has none. */
+function RewardIcon({ icon, name }: { icon?: string; name: string }) {
+	const inShape = useInShape();
+	if (inShape) {
+		return <ShapeBox className="size-6" />;
+	}
+	return icon ? (
+		// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+		<img
+			alt=""
+			className="size-6 shrink-0 object-contain"
+			decoding="async"
+			height={24}
+			loading="lazy"
+			src={icon}
+			width={24}
+		/>
+	) : (
+		<span className="font-bold text-foreground">{name}</span>
+	);
+}
+
 /**
  * One reward item: its game icon and the amounts it comes in ("×3/10",
  * "1K-10K" for XP). Upgrade cores open their page. The full name is in the
@@ -155,20 +188,7 @@ function RewardChip({ reward }: { reward: DailyJobRewardGroup }) {
 	const icon = reward.iconUrl ? assetUrl(reward.iconUrl) : undefined;
 	const body = (
 		<>
-			{icon ? (
-				// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
-				<img
-					alt=""
-					className="size-6 shrink-0 object-contain"
-					decoding="async"
-					height={24}
-					loading="lazy"
-					src={icon}
-					width={24}
-				/>
-			) : (
-				<span className="font-bold text-foreground">{reward.name}</span>
-			)}
+			<RewardIcon icon={icon} name={reward.name} />
 			<span className="font-bold font-label text-foreground tabular-nums">
 				{rewardAmounts(reward)}
 			</span>
@@ -380,6 +400,63 @@ function OtherAreas({
 	);
 }
 
+/** The title of the jobs and how to use them; `until` once the clock is known. */
+function JobsHead({ until }: { until?: string }) {
+	return (
+		<div className="flex flex-col gap-1 px-1">
+			<h2
+				className={cn(
+					PANEL_TITLE,
+					"flex items-baseline justify-between gap-2 px-0"
+				)}
+			>
+				Daily jobs
+				{until ? (
+					<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
+						New jobs in {until}
+					</span>
+				) : null}
+			</h2>
+			<p className="font-semibold text-muted-foreground text-xs leading-snug">
+				Click a job to show only its monsters on the map. Click again to mark it
+				done, and once more to clear it.
+			</p>
+		</div>
+	);
+}
+
+/** An area with the usual two pools of four jobs, to set the room the jobs take while they load. */
+const FILLER_PLACE: DailyJobPlace = {
+	bags: ["a", "b"].map((id) => ({
+		id,
+		jobs: ["a", "b", "c", "d"].map((job) => ({
+			key: `${id}-${job}`,
+			targets: [
+				{
+					amount: 10,
+					key: job,
+					name: "stand in",
+					sources: [{ character: job, name: "Some monster" }],
+				},
+			],
+			text: "Collect 10 stand in",
+		})),
+		pick: 1,
+		rewardItems: ["a", "b", "c", "d"].map((name) => ({
+			amount: 100,
+			name: `${id}-${name}`,
+			text: name,
+			xp: false,
+		})),
+		rewards: [],
+	})),
+	key: "loading",
+	name: "Some area",
+	slug: "loading",
+};
+
+const noop = () => undefined;
+
 /**
  * The panel's Jobs tab: the daily jobs of the areas on this map as a
  * checklist. A click on a job shows only its monsters on the map, the next
@@ -401,7 +478,22 @@ export function DailyJobs({
 }) {
 	const { answer, marks, now, places } = jobs;
 	if (answer.status === "loading" || (answer.status === "ready" && !now)) {
-		return <Skeleton aria-hidden="true" className="h-48" />;
+		return (
+			<section aria-label="Daily jobs" className="flex flex-col gap-3">
+				<JobsHead />
+				<LoadingShape label="Loading the daily jobs.">
+					<ul className="flex flex-col gap-4">
+						<Place
+							marks={NO_CHECKS}
+							onCycle={noop}
+							onOpenPlace={noop}
+							place={FILLER_PLACE}
+							stage={stage}
+						/>
+					</ul>
+				</LoadingShape>
+			</section>
+		);
 	}
 	if (answer.status !== "ready" || !(answer.value && now)) {
 		return (
@@ -427,23 +519,7 @@ export function DailyJobs({
 
 	return (
 		<section aria-label="Daily jobs" className="flex flex-col gap-3">
-			<div className="flex flex-col gap-1 px-1">
-				<h2
-					className={cn(
-						PANEL_TITLE,
-						"flex items-baseline justify-between gap-2 px-0"
-					)}
-				>
-					Daily jobs
-					<span className="font-bold font-label text-muted-foreground text-xs normal-case tracking-normal">
-						New jobs in {untilReset(now, list.resetUtcHour)}
-					</span>
-				</h2>
-				<p className="font-semibold text-muted-foreground text-xs leading-snug">
-					Click a job to show only its monsters on the map. Click again to mark
-					it done, and once more to clear it.
-				</p>
-			</div>
+			<JobsHead until={untilReset(now, list.resetUtcHour)} />
 			{anyMark ? (
 				<div className="flex items-center gap-2">
 					{anyShown ? (

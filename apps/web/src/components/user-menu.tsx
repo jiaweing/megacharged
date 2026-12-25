@@ -8,7 +8,6 @@ import {
 	DropDrawerSeparator,
 	DropDrawerTrigger,
 } from "@mocodb/ui/components/drop-drawer";
-import { Skeleton } from "@mocodb/ui/components/skeleton";
 import { useRouter } from "next/navigation";
 
 import { SignInLink } from "@/components/sign-in-link";
@@ -19,7 +18,7 @@ export default function UserMenu() {
 	const { data: session, isPending } = authClient.useSession();
 
 	if (isPending) {
-		return <Skeleton className="h-8 w-24 bg-white/15" />;
+		return <span aria-hidden="true" className="h-8 w-24" />;
 	}
 
 	if (!session) {

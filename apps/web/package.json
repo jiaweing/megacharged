@@ -34,6 +34,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "0.35.5",
+    "skullet": "0.0.3",
     "sonner": "catalog:",
     "three": "^0.187.0",
     "varlock": "catalog:",

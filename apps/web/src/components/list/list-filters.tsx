@@ -3,6 +3,7 @@
 import { cn } from "@mocodb/ui/lib/utils";
 import { lazy, Suspense, useState } from "react";
 
+import { LoadingShape } from "@/components/loading-shape";
 import {
 	type Facet,
 	type ListState,
@@ -84,13 +85,32 @@ function FilterGroup({
 	);
 }
 
+/** Two groups of options, to set the room the filters take while they load. */
+const FILLER_FACETS: Facet[] = [5, 3].map((size, group) => ({
+	id: `${group}`,
+	label: "A group",
+	options: Array.from({ length: size }, (_, index) => ({
+		count: 10,
+		name: index % 2 === 0 ? "Option" : "Another one",
+		picked: false,
+		value: `${index}`,
+	})),
+}));
+
+const noop = () => undefined;
+
 /** Every filter of a list with its options, each with how many it shows. */
 export function FilterGroups({ facets, onChange, state }: FilterProps) {
 	if (!facets) {
 		return (
-			<p className="font-label font-medium text-muted-foreground text-sm">
-				Loading the filters.
-			</p>
+			<LoadingShape
+				className="flex flex-col gap-4"
+				label="Loading the filters."
+			>
+				{FILLER_FACETS.map((facet) => (
+					<FilterGroup facet={facet} key={facet.id} onPick={noop} />
+				))}
+			</LoadingShape>
 		);
 	}
 	if (facets.length === 0) {

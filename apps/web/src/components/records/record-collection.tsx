@@ -18,7 +18,7 @@ import {
 	touchOnly,
 } from "./in-view";
 import { LiveSceneContext } from "./live-scene";
-import { type RecordItem, recordId } from "./record-art";
+import { RECORD_GRID, type RecordItem, recordId } from "./record-art";
 import { RecordCard } from "./record-card";
 import { RecordRow } from "./record-row";
 
@@ -104,9 +104,9 @@ export function RecordCollection({
 			<ul
 				aria-label={label}
 				className={cn(
-					"moco-record-list grid gap-3 *:min-w-0",
-					layout === "grid" &&
-						"auto-rows-fr grid-cols-[repeat(auto-fill,minmax(var(--record-card-min),1fr))]",
+					layout === "grid"
+						? RECORD_GRID
+						: "moco-record-list grid gap-3 *:min-w-0",
 					className
 				)}
 				data-layout={layout}

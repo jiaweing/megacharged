@@ -1,24 +1,31 @@
 "use client";
 
 import type {
+	ChangeCounts,
 	DiffChange,
 	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
-import type { ChangeType } from "@mocodb/game-data/records";
+import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 import { cn } from "@mocodb/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { startTransition, useEffect, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
 import { FieldChanges } from "@/components/game/field-changes";
+import {
+	LoadingShape,
+	ShapeBox,
+	useInShape,
+} from "@/components/loading-shape";
 import { RecordStill } from "@/components/records/record-still";
 import { iconUrlOf } from "@/lib/asset";
 import {
 	CHANGE_LABEL,
 	type ChangeSection,
 	changeSections,
+	countTotal,
 	diffSize,
 	importedOn,
 	kindCounts,
@@ -27,6 +34,7 @@ import {
 	versionTotal,
 } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
+import { fillerName } from "@/lib/screen/filler";
 import { type DiffStatus, useDiff } from "@/lib/screen/use-diff";
 import { useTimeZone } from "@/lib/use-time-zone";
 
@@ -80,6 +88,9 @@ function ChangeIcon({ item }: { item: DiffChange }) {
 
 /** The picture at the start of a change's chip: its 3D still, else its icon. */
 function ChangePicture({ item }: { item: DiffChange }) {
+	if (useInShape()) {
+		return <ShapeBox className="size-6 rounded-md" />;
+	}
 	return item.still ? (
 		<RecordStill
 			className="size-6 rounded-md bg-moco-night"
@@ -321,20 +332,77 @@ function VersionChanges({
 	);
 }
 
-/** Why the changes of a version are not on screen. */
+const noop = () => undefined;
+
+/** Changes for a loading shape: the known counts, with as many rows as a version opens with. */
+function fillerSections(counts: ChangeCounts): ChangeSection[] {
+	const kind: EntityKind = "outfit";
+	const sections: ChangeSection[] = [];
+	let left = FIRST_CHANGES;
+	for (const type of CHANGE_TYPES) {
+		const count = counts[type];
+		const items = Array.from(
+			{ length: Math.min(count, left) },
+			(_, index): DiffChange => ({
+				fields:
+					type === "changed"
+						? [{ after: "New text", before: "Old text", path: "name" }]
+						: undefined,
+				key: `${type}-${index}`,
+				kind,
+				name: fillerName(kind, index),
+				slug: "",
+			})
+		);
+		left -= items.length;
+		if (count > 0) {
+			sections.push({
+				count,
+				groups: items.length > 0 ? [{ items, kind, total: count }] : [],
+				type,
+			});
+		}
+	}
+	return sections;
+}
+
+/** What a version changed, on its way: as many changes as the versions list says it has. */
+function ChangesShape({ counts }: { counts?: ChangeCounts }) {
+	return (
+		<LoadingShape
+			className="flex flex-col gap-4"
+			label="Loading what changed."
+		>
+			{counts && countTotal(counts) > 0 ? (
+				fillerSections(counts).map((section) => (
+					<Changes
+						key={section.type}
+						linked={{}}
+						onOpenRecord={noop}
+						section={section}
+					/>
+				))
+			) : (
+				<p className={PLAIN_NOTE}>
+					No released content changed since the version before.
+				</p>
+			)}
+		</LoadingShape>
+	);
+}
+
+/** The shape of the changes on their way, or why they are not on screen. */
 function DiffNotice({
+	counts,
 	status,
 	version,
 }: {
+	counts?: ChangeCounts;
 	status: DiffStatus;
 	version: string;
 }) {
 	if (status === "loading") {
-		return (
-			<p aria-live="polite" className={NOTE}>
-				Loading what changed.
-			</p>
-		);
+		return <ChangesShape counts={counts} />;
 	}
 	if (status === "error") {
 		return (
@@ -447,7 +515,7 @@ export function VersionView({
 					versions={versions}
 				/>
 			) : null}
-			<DiffNotice status={status} version={version} />
+			<DiffNotice counts={info?.changes} status={status} version={version} />
 			{diff ? (
 				<VersionChanges diff={diff} key={version} onOpenRecord={onOpenRecord} />
 			) : null}
