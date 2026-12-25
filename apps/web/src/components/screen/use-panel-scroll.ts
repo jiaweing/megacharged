@@ -4,8 +4,11 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import { startsAtTop } from "@/lib/screen/panel-scroll";
 
-/** The desktop panel slides to its new width for 200 ms; this long without a change and it is there. */
-const SETTLED_MS = 400;
+/**
+ * This long without a change and the panel has its new width. The slide takes
+ * 200 ms, but a busy computer can leave a second between two of its steps.
+ */
+const SETTLED_MS = 2000;
 /** The reader took over: the panel stops holding its place. */
 const READER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
 
