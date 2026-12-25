@@ -6,7 +6,7 @@ export const choice = (on: boolean): string =>
 		"h-8 shrink-0 rounded-full px-3.5 font-bold font-label text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none",
 		on
 			? "bg-moco-cyan text-[#06222e]"
-			: "bg-muted text-muted-foreground hover:text-foreground"
+			: "bg-secondary text-muted-foreground hover:text-foreground"
 	);
 
 /** A plain text button: "Clear all", "Show all 31". */

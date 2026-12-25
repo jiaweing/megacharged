@@ -281,6 +281,10 @@ export function AreaAtlas({
 	const changeFromTop = (next: ListState) => {
 		change(next);
 		toTop();
+		// Open filters would leave the maps found no room in the phone's drawer.
+		if (phone && next.search && next.search !== state.search) {
+			setFiltersOpen(false);
+		}
 	};
 
 	// Arrow keys move between the cards of the list; a letter goes to the search.
@@ -525,6 +529,7 @@ function WorldSection({
 	onPick,
 	world,
 }: CardsProps & { world: AtlasWorld }) {
+	const phone = useCredenzaPhone();
 	const plain = entries.filter((entry) => entry.type === "area");
 	const copies = entries.filter((entry) => entry.type === "copy");
 	return (
@@ -532,7 +537,13 @@ function WorldSection({
 			aria-labelledby={`world-${world.slug}`}
 			className="flex flex-col gap-3"
 		>
-			<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
+			<div
+				className={cn(
+					"sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2",
+					// The colour of what is behind it: the drawer's or the popover's.
+					phone && "dark:bg-card"
+				)}
+			>
 				<h3
 					className="flex items-center gap-2.5 text-lg"
 					id={`world-${world.slug}`}

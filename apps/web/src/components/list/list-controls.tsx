@@ -178,7 +178,7 @@ export function ListControls<T>({
 						aria-expanded={filtersOpen}
 						className={cn(
 							"flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 font-bold font-label text-foreground text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
-							filtersOpen ? "bg-accent" : "bg-muted hover:bg-accent"
+							filtersOpen ? "bg-accent" : "bg-secondary hover:bg-accent"
 						)}
 						onClick={() => {
 							onWant?.();
@@ -237,7 +237,7 @@ export function ListControls<T>({
 					{picks.map(({ field, name, value }) => (
 						<button
 							aria-label={`Remove the filter ${name}`}
-							className="flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full bg-muted pr-2 pl-3 font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+							className="flex h-8 min-w-0 max-w-full items-center gap-1 rounded-full bg-secondary pr-2 pl-3 font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 							key={`${field.id} ${value}`}
 							onClick={() => {
 								onChange(togglePick(state, field.id, value));
@@ -277,7 +277,7 @@ export function ListEmpty({
 	onClear: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-start gap-3 rounded-xl bg-muted p-4">
+		<div className="flex flex-col items-start gap-3 rounded-xl bg-secondary p-4">
 			<p className="font-label font-medium text-foreground text-sm">
 				No {noun} match.
 			</p>

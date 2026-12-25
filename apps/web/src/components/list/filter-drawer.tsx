@@ -43,7 +43,7 @@ export default function FilterDrawer({
 				<div className="flex shrink-0 gap-2 px-4 pt-2 pb-4">
 					{narrowed(state) ? (
 						<button
-							className="h-10 rounded-xl bg-muted px-4 font-bold font-label text-foreground text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+							className="h-10 rounded-xl bg-secondary px-4 font-bold font-label text-foreground text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 							onClick={() => onChange(clearList(state))}
 							type="button"
 						>
