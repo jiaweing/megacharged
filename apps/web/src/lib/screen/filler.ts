@@ -17,6 +17,8 @@ import {
 export type Hero = "cover" | "icon" | "model";
 
 interface Look {
+	/** The facts a skin lists, by their labels. */
+	facts?: readonly string[];
 	hero?: Hero;
 	/** How many numbers most records of the kind show. */
 	numbers: number;
@@ -26,26 +28,33 @@ interface Look {
 	tag?: true;
 }
 
+const SKIN_FACTS = ["Rarity", "Collection"] as const;
+
 /** What the records of each kind mostly look like. */
 export const KIND_LOOK: Record<EntityKind, Look> = {
 	area: { hero: "cover", numbers: 2 },
-	boss: { hero: "model", numbers: 5 },
+	boss: { hero: "model", numbers: 2 },
 	campaign: { numbers: 1 },
-	dojo: { numbers: 3 },
-	event: { hero: "model", numbers: 2 },
+	dojo: { numbers: 0 },
+	event: { hero: "model", numbers: 1 },
 	friendly: { hero: "model", numbers: 2 },
-	gadget: { hero: "model", numbers: 5 },
+	gadget: { hero: "model", numbers: 2 },
 	material: { hero: "icon", numbers: 2 },
-	monster: { hero: "model", numbers: 5 },
-	outfit: { hero: "model", numbers: 0, tag: true },
-	passive: { hero: "icon", numbers: 3 },
+	monster: { hero: "model", numbers: 2 },
+	outfit: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
+	passive: { hero: "icon", numbers: 2 },
 	questline: { numbers: 1 },
-	ride: { hero: "model", numbers: 0, tag: true },
+	ride: { facts: SKIN_FACTS, hero: "model", numbers: 0, tag: true },
 	rift: { hero: "cover", numbers: 3, tag: true },
-	storyQuest: { numbers: 2 },
-	upgradeCore: { hero: "icon", numbers: 2 },
-	weapon: { hero: "model", numbers: 4, short: true },
-	weaponSkin: { hero: "model", numbers: 0, tag: true },
+	storyQuest: { numbers: 0 },
+	upgradeCore: { hero: "icon", numbers: 1 },
+	weapon: { hero: "model", numbers: 3, short: true },
+	weaponSkin: {
+		facts: [...SKIN_FACTS, "Golden"],
+		hero: "model",
+		numbers: 0,
+		tag: true,
+	},
 	world: { hero: "icon", numbers: 0, short: true },
 };
 

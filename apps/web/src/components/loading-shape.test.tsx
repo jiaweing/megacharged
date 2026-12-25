@@ -60,7 +60,10 @@ describe("loading shapes", () => {
 		);
 		expect(record).toContain("Version history");
 		expect(record).not.toContain("<img");
-		expect(record.includes("<dl")).toBe(KIND_LOOK[kind].numbers > 0);
+		const { facts, numbers } = KIND_LOOK[kind];
+		expect(record.match(/<dt/g)?.length ?? 0).toBe(
+			facts?.length ?? numbers
+		);
 	});
 
 	test("a long list draws one screen of cards", () => {

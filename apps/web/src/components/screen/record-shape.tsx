@@ -11,7 +11,7 @@ import {
 	KIND_LOOK,
 } from "@/lib/screen/filler";
 
-import { Numbers, RecordLink, Section } from "./record-bits";
+import { Fact, Numbers, RecordLink, Section } from "./record-bits";
 import { HistoryShape } from "./record-history";
 
 /** The box of the picture on top of a record, by what it holds. */
@@ -26,8 +26,8 @@ const LINKS = [0, 1, 2] as const;
 const noop = () => undefined;
 
 /**
- * A record on its way, by kind: a weapon opens with its model and four
- * numbers, an area with its map cover, a questline with no picture at all.
+ * A record on its way, by kind: a weapon opens with its model and three
+ * numbers, an area with its map cover, a dojo with neither.
  */
 export function RecordShape({
 	history,
@@ -39,7 +39,7 @@ export function RecordShape({
 	kind: EntityKind;
 	label: string;
 }) {
-	const { hero, numbers } = KIND_LOOK[kind];
+	const { facts, hero, numbers } = KIND_LOOK[kind];
 	return (
 		<LoadingShape className="flex flex-col gap-4" label={label}>
 			{hero ? (
@@ -58,6 +58,15 @@ export function RecordShape({
 				</p>
 			) : null}
 			<Numbers stats={fillerNumbers(kind, numbers)} />
+			{facts ? (
+				<Section title="About this skin">
+					<dl className="overflow-hidden rounded-xl">
+						{facts.map((label) => (
+							<Fact key={label} label={label} value="Stand in" />
+						))}
+					</dl>
+				</Section>
+			) : null}
 			<Section title="A few records">
 				<ul className="flex flex-col gap-1.5">
 					{LINKS.map((index) => (
