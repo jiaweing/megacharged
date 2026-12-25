@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { RecordActions } from "@/components/screen/record-panel";
 import { useWideScreen } from "@/components/screen/screen-parts";
 import type { SheetStop } from "@/components/screen/sheet";
+import { usePanelScroll } from "@/components/screen/use-panel-scroll";
 import {
 	useAddressSync,
 	useScreenTitle,
@@ -32,6 +33,7 @@ import {
 	panelPath,
 	readPanelPath,
 } from "@/lib/screen/panel-path";
+import { panelName } from "@/lib/screen/panel-scroll";
 import {
 	closeTarget,
 	isBrowseRoute,
@@ -205,6 +207,9 @@ export function useMapScreen({
 	const tab =
 		route.view !== "record" && panel.tab === "legend" ? mapTab : panel.tab;
 	const browsing = tab === "browse";
+	const shownPanel = panelName({ browseKind, route, tab });
+	usePanelScroll(shownPanel, panelScroll);
+	usePanelScroll(shownPanel, sheetScroll);
 	const phonePanel = legendSheet || isBrowseRoute(route);
 	const phoneSheet = phoneSheetOf(phone, Boolean(recordRef), phonePanel);
 
