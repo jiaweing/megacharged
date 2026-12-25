@@ -45,6 +45,7 @@ import {
 } from "@mocodb/game-data/search";
 import { oldestFirst } from "@mocodb/game-data/versions";
 
+import { FACT_FIELDS, listFacts, worldIndex } from "./list-facts";
 import {
 	GameEntityModel,
 	GameVersionModel,
@@ -474,12 +475,18 @@ export async function listEntities(
 	if (!version) {
 		return [];
 	}
-	const docs = await GameEntityModel.find(
-		{ gameVersion: version, kind, ...RELEASED },
-		{ ...SUMMARY_FIELDS, ...FOE_FIELDS }
-	).lean();
+	const [docs, worlds] = await Promise.all([
+		GameEntityModel.find(
+			{ gameVersion: version, kind, ...RELEASED },
+			{ ...SUMMARY_FIELDS, ...FOE_FIELDS, ...FACT_FIELDS }
+		).lean(),
+		worldIndex(kind, version),
+	]);
 	const items = await withFoes(
-		docs.map((doc) => ({ data: doc.data, summary: toSummary(doc) })),
+		docs.map((doc) => ({
+			data: doc.data,
+			summary: { ...toSummary(doc), ...listFacts(kind, doc.data, worlds) },
+		})),
 		version
 	);
 	return items.sort(byNameAndVariant);

@@ -2,11 +2,8 @@
 
 import { CARD_ART_KINDS } from "@mocodb/game-data/card-art";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
-import {
-	listLead,
-	shelfSort,
-	statNumber,
-} from "@mocodb/game-data/stats/registry";
+import { listLead, shelfSort } from "@mocodb/game-data/stats/registry";
+import { usePhone } from "@mocodb/ui/hooks/use-phone";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronLeftIcon,
@@ -15,33 +12,53 @@ import {
 	type LucideIcon,
 	RotateCwIcon,
 } from "lucide-react";
-import { type RefObject, useEffect, useMemo, useState } from "react";
+import {
+	type RefObject,
+	useDeferredValue,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import { KindTile } from "@/components/game/bits";
+import {
+	focusSearch,
+	ListControls,
+	ListEmpty,
+} from "@/components/list/list-controls";
+import { ListFilters } from "@/components/list/list-filters";
 import {
 	RECORD_SURFACE,
 	type RecordItem,
 } from "@/components/records/record-art";
 import { RecordCollection } from "@/components/records/record-collection";
 import { KIND_STYLE } from "@/lib/kind-style";
+import { kindSpec, STAT_SORT } from "@/lib/list/kind-spec";
+import { forgetSearch } from "@/lib/list/list-memory";
+import {
+	clearList,
+	EMPTY_LIST,
+	type ListState,
+	narrowed,
+	sameList,
+	sortOf,
+	viewList,
+} from "@/lib/list/list-view";
 import type { KindGlyphs } from "@/lib/map/glyphs";
 import type { Glyph } from "@/lib/map/model";
-import { type RecordsStatus, useRecords } from "@/lib/records/use-records";
+import type { RecordsStatus } from "@/lib/records/use-records";
 import type { KindFace, KindFaces } from "@/lib/screen/faces";
 import { LIST_PAGE, type ListSeed } from "@/lib/screen/list-seed";
 import { KIND_GROUPS } from "@/lib/screen/panel-path";
 
 import { BACK, HEAD, number, PANEL_TITLE, ROW } from "./panel-styles";
+import { useKindRecords, useListState } from "./use-kind-list";
 
 const PAGE = LIST_PAGE;
 
-/** How long after a list came with the page the rest of it is fetched, in milliseconds. */
-const REST_WAIT_MS = 4000;
-
 /** Tiles of the browse index whose pictures load at once: the first two rows. */
 const EAGER_TILES = 4;
-
-type Sort = "name" | "stat";
 
 /** The inside of a row of the browse index that opens a page of game data. */
 function IndexRowBody({
@@ -281,40 +298,6 @@ function moreLabel(status: RecordsStatus, left: number): string {
 		: `Show ${number.format(left)} more`;
 }
 
-/**
- * The records of a kind. A page opened on the list holds its first cards
- * only: the rest is fetched once the page has settled, or as soon as the
- * reader has `asked` for more of it, and `status` speaks of it from then on.
- */
-function useKindList(
-	kind: EntityKind,
-	seed: ListSeed | undefined,
-	asked: boolean
-) {
-	const [settled, setSettled] = useState(false);
-	useEffect(() => {
-		const timer = setTimeout(() => setSettled(true), REST_WAIT_MS);
-		return () => clearTimeout(timer);
-	}, []);
-	const { records, reload, status } = useRecords(
-		kind,
-		undefined,
-		!seed || settled || asked
-	);
-	const whole = status === "ready" ? records : undefined;
-	const total = whole?.length ?? seed?.total ?? 0;
-	if (seed && !asked) {
-		return {
-			items: seed.items,
-			reload,
-			status: "ready" as const,
-			total,
-			whole,
-		};
-	}
-	return { items: whole ?? seed?.items ?? [], reload, status, total, whole };
-}
-
 /** Why a list is not on screen yet, with a way to ask again. */
 function ListNotice({
 	onRetry,
@@ -356,13 +339,14 @@ function ListNotice({
 	return null;
 }
 
-/** One kind as a grid of pictures, sorted, a page at a time. */
+/** One kind as a grid of pictures, searched, filtered and sorted, a page at a time. */
 export function BrowseKind({
 	glyphs,
 	gridClassName,
 	kind,
 	onBack,
 	onOpenRecord,
+	paused,
 	scrollRoot,
 	seed,
 	selectedId,
@@ -373,44 +357,74 @@ export function BrowseKind({
 	kind: EntityKind;
 	onBack: () => void;
 	onOpenRecord: (record: RecordItem) => void;
+	/** A page change is on its way: the address is left alone. */
+	paused: boolean;
 	scrollRoot?: RefObject<HTMLElement | null>;
 	/** The start of the list the page was opened with, when it is this kind. */
 	seed?: ListSeed;
 	selectedId?: string;
 }) {
-	const [sort, setSort] = useState<Sort>("name");
+	const box = useRef<HTMLInputElement>(null);
+	const filtersId = useId();
+	const phone = usePhone();
+	const [filtersOpen, setFiltersOpen] = useState(false);
+	const [wanted, setWanted] = useState(false);
 	const [limit, setLimit] = useState(PAGE);
-	const { items, reload, status, total, whole } = useKindList(
+	const asked = useListState({ kind, paused, seed });
+	// The box follows every key at once, the cards when there is time.
+	const state = useDeferredValue(asked.state);
+	// The first cards came with the page, for what the address asked then.
+	const atSeed = seed && sameList(state, seed.state) ? seed : undefined;
+	const served = limit <= PAGE ? atSeed : undefined;
+	const { reload, status, whole } = useKindRecords(
 		kind,
 		seed,
-		sort === "stat" || limit > PAGE
+		wanted || !served
 	);
+
 	const info = KIND_INFO[kind];
+	const noun = info.plural.toLowerCase();
 	// The registry names the sort when one helps ("Most damage"); a kind
-	// whose lead stat sorts nothing useful gets A to Z only.
+	// whose lead stat sorts nothing useful is not sorted by it.
 	const statSort = useMemo(
-		() => (seed ? seed.sort : shelfSort(kind, items)),
-		[kind, items, seed]
+		() => (seed ? seed.sort : shelfSort(kind, whole ?? [])),
+		[kind, seed, whole]
 	);
-	const sortLabel = statSort?.label;
-	const sorted = useMemo(
+	const spec = useMemo(() => kindSpec(kind, statSort), [kind, statSort]);
+	const view = useMemo(
+		() => (whole ? viewList(whole, spec, state) : undefined),
+		[spec, state, whole]
+	);
+	const filterable = useMemo(
 		() =>
-			sort === "stat" && statSort && whole
-				? [...items].sort(
-						(a, b) =>
-							statNumber(b.stats, statSort.source) -
-							statNumber(a.stats, statSort.source)
-					)
-				: items,
-		[items, sort, statSort, whole]
+			seed
+				? seed.filters
+				: viewList(whole ?? [], spec, EMPTY_LIST).facets.length > 0,
+		[seed, spec, whole]
 	);
+	const total = whole?.length ?? seed?.total ?? 0;
+	const matches = view?.items.length ?? atSeed?.matches;
+	// Until the whole list is here, the cards the page came with stay, dimmed
+	// when they are not what was asked for.
+	const records = served?.items ?? view?.items.slice(0, limit) ?? seed?.items;
+	const stale = Boolean(seed) && !(atSeed || view);
 	// Every card shows the stat the list is sorted by, or the one most of the
 	// kind have, so the cards read alike.
-	const lead = seed ? seed.lead : listLead(kind, items);
-	const statSource = sort === "stat" && statSort ? statSort.source : lead;
-	const shown = sorted.slice(0, limit);
-	const left = total - shown.length;
-	const more = moreLabel(status, left);
+	const lead = seed ? seed.lead : listLead(kind, whole ?? []);
+	const byStat = sortOf(spec, state)?.id === STAT_SORT;
+	const statSource = byStat && statSort ? statSort.source : lead;
+	const left = stale ? 0 : (matches ?? 0) - (records?.length ?? 0);
+	// The first cards say nothing of the rest until the reader asks for it.
+	const restStatus = served ? "ready" : status;
+
+	const change = (next: ListState) => {
+		asked.change(next);
+		setLimit(PAGE);
+	};
+	const clear = () => {
+		change(clearList(asked.state));
+		focusSearch(box);
+	};
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -418,13 +432,18 @@ export function BrowseKind({
 				<button
 					aria-label="Back to every kind"
 					className={BACK}
-					onClick={onBack}
+					onClick={() => {
+						// The words were for this visit; filters and sort stay.
+						asked.settle();
+						forgetSearch(kind);
+						onBack();
+					}}
 					type="button"
 				>
 					<ChevronLeftIcon className="size-4.5 stroke-3" />
 				</button>
 				<h2 className="min-w-0 flex-1 truncate text-2xl">{info.plural}</h2>
-				{seed || status === "ready" ? (
+				{total > 0 ? (
 					<span className="font-bold font-label text-count text-sm tabular-nums">
 						{number.format(total)}
 					</span>
@@ -434,68 +453,78 @@ export function BrowseKind({
 				{KIND_STYLE[kind].blurb}
 			</p>
 
-			{sortLabel && total > 1 ? (
-				<fieldset className="flex gap-1.5 border-0">
-					<legend className="sr-only">Sort</legend>
-					{(
-						[
-							["name", "A to Z"],
-							["stat", sortLabel],
-						] as const
-					).map(([value, label]) => (
-						<button
-							aria-pressed={sort === value}
-							className={cn(
-								"h-8 rounded-full px-3.5 font-bold font-label text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none",
-								sort === value
-									? "bg-moco-cyan text-[#06222e]"
-									: "bg-muted text-muted-foreground hover:text-foreground"
-							)}
-							key={value}
-							onClick={() => {
-								setSort(value);
-								setLimit(PAGE);
-							}}
-							type="button"
-						>
-							{label}
-						</button>
-					))}
-				</fieldset>
-			) : null}
+			<ListControls
+				box={box}
+				filtersId={filtersId}
+				filtersOpen={filtersOpen}
+				hasFilters={filterable}
+				matches={matches}
+				noun={noun}
+				onChange={change}
+				onFiltersOpen={setFiltersOpen}
+				onWant={() => setWanted(true)}
+				spec={spec}
+				state={asked.state}
+				total={total}
+			/>
+			<ListFilters
+				drawer={phone}
+				facets={view?.facets}
+				id={filtersId}
+				matches={matches}
+				noun={noun}
+				onChange={change}
+				onOpenChange={setFiltersOpen}
+				open={filtersOpen}
+				state={asked.state}
+			/>
 
 			{/* Under a list that is there, its button says how the rest is doing. */}
-			{seed && sort === "name" && status === "loading" ? null : (
+			{served || (records && !stale && status === "loading") ? null : (
 				<ListNotice onRetry={reload} plural={info.plural} status={status} />
 			)}
 
-			{seed || status === "ready" ? (
-				<RecordCollection
-					className={cn("gap-2", gridClassName)}
-					glyphs={glyphs}
-					label={info.plural}
-					layout="grid"
-					onSelect={onOpenRecord}
-					records={shown}
-					scrollRoot={scrollRoot}
-					selectedId={selectedId}
-					statSource={statSource}
-				/>
+			{records ? (
+				<div
+					aria-busy={stale}
+					className={cn(
+						"transition-opacity motion-reduce:transition-none",
+						stale && "opacity-50"
+					)}
+				>
+					<RecordCollection
+						className={cn("gap-2", gridClassName)}
+						empty={
+							narrowed(state) ? <ListEmpty noun={noun} onClear={clear} /> : null
+						}
+						glyphs={glyphs}
+						label={info.plural}
+						layout="grid"
+						onSelect={(record) => {
+							asked.settle();
+							onOpenRecord(record);
+						}}
+						records={records}
+						scrollRoot={scrollRoot}
+						selectedId={selectedId}
+						statSource={statSource}
+					/>
+				</div>
 			) : null}
 
-			{left > 0 && (seed || status === "ready") ? (
+			{left > 0 ? (
 				<button
 					className="h-10 rounded-xl bg-muted font-bold font-label text-foreground text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
 					onClick={() => {
-						if (status === "error") {
+						if (restStatus === "error") {
 							reload();
-						} else if (status === "ready") {
+						} else if (restStatus === "ready") {
 							setLimit((n) => n + PAGE);
 						}
 					}}
 					type="button"
 				>
-					{more}
+					{moreLabel(restStatus, left)}
 				</button>
 			) : null}
 		</div>

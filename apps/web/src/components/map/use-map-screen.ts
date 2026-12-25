@@ -14,6 +14,8 @@ import {
 	useScreenTitle,
 	useSheetFit,
 } from "@/components/screen/use-screen-effects";
+import { addressOf, splitQuery, writeList } from "@/lib/list/list-address";
+import { recallList } from "@/lib/list/list-memory";
 import {
 	type Atlas,
 	CATEGORIES,
@@ -277,12 +279,25 @@ export function useMapScreen({
 	const cardLift =
 		phoneSheet === "record" && recordStop === "peek" ? insets.bottom + 8 : 0;
 
-	/** Changes what is open beside the map: a new history entry, no page load. */
+	/**
+	 * Changes what is open beside the map: a new history entry, no page load.
+	 * A list opens with what was last asked of it; its search and filters are
+	 * no other panel's.
+	 */
 	const show = (next: PanelRoute) => {
 		const path = panelPath(next);
 		if (path !== window.location.pathname) {
-			window.history.pushState(null, "", `${path}${window.location.search}`);
+			const { map } = splitQuery(window.location.search);
+			const list =
+				next.view === "kind" ? writeList(recallList(next.kind)) : "";
+			window.history.pushState(null, "", addressOf(path, map, list));
 		}
+	};
+
+	/** The open panel's address on another map; a list keeps what is asked of it. */
+	const samePanel = (query: string): Route => {
+		const { list } = splitQuery(window.location.search);
+		return addressOf(window.location.pathname, query, list) as Route;
 	};
 
 	const select = (id: string | undefined) => {
@@ -343,7 +358,7 @@ export function useMapScreen({
 		});
 		// The path stays: an open record or list comes along to the new map.
 		startTransition(() => {
-			router.push(`${window.location.pathname}?${query}` as Route);
+			router.push(samePanel(query));
 		});
 	};
 
@@ -460,11 +475,11 @@ export function useMapScreen({
 			Boolean(stage.places?.some((place) => place.param === area));
 		if (!onThisMap) {
 			const query = writeLink({ area, off: [], tab: "jobs" });
-			const path = phone
-				? panelPath({ view: "map" })
-				: window.location.pathname;
+			const target = phone
+				? (addressOf(panelPath({ view: "map" }), query) as Route)
+				: samePanel(query);
 			startTransition(() => {
-				router.push(`${path}?${query}` as Route);
+				router.push(target);
 			});
 			return;
 		}

@@ -8,24 +8,64 @@ import { cn } from "@mocodb/ui/lib/utils";
 import { ArrowRightIcon, RouteIcon, XIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useLayoutEffect, useRef } from "react";
+import {
+	type ReactNode,
+	type KeyboardEvent as ReactKeyboardEvent,
+	useDeferredValue,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import { PlacePicture } from "@/components/game/place-picture";
+import {
+	focusSearch,
+	ListControls,
+	ListEmpty,
+} from "@/components/list/list-controls";
+import { ListFilters } from "@/components/list/list-filters";
 import { touchOnly } from "@/components/records/in-view";
-import type { Atlas, AtlasArea, AtlasCampaign } from "@/lib/map/model";
+import { recallList, rememberList } from "@/lib/list/list-memory";
+import {
+	clearList,
+	type ListState,
+	sortOf,
+	viewList,
+} from "@/lib/list/list-view";
+import {
+	AZ_SORT,
+	MAP_SPEC,
+	type MapEntry,
+	mapEntries,
+} from "@/lib/list/map-spec";
+import type {
+	Atlas,
+	AtlasArea,
+	AtlasCampaign,
+	AtlasWorld,
+} from "@/lib/map/model";
 
 import { RouteDrawing, routeBox } from "./campaign-route";
 
 /** Sized for the picker card (at most 44rem wide), not for the window. */
 const GRID = "grid grid-cols-2 gap-2.5 *:min-w-0 sm:grid-cols-3";
 
+/** What the picker's filters and sort are kept under. */
+const MAPS = "maps";
+
 function AreaCard({
 	area,
 	current,
+	note,
 	onPick,
 }: {
 	area: AtlasArea;
 	current: boolean;
+	/** A line under the name: its world, or what tells it from its namesake. */
+	note?: string;
 	onPick: (slug: string) => void;
 }) {
 	return (
@@ -53,14 +93,14 @@ function AreaCard({
 				<span className="break-words font-black font-heading text-sm uppercase leading-tight tracking-tight">
 					{area.name}
 				</span>
-				{area.variant ? (
+				{note ? (
 					<span
 						className={cn(
 							"font-bold text-xs",
 							current ? "text-primary-foreground/80" : "text-muted-foreground"
 						)}
 					>
-						{area.variant}
+						{note}
 					</span>
 				) : null}
 			</span>
@@ -122,8 +162,21 @@ function StoryCard({
 	);
 }
 
-/** Arrow keys move between the cards: left and right in reading order, up and down by column. */
-function moveFocus(event: KeyboardEvent, root: HTMLElement) {
+/** A key that writes a letter, not a shortcut; space presses the card in focus. */
+const isTyping = (event: KeyboardEvent): boolean =>
+	event.key.length === 1 &&
+	event.key !== " " &&
+	!(event.altKey || event.ctrlKey || event.metaKey);
+
+/**
+ * Arrow keys move between the cards: left and right in reading order, up and
+ * down by column, and up from the top row to the search box.
+ */
+function moveFocus(
+	event: KeyboardEvent,
+	root: HTMLElement,
+	search: HTMLElement | null
+) {
 	const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
 	if (!keys.includes(event.key)) {
 		return;
@@ -161,6 +214,10 @@ function moveFocus(event: KeyboardEvent, root: HTMLElement) {
 			}
 		});
 	}
+	if (event.key === "ArrowUp" && to === from) {
+		search?.focus();
+		return;
+	}
 	const next = cards[to];
 	if (next) {
 		next.focus({ preventScroll: true });
@@ -176,8 +233,11 @@ function moveFocus(event: KeyboardEvent, root: HTMLElement) {
 
 /**
  * The map picker: the story map first, then every world with its areas, in
- * one list that scrolls inside the picker card under the top bar. Arrow keys
- * move between cards; Escape and a click outside close it (the popover).
+ * one list that scrolls inside the picker card under the top bar, with the
+ * search, filters and sorts of every list on top. Typing goes to the search
+ * from anywhere on the list and Enter opens its first match. Arrow keys
+ * move between cards, up from the top row to the search; Escape and a click
+ * outside close it (the popover).
  */
 export function AreaAtlas({
 	atlas,
@@ -192,21 +252,72 @@ export function AreaAtlas({
 	onPick: (slug: string) => void;
 }) {
 	const list = useRef<HTMLDivElement>(null);
+	const box = useRef<HTMLInputElement>(null);
+	const filtersId = useId();
 	const phone = useCredenzaPhone();
 	// The card opens at once with its title; its hundred pictures and cards
 	// follow in the next render, so the press does not wait for them.
 	const ready = useDeferredValue<boolean>(true, false);
+	const [filtersOpen, setFiltersOpen] = useState(false);
+	// The filters and the sort are the reader's from last time; the search is new.
+	const [state, setState] = useState(
+		(): ListState => ({ ...recallList(MAPS), search: "" })
+	);
+	const entries = useMemo(() => mapEntries(atlas), [atlas]);
+	const view = useMemo(
+		() => viewList(entries, MAP_SPEC, state),
+		[entries, state]
+	);
 
-	// Arrow keys move between the cards of the list.
+	const toTop = () => {
+		if (list.current) {
+			list.current.scrollTop = 0;
+		}
+	};
+	const change = (next: ListState) => {
+		setState(next);
+		rememberList(MAPS, { ...next, search: "" });
+	};
+	const changeFromTop = (next: ListState) => {
+		change(next);
+		toTop();
+	};
+
+	// Arrow keys move between the cards of the list; a letter goes to the search.
 	useEffect(() => {
 		const root = list.current;
 		if (!root) {
 			return;
 		}
-		const onKey = (event: KeyboardEvent) => moveFocus(event, root);
+		const onKey = (event: KeyboardEvent) => {
+			if (isTyping(event) && document.activeElement?.matches("[data-pick]")) {
+				// The key itself lands in the box that now has the focus.
+				box.current?.focus();
+				return;
+			}
+			moveFocus(event, root, box.current);
+		};
 		root.addEventListener("keydown", onKey);
 		return () => root.removeEventListener("keydown", onKey);
 	}, []);
+
+	const onSearchKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+		if (event.key === "ArrowDown") {
+			event.preventDefault();
+			list.current?.querySelector<HTMLElement>("[data-pick]")?.focus();
+			return;
+		}
+		const [first] = view.items;
+		if (
+			event.key === "Enter" &&
+			!event.nativeEvent.isComposing &&
+			state.search.trim() &&
+			first
+		) {
+			event.preventDefault();
+			onPick(first.param);
+		}
+	};
 
 	// Open on the area on screen, so a neighbour is one arrow key away.
 	useLayoutEffect(() => {
@@ -216,24 +327,25 @@ export function AreaAtlas({
 		const here = list.current?.querySelector<HTMLElement>(
 			'[data-pick][aria-current="true"]'
 		);
-		const box = list.current;
-		if (here && box) {
+		const root = list.current;
+		if (here && root) {
 			// Scroll the list only, never the page under it. Offsets, not
 			// screen boxes: the card is still zooming in at this point.
 			let top = 0;
 			for (
 				let node: HTMLElement | null = here;
-				node && node !== box;
+				node && node !== root;
 				node = node.offsetParent as HTMLElement | null
 			) {
 				top += node.offsetTop;
 			}
-			box.scrollTop = top - box.clientHeight / 2 + here.offsetHeight / 2;
-			// The picker took the focus before its cards were there: hand it to
-			// the map on screen. Not on touch: no keyboard to use it there.
-			if (!touchOnly()) {
-				here.focus({ preventScroll: true });
-			}
+			root.scrollTop = top - root.clientHeight / 2 + here.offsetHeight / 2;
+		}
+		// The picker took the focus before its cards were there: hand it to the
+		// map on screen, or to the search when a filter leaves that map out.
+		// Not on touch: no keyboard to use it there.
+		if (!touchOnly()) {
+			(here ?? box.current)?.focus({ preventScroll: true });
 		}
 	}, [ready]);
 
@@ -260,12 +372,56 @@ export function AreaAtlas({
 				</div>
 			)}
 
+			<ListControls
+				box={box}
+				className="shrink-0 px-4 pt-1 pb-2"
+				filtersId={filtersId}
+				filtersOpen={filtersOpen}
+				hasFilters
+				matches={view.items.length}
+				noun="maps"
+				onChange={changeFromTop}
+				onFiltersOpen={(open) => {
+					setFiltersOpen(open);
+					toTop();
+				}}
+				onSearchKey={onSearchKey}
+				spec={MAP_SPEC}
+				state={state}
+				total={entries.length}
+			/>
+
 			<div
 				className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 pt-1 pb-5"
 				ref={list}
 			>
+				{/* In the list, not in a drawer of its own: on a phone this is one already. */}
+				<ListFilters
+					facets={view.facets}
+					id={filtersId}
+					matches={view.items.length}
+					noun="maps"
+					onChange={change}
+					onOpenChange={setFiltersOpen}
+					open={filtersOpen}
+					state={state}
+				/>
 				{ready ? (
-					<AtlasList atlas={atlas} current={current} onPick={onPick} />
+					<AtlasList
+						current={current}
+						empty={
+							<ListEmpty
+								noun="maps"
+								onClear={() => {
+									changeFromTop(clearList(state));
+									focusSearch(box);
+								}}
+							/>
+						}
+						entries={view.items}
+						inOneList={sortOf(MAP_SPEC, state)?.id === AZ_SORT}
+						onPick={onPick}
+					/>
 				) : (
 					// Holds the card at its full height until then.
 					<div aria-hidden="true" className="h-dvh shrink-0" />
@@ -275,21 +431,66 @@ export function AreaAtlas({
 	);
 }
 
-/** Every map there is: the story maps, then each world with its areas. */
-function AtlasList({
-	atlas,
-	current,
-	onPick,
-}: {
-	atlas: Atlas;
+interface CardsProps {
 	current: string;
+	entries: readonly MapEntry[];
 	onPick: (slug: string) => void;
+}
+
+/** Areas as a grid of cards; `named` puts the world under each. */
+function AreaGrid({
+	current,
+	entries,
+	named = false,
+	onPick,
+}: CardsProps & { named?: boolean }) {
+	return (
+		<ul className={GRID}>
+			{entries.map((entry) =>
+				entry.area ? (
+					<li key={entry.param}>
+						<AreaCard
+							area={entry.area}
+							current={entry.param === current}
+							note={[named && entry.world.name, entry.area.variant]
+								.filter(Boolean)
+								.join(", ")}
+							onPick={onPick}
+						/>
+					</li>
+				) : null
+			)}
+		</ul>
+	);
+}
+
+/** The maps the search and filters leave: the story maps, then each world with its areas, or every area in one A to Z grid. */
+function AtlasList({
+	current,
+	empty,
+	entries,
+	inOneList,
+	onPick,
+}: CardsProps & {
+	/** Shown when no map is left. */
+	empty: ReactNode;
+	inOneList: boolean;
 }) {
+	if (entries.length === 0) {
+		return empty;
+	}
+	const worlds = new Map<AtlasWorld, MapEntry[]>();
+	for (const entry of entries) {
+		if (entry.area) {
+			worlds.set(entry.world, [...(worlds.get(entry.world) ?? []), entry]);
+		}
+	}
+	const stories = entries.flatMap(({ campaign }) => campaign ?? []);
 	return (
 		<>
-			{atlas.campaigns.length > 0 ? (
+			{stories.length > 0 ? (
 				<section aria-label="Story maps" className="flex flex-col gap-3">
-					{atlas.campaigns.map((item) => (
+					{stories.map((item) => (
 						<StoryCard
 							campaign={item}
 							current={current === `campaign:${item.slug}`}
@@ -300,79 +501,77 @@ function AtlasList({
 				</section>
 			) : null}
 
-			{atlas.worlds.map((world) => {
-				const plain = world.areas.filter((area) => !area.variant);
-				const copies = world.areas.filter((area) => area.variant);
-				return (
-					<section
-						aria-labelledby={`world-${world.slug}`}
-						className="flex flex-col gap-3"
+			{inOneList ? (
+				<AreaGrid current={current} entries={entries} named onPick={onPick} />
+			) : (
+				[...worlds].map(([world, areas]) => (
+					<WorldSection
+						current={current}
+						entries={areas}
 						key={world.slug}
-					>
-						<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
-							<h3
-								className="flex items-center gap-2.5 text-lg"
-								id={`world-${world.slug}`}
-							>
-								{world.iconUrl ? (
-									// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
-									<img
-										alt=""
-										className="size-8 object-contain"
-										decoding="async"
-										height={96}
-										src={world.iconUrl}
-										width={96}
-									/>
-								) : null}
-								{world.name}
-								<span className="font-black font-heading text-muted-foreground text-sm">
-									{world.areas.length}
-								</span>
-							</h3>
-							<Link
-								className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-								href={`/map/${world.slug}` as Route}
-							>
-								Who spawns where
-								<ArrowRightIcon
-									aria-hidden="true"
-									className="size-3.5 stroke-3"
-								/>
-							</Link>
-						</div>
-						<ul className={GRID}>
-							{plain.map((area) => (
-								<li key={area.slug}>
-									<AreaCard
-										area={area}
-										current={area.slug === current}
-										onPick={onPick}
-									/>
-								</li>
-							))}
-						</ul>
-						{copies.length > 0 ? (
-							<>
-								<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
-									Story and tutorial copies
-								</h4>
-								<ul className={GRID}>
-									{copies.map((area) => (
-										<li key={area.slug}>
-											<AreaCard
-												area={area}
-												current={area.slug === current}
-												onPick={onPick}
-											/>
-										</li>
-									))}
-								</ul>
-							</>
-						) : null}
-					</section>
-				);
-			})}
+						onPick={onPick}
+						world={world}
+					/>
+				))
+			)}
 		</>
+	);
+}
+
+/** One world: its areas, then the story and tutorial copies of them. */
+function WorldSection({
+	current,
+	entries,
+	onPick,
+	world,
+}: CardsProps & { world: AtlasWorld }) {
+	const plain = entries.filter((entry) => entry.type === "area");
+	const copies = entries.filter((entry) => entry.type === "copy");
+	return (
+		<section
+			aria-labelledby={`world-${world.slug}`}
+			className="flex flex-col gap-3"
+		>
+			<div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-1 bg-popover px-1 py-2 dark:bg-card">
+				<h3
+					className="flex items-center gap-2.5 text-lg"
+					id={`world-${world.slug}`}
+				>
+					{world.iconUrl ? (
+						// biome-ignore lint/performance/noImgElement: world badges come from the game API at their final size
+						<img
+							alt=""
+							className="size-8 object-contain"
+							decoding="async"
+							height={96}
+							src={world.iconUrl}
+							width={96}
+						/>
+					) : null}
+					{world.name}
+					<span className="font-black font-heading text-muted-foreground text-sm">
+						{entries.length}
+					</span>
+				</h3>
+				<Link
+					className="inline-flex items-center gap-1.5 font-black font-heading text-heading-accent text-xs uppercase tracking-wide outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
+					href={`/map/${world.slug}` as Route}
+				>
+					Who spawns where
+					<ArrowRightIcon aria-hidden="true" className="size-3.5 stroke-3" />
+				</Link>
+			</div>
+			{plain.length > 0 ? (
+				<AreaGrid current={current} entries={plain} onPick={onPick} />
+			) : null}
+			{copies.length > 0 ? (
+				<>
+					<h4 className="mt-2 font-black font-heading text-muted-foreground text-xs uppercase tracking-wider">
+						Story and tutorial copies
+					</h4>
+					<AreaGrid current={current} entries={copies} onPick={onPick} />
+				</>
+			) : null}
+		</section>
 	);
 }

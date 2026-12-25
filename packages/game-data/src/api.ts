@@ -11,8 +11,37 @@ import type { MapZone } from "./zone";
 /** Art shortcuts on lists and details (see art.ts for the sizes). */
 export type ArtShortcuts = ArtShortcutUrls;
 
+/**
+ * One way the game's files give out a cosmetic (CosmeticSource in entity.ts):
+ * a sprint's free or premium track, a story quest, or a starter outfit.
+ */
+export type CosmeticWay =
+	| "sprintFree"
+	| "sprintPremium"
+	| "starter"
+	| "storyQuest";
+
+/**
+ * What the lists (GET /api/entities/:kind) are filtered and sorted by. Each
+ * field is there only when the game's files say it. Search results have none.
+ */
+export interface ListFacts {
+	/** Outfits, rides and weapon skins: the cosmetic set, such as "Bubble Rush". */
+	collection?: string;
+	/** Weapon skins: a golden variant. */
+	golden?: true;
+	/** Outfits, rides and weapon skins: Basic, Epic or Legendary. */
+	rarity?: string;
+	/** Outfits, rides and weapon skins: how the game gives it out. */
+	sources?: CosmeticWay[];
+	/** Weapon skins: the name of the weapon it is for. */
+	weapon?: string;
+	/** Areas, rifts and dojos: the world they are in. Creatures and events: every world they spawn in. */
+	worlds?: string[];
+}
+
 /** List item returned by the API; never contains unreleased records. */
-export interface EntitySummary extends ArtShortcuts {
+export interface EntitySummary extends ArtShortcuts, ListFacts {
 	/**
 	 * Questlines, story quests and campaigns only: the picture of their cards,
 	 * game art of a record their data links (card-art.ts). Absent when none

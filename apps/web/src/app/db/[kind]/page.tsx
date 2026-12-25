@@ -61,7 +61,7 @@ export default async function KindPage({
 			{items ? <JsonLd data={kindListLd(kind, items)} /> : null}
 			<MapScreen
 				query={query}
-				seed={items ? { list: listSeed(kind, items) } : undefined}
+				seed={items ? { list: listSeed(kind, items, query) } : undefined}
 			/>
 		</>
 	);

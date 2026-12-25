@@ -3,8 +3,9 @@
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 
 import type { Insets, StageHandle } from "@/components/map/map-stage";
+import { addressOf, splitQuery } from "@/lib/list/list-address";
 import { type ViewState, writeLink } from "@/lib/map/model";
-import type { PanelRoute } from "@/lib/screen/panel-path";
+import { type PanelRoute, readPanelPath } from "@/lib/screen/panel-path";
 import { titleOf } from "@/lib/screen/panel-state";
 
 import type { SheetStop } from "./sheet";
@@ -15,7 +16,9 @@ const SHEET_PEEK_PX = 108;
 
 /**
  * Keeps the address in step with the screen, without a page load. The path
- * is the panel's; only the query string, the map's own state, is written.
+ * is the panel's; of the query string only the map's own state is written.
+ * A list's search and filters stay as they are while the list is open
+ * (use-kind-list.ts writes those).
  */
 export function useAddressSync({
 	area,
@@ -70,8 +73,11 @@ export function useAddressSync({
 		// change the router still holds the old one, and writing that back
 		// would undo it.
 		const path = window.location.pathname;
-		const url = query ? `${path}?${query}` : path;
-		if (url !== `${path}${window.location.search}`) {
+		const { search } = window.location;
+		const list =
+			readPanelPath(path).view === "kind" ? splitQuery(search).list : "";
+		const url = addressOf(path, query, list);
+		if (url !== `${path}${search}`) {
 			window.history.replaceState(null, "", url);
 		}
 	}, [area, focus, home, jobs, marker, pathname, paused, record, view]);

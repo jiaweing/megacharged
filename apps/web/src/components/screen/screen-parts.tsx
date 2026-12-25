@@ -176,14 +176,22 @@ export function MapPicker({
 				aria-label="Pick a map"
 				// A solid island like the panels on the map (island.css).
 				className="moco-island h-[min(40rem,var(--available-height))] w-[min(44rem,var(--available-width))] rounded-[1.5rem] shadow-(--island-shadow)"
+				// As tall as a drawer gets however short a search makes the list,
+				// and above the phone's keyboard while the search is typed.
+				drawerClassName="mb-[var(--keyboard,0px)] h-[50dvh]"
 				// Focus lands on the map on screen, so a neighbour is one arrow
-				// key away. Not on touch: no keyboard to use it there.
+				// key away, or on the search when a filter leaves that map out.
+				// Not on touch: no keyboard to use it there.
 				initialFocus={(type) =>
 					type === "touch"
 						? false
 						: (document.querySelector<HTMLElement>(
 								'[data-slot="popover-content"] [data-pick][aria-current="true"]'
-							) ?? true)
+							) ??
+							document.querySelector<HTMLElement>(
+								'[data-slot="popover-content"] [data-list-search]'
+							) ??
+							true)
 				}
 			>
 				{children}

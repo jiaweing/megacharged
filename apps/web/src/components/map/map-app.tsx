@@ -300,6 +300,7 @@ export function MapApp({
 						browseKind
 					)
 				}
+				paused={pending}
 				scrollRoot={scrollRoot}
 				seed={seed?.list?.kind === browseKind ? seed.list : undefined}
 				selectedId={recordId}
@@ -378,7 +379,8 @@ export function MapApp({
 	const panelSheet = () => (
 		<Sheet
 			bodyRef={sheetScroll}
-			className="lg:hidden"
+			// Above the phone's keyboard while a list's search box is typed in.
+			className="mb-[var(--keyboard,0px)] lg:hidden"
 			label="Legend, jobs and browse"
 			onClose={() => {
 				setLegendSheet(false);

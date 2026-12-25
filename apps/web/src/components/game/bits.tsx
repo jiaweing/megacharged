@@ -1,23 +1,13 @@
-import type { EntitySummary } from "@mocodb/game-data/api";
 import type { Stat } from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { Shards } from "@mocodb/ui/components/shards";
 import { Tag } from "@mocodb/ui/components/tag";
 import { cn } from "@mocodb/ui/lib/utils";
 import { SearchIcon } from "lucide-react";
-import Link from "next/link";
 import type * as React from "react";
 
 import { GlyphMark } from "@/components/map/category-style";
-import { coverUrlOf, iconUrlOf } from "@/lib/asset";
-import {
-	entityHref,
-	KIND_STYLE,
-	leadStat,
-	PLATE_INK,
-	showStat,
-} from "@/lib/kind-style";
-import type { KindGlyphs } from "@/lib/map/glyphs";
+import { KIND_STYLE, PLATE_INK, showStat } from "@/lib/kind-style";
 import type { Glyph } from "@/lib/map/model";
 
 /**
@@ -150,59 +140,6 @@ export function KindTag({
 		<Tag className={className} tone={KIND_STYLE[kind].tone}>
 			{KIND_INFO[kind].label}
 		</Tag>
-	);
-}
-
-/** A database entry as a chunky card: kind tile, name, the lead stat. */
-export function EntityCard({
-	glyphs,
-	item,
-	showKind = false,
-}: {
-	/** Legend signs for entries without an icon of their own. */
-	glyphs?: KindGlyphs;
-	item: EntitySummary;
-	showKind?: boolean;
-}) {
-	const lead = leadStat(item.stats);
-	const shown = lead ? showStat(lead) : undefined;
-	return (
-		<Link
-			className="group flex items-center gap-4 rounded-2xl bg-card p-4 text-card-foreground shadow-[0_3px_0_var(--surface-lip)] outline-none transition-[translate,box-shadow] duration-100 hover:-translate-y-0.5 hover:shadow-[0_5px_0_var(--surface-lip)] focus-visible:ring-3 focus-visible:ring-ring/60 active:translate-y-0.5 active:shadow-[0_2px_0_var(--surface-lip)] motion-reduce:transition-none"
-			href={entityHref(item.kind, item.slug)}
-		>
-			<KindTile
-				className="transition-transform group-hover:rotate-0"
-				coverUrl={coverUrlOf(item)}
-				glyph={glyphs?.[item.kind]}
-				iconUrl={iconUrlOf(item)}
-				kind={item.kind}
-				plate
-			/>
-			<div className="min-w-0 flex-1">
-				{showKind ? (
-					<p className="font-black font-heading text-[0.7rem] text-muted-foreground uppercase tracking-wider">
-						{KIND_INFO[item.kind].label}
-					</p>
-				) : null}
-				<p className="truncate font-black font-heading text-heading text-lg uppercase leading-tight tracking-tight">
-					{item.name}
-				</p>
-				{item.variant ? (
-					<p className="mt-1 w-fit max-w-full truncate rounded-md bg-moco-chaos/15 px-1.5 py-0.5 font-bold text-heading-accent text-xs">
-						{item.variant}
-					</p>
-				) : null}
-				{shown ? (
-					<p className="mt-0.5 truncate font-semibold text-muted-foreground text-sm">
-						{shown.label}{" "}
-						<span className="font-black font-heading text-heading-accent">
-							{shown.value}
-						</span>
-					</p>
-				) : null}
-			</div>
-		</Link>
 	);
 }
 

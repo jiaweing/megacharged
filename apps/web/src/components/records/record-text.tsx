@@ -49,9 +49,8 @@ function cardName(record: RecordItem): { name: string; variant?: string } {
 }
 
 /**
- * Name, variant and lead stat of a record, in the type of the database
- * cards (EntityCard in components/game/bits.tsx), shared by the row and the
- * grid card.
+ * Name, variant and lead stat of a record, shared by the row and the grid
+ * card.
  */
 export function RecordText({
 	className,
