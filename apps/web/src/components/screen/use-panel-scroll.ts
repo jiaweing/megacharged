@@ -4,6 +4,40 @@ import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import { startsAtTop } from "@/lib/screen/panel-scroll";
 
+/** The desktop panel slides to its new width for 200 ms; this long without a change and it is there. */
+const SETTLED_MS = 400;
+/** The reader took over: the panel stops holding its place. */
+const READER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
+
+/**
+ * Keeps the box at one place while its width still changes. Lines wrap
+ * differently at every width, so the browser would drift from the place it
+ * was given. Returns how to let go early.
+ */
+function holdPlace(box: HTMLElement, place: number): () => void {
+	const reader = new AbortController();
+	let settled: ReturnType<typeof setTimeout> | undefined;
+	const watcher = new ResizeObserver(() => {
+		box.scrollTop = place;
+		clearTimeout(settled);
+		settled = setTimeout(letGo, SETTLED_MS);
+	});
+	function letGo() {
+		clearTimeout(settled);
+		watcher.disconnect();
+		reader.abort();
+	}
+	for (const event of READER_EVENTS) {
+		box.addEventListener(event, letGo, {
+			passive: true,
+			signal: reader.signal,
+		});
+	}
+	box.scrollTop = place;
+	watcher.observe(box);
+	return letGo;
+}
+
 /**
  * Gives every panel in a shared scrolling box a place of its own: a list
  * opens at its top, and Back finds the menu where it was left. On a phone
@@ -14,6 +48,7 @@ export function usePanelScroll(
 	scroller: RefObject<HTMLElement | null>
 ) {
 	const places = useRef(new Map<string, number>());
+	const letGo = useRef<(() => void) | undefined>(undefined);
 	const shown = useRef<{ box: HTMLElement; name: string } | undefined>(
 		undefined
 	);
@@ -38,9 +73,11 @@ export function usePanelScroll(
 			);
 		}
 		if (last) {
-			box.scrollTop = startsAtTop(last.name, name)
+			letGo.current?.();
+			const place = startsAtTop(last.name, name)
 				? 0
 				: (places.current.get(name) ?? 0);
+			letGo.current = holdPlace(box, place);
 		}
 	});
 }
