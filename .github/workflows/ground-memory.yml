@@ -1,0 +1,39 @@
+# Memory of making the map outlines, in a container like the live one: Alpine,
+# 4 processors, 512 MB (issue 47). Reads the public map art, one file at a time.
+name: ground-memory
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ground-memory
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [now, threads1, nocache, both, effort0, effort2, alpha, onepass, onepass0, png]
+    env:
+      IMAGE: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+      API: https://mocodb-api.titan.tf/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ground
+      - name: Map art and sharp
+        run: |
+          mkdir -p work/art
+          cp .github/ground/memory.mjs work/
+          for slug in $(curl -fsS "$API/entities/area?limit=200" | jq -r '.items[].slug'); do
+            curl -fsS "$API/art/map/area/$slug.webp" -o "work/art/$slug.webp"
+          done
+          ls work/art | wc -l
+          docker run --rm -v "$PWD/work:/w" -w /w "$IMAGE" npm install --no-audit --no-fund sharp@0.35.5
+      - name: Measure
+        run: |
+          run() { docker run --rm --cpus=4 "--memory=$1" "--memory-swap=$1" -v "$PWD/work:/w" -w /w "$IMAGE" node memory.mjs "$2" ${{ matrix.variant }} || echo "$2 ${{ matrix.variant }} at $1: exit $?"; }
+          for i in 1 2 3; do run 2g one; done
+          run 2g all
+          run 512m all
