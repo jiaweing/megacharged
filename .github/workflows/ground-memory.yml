@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [now, threads1, nocache, both, effort0, effort2, alpha, onepass, onepass0, png]
+        variant: [now, most4m, most2m, none]
     env:
       IMAGE: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
       API: https://mocodb-api.titan.tf/api
@@ -34,6 +34,6 @@ jobs:
       - name: Measure
         run: |
           run() { docker run --rm --cpus=4 "--memory=$1" "--memory-swap=$1" -v "$PWD/work:/w" -w /w "$IMAGE" node memory.mjs "$2" ${{ matrix.variant }} || echo "$2 ${{ matrix.variant }} at $1: exit $?"; }
-          for i in 1 2 3; do run 2g one; done
+          run 2g one
           run 2g all
           run 512m all

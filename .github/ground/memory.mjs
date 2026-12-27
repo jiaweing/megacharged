@@ -12,18 +12,13 @@ const anon = () =>
 	Number(/^anon (\d+)/m.exec(readFileSync(`${CGROUP}memory.stat`, "utf8"))[1]);
 
 const lossless = { lossless: true };
-const single = { cache: false, threads: 1 };
+const M = 1_000_000;
+/** Largest map that is still made into an outline at its own size, in pixels; larger art is sent as it is. */
 const VARIANTS = {
-	now: { webp: lossless },
-	threads1: { threads: 1, webp: lossless },
-	nocache: { cache: false, webp: lossless },
-	both: { ...single, webp: lossless },
-	effort0: { ...single, webp: { ...lossless, effort: 0 } },
-	effort2: { ...single, webp: { ...lossless, effort: 2 } },
-	alpha: { ...single, webp: { alphaQuality: 100, effort: 0, quality: 1 } },
-	onepass: { ...single, onepass: true, webp: lossless },
-	onepass0: { ...single, onepass: true, webp: { ...lossless, effort: 0 } },
-	png: { ...single, png: true },
+	now: { most: Number.POSITIVE_INFINITY, webp: lossless },
+	most4m: { most: 4 * M, webp: lossless },
+	most2m: { most: 2 * M, webp: lossless },
+	none: { most: 0, webp: lossless },
 };
 const chosen = VARIANTS[variant];
 if (chosen.threads) {
@@ -34,6 +29,12 @@ if (chosen.cache === false) {
 }
 
 async function encode(art, width) {
+	if (width === undefined) {
+		const { height: tall, width: broad } = await sharp(art).metadata();
+		if (tall * broad > chosen.most) {
+			return art;
+		}
+	}
 	const sized = sharp(art).resize({ width, withoutEnlargement: true }).ensureAlpha();
 	if (chosen.onepass) {
 		return sized.linear([0, 0, 0, 1], [0, 0, 0, 0]).webp(chosen.webp).toBuffer();
@@ -94,6 +95,7 @@ const result = {
 	restMb: mb(rest.length),
 	ms,
 	slowestMs: Math.round(slowest),
+	fullKb: Math.round(made.filter((_, i) => jobs[i][1] === undefined).reduce((sum, one) => sum + one.length, 0) / 1024),
 	kb: Math.round(made.reduce((sum, one) => sum + one.length, 0) / 1024),
 };
 if (mode === "one") {
