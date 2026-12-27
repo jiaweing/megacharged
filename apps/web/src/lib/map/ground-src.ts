@@ -6,7 +6,8 @@ import { levelRange, UNIT } from "./zoom-level";
  * .moco-ground-art), so of the game's 2,000 to 3,200 pixel wide art only the
  * outline shows. /ground/<size>/<kind>/<slug>.webp (./ground-encode.ts) sends
  * that outline alone, in the widths below: about a tenth of the bytes on a
- * phone. The browser picks the width from `srcset` and `sizes`. Pure.
+ * phone. "full" is the art as it is. The browser picks the width from
+ * `srcset` and `sizes`. Pure.
  */
 
 /** Widths the outline comes in, in pixels, besides the art's own ("full"). */

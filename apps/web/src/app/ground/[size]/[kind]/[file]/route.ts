@@ -7,7 +7,7 @@ import { GROUND_WIDTHS } from "@/lib/map/ground-src";
 const FILE = /^[a-z0-9][a-z0-9-]{0,119}\.webp$/;
 const VERSION = /^[\w-]{1,64}$/;
 
-/** A size's width in pixels; "full" is the art's own, so it has none. */
+/** A size's width in pixels; "full" is the art itself, so it has none. */
 const SIZES = new Map<string, number | undefined>([
 	["full", undefined],
 	...GROUND_WIDTHS.map((width) => [`${width}`, width] as const),
@@ -20,8 +20,10 @@ const answer = (body: BodyInit, cache: string, type: string): Response =>
 
 /**
  * The outline of a map's art (lib/map/ground-src.ts), kept by browsers and
- * the proxy as long as the art itself. Should an outline not be made, the art
- * is sent as it is: larger, drawn the same.
+ * the proxy as long as the art itself. In full size, or should an outline not
+ * be made, the art is sent as it is: some kilobytes larger, drawn the same.
+ * The outline of a large map in full size takes more memory than the server
+ * has to spare (lib/map/ground-encode.ts).
  */
 export async function GET(
 	request: Request,
@@ -55,18 +57,13 @@ export async function GET(
 	}
 	const cache = art.headers.get("cache-control") ?? "public, max-age=300";
 	const bytes = new Uint8Array(await art.arrayBuffer());
-	try {
-		return answer(
-			await groundOutline(bytes, SIZES.get(size)),
-			cache,
-			"image/webp"
-		);
-	} catch (error) {
-		console.error("ground outline failed", path, error);
-		return answer(
-			bytes,
-			cache,
-			art.headers.get("content-type") ?? "image/webp"
-		);
+	const width = SIZES.get(size);
+	if (width !== undefined) {
+		try {
+			return answer(await groundOutline(bytes, width), cache, "image/webp");
+		} catch (error) {
+			console.error("ground outline failed", path, error);
+		}
 	}
+	return answer(bytes, cache, art.headers.get("content-type") ?? "image/webp");
 }

@@ -24,7 +24,7 @@ const alphaOf = (bytes: Uint8Array): Promise<Buffer> =>
 describe("groundOutline", () => {
 	test("keeps every step of the transparency at the art's own size", async () => {
 		const source = await art();
-		const outline = await groundOutline(source);
+		const outline = await groundOutline(source, 8);
 		expect(await alphaOf(outline)).toEqual(await alphaOf(source));
 	});
 
@@ -38,7 +38,7 @@ describe("groundOutline", () => {
 
 	test("rejects what is not a picture, each time it is asked", async () => {
 		const junk = Uint8Array.from([1, 2, 3]);
-		await expect(groundOutline(junk)).rejects.toThrow();
-		await expect(groundOutline(junk)).rejects.toThrow();
+		await expect(groundOutline(junk, 8)).rejects.toThrow();
+		await expect(groundOutline(junk, 8)).rejects.toThrow();
 	});
 });

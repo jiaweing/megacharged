@@ -3,6 +3,12 @@
 name: ground-memory
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/ground/**
+      - .github/workflows/ground-memory.yml
+      - apps/web/src/lib/map/ground-encode.ts
 permissions:
   contents: read
 concurrency:
@@ -11,29 +17,18 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [now, most4m, most2m, none]
     env:
       IMAGE: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
       API: https://mocodb-api.titan.tf/api
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/ground
       - name: Map art and sharp
         run: |
           mkdir -p work/art
-          cp .github/ground/memory.mjs work/
+          cp .github/ground/memory.mjs apps/web/src/lib/map/ground-encode.ts work/
           for slug in $(curl -fsS "$API/entities/area?limit=200" | jq -r '.items[].slug'); do
             curl -fsS "$API/art/map/area/$slug.webp" -o "work/art/$slug.webp"
           done
-          ls work/art | wc -l
-          docker run --rm -v "$PWD/work:/w" -w /w "$IMAGE" npm install --no-audit --no-fund sharp@0.35.5
+          docker run --rm -v "$PWD/work:/w" -w /w "$IMAGE" npm install --no-audit --no-fund "sharp@$(jq -r .dependencies.sharp apps/web/package.json)"
       - name: Measure
-        run: |
-          run() { docker run --rm --cpus=4 "--memory=$1" "--memory-swap=$1" -v "$PWD/work:/w" -w /w "$IMAGE" node memory.mjs "$2" ${{ matrix.variant }} || echo "$2 ${{ matrix.variant }} at $1: exit $?"; }
-          run 2g one
-          run 2g all
-          run 512m all
+        run: docker run --rm --cpus=4 --memory=512m --memory-swap=512m -v "$PWD/work:/w" -w /w "$IMAGE" node memory.mjs
