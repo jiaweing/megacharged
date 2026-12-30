@@ -36,8 +36,8 @@ export async function entityArtFile(
 	if (!latest) {
 		return;
 	}
-	const fileOf = (doc: { art?: unknown }): string | undefined =>
-		(doc.art as StoredArt | undefined)?.[role]?.files[size];
+	const fileOf = (doc: object): string | undefined =>
+		(doc as { art?: StoredArt }).art?.[role]?.files[size];
 	const files = { [`art.${role}.files`]: 1 };
 	const current = await GameEntityModel.findOne(
 		{ gameVersion: latest, kind, released: true, slug },
