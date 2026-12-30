@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { GameEntityModel, UiArtModel } from "@mocodb/db/models/game.model";
+import {
+	GameEntityModel,
+	GameVersionModel,
+	UiArtModel,
+} from "@mocodb/db/models/game.model";
 import { connectTestDatabase, type TestDatabase } from "@mocodb/db/testing";
 import type {
 	AreaMarkers,
@@ -23,17 +27,23 @@ import {
 	NEW_VERSION,
 	OLD_VERSION,
 	seedGameFixtures,
+	shown,
+	versionRow,
 } from "./game-fixtures";
 
 /*
  * The art API on top of the release-gate fixtures: pictures of released
- * records are served with cache headers, pictures of hidden records and
- * older versions are not, even when their files sit in the art folder.
+ * records are served with cache headers, also of records that are only in an
+ * older version; pictures of hidden records are not, even when their files sit
+ * in the art folder.
  */
 
 /** Content-hash style names (20 hex digits), one per made-up picture. */
 const name = (digit: string) => `${digit.repeat(20)}.webp`;
 const FILES = {
+	charm: name("b"),
+	charmFirst: name("c"),
+	charmStaged: name("d"),
 	coin: name("1"),
 	glyph: name("2"),
 	grub96: name("3"),
@@ -43,6 +53,8 @@ const FILES = {
 	missing: name("a"),
 	oldGlyph: name("7"),
 	oldGrub: name("8"),
+	renamed: name("e"),
+	ring: name("f"),
 	warden: name("9"),
 };
 const BYTES = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]);
@@ -210,6 +222,80 @@ describe("record pictures", () => {
 		expect((await get("/art/icon/weapon/plain-blade/256.webp")).status).toBe(
 			404
 		);
+	});
+});
+
+/** The version before OLD_VERSION, and one that is stored but not live. */
+const FIRST_VERSION = "0.9.0";
+const STAGED_VERSION = "1.0.5";
+
+describe("pictures of records from older versions", () => {
+	const wardenKey = `${HIDDEN_WORD}_warden`;
+
+	beforeAll(async () => {
+		const first = [shown(FIRST_VERSION, "passive", "old_charm", "Old Charm")];
+		const staged = [shown(STAGED_VERSION, "passive", "old_charm", "Old Charm")];
+		await GameEntityModel.insertMany([
+			...first,
+			...staged,
+			shown(OLD_VERSION, "weapon", "renamed_blade", "Brass Blade"),
+			shown(NEW_VERSION, "weapon", "renamed_blade", "Steel Blade"),
+			shown(OLD_VERSION, "boss", wardenKey, `${HIDDEN_WORD} warden`),
+		]);
+		await GameVersionModel.insertMany([
+			versionRow(FIRST_VERSION, first),
+			{ ...versionRow(STAGED_VERSION, staged), live: false },
+		]);
+		const art = (file: string) => ({ icon: square({ "96": file }) });
+		await Promise.all([
+			setArt(FIRST_VERSION, "passive", "old_charm", art(FILES.charmFirst)),
+			setArt(OLD_VERSION, "passive", "old_charm", art(FILES.charm)),
+			setArt(STAGED_VERSION, "passive", "old_charm", art(FILES.charmStaged)),
+			setArt(OLD_VERSION, "weapon", "renamed_blade", art(FILES.renamed)),
+			setArt(OLD_VERSION, "upgradeCore", "faded_ring", art(FILES.ring)),
+			setArt(OLD_VERSION, "boss", wardenKey, art(FILES.warden)),
+		]);
+	});
+
+	/** Status of an icon, and whether the file asked for is the one served. */
+	const askIcon = async (path: string, file: string) => {
+		const response = await get(`/art/icon/${path}/96.webp?v=${version(file)}`);
+		const cache = response.headers.get("cache-control");
+		return {
+			same: cache?.includes("immutable") ?? false,
+			status: response.status,
+		};
+	};
+
+	test("a record gone from the game keeps its last live picture", async () => {
+		expect(await askIcon("passive/old-charm", FILES.charm)).toEqual({
+			same: true,
+			status: 200,
+		});
+		for (const other of [FILES.charmFirst, FILES.charmStaged]) {
+			// biome-ignore lint/performance/noAwaitInLoops: two requests, order kept for readable failures
+			expect(await askIcon("passive/old-charm", other)).toEqual({
+				same: false,
+				status: 200,
+			});
+		}
+	});
+
+	test("a renamed record keeps the picture of its old name", async () => {
+		expect(await askIcon("weapon/brass-blade", FILES.renamed)).toEqual({
+			same: true,
+			status: 200,
+		});
+	});
+
+	test("a record the latest version hides stays hidden", async () => {
+		const answer = await askIcon(`boss/${HIDDEN_WORD}-warden`, FILES.warden);
+		expect(answer.status).toBe(404);
+	});
+
+	test("a record hidden under a new name is hidden under its old one", async () => {
+		const answer = await askIcon("upgradeCore/faded-ring", FILES.ring);
+		expect(answer.status).toBe(404);
 	});
 });
 
