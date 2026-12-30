@@ -69,17 +69,28 @@ const CHIP =
 const STEP_BUTTON =
 	"flex h-8 items-center gap-1 rounded-lg bg-muted font-bold font-label text-foreground text-xs outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
 
-/** The 2D icon of a change, the small fallback of its still. */
+/**
+ * The 2D icon of a change, the small fallback of its still. An icon that does
+ * not load leaves only the name, also when it failed before the page was live.
+ */
 function ChangeIcon({ item }: { item: DiffChange }) {
 	const icon = iconUrlOf(item, 96);
-	return icon ? (
+	const [failed, setFailed] = useState<string>();
+	return icon && icon !== failed ? (
 		// biome-ignore lint/performance/noImgElement: game art comes from the game API at its final size
+		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: an error is an image event, not an interaction
 		<img
 			alt=""
 			className="size-6 shrink-0 rounded-md object-contain"
 			decoding="async"
 			height={24}
 			loading="lazy"
+			onError={() => setFailed(icon)}
+			ref={(image) => {
+				if (image?.complete && image.naturalWidth === 0) {
+					setFailed(icon);
+				}
+			}}
 			src={icon}
 			width={24}
 		/>

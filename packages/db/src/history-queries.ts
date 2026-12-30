@@ -142,15 +142,47 @@ function linkedRefs(
 }
 
 /**
+ * Finds the changes whose record the latest version hides. The image routes
+ * have no picture for those (entityArtFile in art-queries.ts, the same rule),
+ * so the diff must not name one.
+ */
+async function hiddenNow(
+	changes: readonly GameChangeRecord[],
+	latest: string
+): Promise<(change: GameChangeRecord) => boolean> {
+	const rows = await GameEntityModel.find(
+		{
+			$or: [
+				{ key: { $in: changes.map((change) => change.key) } },
+				{ slug: { $in: changes.map((change) => change.slug) } },
+			],
+			gameVersion: latest,
+		},
+		{ key: 1, kind: 1, released: 1, slug: 1 }
+	).lean();
+	const shown = rows.filter((row) => row.released);
+	const hidden = rows.filter((row) => !row.released);
+	const shownSlugs = new Set(shown.map((row) => refId(row.kind, row.slug)));
+	const hiddenSlugs = new Set(hidden.map((row) => refId(row.kind, row.slug)));
+	const hiddenKeys = new Set(hidden.map((row) => refId(row.kind, row.key)));
+	return ({ key, kind, slug }) =>
+		!shownSlugs.has(refId(kind, slug)) &&
+		(hiddenSlugs.has(refId(kind, slug)) || hiddenKeys.has(refId(kind, key)));
+}
+
+/**
  * A change as the patch page lists it, with the record's picture: an added
  * or changed record's from its version, a removed one's from the version
- * before, where it was last released.
+ * before, where it was last released. A record that is hidden now has none.
  */
 const toDiffChange = (
 	change: GameChangeRecord,
-	index: ReleasedIndex
+	index: ReleasedIndex,
+	isHidden: (change: GameChangeRecord) => boolean
 ): DiffChange => {
-	const hit = index.get(refId(change.kind, change.key));
+	const hit = isHidden(change)
+		? undefined
+		: index.get(refId(change.kind, change.key));
 	return {
 		key: change.key,
 		kind: change.kind,
@@ -195,11 +227,12 @@ export async function diffVersion(
 		releasedIndex(previousVersion),
 	]);
 	const [current, before] = indexes;
+	const isHidden = await hiddenNow(changes, numbers.at(-1) ?? gameVersion);
 	const pick = (type: ChangeType): DiffChange[] =>
 		changes
 			.filter((change) => change.type === type)
 			.map((change) =>
-				toDiffChange(change, type === "removed" ? before : current)
+				toDiffChange(change, type === "removed" ? before : current, isHidden)
 			)
 			.sort(byName);
 	return {

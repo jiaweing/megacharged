@@ -14,6 +14,7 @@ import type {
 	EntityDetail,
 	EntitySummary,
 	SpawnArea,
+	VersionDiff,
 } from "@mocodb/game-data/api";
 import type { StoredArt, UiArtItem } from "@mocodb/game-data/art";
 import type { AreaData } from "@mocodb/game-data/entity";
@@ -246,7 +247,9 @@ describe("pictures of records from older versions", () => {
 			versionRow(FIRST_VERSION, first),
 			{ ...versionRow(STAGED_VERSION, staged), live: false },
 		]);
-		const art = (file: string) => ({ icon: square({ "96": file }) });
+		const art = (file: string) => ({
+			icon: square({ "96": file, "256": file }),
+		});
 		await Promise.all([
 			setArt(FIRST_VERSION, "passive", "old_charm", art(FILES.charmFirst)),
 			setArt(OLD_VERSION, "passive", "old_charm", art(FILES.charm)),
@@ -296,6 +299,21 @@ describe("pictures of records from older versions", () => {
 	test("a record hidden under a new name is hidden under its old one", async () => {
 		const answer = await askIcon("upgradeCore/faded-ring", FILES.ring);
 		expect(answer.status).toBe(404);
+	});
+
+	test("a version's changes name only pictures that are served", async () => {
+		const { diff } = await getJson<{ diff: VersionDiff }>(
+			`/diff/${NEW_VERSION}`
+		);
+		const icons = new Map(
+			diff.removed.map((change) => [change.slug, change.iconUrl])
+		);
+		expect(icons.has("faded-ring")).toBe(true);
+		expect(icons.get("faded-ring")).toBeUndefined();
+		const charm = icons.get("old-charm");
+		expect(charm).toContain(`v=${version(FILES.charm)}`);
+		const response = await app.request(charm ?? "");
+		expect(response.status).toBe(200);
 	});
 });
 
