@@ -1,0 +1,117 @@
+# Reads a new game version by hand, on a free GitHub machine (issue 22): the
+# download, the signature check of every APK (issue 41), then data, art, models
+# and stills with tools/extract/update.ts. Nothing goes to the live site here.
+# These logs and files are public, and the package also holds records that are
+# not released, so the package and the full log are stored only encrypted, for
+# the key on the live server. The log here shows results and counts, no names.
+name: game-package
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-package
+jobs:
+  package:
+    if: github.repository == 'jiaweing/megacharged'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      ASTCENC: /opt/astcenc/astcenc
+      MOCODB_UPDATE_INBOX: /mnt/mc/inbox
+      MOCODB_UPDATE_WORK_DIR: /mnt/mc/work
+      MOCODB_UPDATE_STATUS_URL: https://mocodb-api.titan.tf/api/status
+      # Public half of the key; the private half never leaves the live server.
+      PACKAGE_CERT: |
+        -----BEGIN CERTIFICATE-----
+        MIIEJzCCAo+gAwIBAgIUBArsAR12HiiGBw4XqGZSFPbu7YowDQYJKoZIhvcNAQEL
+        BQAwIzEhMB8GA1UEAwwYbWVnYWNoYXJnZWQtZ2FtZS1wYWNrYWdlMB4XDTI2MTIz
+        MTEzNDYyMFoXDTI3MDEzMDEzNDYyMFowIzEhMB8GA1UEAwwYbWVnYWNoYXJnZWQt
+        Z2FtZS1wYWNrYWdlMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAuHYc
+        ygXU6k7y8Uz8lBeH7oSQWNntXZk2w8hxRGssfd4W6d2Pp4BG6fbSPi8kF7/Pbp74
+        7fW8gaOSeHME0JQQPLIkMj0Hxlzb1LoyLEcCeMikCL9nBF2i13b7mu7BPfEZwJfI
+        tN6Kdz7eudQyLtKdCkJ71r0xodFBi3JbLM+CWt+lVsUcRNf5lTLDPPdI6B0c8o/7
+        BKhiOPNvXFvuSO770gd9zZOUoOH9Kv3ro5j09UNoJCsVYTt/i4/dq77wqlzaTWv0
+        bbo07zXD/0tDxjBQas+VqLZP6x3FJnDYQ1CsSXbjTEg0Dsei1/mxCXWXYcXKY+u8
+        wciXl17SNA/pkc5trCuNk8pA7Hsa7wX8NTNaEb2yMXSYUM11+Crg0YIM6m+BT8R/
+        cpgb2uk3DymzfKEDZkQakzNoZMOphcm94CGZYTXSPrIS5Phc8fmDhpHTRZLA70fV
+        AElLfEAosqjBYfWM0Fn9OSlqzj1TfAl5bnG+LSFVZ9eUKstVDd9Sbja3mh8dAgMB
+        AAGjUzBRMB0GA1UdDgQWBBQ5dU46z+JI4rQ5BaVNREcXMeRLzDAfBgNVHSMEGDAW
+        gBQ5dU46z+JI4rQ5BaVNREcXMeRLzDAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3
+        DQEBCwUAA4IBgQB+J6sDt6jEf6viRnxsufQgGaxBqU/j2Y1eFycZjtS6rqRGDctt
+        A67fg0R9C6Q1wxdjcm/Bk9lih1Ey1qRhol2a4QWrG4vGgJThCAONecIZzhWmje9o
+        kjIkVBaK4hr3c+3VTgI7B3wDmKwHOceKTnj8PO98vr+3sGQXAgOUtwQJfeFGC53Y
+        a+qkL9G/N5wt9VRhWRmTzXQVBv+f2UTzc2Y5LgmpvUwLOJR+0jGkg2YnXpd0Fja1
+        kLw9DBS22lXqFFW2Yhj6IA93nZ/cOQ0rSRpQfiiINDJyjBFQeVemIAm5+nGhbYbw
+        hhuffTfAfqYtLYcpTKNnuNf1rLMcck4cvJqQ2qHzHduSTKkzgCkujfH15wlxE3fh
+        kVIocUiHRs68HE3gsmA2z0kEWTC8QOJBdxShyupOBMHuPG8ejR4VEkpfJCmXC+lE
+        hSaS2E+D5wFlwOeuO0Bo31dyvePo0nN1EGylJmvMz43JIp3F48gxQr3ekMP3IRlT
+        Nu/2CPBKXRF0Auo=
+        -----END CERTIFICATE-----
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Room and folders
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo mkdir -p /mnt/mc /opt/astcenc
+          sudo chown "$USER" /mnt/mc /opt/astcenc
+          mkdir -p /mnt/mc/inbox /mnt/mc/work /mnt/mc/log /mnt/mc/out
+          df -h / /mnt
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Art and model tools
+        run: |
+          curl -fsSL -o /tmp/astcenc.zip https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/astcenc-5.7.1-linux-x64.zip
+          echo "f1d576f0801e7701548da78d782f4bf70dfde3673a238d1a2ac0ebd3511b2f37  /tmp/astcenc.zip" | sha256sum -c -
+          unzip -q -j /tmp/astcenc.zip bin/astcenc-sse4.1 -d /opt/astcenc
+          mv /opt/astcenc/astcenc-sse4.1 "$ASTCENC" && chmod 0755 "$ASTCENC"
+          commit=$(sed -n 's/^export const DECODER_COMMIT = "\([0-9a-f]\{40\}\)";$/\1/p' tools/extract/src/models/decoder.ts)
+          git clone -q https://github.com/Daniil-SV/Supercell-Flat-Converter.git /opt/astcenc/conv
+          git -C /opt/astcenc/conv checkout -q "$commit"
+          python3 -m venv /opt/astcenc/venv
+          /opt/astcenc/venv/bin/pip install -q binary-reader flatbuffers 'numpy<2'
+          npx -y playwright@1.57.0 install --with-deps chromium-headless-shell >/tmp/browser.log 2>&1 || { tail -20 /tmp/browser.log; exit 1; }
+          shell=$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1)
+          test -x "$shell"
+          printf '#!/bin/sh\nexec "%s" --no-sandbox --disable-dev-shm-usage "$@"\n' "$shell" > /opt/astcenc/chrome.sh
+          chmod +x /opt/astcenc/chrome.sh
+      # A refusal or a bot check ends the run here; it is never worked around.
+      - name: Fetch the game file
+        run: |
+          rc=0
+          bun tools/extract/update.ts fetch > /mnt/mc/log/fetch.log 2>&1 || rc=$?
+          tail -n 1 /mnt/mc/log/fetch.log | jq -c '{result, exitCode, storeVersion, liveVersion, note, error}' || true
+          echo "exit $rc"
+          ls -l "$MOCODB_UPDATE_INBOX"
+          exit "$rc"
+      - name: Check the signature and extract
+        run: |
+          test -n "$(ls "$MOCODB_UPDATE_INBOX"/*.xapk)"
+          export MOCODB_MODELS_DECODER=/opt/astcenc/conv MOCODB_MODELS_PYTHON=/opt/astcenc/venv/bin/python MOCODB_STILLS_BROWSER=/opt/astcenc/chrome.sh
+          rc=0
+          bun tools/extract/update.ts extract > /mnt/mc/log/extract.log 2>&1 || rc=$?
+          grep -E '^signature and version [0-9.]+ checked$' /mnt/mc/log/extract.log || true
+          tail -n 1 /mnt/mc/log/extract.log | jq -c '{result, exitCode, storeVersion, gameVersion, bundle, steps}' || true
+          echo "exit $rc"
+          exit "$rc"
+      - name: Encrypt
+        if: always()
+        run: |
+          printf '%s' "$PACKAGE_CERT" > /tmp/cert.pem
+          shopt -s nullglob
+          for f in /mnt/mc/log/*.log "$MOCODB_UPDATE_WORK_DIR"/handover/*; do
+            openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -in "$f" -out "/mnt/mc/out/$(basename "$f").cms" /tmp/cert.pem
+          done
+          ls -l /mnt/mc/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-package
+          path: /mnt/mc/out/*.cms
+          retention-days: 1
+          compression-level: 0
