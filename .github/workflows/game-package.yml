@@ -14,7 +14,7 @@ concurrency:
 jobs:
   package:
     if: github.repository == 'jiaweing/megacharged'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
       ASTCENC: /opt/astcenc/astcenc
