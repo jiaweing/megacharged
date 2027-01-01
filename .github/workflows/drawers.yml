@@ -1,0 +1,32 @@
+# The phone's drawers on the live site, pulled and swiped by hand from a
+# GitHub runner, with pictures of each step in light and dark, and of the same
+# cards on an iPad and a desktop. Reads only. Never runs on a push.
+name: drawers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: drawers
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [light, dark]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/drawers
+      - run: npm install --no-save --no-audit --no-fund --prefix .github/drawers puppeteer-core@24
+      - run: node .github/drawers/check.mjs
+        env:
+          THEME: ${{ matrix.theme }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drawers-${{ matrix.theme }}
+          path: shots
+          retention-days: 7

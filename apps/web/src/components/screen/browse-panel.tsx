@@ -36,6 +36,7 @@ import { RecordCollection } from "@/components/records/record-collection";
 import { KIND_STYLE } from "@/lib/kind-style";
 import { kindSpec, STAT_SORT } from "@/lib/list/kind-spec";
 import { forgetSearch } from "@/lib/list/list-memory";
+import { holdRow } from "@/lib/list/list-row";
 import {
 	clearList,
 	EMPTY_LIST,
@@ -521,6 +522,8 @@ export function BrowseKind({
 						layout="grid"
 						onSelect={(record) => {
 							asked.settle();
+							// Everything the list holds, not only the cards on screen.
+							holdRow(view?.items ?? records);
 							onOpenRecord(record);
 						}}
 						records={records}

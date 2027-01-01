@@ -14,7 +14,9 @@ import {
 	PanelAside,
 	PhoneBar,
 	RecordAside,
+	RecordSteps,
 	Tabs,
+	tabBeside,
 } from "@/components/screen/screen-parts";
 import { ScreenSearch } from "@/components/screen/screen-search";
 import { Sheet } from "@/components/screen/sheet";
@@ -109,9 +111,11 @@ export function MapApp({
 	const {
 		actions,
 		atlasOpen,
+		beside,
 		browseKind,
 		browsing,
 		cardLift,
+		closePanel,
 		closeRecord,
 		copyLink,
 		desktop,
@@ -140,6 +144,7 @@ export function MapApp({
 		record,
 		recordId,
 		recordRef,
+		recordScroll,
 		recordStop,
 		route,
 		selected,
@@ -157,6 +162,7 @@ export function MapApp({
 		sheetScroll,
 		show,
 		stageRef,
+		stepRecord,
 		tab,
 		toggleItem,
 		visible,
@@ -380,18 +386,17 @@ export function MapApp({
 	const panelSheet = () => (
 		<Sheet
 			bodyRef={sheetScroll}
-			// Above the phone's keyboard while a list's search box is typed in.
-			className="mb-[var(--keyboard,0px)] lg:hidden"
+			className="lg:hidden"
 			label="Legend, jobs and browse"
-			onClose={() => {
-				setLegendSheet(false);
-				if (route.view !== "map") {
-					show({ view: "map" });
+			onClose={closePanel}
+			onStop={setPanelStop}
+			onSwipe={(step) => {
+				const next = tabBeside(tab, step);
+				if (next) {
+					pickTab(next);
 				}
 			}}
-			onStop={setPanelStop}
 			stop={panelStop}
-			stops={["peek", "half"]}
 			title={<Tabs onPick={pickTab} tab={tab} />}
 		>
 			{browsing || tab === "jobs"
@@ -400,15 +405,17 @@ export function MapApp({
 		</Sheet>
 	);
 
-	/** Phone: the open record as a sheet with two sizes, half the screen at most. */
+	/** Phone: the open record as a sheet, with the records beside it in its list. */
 	const recordSheet = (kind: EntityKind) => (
 		<Sheet
+			actions={<RecordSteps beside={beside} onStep={stepRecord} />}
+			bodyRef={recordScroll}
 			className="lg:hidden"
 			label={recordLabel}
 			onClose={closeRecord}
 			onStop={setRecordStop}
+			onSwipe={stepRecord}
 			stop={recordStop}
-			stops={["peek", "half"]}
 			title={
 				<RecordTitle
 					compact
@@ -520,7 +527,10 @@ export function MapApp({
 					<PhoneBar
 						card={card("w-full")}
 						lift={cardLift}
-						onBrowse={() => pickTab("browse")}
+						onBrowse={() => {
+							setPanelStop("half");
+							pickTab("browse");
+						}}
 						onJobs={() => {
 							setPanelStop("half");
 							pickTab("jobs");

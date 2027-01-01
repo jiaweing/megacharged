@@ -28,7 +28,7 @@ import {
  * Credenza (after github.com/redpangilinan/credenza): one API for a card
  * that opens from a button. On a desktop and an iPad it is the popover it
  * always was, next to its button; on a phone it is the bottom drawer
- * (drawer.tsx), half the screen at most, with its body scrolling inside.
+ * (drawer.tsx), which a finger pulls taller, its body scrolling inside.
  * Megacharged has no modal dialogs, so the desktop side is the popover.
  */
 
@@ -86,7 +86,7 @@ function CredenzaContent({
 	"aria-label": label,
 	children,
 	className,
-	drawerClassName,
+	drawerLong,
 	initialFocus,
 	side,
 	sideOffset,
@@ -96,8 +96,8 @@ function CredenzaContent({
 	children: ReactNode;
 	/** The popover's card on a desktop and an iPad. */
 	className?: string;
-	/** The drawer's card on a phone. */
-	drawerClassName?: string;
+	/** On a phone: known to hold more than half the screen (`long` in drawer.tsx). */
+	drawerLong?: boolean;
 	/** Where focus goes on open; touch never opens a keyboard on its own. */
 	initialFocus?: (type: string) => boolean | HTMLElement | null | undefined;
 	side?: "top" | "bottom" | "left" | "right";
@@ -107,8 +107,8 @@ function CredenzaContent({
 		return (
 			<DrawerContent
 				aria-label={label}
-				className={drawerClassName}
 				initialFocus={initialFocus}
+				long={drawerLong}
 			>
 				{children}
 			</DrawerContent>

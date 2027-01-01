@@ -11,6 +11,8 @@ import {
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronDownIcon,
+	ChevronLeftIcon,
+	ChevronRightIcon,
 	LayersIcon,
 	LayoutGridIcon,
 	LinkIcon,
@@ -29,6 +31,7 @@ import { type ReactNode, type RefObject, useEffect, useState } from "react";
 
 import { SettingSwitch } from "@/components/map/filter-rows";
 import type { useMapSettings } from "@/components/map/use-map-settings";
+import type { Beside } from "@/lib/list/list-row";
 import type { PanelTab } from "@/lib/screen/panel-state";
 import { useEscapeClose } from "@/lib/use-escape-close";
 
@@ -83,6 +86,10 @@ const TAB_BUTTON =
 	"flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full font-bold font-label text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/60 motion-reduce:transition-none";
 const ICON_BUTTON =
 	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
+
+/** The tab beside `tab`: 1 for the one on its right, -1 for the one on its left. */
+export const tabBeside = (tab: PanelTab, step: -1 | 1): PanelTab | undefined =>
+	TABS[TABS.findIndex(([value]) => value === tab) + step]?.[0];
 
 /** Legend, Jobs and Browse: the three things the panel beside the map shows. */
 export function Tabs({
@@ -140,7 +147,7 @@ export function Tabs({
 /**
  * The map picker in the top bar: the open map's name, opening the atlas in
  * a card that drops down under it (on a phone, the bottom drawer). The
- * card's list scrolls inside the card; the map stays in view around it.
+ * card's list scrolls inside the card.
  */
 export function MapPicker({
 	children,
@@ -176,9 +183,8 @@ export function MapPicker({
 				aria-label="Pick a map"
 				// A solid island like the panels on the map (island.css).
 				className="moco-island h-[min(40rem,var(--available-height))] w-[min(44rem,var(--available-width))] rounded-[1.5rem] shadow-(--island-shadow)"
-				// As tall as a drawer gets however short a search makes the list,
-				// and above the phone's keyboard while the search is typed.
-				drawerClassName="mb-[var(--keyboard,0px)] h-[50dvh]"
+				// Every map is in it: the same height however short a search makes the list.
+				drawerLong
 				// Focus lands on the map on screen, so a neighbour is one arrow
 				// key away, or on the search when a filter leaves that map out.
 				// Not on touch: no keyboard to use it there.
@@ -573,6 +579,46 @@ export function PhoneBar({
 					Source code
 				</a>
 			</p>
+		</div>
+	);
+}
+
+const STEPS = [
+	["previous", "Previous record", -1, ChevronLeftIcon],
+	["next", "Next record", 1, ChevronRightIcon],
+] as const;
+
+/**
+ * Phone: the record before and the one after the open one, in the list it was
+ * opened from. A swipe across the sheet does the same.
+ */
+export function RecordSteps({
+	beside,
+	onStep,
+}: {
+	beside: Beside;
+	onStep: (step: -1 | 1) => void;
+}) {
+	if (!(beside.previous || beside.next)) {
+		return null;
+	}
+	return (
+		<div className="flex shrink-0">
+			{STEPS.map(([way, label, step, Icon]) => {
+				const record = beside[way];
+				return (
+					<button
+						aria-label={record?.name ? `${label}: ${record.name}` : label}
+						className={cn(ICON_BUTTON, "disabled:opacity-35")}
+						disabled={!record}
+						key={way}
+						onClick={() => onStep(step)}
+						type="button"
+					>
+						<Icon className="size-5 stroke-3" />
+					</button>
+				);
+			})}
 		</div>
 	);
 }

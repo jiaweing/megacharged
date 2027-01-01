@@ -3,66 +3,90 @@
 import {
 	DRAWER_CLOSE_BUTTON,
 	DRAWER_FLOAT,
-	DRAWER_GRIP_BAR,
 	DRAWER_SURFACE,
+	DrawerGrip,
 } from "@mocodb/ui/components/drawer";
+import { useDrawerPull } from "@mocodb/ui/hooks/use-drawer-pull";
+import { usePhone } from "@mocodb/ui/hooks/use-phone";
+import { useSwipe } from "@mocodb/ui/hooks/use-swipe";
+import { CLOSED } from "@mocodb/ui/lib/drawer-pull";
 import { cn } from "@mocodb/ui/lib/utils";
 import { XIcon } from "lucide-react";
-import {
-	type ReactNode,
-	type PointerEvent as ReactPointerEvent,
-	type RefObject,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 
 import { useEscapeClose } from "@/lib/use-escape-close";
 
 /**
  * The phone's bottom sheet over the map: a grab handle, a title row and a
- * body that scrolls inside it. It rests at a few heights ("stops"): drag the
- * handle or tap it to move between them, drag it off the bottom to close.
- * It is never taller than half the screen (50dvh), so the map stays in view
- * above it; the handle and title row stay put while the body scrolls.
- * Heights are worked out from the box the sheet sits in.
+ * body that scrolls inside it. It rests at a few heights ("stops"): a low
+ * one, half the map and, on a phone, all of it under the top bar. Pulled
+ * anywhere it follows the finger between them, and off the bottom it closes;
+ * a list in it scrolls at full height or from its middle. A tap on the
+ * handle steps to the next height, and typing in it takes it all the way up.
+ * An iPad held upright has the two lower heights, pulled by the handle alone.
  *
- * It wears the card of every drawer on a phone (packages/ui drawer.tsx):
- * 8 px in from the sides and the bottom, above the phone's home bar
- * (safe-area-inset-bottom), all four corners rounded. Unlike those drawers
- * it leaves the map live around it, so the map can be moved under it.
- * Esc closes it, as it closes those drawers.
+ * It wears the card of every drawer on a phone (packages/ui drawer.tsx) and
+ * is pulled the same way (use-drawer-pull.ts): 8 px in from the sides and
+ * the bottom, above the phone's home bar (safe-area-inset-bottom) and its
+ * keyboard, all four corners rounded. Unlike those drawers it leaves the map
+ * live around it, so the map can be moved under it. Esc closes it, as it
+ * closes those drawers.
  */
 
-export type SheetStop = "peek" | "half";
+export type SheetStop = "peek" | "half" | "full";
+
+/** The heights, lowest first. An iPad has all but the last. */
+const STOPS = ["peek", "half", "full"] as const;
 
 const PEEK_PX = 108;
-/** The tallest a sheet gets: half the box it sits in (and 50dvh in CSS). */
-const HALF = 0.5;
-/** The gap under the sheet without a home bar (the 0.5rem in DRAWER_FLOAT). */
-const BOTTOM_GAP_PX = 8;
-/** Dragged this far under the lowest stop, the sheet closes. */
-const CLOSE_PULL_PX = 56;
-/** Less movement than this is a tap on the handle, not a drag. */
-const TAP_PX = 6;
+/** The gap under the sheet (the 0.5rem in DRAWER_FLOAT), and over a full one. */
+const GAP_PX = 8;
 
-const tallest = (room: number): number =>
-	Math.max(PEEK_PX, Math.round(room * HALF));
+/** Of the box it sits in, less the home bar; `heightsOf` says the same in pixels. */
+const HEIGHT: Record<SheetStop, string> = {
+	full: "h-[calc(100%_-_env(safe-area-inset-bottom,0px)_-_1rem_-_var(--keyboard,0px))]",
+	half: "h-[max(108px,calc((100%_-_env(safe-area-inset-bottom,0px))_/_2))]",
+	peek: "h-[108px]",
+};
 
-const heightOf = (stop: SheetStop, room: number): number =>
-	stop === "peek" ? PEEK_PX : tallest(room);
+/** The next height for a tap on the handle. */
+function tapped(stop: SheetStop, phone: boolean): SheetStop {
+	if (stop === "half") {
+		return phone ? "full" : "peek";
+	}
+	return "half";
+}
+
+/** The sheet's heights in pixels where it is now, lowest first. */
+function heightsOf(card: HTMLElement | null, phone: boolean): number[] {
+	const parent = card?.parentElement;
+	if (!(card && parent)) {
+		return [];
+	}
+	const { bottom, marginBottom } = getComputedStyle(card);
+	const room =
+		parent.clientHeight - Math.max(0, Number.parseFloat(bottom) - GAP_PX || 0);
+	const half = Math.max(PEEK_PX, room / 2);
+	const covered = Number.parseFloat(marginBottom) || 0;
+	return phone
+		? [PEEK_PX, half, Math.max(half, room - 2 * GAP_PX - covered)]
+		: [PEEK_PX, half];
+}
 
 export function Sheet({
+	actions,
 	bodyRef,
 	children,
 	className,
 	label,
 	onClose,
 	onStop,
-	stop,
-	stops,
+	onSwipe,
+	stop: asked,
 	title,
 }: {
+	/** Buttons in the title row, before the close button. */
+	actions?: ReactNode;
 	/** The scrolling body, for lists that load what is in view. */
 	bodyRef?: RefObject<HTMLDivElement | null>;
 	children: ReactNode;
@@ -71,91 +95,38 @@ export function Sheet({
 	label: string;
 	onClose: () => void;
 	onStop: (stop: SheetStop) => void;
+	/** Phone: a flick across the sheet, 1 to the next thing and -1 to the one before. */
+	onSwipe?: (step: -1 | 1) => void;
 	stop: SheetStop;
-	/** The heights this sheet rests at, lowest first. */
-	stops: readonly SheetStop[];
-	/** The row under the handle: a name, tabs, a close button of its own. */
+	/** The row under the handle: a name or tabs. */
 	title: ReactNode;
 }) {
-	const box = useRef<HTMLDivElement>(null);
+	const phone = usePhone();
+	const [card, setCard] = useState<HTMLElement | null>(null);
+	// A phone turned into something wider keeps no height it does not have.
+	const stop = asked === "full" && !phone ? "half" : asked;
+	const next = tapped(stop, phone);
+	const shrinks = STOPS.indexOf(next) < STOPS.indexOf(stop);
 	useEscapeClose(onClose);
-	const [room, setRoom] = useState(0);
-	const [dragged, setDragged] = useState<number | undefined>(undefined);
-	const drag = useRef<{ from: number; moved: number; start: number } | null>(
-		null
-	);
-
-	useEffect(() => {
-		const parent = box.current?.parentElement;
-		if (!parent) {
-			return;
-		}
-		// The home bar lifts the sheet; its tallest stop shrinks by as much.
-		const measure = () => {
-			const lifted = box.current
-				? Number.parseFloat(getComputedStyle(box.current).bottom) -
-					BOTTOM_GAP_PX
-				: 0;
-			setRoom(parent.clientHeight - Math.max(0, lifted || 0));
-		};
-		measure();
-		const watcher = new ResizeObserver(measure);
-		watcher.observe(parent);
-		return () => watcher.disconnect();
-	}, []);
-
-	const resting = room > 0 ? heightOf(stop, room) : undefined;
-	const height = dragged ?? resting;
-
-	const onDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-		if (resting === undefined) {
-			return;
-		}
-		event.currentTarget.setPointerCapture(event.pointerId);
-		drag.current = { from: resting, moved: 0, start: event.clientY };
-	};
-	const onMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
-		const state = drag.current;
-		if (!state) {
-			return;
-		}
-		const delta = state.start - event.clientY;
-		state.moved = Math.max(state.moved, Math.abs(delta));
-		setDragged(Math.max(40, Math.min(tallest(room), state.from + delta)));
-	};
-	const onUp = () => {
-		const state = drag.current;
-		drag.current = null;
-		const at = dragged;
-		setDragged(undefined);
-		if (!state) {
-			return;
-		}
-		if (state.moved < TAP_PX || at === undefined) {
-			// A tap steps to the next stop up, and from the top back to the lowest.
-			const index = stops.indexOf(stop);
-			const next = stops[(index + 1) % stops.length];
-			if (next) {
-				onStop(next);
+	useSwipe(card, phone ? onSwipe : undefined);
+	const pull = useDrawerPull({
+		anywhere: phone,
+		card,
+		heights: () => heightsOf(card, phone),
+		onRest: (index) => {
+			const rest = STOPS[index];
+			if (index === CLOSED) {
+				onClose();
+			} else if (rest) {
+				onStop(rest);
 			}
-			return;
-		}
-		const lowest = stops[0] ? heightOf(stops[0], room) : PEEK_PX;
-		if (at < lowest - CLOSE_PULL_PX) {
-			onClose();
-			return;
-		}
-		let best = stop;
-		let gap = Number.POSITIVE_INFINITY;
-		for (const candidate of stops) {
-			const distance = Math.abs(heightOf(candidate, room) - at);
-			if (distance < gap) {
-				gap = distance;
-				best = candidate;
+		},
+		onType: () => {
+			if (phone) {
+				onStop("full");
 			}
-		}
-		onStop(best);
-	};
+		},
+	});
 
 	return (
 		<div
@@ -163,29 +134,28 @@ export function Sheet({
 			className={cn(
 				DRAWER_SURFACE,
 				DRAWER_FLOAT,
-				"pointer-events-auto absolute z-30",
-				dragged === undefined &&
-					"transition-[height] duration-200 ease-out motion-reduce:transition-none",
+				"pointer-events-auto absolute z-30 mb-[var(--keyboard,0px)] [transform:translateY(var(--drawer-pull,0px))]",
+				"transition-[transform,height] duration-200 ease-out data-pulling:duration-0 motion-reduce:transition-none",
+				// Sideways is a flick to the next thing, not the browser's.
+				phone && onSwipe && "touch-pan-y",
+				HEIGHT[stop],
 				className
 			)}
 			data-sheet-stop={stop}
-			ref={box}
+			ref={setCard}
 			role="dialog"
-			style={{ height: height === undefined ? "50%" : `${height}px` }}
 		>
-			<button
-				aria-label="Drag to resize, tap for the next size"
-				className="flex h-6 w-full shrink-0 cursor-grab touch-none items-center justify-center outline-none active:cursor-grabbing"
-				onPointerCancel={onUp}
-				onPointerDown={onDown}
-				onPointerMove={onMove}
-				onPointerUp={onUp}
-				type="button"
-			>
-				<span aria-hidden="true" className={DRAWER_GRIP_BAR} />
-			</button>
+			<DrawerGrip
+				label={shrinks ? "Make this smaller" : "Make this taller"}
+				onTap={() => {
+					if (pull.isTap()) {
+						onStop(next);
+					}
+				}}
+			/>
 			<div className="flex shrink-0 items-center gap-2 px-4 pb-2">
 				<div className="min-w-0 flex-1">{title}</div>
+				{actions}
 				<button
 					aria-label="Close"
 					className={DRAWER_CLOSE_BUTTON}

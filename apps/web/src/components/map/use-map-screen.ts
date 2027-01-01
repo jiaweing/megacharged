@@ -17,6 +17,7 @@ import {
 } from "@/components/screen/use-screen-effects";
 import { addressOf, splitQuery, writeList } from "@/lib/list/list-address";
 import { recallList } from "@/lib/list/list-memory";
+import { besideRecord, holdRow } from "@/lib/list/list-row";
 import {
 	type Atlas,
 	CATEGORIES,
@@ -69,7 +70,10 @@ const cardRoom = (): Partial<Insets> =>
 /** Time for the Jobs tab to come up before an area's jobs scroll into view. */
 const JOBS_SCROLL_MS = 150;
 
-/** The height the phone sheet that is up rests at. */
+/**
+ * The height the phone sheet that is up rests at. One pulled up over the
+ * whole map counts as half, so the map under it stays as it was.
+ */
 const stopOf = (
 	sheet: "panel" | "record" | undefined,
 	panel: SheetStop,
@@ -78,7 +82,8 @@ const stopOf = (
 	if (!sheet) {
 		return;
 	}
-	return sheet === "record" ? record : panel;
+	const stop = sheet === "record" ? record : panel;
+	return stop === "full" ? "half" : stop;
 };
 
 /**
@@ -127,6 +132,7 @@ export function useMapScreen({
 	const stageRef = useRef<StageHandle | null>(null);
 	const panelScroll = useRef<HTMLDivElement>(null);
 	const sheetScroll = useRef<HTMLDivElement>(null);
+	const recordScroll = useRef<HTMLDivElement>(null);
 	const [pending, startTransition] = useTransition();
 	// Before the browser has said which, both layouts are in the page and CSS
 	// shows one; after that only the one in use is drawn, so a list is never
@@ -213,6 +219,20 @@ export function useMapScreen({
 	const phonePanel = legendSheet || isBrowseRoute(route);
 	const phoneSheet = phoneSheetOf(phone, Boolean(recordRef), phonePanel);
 
+	// Phone: the records beside the open one in its list, ready for a swipe.
+	const beside = useMemo(() => besideRecord(recordRef), [recordRef]);
+	const ready = phoneSheet === "record" && record.status === "ready";
+	useEffect(() => {
+		if (!ready) {
+			return;
+		}
+		for (const ref of [beside.next, beside.previous]) {
+			if (ref) {
+				prefetchEntity(ref);
+			}
+		}
+	}, [beside, ready]);
+
 	// Daily jobs on the map choose the pins; else the legend does.
 	const base = jobs.markers ?? shownMarkers;
 	// Found markers get no pin when the reader hides them; a picked one stays.
@@ -287,15 +307,21 @@ export function useMapScreen({
 	/**
 	 * Changes what is open beside the map: a new history entry, no page load.
 	 * A list opens with what was last asked of it; its search and filters are
-	 * no other panel's.
+	 * no other panel's. `instead`: in place of the entry that is open, so Back
+	 * still goes to where that one was opened from.
 	 */
-	const show = (next: PanelRoute) => {
+	const show = (next: PanelRoute, instead = false) => {
 		const path = panelPath(next);
 		if (path !== window.location.pathname) {
 			const { map } = splitQuery(window.location.search);
 			const list =
 				next.view === "kind" ? writeList(recallList(next.kind)) : "";
-			window.history.pushState(null, "", addressOf(path, map, list));
+			const address = addressOf(path, map, list);
+			if (instead) {
+				window.history.replaceState(null, "", address);
+			} else {
+				window.history.pushState(null, "", address);
+			}
 		}
 	};
 
@@ -379,6 +405,10 @@ export function useMapScreen({
 			slug: ref.slug,
 			view: "record",
 		};
+		// Opened from a list, the record has others beside it there.
+		if (!from) {
+			holdRow([]);
+		}
 		setNameHint(ref.name);
 		setFromVersion(route.view === "version" ? route.version : undefined);
 		setCameFrom(from);
@@ -423,6 +453,7 @@ export function useMapScreen({
 			return;
 		}
 		if (!isOpen) {
+			holdRow([]);
 			setNameHint(group.name);
 			setFromVersion(undefined);
 			setCameFrom(undefined);
@@ -442,14 +473,50 @@ export function useMapScreen({
 		}
 	};
 
-	const closeRecord = () => {
-		setGoingTo(undefined);
-		// The map goes back to everything when the record that narrowed it closes.
+	/** The map goes back to everything when the record that narrowed it goes. */
+	const widenMap = () => {
 		const key = record.entity?.key;
 		if (recordRef && key && focus === `${recordRef.kind}:${key}`) {
 			setFocus(undefined);
 		}
+	};
+
+	const closeRecord = () => {
+		setGoingTo(undefined);
+		widenMap();
 		show(closeTarget({ browseKind, fromVersion, recordTab }));
+	};
+
+	/**
+	 * Phone: the record before (-1) or after (1) the open one in the list it
+	 * was opened from. The map stays, so going through a list never waits for
+	 * one; a record that is on it gets its pins picked.
+	 */
+	const stepRecord = (step: -1 | 1) => {
+		const next = step > 0 ? beside.next : beside.previous;
+		if (!next || pending) {
+			return;
+		}
+		setNameHint(next.name);
+		setGoingTo(undefined);
+		recordScroll.current?.scrollTo({ top: 0 });
+		show({ kind: next.kind, slug: next.slug, view: "record" }, true);
+		const { group } = placeOf(stage, next);
+		if (group) {
+			pickGroup(group.id);
+			return;
+		}
+		widenMap();
+		setSelectedId(undefined);
+	};
+
+	/** Phone: the sheet with the legend, the jobs and the lists goes away. */
+	const closePanel = () => {
+		setLegendSheet(false);
+		setPanelStop("half");
+		if (route.view !== "map") {
+			show({ view: "map" });
+		}
 	};
 
 	const pickTab = (next: PanelTab) => {
@@ -458,7 +525,7 @@ export function useMapScreen({
 			return;
 		}
 		if (next === "browse") {
-			setPanelStop("half");
+			setPanelStop((stop) => (stop === "peek" ? "half" : stop));
 			show({ view: "browse" });
 		} else {
 			setMapTab(next);
@@ -535,20 +602,31 @@ export function useMapScreen({
 		filters.toggleItem(group);
 	};
 
+	/** A record pulled up over the map steps down for what it shows there. */
+	const showMap = () =>
+		setRecordStop((stop) => (stop === "full" ? "half" : stop));
+
 	const actions: RecordActions = {
-		onGo: go,
+		onGo: (target) => {
+			showMap();
+			go(target);
+		},
 		onJobs: openJobs,
 		onOpen: (entry) => openRecord(entry),
-		onPickGroup: (group) =>
-			pickGroup(focus === group.id ? undefined : group.id),
+		onPickGroup: (group) => {
+			showMap();
+			pickGroup(focus === group.id ? undefined : group.id);
+		},
 	};
 
 	return {
 		actions,
 		atlasOpen,
+		beside,
 		browseKind,
 		browsing,
 		cardLift,
+		closePanel,
 		closeRecord,
 		copyLink,
 		desktop,
@@ -577,6 +655,7 @@ export function useMapScreen({
 		record,
 		recordId,
 		recordRef,
+		recordScroll,
 		recordStop,
 		route,
 		selected,
@@ -594,6 +673,7 @@ export function useMapScreen({
 		sheetScroll,
 		show,
 		stageRef,
+		stepRecord,
 		tab,
 		toggleItem,
 		visible: layers.length,
