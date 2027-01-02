@@ -192,9 +192,9 @@ async function lists() {
 	await page.close();
 }
 
-/** Monsters have filters; the weapons are too few for them. */
+/** Weapon skins have the longest filters, taller than half the phone. */
 async function filters() {
-	const page = await open("/db/monsters", PHONE);
+	const page = await open("/db/weapon-skins", PHONE);
 	await press(page, "Filters", SHEET);
 	const inView = (query) => {
 		const buttons = [...document.querySelectorAll(`${query} button`)];
