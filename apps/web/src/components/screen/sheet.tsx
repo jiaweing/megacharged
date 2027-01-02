@@ -5,7 +5,7 @@ import {
 	DRAWER_FLOAT,
 	DRAWER_SURFACE,
 	DrawerGrip,
-} from "@mocodb/ui/components/drawer";
+} from "@mocodb/ui/components/drawer-look";
 import { useDrawerPull } from "@mocodb/ui/hooks/use-drawer-pull";
 import { usePhone } from "@mocodb/ui/hooks/use-phone";
 import { useSwipe } from "@mocodb/ui/hooks/use-swipe";
@@ -25,8 +25,8 @@ import { useEscapeClose } from "@/lib/use-escape-close";
  * handle steps to the next height, and typing in it takes it all the way up.
  * An iPad held upright has the two lower heights, pulled by the handle alone.
  *
- * It wears the card of every drawer on a phone (packages/ui drawer.tsx) and
- * is pulled the same way (use-drawer-pull.ts): 8 px in from the sides and
+ * It wears the card of every drawer on a phone (packages/ui drawer-look.tsx)
+ * and is pulled the same way (use-drawer-pull.ts): 8 px in from the sides and
  * the bottom, above the phone's home bar (safe-area-inset-bottom) and its
  * keyboard, all four corners rounded. Unlike those drawers it leaves the map
  * live around it, so the map can be moved under it. Esc closes it, as it

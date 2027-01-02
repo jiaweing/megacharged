@@ -8,7 +8,6 @@ import { type ReactNode, type RefObject, useState } from "react";
 import { BrowseIndex, BrowseKind } from "@/components/screen/browse-panel";
 import { RecordTitle } from "@/components/screen/record-title";
 import {
-	MapPicker,
 	MapTools,
 	OpeningMap,
 	PanelAside,
@@ -34,9 +33,9 @@ import type { KindFaces } from "@/lib/screen/faces";
 import type { ScreenSeed } from "@/lib/screen/load";
 import { isVersionRoute, type PanelTab } from "@/lib/screen/panel-state";
 
-import { AreaAtlas } from "./area-atlas";
 import { FilterPanel } from "./filter-panel";
 import { GroundPriority } from "./ground-picture";
+import { MapPicker } from "./map-picker";
 import { MapStage } from "./map-stage";
 import { MarkerCard } from "./marker-card";
 import {
@@ -166,6 +165,10 @@ export function MapApp({
 		toggleItem,
 		visible,
 	} = useMapScreen({ atlas, link, phoneAsks, seed, stage });
+	// Any panel the page opens with covers the map, also one with no seed (/db).
+	const [groundPriority] = useState(
+		route.view === "map" ? undefined : ("low" as const)
+	);
 
 	/** `compact`: the phone sheet, where every category starts folded. */
 	const legend = (compact = false) => (
@@ -432,7 +435,7 @@ export function MapApp({
 			className="relative h-svh min-h-[30rem] w-full overflow-hidden bg-background"
 			data-screen=""
 		>
-			<GroundPriority value={seed ? "low" : undefined}>
+			<GroundPriority value={groundPriority}>
 				<MapStage
 					className="absolute inset-0"
 					focus={focus}
@@ -481,17 +484,13 @@ export function MapApp({
 					stage={stage}
 				/>
 				<MapPicker
+					atlas={atlas}
+					current={stage.param}
 					name={stage.name}
 					onOpenChange={setAtlasOpen}
+					onPick={(slug) => go({ area: slug })}
 					open={atlasOpen}
-				>
-					<AreaAtlas
-						atlas={atlas}
-						current={stage.param}
-						onClose={() => setAtlasOpen(false)}
-						onPick={(slug) => go({ area: slug })}
-					/>
-				</MapPicker>
+				/>
 			</TopBar>
 
 			{/* Under the top bar: the panel, the room for the tools and the record. */}

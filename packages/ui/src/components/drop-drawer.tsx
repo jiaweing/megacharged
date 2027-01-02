@@ -29,6 +29,7 @@ import {
 	type ReactElement,
 	type ReactNode,
 	use,
+	useEffect,
 	useId,
 	useState,
 } from "react";
@@ -71,13 +72,31 @@ function useShown(): boolean {
 	return menu === null || menu.page === use(PageContext);
 }
 
-function DropDrawer({ children }: { children: ReactNode }) {
+function DropDrawer({
+	children,
+	opens = false,
+}: {
+	children: ReactNode;
+	/** Opens as soon as it is there: its button was pressed before its code was in. */
+	opens?: boolean;
+}) {
 	const phone = usePhone();
 	const [open, setOpen] = useState(false);
 	const [pages, setPages] = useState<Page[]>([]);
 
+	// After the first render, closed, so it opens with its usual motion.
+	useEffect(() => {
+		if (opens) {
+			setOpen(true);
+		}
+	}, [opens]);
+
 	if (!phone) {
-		return <DropdownMenu>{children}</DropdownMenu>;
+		return (
+			<DropdownMenu onOpenChange={(next) => setOpen(next)} open={open}>
+				{children}
+			</DropdownMenu>
+		);
 	}
 
 	const menu: DrawerMenu = {

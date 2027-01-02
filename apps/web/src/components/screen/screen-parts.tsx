@@ -1,17 +1,9 @@
 "use client";
 
 import { BRAND_PATH, SOURCE_URL } from "@mocodb/game-data/site";
-import {
-	Credenza,
-	CredenzaBody,
-	CredenzaContent,
-	CredenzaHeader,
-	CredenzaTrigger,
-} from "@mocodb/ui/components/credenza";
 import { PAGER_MARK } from "@mocodb/ui/hooks/use-pager";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
-	ChevronDownIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	LayersIcon,
@@ -22,19 +14,18 @@ import {
 	PanelLeftCloseIcon,
 	PanelLeftOpenIcon,
 	PlusIcon,
-	RouteIcon,
 	ScanIcon,
-	Settings2Icon,
 	XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 
-import { SettingSwitch } from "@/components/map/filter-rows";
-import type { useMapSettings } from "@/components/map/use-map-settings";
+import type { MapOptions } from "@/components/map/use-map-settings";
 import type { Beside } from "@/lib/list/list-row";
 import type { PanelTab } from "@/lib/screen/panel-state";
 import { useEscapeClose } from "@/lib/use-escape-close";
+
+import { MapSettings, TOOL_BUTTON } from "./map-settings";
 
 /**
  * The fixed parts of the one map screen around the map itself: the panel
@@ -152,68 +143,6 @@ export function Tabs({
 				</button>
 			))}
 		</div>
-	);
-}
-
-/**
- * The map picker in the top bar: the open map's name, opening the atlas in
- * a card that drops down under it (on a phone, the bottom drawer). The
- * card's list scrolls inside the card.
- */
-export function MapPicker({
-	children,
-	name,
-	onOpenChange,
-	open,
-}: {
-	children: ReactNode;
-	name: string;
-	onOpenChange: (open: boolean) => void;
-	open: boolean;
-}) {
-	return (
-		<Credenza onOpenChange={onOpenChange} open={open}>
-			<CredenzaTrigger
-				className="group flex h-9 min-w-0 items-center gap-2 rounded-full bg-white/10 pr-2.5 pl-3 text-left text-white outline-none hover:bg-white/20 focus-visible:ring-3 focus-visible:ring-moco-cyan/60 data-popup-open:bg-white/20 max-md:order-1 max-md:flex-1 md:max-w-[19rem]"
-				type="button"
-			>
-				<RouteIcon
-					aria-hidden="true"
-					className="size-4 shrink-0 stroke-[2.5] text-moco-cyan"
-				/>
-				<span className="min-w-0 flex-1 truncate font-label font-semibold text-sm">
-					{name}
-				</span>
-				<span className="sr-only">Pick another map</span>
-				<ChevronDownIcon
-					aria-hidden="true"
-					className="size-4 shrink-0 stroke-3 text-white/70 transition-transform group-hover:translate-y-0.5 group-data-popup-open:translate-y-0 group-data-popup-open:rotate-180"
-				/>
-			</CredenzaTrigger>
-			<CredenzaContent
-				aria-label="Pick a map"
-				// A solid island like the panels on the map (island.css).
-				className="moco-island h-[min(40rem,var(--available-height))] w-[min(44rem,var(--available-width))] rounded-[1.5rem] shadow-(--island-shadow)"
-				// Every map is in it: the same height however short a search makes the list.
-				drawerLong
-				// Focus lands on the map on screen, so a neighbour is one arrow
-				// key away, or on the search when a filter leaves that map out.
-				// Not on touch: no keyboard to use it there.
-				initialFocus={(type) =>
-					type === "touch"
-						? false
-						: (document.querySelector<HTMLElement>(
-								'[data-slot="popover-content"] [data-pick][aria-current="true"]'
-							) ??
-							document.querySelector<HTMLElement>(
-								'[data-slot="popover-content"] [data-list-search]'
-							) ??
-							true)
-				}
-			>
-				{children}
-			</CredenzaContent>
-		</Credenza>
 	);
 }
 
@@ -357,91 +286,9 @@ export function PanelAside({
 	);
 }
 
-type MapOptions = ReturnType<typeof useMapSettings>;
-
 /** The map's buttons, stacked in one rounded capsule (island.css). */
 const TOOL_CAPSULE =
 	"moco-island flex flex-col gap-0.5 rounded-full p-1 text-foreground";
-const TOOL_BUTTON =
-	"flex size-10 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/60 active:scale-95 aria-expanded:bg-muted motion-reduce:transition-none [&_svg]:size-4.5 [&_svg]:stroke-[2.5]";
-
-/**
- * The settings every map shares: grouping, names and found marks, in a card
- * beside the settings button (on a phone, the bottom drawer).
- */
-function MapSettings({ options }: { options: MapOptions }) {
-	const { foundEverywhere, settings } = options;
-	const foundHint = settings.hideFound
-		? `${foundEverywhere} found, not shown`
-		: `${foundEverywhere} found, shown with a tick`;
-	return (
-		<Credenza>
-			<CredenzaTrigger
-				aria-label="Map settings"
-				className={TOOL_BUTTON}
-				title="Map settings"
-				type="button"
-			>
-				<Settings2Icon />
-			</CredenzaTrigger>
-			<CredenzaContent
-				align="start"
-				aria-label="Settings for every map"
-				className="moco-island w-64 rounded-[1.25rem] text-popover-foreground shadow-(--island-shadow)"
-				side="left"
-				sideOffset={12}
-			>
-				<CredenzaHeader className="sr-only">Map settings</CredenzaHeader>
-				<CredenzaBody
-					className="min-h-0 overflow-y-auto p-1.5"
-					drawerClassName="px-2"
-				>
-					<h3 className="flex items-baseline justify-between gap-2 px-3 pt-1.5 pb-1 font-bold font-label text-[0.7rem] text-muted-foreground uppercase tracking-wider">
-						All pins, every map
-						{foundEverywhere > 0 ? (
-							<button
-								className="rounded-sm font-bold font-label text-[0.7rem] text-heading-accent normal-case tracking-normal outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-								onClick={options.clearFound}
-								title="Forget every found mark, on every map"
-								type="button"
-							>
-								Clear found
-							</button>
-						) : null}
-					</h3>
-					<SettingSwitch
-						hint={
-							settings.grouped
-								? "Close pins share a count"
-								: "Only pins on one spot share"
-						}
-						label="Group nearby"
-						on={settings.grouped}
-						onToggle={() => options.set("grouped", !settings.grouped)}
-					/>
-					<SettingSwitch
-						hint={
-							settings.names
-								? "By each pin with room for it"
-								: "Only on the pin you pick"
-						}
-						label="Pin names"
-						on={settings.names}
-						onToggle={() => options.set("names", !settings.names)}
-					/>
-					<SettingSwitch
-						hint={
-							foundEverywhere > 0 ? foundHint : "Tick a pin off on its card"
-						}
-						label="Hide found"
-						on={settings.hideFound}
-						onToggle={() => options.set("hideFound", !settings.hideFound)}
-					/>
-				</CredenzaBody>
-			</CredenzaContent>
-		</Credenza>
-	);
-}
 
 /** The buttons on the map: settings and a link on top, zoom and fit below. */
 export function MapTools({
@@ -539,7 +386,7 @@ export function PhoneBar({
 			className="pointer-events-none absolute inset-x-0 bottom-[env(safe-area-inset-bottom,0px)] z-10 flex flex-col gap-2 px-3 pb-2 *:pointer-events-auto lg:hidden"
 			// The whole-area fit keeps the map clear of this row (FIT_CLEAR in components/map/stage-fit.ts).
 			data-map-fit-clear=""
-			// Above the phone's home bar, like every drawer (DRAWER_FLOAT in packages/ui drawer.tsx).
+			// Above the phone's home bar, like every drawer (DRAWER_FLOAT in packages/ui drawer-look.tsx).
 			style={
 				card && lift > 0
 					? { bottom: `calc(${lift}px + env(safe-area-inset-bottom, 0px))` }

@@ -1,6 +1,11 @@
 "use client";
 
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
+import {
+	DRAWER_CLOSE_BUTTON,
+	DRAWER_SURFACE,
+	DrawerGrip,
+} from "@mocodb/ui/components/drawer-look";
 import { useDrawerPull } from "@mocodb/ui/hooks/use-drawer-pull";
 import { CLOSED } from "@mocodb/ui/lib/drawer-pull";
 import { cn } from "@mocodb/ui/lib/utils";
@@ -31,20 +36,8 @@ import {
  *
  * The map's own sheets (apps/web components/screen/sheet.tsx) rest at
  * several heights over a map that stays live; they wear this same card
- * through DRAWER_SURFACE, DrawerGrip and DRAWER_CLOSE_BUTTON.
+ * (drawer-look.tsx).
  */
-
-/** The card: its parts in a column. It clips, so nothing can scroll the card itself. */
-export const DRAWER_SURFACE =
-	"moco-island flex flex-col overflow-clip rounded-[1.75rem] text-card-foreground data-pulling:select-none";
-
-/** The round close button in the card's title row. */
-export const DRAWER_CLOSE_BUTTON =
-	"flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60";
-
-/** Where the card floats: 8 px from the edges, clear of the home bar. */
-export const DRAWER_FLOAT =
-	"inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))]";
 
 /** Nearly the whole screen: 20 px of the page stay in view over the card. */
 const TALL =
@@ -73,34 +66,6 @@ function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
 
 function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
 	return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />;
-}
-
-const GRIP =
-	"group/grip flex h-6 w-full shrink-0 cursor-grab touch-none select-none items-center justify-center outline-none active:cursor-grabbing";
-
-/** The grab bar on top of the card; with more than one height, a button for the next. */
-function DrawerGrip({ label, onTap }: { label: string; onTap?: () => void }) {
-	const bar = (
-		<span
-			aria-hidden="true"
-			className="h-1.5 w-10 rounded-full bg-foreground/25 group-focus-visible/grip:bg-ring"
-		/>
-	);
-	return onTap ? (
-		<button
-			aria-label={label}
-			className={GRIP}
-			data-drawer-grip=""
-			onClick={onTap}
-			type="button"
-		>
-			{bar}
-		</button>
-	) : (
-		<div aria-hidden="true" className={GRIP} data-drawer-grip="">
-			{bar}
-		</div>
-	);
 }
 
 /** Does a body in the card have more in it than it shows? */
@@ -291,7 +256,6 @@ export {
 	DrawerBody,
 	DrawerClose,
 	DrawerContent,
-	DrawerGrip,
 	DrawerHeader,
 	DrawerTitle,
 	DrawerTrigger,

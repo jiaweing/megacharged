@@ -1,10 +1,3 @@
-import {
-	Drawer,
-	DrawerBody,
-	DrawerContent,
-	DrawerHeader,
-	DrawerTitle,
-} from "@mocodb/ui/components/drawer";
 import { usePhone } from "@mocodb/ui/hooks/use-phone";
 import {
 	type FocusEvent,
@@ -12,7 +5,6 @@ import {
 	type ReactNode,
 	useEffect,
 	useRef,
-	useState,
 } from "react";
 
 import type { Mark } from "@/lib/map/marks";
@@ -21,12 +13,13 @@ import { UNIT } from "@/lib/map/zoom-level";
 
 import { CATEGORY_STYLE } from "./category-style";
 import { GroupBadge } from "./group-badge";
+import { PhoneList } from "./panel-parts";
 
 /**
  * The list of a pile: every marker on one spot that no zoom can split, each a
  * button that picks it. Opens from the pile's "+N" badge, stands on the spot
  * in the map's moving layer, closes on a pick, Escape or a tap elsewhere.
- * On a phone it opens as the bottom drawer instead (PhoneList).
+ * On a phone it opens as the bottom drawer instead (pile-drawer.tsx).
  * Look: packages/ui map-labels.css (.moco-pile-list and its parts).
  */
 export function PileList({
@@ -101,47 +94,6 @@ export function PileList({
 				onClose();
 			})}
 		</SpotList>
-	);
-}
-
-/** Phone: the pile's markers in the bottom drawer, big rows a thumb can hit. */
-function PhoneList({
-	children,
-	label,
-	onClose,
-	onSelect,
-}: {
-	children: (pick: (markerId: string) => void) => ReactNode;
-	label: string;
-	onClose: () => void;
-	onSelect?: (id: string | undefined) => void;
-}) {
-	// Closes with its slide first, then leaves the map.
-	const [open, setOpen] = useState(true);
-	return (
-		<Drawer
-			onOpenChange={setOpen}
-			onOpenChangeComplete={(next) => {
-				if (!next) {
-					onClose();
-				}
-			}}
-			open={open}
-		>
-			<DrawerContent aria-label={label}>
-				<DrawerHeader>
-					<DrawerTitle>{label}</DrawerTitle>
-				</DrawerHeader>
-				<DrawerBody className="px-2">
-					<ul className="moco-pile-items">
-						{children((markerId) => {
-							onSelect?.(markerId);
-							setOpen(false);
-						})}
-					</ul>
-				</DrawerBody>
-			</DrawerContent>
-		</Drawer>
 	);
 }
 
