@@ -31,6 +31,7 @@ import { RecordJobs } from "./record-jobs";
 import { PlaceLists, Residents } from "./record-place";
 import { HERO_BOX, RecordShape } from "./record-shape";
 import { SkinFacts, WeaponSkins } from "./record-skins";
+import { SpawnTimes } from "./record-spawn-times";
 import { QuestSteps, StoryChat } from "./record-story";
 import { RecordTargets } from "./record-targets";
 import { RecordTitle } from "./record-title";
@@ -230,6 +231,7 @@ function KindSections({
 			{CREATURES.includes(kind) ? (
 				<>
 					<Places actions={actions} entity={entity} stage={stage} />
+					<SpawnTimes entity={entity} stage={stage} />
 					<Variants entity={entity} />
 				</>
 			) : null}

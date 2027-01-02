@@ -7,6 +7,7 @@ import type {
 import { artShortcuts, type StoredArt } from "@mocodb/game-data/art";
 import type { AreaData, EntityRef, SpawnSite } from "@mocodb/game-data/entity";
 import { type EntityKind, isSceneKind } from "@mocodb/game-data/kinds";
+import { spawnRules } from "@mocodb/game-data/spawn-rules";
 
 import { getEntity, releasedIndex, resolveVersion } from "./game-queries";
 import { GameEntityModel } from "./models/game.model";
@@ -123,6 +124,7 @@ export async function spawnAreas(
 				markerIds: markers,
 				markers: markers.length,
 				name: doc.name,
+				rules: spawnRules(own),
 				slug: doc.slug,
 				unplaced: own.length - markers.length,
 				variant: doc.variant ?? undefined,

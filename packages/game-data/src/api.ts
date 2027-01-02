@@ -5,6 +5,7 @@ import type { FieldChange } from "./field-diff";
 import type { EntityKind } from "./kinds";
 import type { QuestlineDetails } from "./questline";
 import type { ChangeType } from "./records";
+import type { SpawnRules } from "./spawn-rules";
 import type { StoryQuestData } from "./story-quest";
 import type { MapZone } from "./zone";
 
@@ -122,6 +123,8 @@ export interface SpawnArea {
 	markerIds: string[];
 	markers: number;
 	name: string;
+	/** The spots that come back on a timer; absent when none does (spawn-rules.ts). */
+	rules?: SpawnRules;
 	slug: string;
 	/** Unplaced markers of this record on the map: listed there, no pin. */
 	unplaced: number;
