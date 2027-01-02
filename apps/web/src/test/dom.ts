@@ -5,7 +5,9 @@ import { parseHTML } from "linkedom";
  * A small browser for component tests: linkedom's document as the globals
  * React needs, plus the few browser APIs linkedom lacks (matchMedia,
  * IntersectionObserver, element boxes) as controllable stand-ins. Call
- * `installDom` before importing react-dom/client.
+ * `installDom` before importing react-dom/client, and `removeDom` after the
+ * tests: test files share their globals, and the next one may be about a page
+ * without a browser.
  */
 
 export interface TestDom {
@@ -70,7 +72,40 @@ export function placeAt(element: Element, top: number, height: number): void {
 	});
 }
 
+/** The globals `installDom` sets. */
+const BROWSER_GLOBALS = [
+	"window",
+	"document",
+	"navigator",
+	"HTMLElement",
+	"HTMLImageElement",
+	"Node",
+	"Event",
+	"IntersectionObserver",
+	"IS_REACT_ACT_ENVIRONMENT",
+];
+
+/** What those globals were before, until `removeDom` puts them back. */
+let before: Map<string, PropertyDescriptor | undefined> | undefined;
+
+/** Puts back the globals as they were before the first `installDom`. */
+export function removeDom(): void {
+	for (const [name, descriptor] of before ?? []) {
+		Reflect.deleteProperty(globals, name);
+		if (descriptor) {
+			Object.defineProperty(globals, name, descriptor);
+		}
+	}
+	before = undefined;
+}
+
 export function installDom(): TestDom {
+	before ??= new Map(
+		BROWSER_GLOBALS.map((name) => [
+			name,
+			Object.getOwnPropertyDescriptor(globals, name),
+		])
+	);
 	const { document, window } = parseHTML(
 		'<!doctype html><html><body><div id="root"></div></body></html>'
 	) as unknown as { document: Document; window: Window & typeof globalThis };

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 
-import { fire, installDom, type TestDom } from "@/test/dom";
+import { fire, installDom, removeDom, type TestDom } from "@/test/dom";
 import { SETTLED_MS, useLatePart } from "./use-late-part";
 
 /* A button that stands in for a card whose code comes later. */
@@ -58,6 +58,7 @@ beforeEach(async () => {
 afterEach(async () => {
 	await act(async () => root.unmount());
 	globalThis.setTimeout = realTimeout;
+	removeDom();
 });
 
 test("the code comes once the page has settled, the card with a press", async () => {
