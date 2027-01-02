@@ -17,22 +17,28 @@ import { idHex, UUID_BYTES } from "./prefab";
  * for reading by eye before a reader is written (effects-dump.ts).
  */
 
-/** Types the models step already reads; not followed. */
+/**
+ * Types the models step already reads: not followed from a prefab, only from
+ * an effect, whose picture or mesh they can be.
+ */
 const KNOWN_TYPES: ReadonlySet<string> = new Set([
 	ANIMATION_SET_ASSET,
 	GRAPH_ASSET,
 	RIG_ASSET,
 ]);
-/** Prefab, effect, emitter, and what an emitter draws. */
-const MAX_DEPTH = 4;
-const MAX_ASSETS = 5000;
+/** Prefab, effect, emitter, material, texture graph, and the picture. */
+const MAX_DEPTH = 6;
+const MAX_ASSETS = 20_000;
 const MAX_LISTED = 2_000_000;
 const MAX_DATA_BYTES = 4 * 1024 * 1024;
 const ID_DIGITS = UUID_BYTES * 2;
 const UUIDS = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
 
 export interface DumpedAsset {
-	/** The asset's own data; left out when the list has none or it is too big. */
+	/**
+	 * The asset's own data from the list, or else its file in the APK; left
+	 * out when there is neither or it is too big.
+	 */
 	data?: Uint8Array;
 	file: string;
 	/** Prefabs and assets that name it, by path or id. */
@@ -96,7 +102,7 @@ const bytesOf = (data: unknown): Uint8Array | undefined => {
 		: undefined;
 };
 
-type ReadData = (path: string) => Uint8Array | undefined;
+type ReadData = (asset: Listed) => Uint8Array | undefined;
 
 /**
  * Adds to `out` what one prefab or asset names, and returns the data of the
@@ -107,12 +113,13 @@ function follow(
 	bytes: Uint8Array,
 	listed: Map<string, Listed>,
 	readData: ReadData,
-	out: Map<string, DumpedAsset>
+	out: Map<string, DumpedAsset>,
+	fromPrefab: boolean
 ): [id: string, data: Uint8Array][] {
 	const fresh: [id: string, data: Uint8Array][] = [];
 	for (const id of namedIds(bytes, listed)) {
 		const asset = listed.get(id);
-		if (id === name || !asset || KNOWN_TYPES.has(asset.type)) {
+		if (id === name || !asset || (fromPrefab && KNOWN_TYPES.has(asset.type))) {
 			continue;
 		}
 		const seen = out.get(id);
@@ -123,20 +130,24 @@ function follow(
 		if (out.size === MAX_ASSETS) {
 			throw new Error(`the prefabs lead to more than ${MAX_ASSETS} assets`);
 		}
-		const { file, path, type } = asset;
-		const data = readData(path);
+		const { file, type } = asset;
+		const data = readData(asset);
 		out.set(id, { ...(data ? { data } : {}), file, namedBy: [name], type });
-		if (data) {
+		if (data && data.length <= MAX_DATA_BYTES) {
 			fresh.push([id, data]);
 		}
 	}
 	return fresh;
 }
 
-/** The assets the prefabs (bytes by path) lead to, by id. */
+/**
+ * The assets the prefabs (bytes by path) lead to, by id. `readFile` gives the
+ * bytes of an asset file, for the assets whose data is not in the list.
+ */
 export function dumpAssets(
 	list: Uint8Array,
-	prefabs: ReadonlyMap<string, Uint8Array>
+	prefabs: ReadonlyMap<string, Uint8Array>,
+	readFile: (file: string) => Uint8Array | undefined = () => undefined
 ): Map<string, DumpedAsset> {
 	const db = openList(list);
 	try {
@@ -144,13 +155,14 @@ export function dumpAssets(
 		checkTable(db, "asset", ["data", "path"]);
 		const listed = listAssets(db);
 		const query = db.query("SELECT data FROM asset WHERE path = ? LIMIT 1");
-		const readData: ReadData = (path) =>
-			bytesOf((query.get(path) as { data: unknown } | null)?.data);
+		const readData: ReadData = ({ file, path }) =>
+			bytesOf((query.get(path) as { data: unknown } | null)?.data) ??
+			readFile(file);
 		const out = new Map<string, DumpedAsset>();
 		let layer: [name: string, data: Uint8Array][] = [...prefabs];
 		for (let depth = 0; depth < MAX_DEPTH && layer.length > 0; depth += 1) {
 			layer = layer.flatMap(([name, bytes]) =>
-				follow(name, bytes, listed, readData, out)
+				follow(name, bytes, listed, readData, out, depth === 0)
 			);
 		}
 		return out;

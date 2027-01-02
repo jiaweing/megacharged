@@ -5,8 +5,15 @@
 # not released, so the package and the full log are stored only encrypted, for
 # the key on the live server. The log here shows results and counts, no names.
 name: game-package
+# With "particles" on, the run only copies the particle effect files that the
+# weapon and skin prefabs name (issue 18), from the same file as before.
 on:
   workflow_dispatch:
+    inputs:
+      particles:
+        description: Only the particle effect files of the weapons and skins
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -65,6 +72,7 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Art and model tools
+        if: ${{ !inputs.particles }}
         run: |
           curl -fsSL -o /tmp/astcenc.zip https://github.com/ARM-software/astc-encoder/releases/download/5.7.1/astcenc-5.7.1-linux-x64.zip
           echo "f1d576f0801e7701548da78d782f4bf70dfde3673a238d1a2ac0ebd3511b2f37  /tmp/astcenc.zip" | sha256sum -c -
@@ -106,6 +114,7 @@ jobs:
       # Nothing of the game is read before every APK's signature is checked
       # against its bytes and Supercell's certificate (issue 41).
       - name: Check the signature and extract
+        if: ${{ !inputs.particles }}
         run: |
           export MOCODB_MODELS_DECODER=/opt/astcenc/conv MOCODB_MODELS_PYTHON=/opt/astcenc/venv/bin/python MOCODB_STILLS_BROWSER=/opt/astcenc/chrome.sh
           rc=0
@@ -116,9 +125,24 @@ jobs:
           exit "$rc"
       # For issues 33 and 35: which rigs, clips and models the game names.
       - name: List the model names
+        if: ${{ !inputs.particles }}
         run: |
           bun tools/extract/model-names.ts --apk "$MOCODB_UPDATE_INBOX/mo.co-14.4.8.xapk" --work /mnt/mc/names-apks --out /mnt/mc/names
           tar -C /mnt/mc -czf /mnt/mc/log/names.tar.gz names
+      # The very file whose signatures run 53277132526 checked, by its hash;
+      # run.ts checks them again and says so in its log.
+      - name: Copy the particle effects
+        if: ${{ inputs.particles }}
+        env:
+          CHECKED: 2a7539234328e105abbcbfac0e534abdbae7c90b3848b893d6f201361d77ae18
+        run: |
+          game="$MOCODB_UPDATE_INBOX/mo.co-14.4.8.xapk"
+          echo "$CHECKED  $game" | sha256sum -c --quiet - || { echo "STOP: not the file that was checked"; exit 1; }
+          bun tools/extract/run.ts --apk "$game" --out /mnt/mc/data > /mnt/mc/log/data.log 2>&1 || { echo "STOP: the data does not read"; exit 1; }
+          if grep -E 'SIGNATURE NOT VALID|signer none' /mnt/mc/log/data.log >/dev/null; then echo "STOP: signature"; exit 1; fi
+          bun tools/extract/effects-dump.ts --apk "$game" --data /mnt/mc/data --out /mnt/mc/effects > /mnt/mc/log/effects.log 2>&1 || { echo "STOP: the dump broke"; exit 1; }
+          head -n 1 /mnt/mc/log/effects.log
+          tar -C /mnt/mc -czf /mnt/mc/log/effects.tar.gz effects
       - name: Encrypt
         if: always()
         run: |

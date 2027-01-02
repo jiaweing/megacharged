@@ -251,4 +251,21 @@ describe("the asset dump", () => {
 			type: "MadeUpPicture",
 		});
 	});
+
+	test("an effect's own rig comes along, and files stand in for missing data", () => {
+		const list = assetList([
+			["a", "SCW", "rig"],
+			["b", "MadeUpEffect"],
+			["c", "SCW"],
+		]);
+		const prefab = new Uint8Array([...raw("a"), ...raw("b")]);
+		const found = dumpAssets(list, new Map([["pf_made_up", prefab]]), (file) =>
+			file === "f/b" ? raw("c") : undefined
+		);
+		expect([...found.keys()].sort()).toEqual(
+			["b", "c"].map((digit) => digit.repeat(32))
+		);
+		expect(found.get("b".repeat(32))?.data).toEqual(raw("c"));
+		expect(found.get("c".repeat(32))?.data).toBeUndefined();
+	});
 });
