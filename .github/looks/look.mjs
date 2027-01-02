@@ -70,7 +70,43 @@ async function look(path, size) {
 			.catch(() => undefined);
 		say(there !== undefined, `${name}: "${FIND}" ${there ?? "is not there"}`);
 	}
-	await new Promise((resolve) => setTimeout(resolve, 4000)); // the map's pictures
+	// Pictures on the screen that are still to come after 20 s are named.
+	const late = await page
+		.waitForFunction(
+			() =>
+				[...document.images].every(
+					(image) => image.complete || !image.checkVisibility()
+				),
+			{ timeout: 20_000 }
+		)
+		.then(() => [])
+		.catch(() =>
+			page.evaluate(() =>
+				[...document.images]
+					.filter((image) => !image.complete && image.checkVisibility())
+					.map((image) => image.currentSrc || image.src)
+			)
+		);
+	console.log(`     ${name}: late pictures ${late.length} ${late.slice(0, 5)}`);
+	console.log(
+		`     ${name}: ground ${await page.evaluate(() =>
+			JSON.stringify(
+				[...document.querySelectorAll(".moco-ground-art")].map((image) => {
+					const box = image.getBoundingClientRect();
+					return [
+						image.currentSrc,
+						image.complete,
+						image.naturalWidth,
+						Math.round(box.left),
+						Math.round(box.top),
+						Math.round(box.width),
+						Math.round(box.height),
+					];
+				})
+			)
+		)}`
+	);
+	await new Promise((resolve) => setTimeout(resolve, 4000)); // the map draws
 	const wide = await page.evaluate(
 		() => document.documentElement.scrollWidth - window.innerWidth
 	);

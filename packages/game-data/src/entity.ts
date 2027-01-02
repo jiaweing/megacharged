@@ -316,6 +316,8 @@ export interface CreatureData {
 	 * drops none.
 	 */
 	drops?: EntityRef[];
+	/** The name the game's bestiary gives its species, such as "boomis materna". */
+	scientificName?: string;
 	spawns: SpawnSite[];
 	variants: CharacterVariant[];
 }

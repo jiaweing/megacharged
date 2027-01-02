@@ -179,9 +179,16 @@ export function buildCreatures(
 				str(data.table(CHARACTERS).row(character)?.CharacterType) ?? "",
 			stats: variantStats(data, character),
 		}));
-		const creature: CreatureData = { spawns: sites, variants };
-		const bestiary =
-			ref.kind === "friendly" ? bestiaryText(data, characters) : undefined;
+		// Its usual character first: an Awakened Idol also stands as a statue,
+		// which has an entry of its own.
+		const bestiary = bestiaryText(data, [main, ...characters]);
+		const creature: CreatureData = {
+			...(bestiary?.scientificName
+				? { scientificName: bestiary.scientificName }
+				: {}),
+			spawns: sites,
+			variants,
+		};
 		if (bestiary?.scientificName) {
 			keywords.push(bestiary.scientificName);
 		}

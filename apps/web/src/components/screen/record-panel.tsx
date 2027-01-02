@@ -1,6 +1,7 @@
 "use client";
 
 import type { EntityDetail } from "@mocodb/game-data/api";
+import type { CreatureData } from "@mocodb/game-data/entity";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { showStats } from "@mocodb/game-data/stats/registry";
 import { cn } from "@mocodb/ui/lib/utils";
@@ -267,6 +268,28 @@ function KindSections({
 	);
 }
 
+/** The game's own words on a record, after the species name its bestiary gives a creature. */
+function RecordText({ entity }: { entity: EntityDetail }) {
+	const { scientificName } = entity.data as Partial<CreatureData>;
+	if (!(entity.description || scientificName)) {
+		return null;
+	}
+	return (
+		<div className="flex flex-col gap-1">
+			{scientificName ? (
+				<p className="font-medium text-muted-foreground text-sm italic">
+					{scientificName}
+				</p>
+			) : null}
+			{entity.description ? (
+				<p className="whitespace-pre-line font-medium text-foreground/90 text-sm/relaxed">
+					{entity.description}
+				</p>
+			) : null}
+		</div>
+	);
+}
+
 export function RecordPanel({
 	actions,
 	campaigns,
@@ -316,11 +339,7 @@ export function RecordPanel({
 					<RemovedNote entity={entity} />
 					{/* Keyed: another record opens in this same panel with a fresh picture. */}
 					<RecordHero entity={entity} key={`${entity.kind}:${entity.slug}`} />
-					{entity.description ? (
-						<p className="whitespace-pre-line font-medium text-foreground/90 text-sm/relaxed">
-							{entity.description}
-						</p>
-					) : null}
+					<RecordText entity={entity} />
 					<Numbers stats={showStats(entity.kind, entity.stats)} />
 					<KindSections
 						actions={actions}
