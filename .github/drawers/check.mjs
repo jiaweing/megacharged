@@ -158,9 +158,6 @@ async function lists() {
 	await wait(600);
 	at = await rests(page, SHEET, "half", "another tap brings it back");
 
-	await press(page, "Filters", SHEET);
-	await footer(page);
-
 	// The first weapon, then the ones beside it.
 	const card = await page.evaluate((query) => {
 		const first = document.querySelector(
@@ -195,7 +192,10 @@ async function lists() {
 	await page.close();
 }
 
-async function footer(page) {
+/** Monsters have filters; the weapons are too few for them. */
+async function filters() {
+	const page = await open("/db/monsters", PHONE);
+	await press(page, "Filters", SHEET);
 	const inView = (query) => {
 		const buttons = [...document.querySelectorAll(`${query} button`)];
 		const { bottom } = buttons.at(-1).getBoundingClientRect();
@@ -212,6 +212,7 @@ async function footer(page) {
 	at = await rests(page, DRAWER, "half", "down again they are at half");
 	await drag(page, [MIDDLE, at.top + 12], [MIDDLE, at.top + 250]);
 	say((await box(page, DRAWER)) === null, "down once more they close");
+	await page.close();
 }
 
 async function swipes() {
@@ -471,6 +472,7 @@ async function bigger(name, viewport) {
 
 const parts = [
 	lists,
+	filters,
 	swipes,
 	slides,
 	cards,
