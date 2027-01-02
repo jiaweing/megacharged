@@ -95,7 +95,7 @@ export const isScreenPath = (pathname: string): boolean =>
 export const KIND_GROUPS = [
 	{
 		id: "places",
-		kinds: ["world", "area", "rift", "dojo", "campaign"],
+		kinds: ["world", "area", "rift", "dojo", "landmark", "campaign"],
 		label: "Places",
 	},
 	{
@@ -105,7 +105,7 @@ export const KIND_GROUPS = [
 	},
 	{
 		id: "gear",
-		kinds: ["weapon", "gadget", "passive", "upgradeCore"],
+		kinds: ["weapon", "gadget", "passive", "upgradeCore", "mutation"],
 		label: "Gear",
 	},
 	{
@@ -116,7 +116,7 @@ export const KIND_GROUPS = [
 	{ id: "items", kinds: ["material"], label: "Items" },
 	{
 		id: "cosmetics",
-		kinds: ["weaponSkin", "outfit", "ride"],
+		kinds: ["weaponSkin", "outfit", "ride", "emote", "title"],
 		label: "Cosmetics",
 	},
 ] as const satisfies readonly {

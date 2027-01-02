@@ -9,9 +9,9 @@ import { dataOf, refId, toLinks } from "@/lib/map/entry-links";
 import { Fact, type RecordActions, RecordLink, Section } from "./record-bits";
 
 /**
- * What an outfit or ride is, and how a player gets a cosmetic (a weapon
- * skin, outfit or ride): the Weapon Sprint reward it is, with the price of
- * the sprint's Premium Style Pass for a premium reward, the story quest that
+ * What an outfit, ride, emote or player title is, and how a player gets a
+ * cosmetic (one of those, or a weapon skin): the Weapon Sprint reward it is,
+ * with the price of the sprint's Premium Style Pass for a premium reward, the story quest that
  * gives it, or a starter outfit. Only what the game files say; a cosmetic
  * the files give no source for (the shop's stock comes from the game's
  * server) shows no section.
@@ -133,7 +133,7 @@ export function HowToGet({
 	);
 }
 
-/** An outfit's or ride's rarity and set. */
+/** What kind of emote it is, the title in its colour, the rarity and the set. */
 export function CosmeticFacts({ entity }: { entity: EntityDetail }) {
 	const data = dataOf<CosmeticData>(entity);
 	if (!(data.rarity || data.collection)) {
@@ -142,6 +142,20 @@ export function CosmeticFacts({ entity }: { entity: EntityDetail }) {
 	return (
 		<Section title={`About this ${KIND_INFO[entity.kind].label.toLowerCase()}`}>
 			<dl className="overflow-hidden rounded-xl">
+				{data.emoteType ? <Fact label="Type" value={data.emoteType} /> : null}
+				{data.color ? (
+					<Fact
+						label="In the game"
+						value={
+							<span
+								className="rounded-md bg-moco-night px-2 py-0.5"
+								style={{ color: data.color }}
+							>
+								{entity.name}
+							</span>
+						}
+					/>
+				) : null}
 				{data.rarity ? <Fact label="Rarity" value={data.rarity} /> : null}
 				{data.collection ? (
 					<Fact label="Collection" value={data.collection} />

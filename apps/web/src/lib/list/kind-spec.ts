@@ -2,7 +2,12 @@ import type { CosmeticWay, EntitySummary } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { type ShelfSort, statNumber } from "@mocodb/game-data/stats/registry";
 
-import { byName, type ListField, type ListSort, type ListSpec } from "./list-view";
+import {
+	byName,
+	type ListField,
+	type ListSort,
+	type ListSpec,
+} from "./list-view";
 
 /**
  * What each Browse list is searched, filtered and sorted by: only what the
@@ -34,12 +39,14 @@ const WAYS: Record<CosmeticWay, string> = {
 
 const one = (value: string | undefined): string[] => (value ? [value] : []);
 
-const statOf = (source: string) => (item: EntitySummary): string[] => {
-	const value = item.stats?.find((stat) => stat.source === source)?.value;
-	return typeof value === "string" || typeof value === "number"
-		? [String(value)]
-		: [];
-};
+const statOf =
+	(source: string) =>
+	({ stats }: Partial<EntitySummary>): string[] => {
+		const value = stats?.find((stat) => stat.source === source)?.value;
+		return typeof value === "string" || typeof value === "number"
+			? [String(value)]
+			: [];
+	};
 
 const RARITY: Field = {
 	id: "rarity",
@@ -93,6 +100,7 @@ const FIELDS: Partial<Record<EntityKind, readonly Field[]>> = {
 	area: PLACE,
 	boss: [WORLD],
 	dojo: PLACE,
+	emote: COSMETIC,
 	event: [WORLD],
 	friendly: [WORLD],
 	material: [MATERIAL_RARITY],
@@ -100,14 +108,15 @@ const FIELDS: Partial<Record<EntityKind, readonly Field[]>> = {
 	outfit: COSMETIC,
 	ride: COSMETIC,
 	rift: PLACE,
+	title: COSMETIC,
 	weaponSkin: [WEAPON, RARITY, GOLDEN, SOURCE, COLLECTION],
 };
 
 /** By a text the record may lack: those without it come last. */
 const byText =
-	(textOf: (item: EntitySummary) => string | undefined) =>
+	(read: (item: EntitySummary) => string | undefined) =>
 	(a: EntitySummary, b: EntitySummary): number => {
-		const [left, right] = [textOf(a), textOf(b)];
+		const [left, right] = [read(a), read(b)];
 		if (left && right) {
 			return byName(left, right);
 		}
@@ -132,8 +141,10 @@ const WEAPON_SORT: Sort = {
 };
 
 const SORTS: Partial<Record<EntityKind, readonly Sort[]>> = {
+	emote: [NAME_SORT, RARITY_SORT, COLLECTION_SORT],
 	outfit: [NAME_SORT, RARITY_SORT, COLLECTION_SORT],
 	ride: [NAME_SORT, RARITY_SORT, COLLECTION_SORT],
+	title: [NAME_SORT, COLLECTION_SORT],
 	weaponSkin: [NAME_SORT, WEAPON_SORT, RARITY_SORT],
 };
 

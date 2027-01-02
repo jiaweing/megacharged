@@ -26,6 +26,13 @@ import { Numbers, type RecordActions } from "./record-bits";
 import { CosmeticFacts, HowToGet } from "./record-cosmetic";
 import { Places, Variants } from "./record-creature";
 import { RecordDrops } from "./record-drops";
+import {
+	AreaLandmarks,
+	LandmarkPlace,
+	MutationFacts,
+	WeaponMutations,
+	WeaponUnlock,
+} from "./record-extras";
 import { GearLevels } from "./record-gear";
 import { RecordHistory, RemovedNote, VersionLine } from "./record-history";
 import { RecordJobs } from "./record-jobs";
@@ -214,6 +221,9 @@ function RecordNotice({
 	return null;
 }
 
+/** Cosmetics that list their own facts; a weapon skin has more (record-skins.tsx). */
+const COSMETICS: readonly EntityKind[] = ["outfit", "ride", "emote", "title"];
+
 /** The sections only some kinds of record have. */
 function KindSections({
 	actions,
@@ -241,18 +251,27 @@ function KindSections({
 			{PLACES.includes(kind) ? (
 				<Residents actions={actions} entity={entity} stage={stage} />
 			) : null}
+			<AreaLandmarks actions={actions} entity={entity} />
+			{kind === "landmark" ? (
+				<LandmarkPlace actions={actions} entity={entity} />
+			) : null}
+			{kind === "mutation" ? (
+				<MutationFacts actions={actions} entity={entity} />
+			) : null}
 			<RecordJobs actions={actions} entity={entity} />
+			{kind === "weapon" ? <WeaponUnlock entity={entity} /> : null}
 			{GEAR.includes(kind) ? <GearLevels entity={entity} /> : null}
 			{kind === "weapon" ? (
-				<WeaponSkins actions={actions} entity={entity} />
+				<>
+					<WeaponMutations actions={actions} entity={entity} />
+					<WeaponSkins actions={actions} entity={entity} />
+				</>
 			) : null}
 			{kind === "weaponSkin" ? (
 				<SkinFacts actions={actions} entity={entity} />
 			) : null}
-			{kind === "outfit" || kind === "ride" ? (
-				<CosmeticFacts entity={entity} />
-			) : null}
-			{kind === "weaponSkin" || kind === "outfit" || kind === "ride" ? (
+			{COSMETICS.includes(kind) ? <CosmeticFacts entity={entity} /> : null}
+			{kind === "weaponSkin" || COSMETICS.includes(kind) ? (
 				<HowToGet actions={actions} entity={entity} />
 			) : null}
 			{kind === "questline" ? (

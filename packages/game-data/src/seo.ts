@@ -6,7 +6,9 @@ import type {
 	CreatureData,
 	EntityRef,
 	EventData,
+	LandmarkData,
 	MaterialData,
+	MutationData,
 	ResolvedRef,
 	RiftData,
 	Stat,
@@ -165,6 +167,7 @@ const listSentence = (
 			];
 
 const SENTENCE_END = /[.!?]$/;
+const SENTENCE_BREAK = /(?<=[.!?])\s+/;
 const LEADING_ARTICLE = /^an? /;
 const CAPITALISED_WORD = /^[A-Z][a-z]/;
 
@@ -349,6 +352,33 @@ const cosmetic: Describer = (record) => {
 	];
 };
 
+/** "Cold Snap Mutation is a mutation for Speedshot in mo.co. Changes Cold Snap. Needs weapon level 6." */
+const mutation: Describer = (record) => {
+	const data = record.data as MutationData;
+	const weapon =
+		(data.weapon ? linkedNames(record, [data.weapon])[0] : undefined) ??
+		data.weaponName;
+	return [
+		`${recordName(record)} is a weapon mutation${weapon ? ` for ${weapon}` : ""} in mo.co.`,
+		data.sourceName ? `Changes ${data.sourceName}.` : undefined,
+		data.level ? `Needs weapon level ${number(data.level)}.` : undefined,
+		data.chaosEnergy
+			? `Costs ${number(data.chaosEnergy)} Chaos Energy.`
+			: undefined,
+	];
+};
+
+/** "Rush Hour is a landmark in Battlefront, mo.co." and the first line of its story. */
+const landmark: Describer = (record) => {
+	const data = record.data as LandmarkData;
+	const place = data.area ? linkedNames(record, [data.area])[0] : undefined;
+	const [opening] = record.description?.split(SENTENCE_BREAK) ?? [];
+	return [
+		`${recordName(record)} is a landmark${place ? ` of ${place}` : ""} in mo.co.`,
+		opening ? sentence(opening) : undefined,
+	];
+};
+
 const lowerFirst = (text: string) =>
 	CAPITALISED_WORD.test(text)
 		? text.charAt(0).toLowerCase() + text.slice(1)
@@ -431,17 +461,21 @@ const DESCRIBERS: Record<EntityKind, Describer> = {
 	boss: creature,
 	campaign,
 	dojo: rift,
+	emote: cosmetic,
 	event: creature,
 	friendly: creature,
 	gadget: gear,
+	landmark,
 	material,
 	monster: creature,
+	mutation,
 	outfit: cosmetic,
 	passive: gear,
 	questline,
 	ride: cosmetic,
 	rift,
 	storyQuest,
+	title: cosmetic,
 	upgradeCore: gear,
 	weapon: gear,
 	weaponSkin,

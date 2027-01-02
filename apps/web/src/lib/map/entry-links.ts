@@ -4,6 +4,7 @@ import type {
 	CharacterVariant,
 	CreatureData,
 	EntityRef,
+	LandmarkData,
 	QuestlineData,
 	SpawnSite,
 } from "@mocodb/game-data/entity";
@@ -80,8 +81,8 @@ export function mapTarget(
 		const [busiest] = groupSpawns(creatureOf(entity).spawns, links);
 		return busiest ? mapHref(mapParam(busiest.link), focus) : undefined;
 	}
-	if (entity.kind === "questline") {
-		const { area } = entity.data as QuestlineData;
+	if (entity.kind === "questline" || entity.kind === "landmark") {
+		const { area } = dataOf<LandmarkData | QuestlineData>(entity);
 		const link = area ? links[refId(area)] : undefined;
 		return link ? mapHref(mapParam(link)) : undefined;
 	}

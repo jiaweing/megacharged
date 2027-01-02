@@ -45,6 +45,11 @@ describe("what a list entry is filtered by", () => {
 			rarity: "Epic",
 			sources: ["sprintFree", "starter"],
 		});
+		for (const kind of ["emote", "ride", "title"] as const) {
+			expect(listFacts(kind, { rarity: "Epic" }, WORLDS)).toEqual({
+				rarity: "Epic",
+			});
+		}
 	});
 
 	test("a weapon skin: also its weapon, and golden only when it is", () => {

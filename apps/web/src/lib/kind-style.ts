@@ -5,15 +5,18 @@ import {
 	kindHref as siteKindHref,
 } from "@mocodb/game-data/site";
 import {
+	BadgeIcon,
 	BikeIcon,
 	BombIcon,
 	BookOpenIcon,
 	CpuIcon,
+	DnaIcon,
 	DumbbellIcon,
 	FlagIcon,
 	GemIcon,
 	GlobeIcon,
 	HeartHandshakeIcon,
+	LandmarkIcon,
 	type LucideIcon,
 	MapPinnedIcon,
 	OrbitIcon,
@@ -24,6 +27,7 @@ import {
 	ShirtIcon,
 	SirenIcon,
 	SkullIcon,
+	SmileIcon,
 	SwordsIcon,
 } from "lucide-react";
 
@@ -77,6 +81,11 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		"Story campaigns and how their areas link up."
 	),
 	dojo: style("orange", DumbbellIcon, "Mo.co Dojo training challenges."),
+	emote: style(
+		"amber",
+		SmileIcon,
+		"Emotes, gestures, texts and sprays to show other players."
+	),
 	event: style("orange", SirenIcon, "Map events like invasions and escorts."),
 	friendly: style(
 		"mint",
@@ -84,12 +93,22 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		"Spirits, researchers and other friends you protect, escort or fight beside."
 	),
 	gadget: style("amber", BombIcon, "Gadgets, cooldowns and damage."),
+	landmark: style(
+		"mint",
+		LandmarkIcon,
+		"Places of the areas with a story in the bestiary."
+	),
 	material: style(
 		"amber",
 		GemIcon,
 		"Materials creatures drop, and who drops them."
 	),
 	monster: style("chaos", PawPrintIcon, "Every chaos monster and its stats."),
+	mutation: style(
+		"navy",
+		DnaIcon,
+		"Stronger forms of a weapon's attack and skills, and what they need."
+	),
 	outfit: style(
 		"amber",
 		ShirtIcon,
@@ -107,6 +126,11 @@ export const KIND_STYLE: Record<EntityKind, KindStyle> = {
 		"chaos",
 		BookOpenIcon,
 		"Story quests step by step, with their places."
+	),
+	title: style(
+		"amber",
+		BadgeIcon,
+		"Titles to wear with your name, in their colours."
 	),
 	upgradeCore: style("navy", CpuIcon, "Upgrade cores and what they change."),
 	weapon: style("amber", SwordsIcon, "Weapons with damage and range."),
@@ -127,13 +151,17 @@ export const SHELF_ORDER: EntityKind[] = [
 	"area",
 	"rift",
 	"dojo",
+	"landmark",
 	"weapon",
 	"gadget",
 	"passive",
 	"upgradeCore",
+	"mutation",
 	"weaponSkin",
 	"outfit",
 	"ride",
+	"emote",
+	"title",
 	"questline",
 	"storyQuest",
 	"event",

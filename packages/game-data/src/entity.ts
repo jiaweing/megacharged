@@ -113,6 +113,8 @@ export interface AreaData {
 	 */
 	dailyJobs?: DailyJobBag[];
 	gameMode?: string;
+	/** The places of the area the bestiary has a page for: landmark records (landmarks.ts). */
+	landmarks?: EntityRef[];
 	map?: AreaMap;
 	scene: string;
 	sceneType: string;
@@ -333,13 +335,19 @@ export interface MaterialData {
 }
 
 export interface GearData {
+	/** Of a weapon: the Chaos Energy it costs to build (its kit's level 1 row of battle_kit_levels). */
+	buildCost?: number;
 	gearType: string;
 	/** A weapon's golden skins (weaponSkin records), its own look's first. */
 	goldenSkins?: EntityRef[];
 	levels: Stat[][];
+	/** A weapon's mutations (mutation records), by the weapon level they need. */
+	mutations?: EntityRef[];
 	skill?: string;
 	/** A weapon's skins (weaponSkin records). */
 	skins?: EntityRef[];
+	/** Of a weapon: the Weaponsmith level that unlocks it; absent for the starting weapon. */
+	unlockLevel?: number;
 }
 
 /**
@@ -399,15 +407,46 @@ export type CosmeticSource =
 
 /**
  * An outfit or a ride, from the game's cosmetics
- * (tools/extract src/import/cosmetic-items.ts).
+ * (tools/extract src/import/cosmetic-items.ts), or an emote or a player title
+ * (cosmetic-extras.ts).
  */
 export interface CosmeticData {
 	/** The cosmetic set it belongs to, such as "Bubble Rush". */
 	collection?: string;
+	/** Of a player title: the colour the game writes it in, "#d3d3d3". */
+	color?: string;
+	/** Of an emote: what it is in the game's words, Emote, Gesture, Text or Spray. */
+	emoteType?: string;
 	/** Basic, Epic or Legendary. */
 	rarity: string;
 	/** Where the game gives it out, when its files say. */
 	sources?: CosmeticSource[];
+}
+
+/**
+ * A mutation: a stronger form of one part of a weapon, its attack or a skill
+ * (tools/extract src/import/mutations.ts). Each also takes a core of its own.
+ */
+export interface MutationData {
+	/** The Chaos Energy it costs. */
+	chaosEnergy?: number;
+	/** The weapon level it needs. */
+	level?: number;
+	/** English name of the attack or skill it changes. */
+	sourceName?: string;
+	/** The weapon record it is for. */
+	weapon?: EntityRef;
+	/** The weapon's name, also when the site has no record of it. */
+	weaponName?: string;
+}
+
+/**
+ * A landmark: a place of an area the game's bestiary has a page for
+ * (tools/extract src/import/landmarks.ts). The game's files do not say where
+ * on the map it stands.
+ */
+export interface LandmarkData {
+	area?: EntityRef;
 }
 
 /** A step in the plain form of a questline (GET /api/entities/questline). */
@@ -441,6 +480,8 @@ export type EntityData =
 	| GearData
 	| WeaponSkinData
 	| CosmeticData
+	| MutationData
+	| LandmarkData
 	| QuestlineData
 	| QuestlineDetails
 	| StoryQuestData

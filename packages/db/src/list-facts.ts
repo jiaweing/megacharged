@@ -26,8 +26,10 @@ export const FACT_FIELDS = {
 
 /** Kinds with a rarity, a collection and ways to get them. */
 const COSMETICS: ReadonlySet<EntityKind> = new Set<EntityKind>([
+	"emote",
 	"outfit",
 	"ride",
+	"title",
 	"weaponSkin",
 ]);
 
@@ -94,7 +96,9 @@ export async function worldIndex(
 	const worlds = new Map(worldDocs.map((doc) => [doc.key, doc.name]));
 	const places = new Map<string, string>();
 	for (const doc of placeDocs) {
-		const world = worlds.get((doc.data as FactData)?.worldType ?? "");
+		const world = worlds.get(
+			(doc.data as FactData | undefined)?.worldType ?? ""
+		);
 		if (world) {
 			places.set(refId(doc.kind, doc.key), world);
 		}

@@ -311,3 +311,40 @@ test("a cosmetic says what it is and how the game gives it out", () => {
 	expect(text).toContain("Plain Tee – Red is a basic outfit in mo.co.");
 	expect(text).not.toContain("reward");
 });
+
+test("a mutation says its weapon, what it changes and what it needs", () => {
+	const bow = ref("weapon", "Bow", "Paper Bow");
+	const text = recordDescription(
+		record({
+			data: {
+				chaosEnergy: 1000,
+				level: 6,
+				sourceName: "Dash",
+				weapon: { key: "Bow", kind: "weapon" },
+				weaponName: "Old Bow",
+			},
+			kind: "mutation",
+			linked: linkedOf([bow]),
+			name: "Dash (Mutant)",
+		})
+	);
+	expect(text).toContain(
+		"Dash (Mutant) is a weapon mutation for Paper Bow in mo.co. Changes Dash. Needs weapon level 6. Costs 1,000 Chaos Energy."
+	);
+});
+
+test("a landmark says its area and how its story starts", () => {
+	const text = recordDescription(
+		record({
+			data: { area: { key: "Meadow", kind: "area" } },
+			description: "A very old swing. Nobody uses it.",
+			kind: "landmark",
+			linked: linkedOf([ref("area", "Meadow", "Paper Meadow")]),
+			name: "Old Swing",
+		})
+	);
+	expect(text).toContain(
+		"Old Swing is a landmark of Paper Meadow in mo.co. A very old swing."
+	);
+	expect(text).not.toContain("Nobody");
+});

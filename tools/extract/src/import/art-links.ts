@@ -13,6 +13,7 @@ import type {
 	AreaData,
 	CreatureData,
 	EventData,
+	LandmarkData,
 } from "@mocodb/game-data/entity";
 import { displayName } from "@mocodb/game-data/text";
 
@@ -25,6 +26,7 @@ import {
 	spriteRef,
 	uiName,
 } from "../art/wanted";
+import { COSMETICS_TABLE } from "../cosmetics";
 import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
 import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
@@ -32,7 +34,8 @@ import { dropIcon } from "./drop-icon";
 import type { DraftEntity } from "./entity-factory";
 import { GEAR_RECORD_KINDS, ICON_ONLY_GEAR_KINDS } from "./gear";
 import { weaponIconAssets } from "./kit-weapons";
-import type { ExtractedData } from "./load";
+import { type ExtractedData, str } from "./load";
+import { GEAR_MUTATIONS } from "./mutations";
 import { BATTLE_SCENES } from "./scene-release";
 
 /**
@@ -46,6 +49,8 @@ import { BATTLE_SCENES } from "./scene-release";
  *   (characters.LootProfile, loot_profiles.Resources, resources.IconAsset);
  *   chaos monsters drop nothing with a picture and take their base
  *   monster's icon with the chaos sign instead (chaos.ts);
+ * - emotes and mutations: the IconAsset of the gear.csv row they name;
+ * - landmarks: the cover of their area;
  * - materials: the IconAsset of their resources.csv row;
  * - worlds: the world icon and art named after the world (WORLD_ART).
  */
@@ -131,6 +136,14 @@ const creatureCharacters = (entity: DraftEntity): string[] => {
 	return (entity.data as CreatureData).variants.map((v) => v.character);
 };
 
+/** The icon of a gear.csv row. */
+const gearIcon = (
+	data: ExtractedData,
+	manifest: ArtManifest,
+	row: string | undefined
+): StoredArtImage | undefined =>
+	image(manifest, "icon", spriteRef(data.table(GEAR).row(row)?.IconAsset));
+
 function artOf(
 	data: ExtractedData,
 	manifest: ArtManifest,
@@ -146,13 +159,25 @@ function artOf(
 		case "gadget":
 		case "passive":
 		case "upgradeCore":
+			return { icon: gearIcon(data, manifest, entity.key) };
+		case "emote": {
+			const item = data.optionalTable(COSMETICS_TABLE).row(entity.key);
+			return { icon: gearIcon(data, manifest, str(item?.gearName)) };
+		}
+		case "mutation": {
+			const row = data.optionalTable(GEAR_MUTATIONS).row(entity.key);
+			return { icon: gearIcon(data, manifest, str(row?.TargetGear)) };
+		}
+		case "landmark": {
+			const { area } = entity.data as LandmarkData;
 			return {
-				icon: image(
+				cover: image(
 					manifest,
-					"icon",
-					spriteRef(data.table(GEAR).row(entity.key)?.IconAsset)
+					"cover",
+					spriteRef(data.table(BATTLE_SCENES).row(area?.key)?.IconAsset)
 				),
 			};
+		}
 		case "area":
 		case "rift": {
 			const { scene } = entity.data as AreaData;

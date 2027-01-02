@@ -551,6 +551,22 @@ stock and prices come from the game's server, so the records name neither. Sprin
 rewards name an item by its `GlobalId`: a `cosmetics.json` extracted before that
 column existed gives no sprint sources, so run `cosmetics.ts` again first.
 
+Emotes (slot -1) and player titles (slot -4) come from the same table
+(`src/import/cosmetic-extras.ts`), by the same rule but without a model. An
+emote's type and icon are those of its gear row; a title's name and colour are
+in `player_titles`. Items with the same name are shown once.
+
+Weapon mutations come from `gear_mutations` (`src/import/mutations.ts`): the
+weapon is the one whose battle kit names the changed part, and the name, text
+and icon are those of the new part. A weapon also says the Weaponsmith level
+that unlocks it and the Chaos Energy to build it (level 1 in
+`battle_kit_levels`). The later levels have the same doubling numbers for every
+kit, which are placeholders, so they are left out.
+
+Landmarks come from the `TID_<map>_landmark_<n>` rows of `achievements`
+(`src/import/landmarks.ts`), each on the released areas with that map. The
+files do not say where a landmark stands, so it has no pin on the map.
+
 The gate itself is in `packages/db/src/game-queries.ts`: every query filters on
 `released` and strips references to hidden records, so nothing unreleased
 leaves the API.

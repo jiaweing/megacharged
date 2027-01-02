@@ -186,7 +186,9 @@ const HIDDEN_DATA = new Set([
 const RECORD_LISTS = {
 	areas: { added: "New place", removed: "Place taken out" },
 	bosses: { added: "New boss", removed: "Boss taken out" },
+	landmarks: { added: "New landmark", removed: "Landmark taken out" },
 	monsters: { added: "New monster", removed: "Monster taken out" },
+	mutations: { added: "New mutation", removed: "Mutation taken out" },
 } as const;
 
 /** Who an enemy modifier is about, and what it changes. */
@@ -397,6 +399,9 @@ function stepRow({
 	}
 }
 
+const amount = (value: unknown): ShownValue | undefined =>
+	typeof value === "number" ? { text: number.format(value) } : undefined;
+
 const winWords = (value: unknown): ShownValue | undefined =>
 	typeof value === "string" && value !== ""
 		? { text: capitalise(spaceWords(value).toLowerCase()) }
@@ -405,9 +410,13 @@ const winWords = (value: unknown): ShownValue | undefined =>
 const DATA_READERS: Record<string, DataReader> = {
 	areas: (input) => listRow(input, RECORD_LISTS.areas),
 	bosses: (input) => listRow(input, RECORD_LISTS.bosses),
+	buildCost: ({ change }) => sidesRow(change, "Chaos Energy to build", amount),
+	chaosEnergy: ({ change }) => sidesRow(change, "Chaos Energy", amount),
 	dungeonWinCondition: ({ change }) =>
 		sidesRow(change, "Win condition", winWords),
 	enemyModifiers: modifierRow,
+	landmarks: (input) => listRow(input, RECORD_LISTS.landmarks),
+	level: ({ change }) => sidesRow(change, "Weapon level", amount),
 	levels: ({ change, kind, linked, segments, tally }) => {
 		levelChange(change, kind, segments, linked, tally);
 	},
@@ -415,10 +424,12 @@ const DATA_READERS: Record<string, DataReader> = {
 		tally.mapChanged = true;
 	},
 	monsters: (input) => listRow(input, RECORD_LISTS.monsters),
+	mutations: (input) => listRow(input, RECORD_LISTS.mutations),
 	spawns: ({ change, segments, tally }) => {
 		spawnChange(change, segments, tally);
 	},
 	steps: stepRow,
+	unlockLevel: ({ change }) => sidesRow(change, "Weaponsmith level", amount),
 };
 
 /** A change inside `data`; a row, or counted in the tally, or left out. */

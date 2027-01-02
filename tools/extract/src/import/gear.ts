@@ -12,7 +12,7 @@ import {
 	statsFrom,
 } from "./entity-factory";
 import { type KitWeapon, kitWeapons } from "./kit-weapons";
-import { kitAccess, LOCKED_KIT } from "./kits";
+import { BATTLE_KIT_LEVELS, kitAccess, LOCKED_KIT } from "./kits";
 import { type ExtractedData, num, str } from "./load";
 import { type NamedItem, resolveSameNames } from "./same-names";
 
@@ -210,6 +210,28 @@ function readGear(data: ExtractedData): GearItem[] {
 const statsEntry = (data: ExtractedData, item: GearItem): TableEntry =>
 	(item.kitWeapon && data.table(GEAR).get(item.kitWeapon.attack)) || item.entry;
 
+/**
+ * What a kit weapon takes to get: the Weaponsmith level that unlocks it and
+ * the Chaos Energy to build it. Only the kit's first level is a price of its
+ * own; every later level of every kit has the same doubling numbers in the
+ * files, so none of those is shown.
+ */
+function kitUnlock(
+	data: ExtractedData,
+	{ kit }: KitWeapon
+): Pick<GearData, "buildCost" | "unlockLevel"> {
+	const first = data
+		.optionalTable(BATTLE_KIT_LEVELS)
+		.entries.map(({ rows }) => rows[0])
+		.find((row) => str(row?.BattleKit) === kit.name && num(row?.Level) === 1);
+	const buildCost = num(first?.ChaosEnergyCost);
+	const unlockLevel = num(kit.rows[0]?.WeaponsmithLevel);
+	return {
+		...(buildCost === undefined ? {} : { buildCost }),
+		...(unlockLevel === undefined ? {} : { unlockLevel }),
+	};
+}
+
 export function buildGear(data: ExtractedData): DraftEntity[] {
 	const items = readGear(data);
 	for (const kind of new Set(items.map((item) => item.kind))) {
@@ -236,7 +258,12 @@ export function buildGear(data: ExtractedData): DraftEntity[] {
 						statsFrom(level, "gear", numericColumns(level))
 					)
 				: [];
-		const gearData: GearData = { gearType, levels, skill: skillName };
+		const gearData: GearData = {
+			gearType,
+			levels,
+			skill: skillName,
+			...(kitWeapon ? kitUnlock(data, kitWeapon) : {}),
+		};
 		const description = data.text(textRow.InfoTID);
 		return draftEntity({
 			data: gearData,

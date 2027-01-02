@@ -1,14 +1,17 @@
 import { lineageId } from "@mocodb/game-data/kinds";
 
 import { buildAreas } from "./areas";
+import { buildCosmeticExtras } from "./cosmetic-extras";
 import { buildCosmetics } from "./cosmetic-items";
 import { buildCreatures } from "./creatures";
 import { addDailyJobs, jobItemKeys } from "./daily-jobs";
 import { type DraftEntity, refKey } from "./entity-factory";
 import { buildGear } from "./gear";
 import { holdNewRecords, keepHeldRecords } from "./hold";
+import { buildLandmarks } from "./landmarks";
 import type { ExtractedData } from "./load";
 import { addDrops, buildMaterials } from "./materials";
+import { buildMutations } from "./mutations";
 import { buildQuestlines } from "./quests";
 import { buildStoryQuests } from "./story-quests";
 import { buildWeaponSkins } from "./weapon-skins";
@@ -117,6 +120,9 @@ export function buildImport(
 	];
 	entities.push(...buildWeaponSkins(data, entities));
 	entities.push(...buildCosmetics(data));
+	entities.push(...buildCosmeticExtras(data));
+	entities.push(...buildMutations(data, entities));
+	entities.push(...buildLandmarks(data, entities));
 	addDailyJobs(data, entities);
 	addDrops(data, entities);
 	entities.push(...buildMaterials(data, entities, jobItemKeys(entities)));

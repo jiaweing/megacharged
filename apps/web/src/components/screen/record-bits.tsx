@@ -157,7 +157,7 @@ export function RecordLink({
 	);
 }
 
-export function Fact({ label, value }: { label: string; value: string }) {
+export function Fact({ label, value }: { label: string; value: ReactNode }) {
 	return (
 		<div className="flex items-baseline justify-between gap-4 px-3 py-2 odd:bg-muted even:bg-muted/45">
 			<dt className="font-label font-medium text-muted-foreground text-sm">
