@@ -1,7 +1,13 @@
 import type { VersionDiff } from "@mocodb/game-data/api";
+import { diffApiPath } from "@mocodb/game-data/compact";
 import { connection } from "next/server";
 
-import { apiFetchInit, apiOrigin, logApiFailure } from "@/lib/game-api";
+import {
+	apiFetchInit,
+	apiOrigin,
+	logApiFailure,
+	readJson,
+} from "@/lib/game-api";
 
 /**
  * The patch diff of one game version, from the read-only game API. Null when
@@ -11,9 +17,12 @@ export async function getDiff(
 	version: string
 ): Promise<VersionDiff | null | undefined> {
 	await connection();
-	const path = `/diff/${encodeURIComponent(version)}`;
+	const path = diffApiPath(version);
 	try {
-		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
+		const response = await fetch(
+			`${apiOrigin()}/api${path}`,
+			apiFetchInit(path)
+		);
 		if (response.status === 404) {
 			return null;
 		}
@@ -21,7 +30,7 @@ export async function getDiff(
 			logApiFailure(path, response);
 			return;
 		}
-		return ((await response.json()) as { diff: VersionDiff }).diff;
+		return (await readJson<{ diff: VersionDiff }>(path, response)).diff;
 	} catch (error) {
 		// The API is down or slow; the page shows its offline state.
 		logApiFailure(path, error);

@@ -1,8 +1,9 @@
 "use client";
 
 import type { VersionDiff } from "@mocodb/game-data/api";
+import { diffApiPath } from "@mocodb/game-data/compact";
 
-import { type ApiStatus, useApiValue } from "./use-api";
+import { type ApiStatus, seedStore, useApiValue } from "./use-api";
 
 /**
  * What changed in one game version, in the browser, for the versions panel
@@ -18,8 +19,7 @@ export interface DiffResult {
 }
 
 const kept = new Map<string, VersionDiff>();
-const pathOf = (version: string): string =>
-	`/api/diff/${encodeURIComponent(version)}`;
+const pathOf = (version: string): string => `/api${diffApiPath(version)}`;
 const readDiff = (body: unknown): VersionDiff =>
 	(body as { diff: VersionDiff }).diff;
 
@@ -27,13 +27,14 @@ export function useDiff(
 	version: string | undefined,
 	seed?: VersionDiff
 ): DiffResult {
-	if (seed) {
-		kept.set(pathOf(seed.gameVersion), seed);
+	const path = version ? pathOf(version) : undefined;
+	const seedPath = seed ? pathOf(seed.gameVersion) : undefined;
+	if (seed && seedPath) {
+		seedStore(kept, seedPath, seed);
 	}
-	const { status, value } = useApiValue(
-		kept,
-		version ? pathOf(version) : undefined,
-		readDiff
-	);
+	const { status, value } = useApiValue(kept, path, readDiff);
+	if (seed && seedPath === path) {
+		return { diff: seed, status: "ready" };
+	}
 	return { diff: value, status };
 }

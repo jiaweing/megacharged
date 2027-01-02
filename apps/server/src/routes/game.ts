@@ -18,9 +18,14 @@ import { areaMarkers, spawnAreas } from "@mocodb/db/map-queries";
 import { listStoryQuests } from "@mocodb/db/quest-queries";
 import { liveStatus } from "@mocodb/db/status-queries";
 import { listTargets } from "@mocodb/db/target-queries";
+import {
+	COMPACT_FORM,
+	compactDiff,
+	compactEntity,
+} from "@mocodb/game-data/compact";
 import { isEntityKind, SCENE_KINDS } from "@mocodb/game-data/kinds";
 import { isTargetKind } from "@mocodb/game-data/targets";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 
 import { memoize } from "../memo";
 
@@ -31,6 +36,10 @@ const STATUS_MEMO_MS = 5 * 60 * 1000;
 const SEARCH_MEMO_MS = 60 * 1000;
 const CACHE_IMAGE = "public, max-age=86400";
 const PNG_SUFFIX = ".png";
+
+/** True when the caller asked for the smaller form (?form=compact, game-data/compact.ts). */
+const asksCompact = (c: Context): boolean =>
+	c.req.query("form") === COMPACT_FORM;
 
 /**
  * Read-only game data API. Every handler goes through @mocodb/db/game-queries,
@@ -94,7 +103,7 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 			return c.json({ error: "not found" }, 404);
 		}
 		c.header("Cache-Control", CACHE_SHORT);
-		return c.json({ entity });
+		return c.json({ entity: asksCompact(c) ? compactEntity(entity) : entity });
 	});
 
 	routes.get("/entities/:kind/:slug/history", async (c) => {
@@ -123,7 +132,7 @@ export function createGameRoutes(options: GameRouteOptions = {}): Hono {
 			return c.json({ error: "unknown version" }, 404);
 		}
 		c.header("Cache-Control", CACHE_SHORT);
-		return c.json({ diff });
+		return c.json({ diff: asksCompact(c) ? compactDiff(diff) : diff });
 	});
 
 	routes.get("/sitemap", async (c) => {

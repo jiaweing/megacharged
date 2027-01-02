@@ -6,6 +6,11 @@ import type {
 	SitemapEntry,
 	VersionInfo,
 } from "@mocodb/game-data/api";
+import {
+	type CompactEntity,
+	expandEntity,
+	recordApiPath,
+} from "@mocodb/game-data/compact";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { connection } from "next/server";
 import { cache } from "react";
@@ -13,6 +18,7 @@ import { cache } from "react";
 import { ENV } from "@/env";
 import { upstreamOrigin } from "@/lib/auth/upstream";
 import { buildId } from "@/lib/build-id";
+import { cacheLimit } from "@/lib/cache-limit";
 
 /**
  * Read-only client for the Megacharged game API. Server components only. Pages
@@ -28,11 +34,40 @@ const TRAILING_SLASH = /\/$/;
 /** How long an API answer is reused: the API's own max-age. */
 export const API_REVALIDATE_S = 300;
 
-/** Options of every game API read: kept for a while, and never waited on forever. */
-export const apiFetchInit = (): RequestInit => ({
-	next: { revalidate: API_REVALIDATE_S },
+/**
+ * Options of a record read that must see a record leave: never kept. The fetch
+ * cache does not store a 404, so a kept answer would keep a hidden record's
+ * page alive on its last 200 for as long as the disk cache lives (#25).
+ */
+export const freshFetchInit = (): RequestInit => ({
+	cache: "no-store",
 	signal: AbortSignal.timeout(TIMEOUT_MS),
 });
+
+/** The API paths whose answers are too big for Next.js to keep. */
+const limit = cacheLimit();
+
+/**
+ * Options of every game API read: kept for a while, and never waited on
+ * forever. An answer known to be too big to keep is not offered to the cache.
+ */
+export const apiFetchInit = (path: string): RequestInit =>
+	limit.isTooBig(path)
+		? freshFetchInit()
+		: {
+				next: { revalidate: API_REVALIDATE_S },
+				signal: AbortSignal.timeout(TIMEOUT_MS),
+			};
+
+/** The JSON of an answer, its size noted for the next read of the path. */
+export async function readJson<T>(
+	path: string,
+	response: Response
+): Promise<T> {
+	const text = await response.text();
+	limit.note(path, Buffer.byteLength(text));
+	return JSON.parse(text) as T;
+}
 
 export const serverUrl = (): string =>
 	ENV.NEXT_PUBLIC_SERVER_URL.replace(TRAILING_SLASH, "");
@@ -84,12 +119,15 @@ export function logApiFailure(path: string, failure: unknown): void {
 async function get<T>(path: string): Promise<T | undefined> {
 	await connection();
 	try {
-		const response = await fetch(`${apiOrigin()}/api${path}`, apiFetchInit());
+		const response = await fetch(
+			`${apiOrigin()}/api${path}`,
+			apiFetchInit(path)
+		);
 		if (!response.ok) {
 			logApiFailure(path, response);
 			return;
 		}
-		return (await response.json()) as T;
+		return await readJson<T>(path, response);
 	} catch (error) {
 		// The API is down or slow; the caller shows its offline state.
 		logApiFailure(path, error);
@@ -119,25 +157,15 @@ export async function getEntities(
 	return body?.items;
 }
 
-/**
- * Options of a record read that must see a record leave: never kept. The fetch
- * cache does not store a 404, so a kept answer would keep a hidden record's
- * page alive on its last 200 for as long as the disk cache lives (#25).
- */
-export const freshFetchInit = (): RequestInit => ({
-	cache: "no-store",
-	signal: AbortSignal.timeout(TIMEOUT_MS),
-});
-
 async function fetchEntity(
 	kind: EntityKind,
 	slug: string,
-	init: RequestInit
+	initOf: (path: string) => RequestInit
 ): Promise<EntityDetail | null | undefined> {
 	await connection();
-	const path = `/entities/${kind}/${encodeURIComponent(slug)}`;
+	const path = recordApiPath(kind, slug);
 	try {
-		const response = await fetch(`${apiOrigin()}/api${path}`, init);
+		const response = await fetch(`${apiOrigin()}/api${path}`, initOf(path));
 		if (response.status === 404) {
 			return null;
 		}
@@ -145,8 +173,8 @@ async function fetchEntity(
 			logApiFailure(path, response);
 			return;
 		}
-		const body = (await response.json()) as { entity: EntityDetail };
-		return body.entity;
+		const body = await readJson<{ entity: CompactEntity }>(path, response);
+		return expandEntity(body.entity);
 	} catch (error) {
 		// The API is down or slow; the caller shows its offline state.
 		logApiFailure(path, error);
@@ -159,7 +187,7 @@ async function fetchEntity(
  */
 export const getEntity = cache(
 	(kind: EntityKind, slug: string): Promise<EntityDetail | null | undefined> =>
-		fetchEntity(kind, slug, apiFetchInit())
+		fetchEntity(kind, slug, apiFetchInit)
 );
 
 /**
@@ -169,7 +197,7 @@ export const getEntity = cache(
  */
 export const getLiveEntity = cache(
 	(kind: EntityKind, slug: string): Promise<EntityDetail | null | undefined> =>
-		fetchEntity(kind, slug, freshFetchInit())
+		fetchEntity(kind, slug, freshFetchInit)
 );
 
 /** The version history of one record; undefined when the API did not answer or does not know it. */

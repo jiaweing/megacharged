@@ -28,6 +28,17 @@ export interface ApiResult<T> {
 /** Answers kept for the visit, by API path. */
 export type ApiStore<T> = Map<string, T>;
 
+/**
+ * Puts a value the page was opened with into a store. In the browser only: on
+ * the server a store lives as long as the process, so it would end up holding
+ * every record anybody opened.
+ */
+export function seedStore<T>(store: ApiStore<T>, path: string, value: T): void {
+	if (typeof window !== "undefined") {
+		store.set(path, value);
+	}
+}
+
 /** What one request brought back: the JSON body, or that there is none. */
 type Answer = { found: true; body: unknown } | { found: false };
 

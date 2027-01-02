@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { compactDiff } from "@mocodb/game-data/compact";
 
 import { cleanText, shownEntries, tidyChanges } from "./history-tidy";
 
@@ -148,4 +149,30 @@ test("history entries with nothing a player sees are left out", () => {
 		"boss"
 	);
 	expect(entries.map((entry) => entry.gameVersion)).toEqual(["8.62.0"]);
+});
+
+test("a place reads the same from the compact diff the site asks for", () => {
+	const fields = [
+		{ after: 94.5, before: 97.5, path: "data.map.markers[z0].x" },
+		{ after: "Cave", before: "Old Hollow", path: "name" },
+		{ after: { id: "z9" }, path: "data.map.markers[z9]" },
+	];
+	const change = {
+		fields,
+		key: "cave",
+		kind: "area",
+		name: "Cave",
+		slug: "cave",
+	} as const;
+	const [compact] = compactDiff({
+		added: [],
+		changed: [change],
+		gameVersion: "14.4.0",
+		linked: {},
+		removed: [],
+	}).changed;
+	expect(compact?.fields).toHaveLength(2);
+	expect(tidyChanges(compact?.fields ?? [], "area")).toEqual(
+		tidyChanges(fields, "area")
+	);
 });

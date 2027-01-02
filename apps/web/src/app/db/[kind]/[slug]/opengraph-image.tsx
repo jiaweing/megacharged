@@ -1,5 +1,14 @@
 import type { EntityDetail } from "@mocodb/game-data/api";
-import { KIND_INFO, kindFromPath } from "@mocodb/game-data/kinds";
+import {
+	type CompactEntity,
+	expandEntity,
+	recordApiPath,
+} from "@mocodb/game-data/compact";
+import {
+	type EntityKind,
+	KIND_INFO,
+	kindFromPath,
+} from "@mocodb/game-data/kinds";
 import { recordDescription } from "@mocodb/game-data/seo";
 import { notFound } from "next/navigation";
 
@@ -19,18 +28,19 @@ export const revalidate = 3600;
 const TIMEOUT_MS = 8000;
 
 async function record(
-	kind: string,
+	kind: EntityKind,
 	slug: string
 ): Promise<EntityDetail | undefined> {
 	try {
 		const response = await fetch(
-			`${serverUrl()}/api/entities/${kind}/${encodeURIComponent(slug)}`,
+			`${serverUrl()}/api${recordApiPath(kind, slug)}`,
 			{ next: { revalidate }, signal: AbortSignal.timeout(TIMEOUT_MS) }
 		);
 		if (!response.ok) {
 			return;
 		}
-		return ((await response.json()) as { entity: EntityDetail }).entity;
+		const body = (await response.json()) as { entity: CompactEntity };
+		return expandEntity(body.entity);
 	} catch {
 		// No card without the record; the page's own links still work.
 	}

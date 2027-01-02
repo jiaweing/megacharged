@@ -8,6 +8,11 @@ import type {
 	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
+import {
+	type CompactEntity,
+	type CompactSceneData,
+	expandEntity,
+} from "@mocodb/game-data/compact";
 import type { AreaData, CreatureData } from "@mocodb/game-data/entity";
 import { Hono } from "hono";
 
@@ -162,6 +167,22 @@ describe("GET /entities/:kind/:slug", () => {
 		expect(entity).not.toHaveProperty("searchText");
 	});
 
+	test("gives an area in its compact form only when asked", async () => {
+		const path = "/entities/area/open-meadow";
+		const [full, compact] = await Promise.all([
+			getJson<{ entity: EntityDetail }>(path),
+			getJson<{ entity: CompactEntity }>(`${path}?form=compact`),
+		]);
+		const { map } = compact.entity.data as CompactSceneData;
+		expect(map.statSheets).toEqual([[]]);
+		expect(map.markers.map(({ id, sheet }) => [id, sheet])).toEqual([
+			["z0", 0],
+			["z2", 0],
+		]);
+		expect((full.entity.data as AreaData).map).not.toHaveProperty("statSheets");
+		expect(expandEntity(compact.entity)).toEqual(full.entity);
+	});
+
 	test("strips spawn sites on unreleased areas from a released monster", async () => {
 		const { entity } = await getJson<{ entity: EntityDetail }>(
 			"/entities/monster/meadow-grub"
@@ -302,6 +323,7 @@ describe("every endpoint", () => {
 			"/entities/gadget",
 			`/entities/gadget?version=${OLD_VERSION}`,
 			"/entities/area/open-meadow",
+			"/entities/area/open-meadow?form=compact",
 			`/entities/area/open-meadow?version=${OLD_VERSION}`,
 			"/entities/monster/meadow-grub",
 			"/entities/passive/old-charm",
@@ -315,6 +337,7 @@ describe("every endpoint", () => {
 			"/search?q=meadow",
 			"/search?q=e",
 			`/diff/${NEW_VERSION}`,
+			`/diff/${NEW_VERSION}?form=compact`,
 			`/diff/${OLD_VERSION}`,
 			"/sitemap",
 		];

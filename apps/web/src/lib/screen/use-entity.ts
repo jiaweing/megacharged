@@ -1,9 +1,19 @@
 "use client";
 
 import type { EntityDetail } from "@mocodb/game-data/api";
+import {
+	type CompactEntity,
+	expandEntity,
+	recordApiPath,
+} from "@mocodb/game-data/compact";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
-import { type ApiStatus, prefetchApiValue, useApiValue } from "./use-api";
+import {
+	type ApiStatus,
+	prefetchApiValue,
+	seedStore,
+	useApiValue,
+} from "./use-api";
 
 /**
  * One record from the game API, in the browser, for the record panel
@@ -21,9 +31,9 @@ export interface EntityResult {
 
 const kept = new Map<string, EntityDetail>();
 const pathOf = (kind: EntityKind, slug: string): string =>
-	`/api/entities/${kind}/${encodeURIComponent(slug)}`;
+	`/api${recordApiPath(kind, slug)}`;
 const readEntity = (body: unknown): EntityDetail =>
-	(body as { entity: EntityDetail }).entity;
+	expandEntity((body as { entity: CompactEntity }).entity);
 
 /** Starts fetching a record the reader is about to open (see prefetchApiValue). */
 export const prefetchEntity = (ref: { kind: EntityKind; slug: string }) =>
@@ -33,13 +43,14 @@ export function useEntity(
 	ref: { kind: EntityKind; slug: string } | undefined,
 	seed?: EntityDetail
 ): EntityResult {
-	if (seed) {
-		kept.set(pathOf(seed.kind, seed.slug), seed);
+	const path = ref ? pathOf(ref.kind, ref.slug) : undefined;
+	const seedPath = seed ? pathOf(seed.kind, seed.slug) : undefined;
+	if (seed && seedPath) {
+		seedStore(kept, seedPath, seed);
 	}
-	const { status, value } = useApiValue(
-		kept,
-		ref ? pathOf(ref.kind, ref.slug) : undefined,
-		readEntity
-	);
+	const { status, value } = useApiValue(kept, path, readEntity);
+	if (seed && seedPath === path) {
+		return { entity: seed, status: "ready" };
+	}
 	return { entity: value, status };
 }
