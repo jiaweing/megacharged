@@ -8,3 +8,11 @@ test("plainGameText drops colour, bold and paragraph tags and keeps line breaks"
 	).toBe("Go now!\nFast\nplease");
 	expect(plainGameText("grab that bow\nand go")).toBe("grab that bow\nand go");
 });
+
+test("a word marked with <P> stays in its sentence", () => {
+	expect(
+		plainGameText(
+			"Deals <P>heavy</P>  damage.\\n\\n<P>MUTATION</P>\\nHits twice."
+		)
+	).toBe("Deals heavy damage.\nMUTATION\nHits twice.");
+});

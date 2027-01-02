@@ -36,20 +36,22 @@ export const cleanGameText = (text: string): string =>
 		.replace(/\\n/g, "\n")
 		.trim();
 
-const LINE_TAGS = /<BR\s*\/?>|<\/P>/gi;
+/** <BR/>, and the end of a paragraph that another one follows. */
+const LINE_TAGS = /<BR\s*\/?>|<\/P>(?=\s*<P>)/gi;
 const STYLE_TAGS = /<\/?[BP]>/gi;
+const SPACES = / {2,}/g;
 const BLANK_LINES = /\n{2,}/g;
 
 /**
  * A text shown as plain lines (quest chat and objectives): cleanGameText
- * without the game's bold (<B>) and paragraph (<P>) tags, with <BR/> and each
- * paragraph end as a line break.
+ * without the game's bold (<B>) and paragraph (<P>) tags, with <BR/> and the
+ * gap between two paragraphs as a line break. Most texts use <P> inside a
+ * sentence, to mark a word, so a <P> on its own breaks no line.
  */
 export const plainGameText = (text: string): string =>
-	cleanGameText(text.replace(LINE_TAGS, "\n").replace(STYLE_TAGS, "")).replace(
-		BLANK_LINES,
-		"\n"
-	);
+	cleanGameText(text.replace(LINE_TAGS, "\n").replace(STYLE_TAGS, ""))
+		.replace(SPACES, " ")
+		.replace(BLANK_LINES, "\n");
 
 /**
  * A message the game writes in capitals ("FOLLOW THE MAIN QUEST FIRST") as a

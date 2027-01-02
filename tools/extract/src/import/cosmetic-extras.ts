@@ -1,6 +1,6 @@
 import type { CosmeticData, CosmeticSource } from "@mocodb/game-data/entity";
 import { KIND_INFO } from "@mocodb/game-data/kinds";
-import { displayName } from "@mocodb/game-data/text";
+import { cleanGameText } from "@mocodb/game-data/text";
 
 import { COSMETICS_TABLE } from "../cosmetics";
 import type { CsvRow } from "../csv";
@@ -91,7 +91,8 @@ function extraItems(data: ExtractedData): ExtraItem[] {
 			facts,
 			key: entry.name,
 			kind,
-			name: displayName(english ?? entry.name),
+			// As the game writes it: the few in capitals are short forms ("GG!").
+			name: cleanGameText(english ?? entry.name),
 			nameKey,
 			rank: found.length > 0 ? 1 : 0,
 			release: skinRelease(

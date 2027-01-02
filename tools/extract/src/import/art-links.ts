@@ -31,6 +31,7 @@ import { MODEL_MANIFEST, type ModelManifest } from "../models/manifest";
 import { chaosBases } from "./chaos";
 import { GEAR } from "./creatures";
 import { dropIcon } from "./drop-icon";
+import { emoteIcons } from "./emote-icons";
 import type { DraftEntity } from "./entity-factory";
 import { GEAR_RECORD_KINDS, ICON_ONLY_GEAR_KINDS } from "./gear";
 import { weaponIconAssets } from "./kit-weapons";
@@ -49,7 +50,9 @@ import { BATTLE_SCENES } from "./scene-release";
  *   (characters.LootProfile, loot_profiles.Resources, resources.IconAsset);
  *   chaos monsters drop nothing with a picture and take their base
  *   monster's icon with the chaos sign instead (chaos.ts);
- * - emotes and mutations: the IconAsset of the gear.csv row they name;
+ * - emotes: the IconAsset of the gear.csv row they name, when it is a picture
+ *   of them (emote-icons.ts);
+ * - mutations: the IconAsset of the gear.csv row they name;
  * - landmarks: the cover of their area;
  * - materials: the IconAsset of their resources.csv row;
  * - worlds: the world icon and art named after the world (WORLD_ART).
@@ -162,7 +165,8 @@ function artOf(
 			return { icon: gearIcon(data, manifest, entity.key) };
 		case "emote": {
 			const item = data.optionalTable(COSMETICS_TABLE).row(entity.key);
-			return { icon: gearIcon(data, manifest, str(item?.gearName)) };
+			const icon = emoteIcons(data).get(str(item?.gearName) ?? "");
+			return { icon: image(manifest, "icon", spriteRef(icon)) };
 		}
 		case "mutation": {
 			const row = data.optionalTable(GEAR_MUTATIONS).row(entity.key);

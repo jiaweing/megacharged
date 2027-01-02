@@ -16,7 +16,8 @@ import { entry, writeExtract } from "./import-fixtures";
 const data = writeExtract({
 	english: {
 		TID_CHEER: "Cheer",
-		TID_HERO: "Paper Hero",
+		TID_HERO: "MVP",
+		TID_NOBODY: "<EMPTY>",
 		TID_WAVE: "Big Wave",
 	},
 	tables: {
@@ -26,6 +27,7 @@ const data = writeExtract({
 		],
 		player_titles: [
 			entry("Hero", { Color: "0xffD3D3D3", TID: "TID_HERO" }),
+			entry("Nobody", { Color: "0xffffffff", TID: "TID_NOBODY" }),
 			entry("Recruit", { Color: "0xffffffff" }),
 		],
 	},
@@ -55,6 +57,7 @@ writeFileSync(
 			TID: "TID_WAVE",
 		}),
 		cosmetic("cos_title_hero", { playerTitle: "Hero", slot: TITLE_SLOT }),
+		cosmetic("cos_title_nobody", { playerTitle: "Nobody", slot: TITLE_SLOT }),
 		cosmetic("cos_title_recruit", {
 			playerTitle: "Recruit",
 			slot: TITLE_SLOT,
@@ -73,6 +76,7 @@ describe("emotes and player titles", () => {
 			"emote cos_emote_cheer_b",
 			"emote cos_emote_wave",
 			"title cos_title_hero",
+			"title cos_title_nobody",
 			"title cos_title_recruit",
 		]);
 	});
@@ -85,7 +89,7 @@ describe("emotes and player titles", () => {
 		});
 		expect(find("cos_title_hero")).toMatchObject({
 			data: { color: "#d3d3d3" },
-			name: "Paper Hero",
+			name: "MVP",
 			released: true,
 		});
 	});
@@ -94,6 +98,7 @@ describe("emotes and player titles", () => {
 		for (const key of [
 			"cos_emote_cheer_b",
 			"cos_emote_wave",
+			"cos_title_nobody",
 			"cos_title_recruit",
 		]) {
 			expect(find(key)?.released).toBe(false);

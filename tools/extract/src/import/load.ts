@@ -64,6 +64,9 @@ const readJson = <T>(path: string): T =>
 	JSON.parse(readFileSync(path, "utf8")) as T;
 
 /** Everything `run.ts` wrote for one game version, read lazily. */
+/** What the game's text files hold for a text that nobody wrote. */
+const EMPTY_TEXT = "<EMPTY>";
+
 export class ExtractedData {
 	readonly dir: string;
 	readonly manifest: ExtractManifest;
@@ -125,13 +128,17 @@ export class ExtractedData {
 		return existsSync(path) ? path : undefined;
 	}
 
-	/** English text of a TID, or undefined when the key has no English text. */
+	/**
+	 * English text of a TID, or undefined when the key has no English text:
+	 * none, a blank one, or the game's own placeholder.
+	 */
 	text(tid: CellValue | undefined): string | undefined {
 		if (typeof tid !== "string" || tid === "") {
 			return;
 		}
 		const value = this.english[tid];
-		return value && value.trim() !== "" ? value : undefined;
+		const plain = value?.trim().toUpperCase();
+		return plain && plain !== EMPTY_TEXT ? value : undefined;
 	}
 }
 
