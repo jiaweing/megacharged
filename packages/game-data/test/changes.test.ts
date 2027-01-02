@@ -267,3 +267,40 @@ test("without bothReadOnly, a new list of refs is a change", () => {
 		["changed", "weapon", "sword"],
 	]);
 });
+
+test("a text no record of the kind had on one side was not read there, and is no change", () => {
+	const drog = (description?: string, scientificName?: string) =>
+		record("monster", "drog", {
+			data: { areas: [], scientificName } as ChangeSource["data"],
+			description,
+		});
+	const sword = (description: string) =>
+		record("weapon", "sword", { description });
+	const compare = (
+		now: ChangeSource[],
+		before: ChangeSource[],
+		bothReadOnly = true
+	) =>
+		computeChanges(
+			{ gameVersion: NEW, records: now },
+			{ gameVersion: OLD, records: before },
+			{ bothReadOnly }
+		).flatMap((change) =>
+			change.fields.map((field) => `${change.key} ${field.path}`)
+		);
+	const texts = [drog("Round and loud.", "Drogus minor"), sword("Sharp.")];
+	expect(compare(texts, [drog(), sword("Blunt.")])).toEqual([
+		"sword description",
+	]);
+	expect(compare([drog()], [texts[0] as ChangeSource])).toEqual([]);
+	expect(compare(texts, [drog(), sword("Blunt.")], false)).toEqual([
+		"drog description",
+		"drog data.scientificName",
+		"sword description",
+	]);
+	// Another monster had its text, so this one's is new.
+	const grub = record("monster", "grub", { description: "Small." });
+	expect(compare([...texts, grub], [drog(), sword("Sharp."), grub])).toEqual([
+		"drog description",
+	]);
+});

@@ -1,4 +1,4 @@
-import type { GameEntity } from "./entity";
+import type { CreatureData, GameEntity } from "./entity";
 import { diffPublicViews } from "./field-diff";
 import { lineageId } from "./kinds";
 import {
@@ -60,6 +60,23 @@ const emptyListOnly = (field: { after?: unknown; before?: unknown }) =>
 		Array.isArray(field.before) &&
 		field.before.length === 0);
 
+/** Texts the importer learned to read later, by their path in a field change. */
+const LATER_TEXTS: Record<string, (record: ChangeSource) => unknown> = {
+	"data.scientificName": ({ data }) =>
+		(data as Partial<CreatureData>).scientificName,
+	description: ({ description }) => description,
+};
+
+/** `kind:path` of the later texts that any record of a version has. */
+const readTexts = (records: readonly ChangeSource[]): Set<string> =>
+	new Set(
+		records.flatMap((record) =>
+			Object.entries(LATER_TEXTS)
+				.filter(([, read]) => read(record))
+				.map(([path]) => `${record.kind}:${path}`)
+		)
+	);
+
 const TYPE_ORDER: Record<ChangeType, number> = {
 	added: 0,
 	changed: 1,
@@ -82,7 +99,9 @@ const byKindAndKey = (a: GameChangeRecord, b: GameChangeRecord): number =>
  * of at all (an older build whose files for it were not read) is not compared:
  * its records are neither added nor removed, since nothing says what that
  * version had, and refs to them (a weapon's new list of skins) are not
- * compared either. The importer sets it; a matched record is still compared.
+ * compared either. A description or species name that no record of a kind has
+ * on one side was not read there, so it is no change. The importer sets it; a
+ * matched record is still compared.
  */
 export function computeChanges(
 	current: VersionRecords,
@@ -99,6 +118,14 @@ export function computeChanges(
 	const beforeIds = bothReadOnly
 		? ofKinds(releasedIds(before), kindsNow)
 		: releasedIds(before);
+	const textsNow = readTexts(current.records);
+	const textsBefore = readTexts(previous.records);
+	const unread = (old: ChangeSource, record: ChangeSource, path: string) =>
+		path in LATER_TEXTS &&
+		!(
+			textsBefore.has(`${old.kind}:${path}`) &&
+			textsNow.has(`${record.kind}:${path}`)
+		);
 	const base = (record: ChangeSource, type: ChangeType) => ({
 		gameVersion: current.gameVersion,
 		key: record.key,
@@ -122,7 +149,13 @@ export function computeChanges(
 		const fields = diffPublicViews(
 			publicView(old, beforeIds),
 			publicView(record, nowIds)
-		).filter((field) => !(bothReadOnly && emptyListOnly(field)));
+		).filter(
+			(field) =>
+				!(
+					bothReadOnly &&
+					(emptyListOnly(field) || unread(old, record, field.path))
+				)
+		);
 		if (fields.length > 0 || old.kind !== record.kind) {
 			out.push({
 				...base(record, "changed"),

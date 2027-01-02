@@ -115,9 +115,13 @@ async function look(path, size) {
 	await page.close();
 }
 
+// One page at a time: Chrome stops the clock of a tab behind another one, so
+// the word search of that tab would never look.
 for (const path of PAGES) {
-	// biome-ignore lint/performance/noAwaitInLoops: one page after the other is easy on the site
-	await Promise.all(SIZES.map((size) => look(path, size)));
+	for (const size of SIZES) {
+		// biome-ignore lint/performance/noAwaitInLoops: only the tab in front runs
+		await look(path, size);
+	}
 }
 await browser.close();
 process.exit(failed ? 1 : 0);
