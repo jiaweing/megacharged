@@ -8,16 +8,19 @@ import {
 	clearOfSidePanels,
 	clearSideOf,
 	drawBox,
+	type Flight,
+	flightAt,
 	frameTransform,
 	holds,
 	inBox,
+	landsFirst,
 	markersBox,
 	revealTransform,
 	type SideIsland,
 	visibleBox,
 } from "./stage-fit";
 
-import { NO_INSETS, REVEAL_TILE_PX } from "./stage-model";
+import { FLY_MS, NO_INSETS, REVEAL_TILE_PX } from "./stage-model";
 
 const marker = (id: string, x: number, y: number): StageMarker => ({
 	cat: "monster",
@@ -99,6 +102,47 @@ describe("map view maths", () => {
 		expect(inBox(drawn, -2.5, 23.75)).toBe(true);
 		expect(inBox(drawn, -2.6, 0)).toBe(false);
 		expect(inBox(undefined, 1e9, -1e9)).toBe(true);
+	});
+});
+
+describe("the layouts of a flight", () => {
+	const size = { h: 823, w: 412 };
+	const from = { s: 0.1, tx: 0, ty: 0 };
+	// A tap on a pin of a far view: the map zooms in more than ten times.
+	const zoomIn: Flight = {
+		from,
+		start: 1000,
+		to: revealTransform({ x: 250, y: 500 }, from, size, NO_INSETS),
+	};
+
+	test("a flight starts where the map is and ends exactly on its landing", () => {
+		expect(flightAt(zoomIn, 990)).toEqual(from);
+		expect(flightAt(zoomIn, 1000)).toEqual(from);
+		expect(flightAt(zoomIn, 1000 + FLY_MS)).toBe(zoomIn.to);
+		const { s } = flightAt(zoomIn, 1100);
+		expect(s).toBeGreaterThan(from.s);
+		expect(s).toBeLessThan(zoomIn.to.s);
+	});
+
+	test("a layout that shows a frame later is made for where the map is", () => {
+		expect(landsFirst(zoomIn, 1032, size)).toBe(false);
+	});
+
+	test("a layout that takes a slow phone most of the flight is made for the landing", () => {
+		expect(landsFirst(zoomIn, 1216, size)).toBe(true);
+		const zoomOut: Flight = { from: zoomIn.to, start: 1000, to: from };
+		expect(landsFirst(zoomOut, 1032, size)).toBe(false);
+		expect(landsFirst(zoomOut, 1300, size)).toBe(true);
+	});
+
+	test("a long pan keeps the pins on its way until the landing's box holds the screen", () => {
+		const pan: Flight = {
+			from: { s: 1, tx: 0, ty: 0 },
+			start: 1000,
+			to: { s: 1, tx: -4000, ty: 0 },
+		};
+		expect(landsFirst(pan, 1150, size)).toBe(false);
+		expect(landsFirst(pan, 1250, size)).toBe(true);
 	});
 });
 

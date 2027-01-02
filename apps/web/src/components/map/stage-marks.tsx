@@ -132,21 +132,7 @@ const samePin = (a: PinMarkProps, b: PinMarkProps): boolean =>
 /** One pin; drawn again only when what it shows changes (most level changes move no pin). */
 export const PinMark = memo(PinMarkView, samePin);
 
-/**
- * A count: a bubble standing for its markers, or the "+N" badge on the
- * shoulder of a stack's or pile's pin. A bubble or a stack zooms in until its
- * markers stand apart; a pile's badge opens the list of what is on the spot.
- * A pile's badge is in the Tab order (no zoom reaches what is under it) and
- * brings its spot into view when it takes the keyboard focus.
- */
-export function CountMark({
-	group,
-	listId,
-	mark,
-	onFocusPile,
-	onOpen,
-	open,
-}: {
+interface CountMarkProps {
 	/** A bubble's: the group of the marker it grew from, whose icon it shows. */
 	group?: StageGroup;
 	/** Id of the pile's list, when it is open. */
@@ -156,7 +142,16 @@ export function CountMark({
 	onFocusPile?: (mark: Mark) => void;
 	onOpen: (mark: Mark) => void;
 	open?: boolean;
-}) {
+}
+
+function CountMarkView({
+	group,
+	listId,
+	mark,
+	onFocusPile,
+	onOpen,
+	open,
+}: CountMarkProps) {
 	const bubble = mark.kind === "bubble";
 	const pile = mark.kind === "pile";
 	const count = bubble ? mark.ids.length : mark.ids.length - 1;
@@ -215,3 +210,12 @@ export function CountMark({
 		</button>
 	);
 }
+
+/**
+ * A count: a bubble standing for its markers, or the "+N" badge on the
+ * shoulder of a stack's or pile's pin. A bubble or a stack zooms in until its
+ * markers stand apart; a pile's badge opens the list of what is on the spot.
+ * A pile's badge is in the Tab order (no zoom reaches what is under it) and
+ * brings its spot into view when it takes the keyboard focus.
+ */
+export const CountMark = memo(CountMarkView);

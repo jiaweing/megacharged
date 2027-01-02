@@ -126,17 +126,25 @@ export function StageWorld({
 		(mark: Mark) => onReveal?.(mark.lead),
 		[onReveal]
 	);
-	const pile = marks.find(
-		(mark) => mark.kind === "pile" && mark.id === openPile
-	);
+	// The badge shows its list as open at once; the list, a whole drawer on a
+	// phone, is drawn right after, so the tap never waits for it. It closes at once.
+	const listed = useDeferredValue(openPile);
+	const pile =
+		openPile === listed
+			? marks.find((mark) => mark.kind === "pile" && mark.id === openPile)
+			: undefined;
 
-	const onCount = (mark: Mark) => {
-		if (mark.kind === "pile") {
-			setOpenPile(openPile === mark.id ? undefined : mark.id);
-		} else {
-			onCluster?.(mark.ids);
-		}
-	};
+	// The same function while a list opens and closes, so only its own badge is drawn again.
+	const onCount = useCallback(
+		(mark: Mark) => {
+			if (mark.kind === "pile") {
+				setOpenPile((open) => (open === mark.id ? undefined : mark.id));
+			} else {
+				onCluster?.(mark.ids);
+			}
+		},
+		[onCluster]
+	);
 
 	const groundView = useMemo(
 		() => ({ level, worldH, worldW }),

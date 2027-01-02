@@ -2,7 +2,14 @@ import type { StageMarker } from "@/lib/map/model";
 
 import { UNIT } from "@/lib/map/zoom-level";
 
-import { type Insets, REVEAL_TILE_PX, type Transform } from "./stage-model";
+import {
+	easeOut,
+	FLY_MS,
+	type Insets,
+	PIN_SIZE_DRIFT,
+	REVEAL_TILE_PX,
+	type Transform,
+} from "./stage-model";
 
 /** Pure view maths of the map canvas (map-stage.tsx): which box to frame, where to fly. */
 
@@ -168,6 +175,50 @@ export const holds = (outer: TileBox, inner: TileBox): boolean =>
 	inner.minY >= outer.minY &&
 	inner.maxX <= outer.maxX &&
 	inner.maxY <= outer.maxY;
+
+/** The zoom has grown or shrunk by PIN_SIZE_DRIFT from another. */
+export const drifted = (s: number, from: number): boolean =>
+	s > from * PIN_SIZE_DRIFT || s < from / PIN_SIZE_DRIFT;
+
+export interface Flight {
+	from: Transform;
+	/** When it took off, on the clock of performance.now(). */
+	start: number;
+	to: Transform;
+}
+
+/** Where a flight is at a time: `from` until it takes off, `to` itself once it has landed. */
+export function flightAt({ from, start, to }: Flight, now: number): Transform {
+	const t = (now - start) / FLY_MS;
+	if (t >= 1) {
+		return to;
+	}
+	const k = easeOut(Math.max(0, t));
+	return {
+		s: from.s + (to.s - from.s) * k,
+		tx: from.tx + (to.tx - from.tx) * k,
+		ty: from.ty + (to.ty - from.ty) * k,
+	};
+}
+
+/**
+ * A layout that shows at the time `at` is better made for the landing of the
+ * flight than for where the flight is now: by then the map is so close that
+ * the pins of the landing fit it, in size and in the box they are drawn in. A
+ * fast device lays out on the way and gets here near the end; on a slow phone,
+ * where one layout takes most of the flight, the first is the landing's.
+ */
+export function landsFirst(
+	flight: Flight,
+	at: number,
+	size: { h: number; w: number }
+): boolean {
+	const then = flightAt(flight, at);
+	return (
+		!drifted(then.s, flight.to.s) &&
+		holds(drawBox(visibleBox(flight.to, size)), visibleBox(then, size))
+	);
+}
 
 /** The spot lies in the box (a missing box holds everything). */
 export const inBox = (box: TileBox | undefined, x: number, y: number) =>

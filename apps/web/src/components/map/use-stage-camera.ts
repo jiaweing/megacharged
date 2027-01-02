@@ -1,44 +1,32 @@
 "use client";
 
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 import type { StageMarker, ViewState } from "@/lib/map/model";
-import { lodOf, MAX_TILE_PX, UNIT, zoomLevel } from "@/lib/map/zoom-level";
+import { MAX_TILE_PX, UNIT } from "@/lib/map/zoom-level";
 
 import {
 	clearOfPanels,
 	clearOfSidePanels,
 	clearSideOf,
-	drawBox,
 	FIT_CLEAR,
+	type Flight,
+	flightAt,
 	frameTransform,
-	holds,
 	markersBox,
 	revealTransform,
 	SIDE_CLEAR,
 	type TileBox,
-	visibleBox,
 } from "./stage-fit";
 import {
-	easeOut,
 	FIT_MAX_TILE_PX,
 	FIT_MIN_TILES,
-	FLY_MS,
 	type Insets,
 	MIN_FIT,
-	PIN_SIZE_DRIFT,
-	PIN_SIZE_REST_MS,
 	reducedMotion,
 	type Transform,
 } from "./stage-model";
-
-/** What the layer was last laid out for: the zoom level and the box it draws in. */
-interface Laid {
-	level: number;
-	view?: TileBox;
-}
-
-const NOT_LAID: Laid = { level: Number.NEGATIVE_INFINITY };
+import { useStageLayout } from "./use-stage-layout";
 
 export interface CameraLive {
 	insets: Insets;
@@ -51,8 +39,8 @@ export interface CameraLive {
  * fits and flights, and the zoom level (lib/map/zoom-level.ts) that the
  * layout of pins and names follows. Moving the camera writes the layer's
  * transform directly, with no React render and no restyle; the layer is laid
- * out for the new zoom when the map rests or has drifted far (PIN_SIZE_REST_MS
- * in ./stage-model.ts).
+ * out for the new zoom when the map rests or has drifted far
+ * (./use-stage-layout.ts).
  */
 export function useStageCamera({
 	height,
@@ -70,90 +58,27 @@ export function useStageCamera({
 	const size = useRef({ h: 0, w: 0 });
 	const fitScale = useRef(1);
 	const frame = useRef(0);
-	// The scale the layer was last laid out for (0 before the first), and the layout once the map rests.
-	const laidOutAt = useRef(0);
-	const layoutLater = useRef<ReturnType<typeof setTimeout> | undefined>(
-		undefined
-	);
-	// The zoom level the pins, counts and names are laid out for, and the box they are drawn in.
-	const [laid, setLaid] = useState<Laid>(NOT_LAID);
-	const laidRef = useRef<Laid>(NOT_LAID);
+	const { follow, layOut, layOutAtRest, level, view } = useStageLayout({
+		boxRef,
+		layerRef,
+		size,
+		transform,
+	});
 
-	useLayoutEffect(
-		() => () => {
-			clearTimeout(layoutLater.current);
-			cancelAnimationFrame(frame.current);
-		},
-		[]
-	);
+	useLayoutEffect(() => () => cancelAnimationFrame(frame.current), []);
 
 	const worldW = width * UNIT;
 	const worldH = height * UNIT;
 
-	/** Lays the layer out for the current zoom (see PIN_SIZE_REST_MS). */
-	const layOut = () => {
-		clearTimeout(layoutLater.current);
-		const layer = layerRef.current;
-		const box = boxRef.current;
-		if (!(layer && box)) {
-			return;
-		}
-		const { s } = transform.current;
-		if (s !== laidOutAt.current) {
-			laidOutAt.current = s;
-			layer.style.setProperty("--inv", String(1 / s));
-		}
-		const next = zoomLevel(UNIT * s);
-		const lod = lodOf(next);
-		if (box.dataset.lod !== lod) {
-			box.dataset.lod = lod;
-		}
-		const visible = visibleNow();
-		const before = laidRef.current;
-		const same =
-			before.level === next &&
-			(before.view === undefined
-				? visible === undefined
-				: visible !== undefined && holds(before.view, visible));
-		if (!same) {
-			laidRef.current = { level: next, view: visible && drawBox(visible) };
-			setLaid(laidRef.current);
-		}
-	};
-
-	/** The part of the area on screen, once the canvas has a size. */
-	const visibleNow = (): TileBox | undefined => {
-		const { h, w } = size.current;
-		return w > 0 && h > 0
-			? visibleBox(transform.current, size.current)
-			: undefined;
-	};
-
-	/**
-	 * Moves the layer; lays it out now when it has drifted far or the screen
-	 * has left the drawn box (a long drag), else once the map rests.
-	 */
-	const apply = () => {
+	/** Moves the layer to where the camera is. */
+	const apply = (flight?: Flight) => {
 		const layer = layerRef.current;
 		if (!layer) {
 			return;
 		}
 		const { s, tx, ty } = transform.current;
 		layer.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
-		const drift = laidOutAt.current > 0 ? s / laidOutAt.current : 0;
-		const drawn = laidRef.current.view;
-		const visible = drawn && visibleNow();
-		if (
-			drift === 0 ||
-			drift > PIN_SIZE_DRIFT ||
-			drift < 1 / PIN_SIZE_DRIFT ||
-			(drawn && visible && !holds(drawn, visible))
-		) {
-			layOut();
-			return;
-		}
-		clearTimeout(layoutLater.current);
-		layoutLater.current = setTimeout(layOut, PIN_SIZE_REST_MS);
+		follow(flight);
 	};
 
 	const clampScale = (s: number): number =>
@@ -194,8 +119,11 @@ export function useStageCamera({
 	};
 
 	const stopFlight = () => {
-		cancelAnimationFrame(frame.current);
-		frame.current = 0;
+		if (frame.current !== 0) {
+			cancelAnimationFrame(frame.current);
+			frame.current = 0;
+			layOutAtRest();
+		}
 	};
 
 	const jump = (t: Transform) => {
@@ -211,24 +139,17 @@ export function useStageCamera({
 			report();
 			return;
 		}
-		stopFlight();
-		const from = transform.current;
-		const start = performance.now();
+		cancelAnimationFrame(frame.current);
+		const flight = { from: transform.current, start: performance.now(), to };
 		const step = (now: number) => {
-			const t = Math.min(1, (now - start) / FLY_MS);
-			const k = easeOut(t);
-			transform.current = {
-				s: from.s + (to.s - from.s) * k,
-				tx: from.tx + (to.tx - from.tx) * k,
-				ty: from.ty + (to.ty - from.ty) * k,
-			};
-			apply();
-			if (t < 1) {
-				frame.current = requestAnimationFrame(step);
-			} else {
+			transform.current = flightAt(flight, now);
+			apply(flight);
+			if (transform.current === to) {
 				frame.current = 0;
 				layOut();
 				report();
+			} else {
+				frame.current = requestAnimationFrame(step);
 			}
 		};
 		frame.current = requestAnimationFrame(step);
@@ -390,7 +311,7 @@ export function useStageCamera({
 		fly,
 		jump,
 		layerRef,
-		level: laid.level,
+		level,
 		measure,
 		middle,
 		openCluster,
@@ -400,7 +321,7 @@ export function useStageCamera({
 		stopFlight,
 		transform,
 		/** Box in tiles the pins, counts and names are drawn in (undefined: everywhere). */
-		view: laid.view,
+		view,
 		worldH,
 		worldW,
 		zoomAt,
