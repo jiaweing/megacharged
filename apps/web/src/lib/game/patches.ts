@@ -1,13 +1,14 @@
 import type {
 	ChangeCounts,
 	DiffChange,
-	VersionDiff,
 	VersionInfo,
 } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 
 import { SHELF_ORDER } from "@/lib/kind-style";
+
+import type { TidyChanges } from "./history-tidy";
 
 /**
  * Pure logic of the patch pages (/patches and /patches/[version]). The diff
@@ -27,8 +28,14 @@ export const CHANGE_TONE = {
 	removed: "orange",
 } as const satisfies Record<ChangeType, string>;
 
+/** One added, changed or removed record as the patch pages show it. */
+export interface PatchItem extends Omit<DiffChange, "fields" | "moreFields"> {
+	/** What changed in a changed record, in the words of the page. */
+	changes?: TidyChanges;
+}
+
 export interface KindGroup {
-	items: DiffChange[];
+	items: PatchItem[];
 	kind: EntityKind;
 }
 
@@ -38,8 +45,8 @@ const shelfIndex = (kind: EntityKind): number => {
 };
 
 /** Changes grouped by kind in shelf order, names A to Z inside each group, variants in number order. */
-export function groupByKind(changes: readonly DiffChange[]): KindGroup[] {
-	const groups = new Map<EntityKind, DiffChange[]>();
+export function groupByKind(changes: readonly PatchItem[]): KindGroup[] {
+	const groups = new Map<EntityKind, PatchItem[]>();
 	for (const change of changes) {
 		const group = groups.get(change.kind);
 		if (group) {
@@ -70,47 +77,22 @@ export interface ChangeSection {
 	type: ChangeType;
 }
 
-/**
- * What a version changed, section by section, with the first `limit` changes
- * in reading order. The counts are always of all of them; a kind none of
- * whose changes made it is left out.
- */
-export function changeSections(
-	diff: VersionDiff,
-	limit = Number.POSITIVE_INFINITY
-): ChangeSection[] {
-	const sections: ChangeSection[] = [];
-	let left = limit;
-	for (const type of CHANGE_TYPES) {
-		const groups: ChangeSection["groups"] = [];
-		for (const { items, kind } of groupByKind(diff[type])) {
-			const first = items.slice(0, left);
-			left -= first.length;
-			if (first.length > 0) {
-				groups.push({ items: first, kind, total: items.length });
-			}
-		}
-		if (diff[type].length > 0) {
-			sections.push({ count: diff[type].length, groups, type });
-		}
-	}
-	return sections;
-}
-
-/** Added, changed and removed record counts of a diff. */
-export const diffCounts = (diff: VersionDiff): ChangeCounts => ({
-	added: diff.added.length,
-	changed: diff.changed.length,
-	removed: diff.removed.length,
-});
+/** What a version changed, section by section, in reading order. */
+export const changeSections = (
+	diff: Record<ChangeType, readonly PatchItem[]>
+): ChangeSection[] =>
+	CHANGE_TYPES.filter((type) => diff[type].length > 0).map((type) => ({
+		count: diff[type].length,
+		groups: groupByKind(diff[type]).map((group) => ({
+			...group,
+			total: group.items.length,
+		})),
+		type,
+	}));
 
 /** Number of added, changed and removed records together. */
 export const countTotal = (counts: ChangeCounts): number =>
 	CHANGE_TYPES.reduce((sum, type) => sum + counts[type], 0);
-
-/** Number of added, changed and removed records of a diff together. */
-export const diffSize = (diff: VersionDiff): number =>
-	countTotal(diffCounts(diff));
 
 /** Released records in a version, all kinds together. */
 export const versionTotal = (info: VersionInfo): number =>

@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { MapScreen, type ScreenQuery } from "@/components/screen/map-screen";
 import { getDiff } from "@/lib/game/patch-api";
 import { patchesClosed } from "@/lib/game/patch-gate";
+import { patchView } from "@/lib/game/patch-view";
 import { getVersions } from "@/lib/game-api";
 
 type Params = Promise<{ version: string }>;
@@ -53,6 +54,9 @@ export default async function PatchPage({
 		redirect("/db");
 	}
 	return (
-		<MapScreen query={await searchParams} seed={diff ? { diff } : undefined} />
+		<MapScreen
+			query={await searchParams}
+			seed={diff ? { diff: patchView(diff) } : undefined}
+		/>
 	);
 }

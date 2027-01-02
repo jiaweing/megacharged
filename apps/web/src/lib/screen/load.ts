@@ -1,10 +1,7 @@
-import type {
-	EntityDetail,
-	VersionDiff,
-	VersionInfo,
-} from "@mocodb/game-data/api";
+import type { EntityDetail, VersionInfo } from "@mocodb/game-data/api";
 import type { EntityKind } from "@mocodb/game-data/kinds";
 
+import type { PatchView } from "@/lib/game/patch-view";
 import { getEntities, getVersions } from "@/lib/game-api";
 import { kept } from "@/lib/kept";
 import { getAtlas, getStage } from "@/lib/map/atlas";
@@ -42,7 +39,7 @@ export interface ScreenData {
 /** What a panel opens with, already fetched, so the first page holds it. */
 export interface ScreenSeed {
 	/** What changed in the game version the address names. */
-	diff?: VersionDiff;
+	diff?: PatchView;
 	entity?: EntityDetail;
 	list?: ListSeed;
 }

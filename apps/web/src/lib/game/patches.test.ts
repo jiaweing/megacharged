@@ -2,10 +2,10 @@
 import { describe, expect, test } from "bun:test";
 import type { DiffChange, VersionInfo } from "@mocodb/game-data/api";
 
+import { cutSections } from "./patch-view";
 import {
 	changeSections,
 	countTotal,
-	diffSize,
 	groupByKind,
 	importedOn,
 	kindCounts,
@@ -59,7 +59,7 @@ describe("changeSections", () => {
 		removed: [],
 	};
 	const names = (limit?: number) =>
-		changeSections(diff, limit).map((section) =>
+		cutSections(changeSections(diff), limit).map((section) =>
 			section.groups.flatMap((group) => group.items.map((item) => item.name))
 		);
 
@@ -77,26 +77,13 @@ describe("changeSections", () => {
 	test("cuts to the first ones and still counts them all", () => {
 		expect(names(3)).toEqual([["Bell", "Axe"], ["Crab"]]);
 		expect(names(1)).toEqual([["Bell"], []]);
-		const [added, changed] = changeSections(diff, 3);
+		const [added, changed] = cutSections(changeSections(diff), 3);
 		expect([added?.count, changed?.count]).toEqual([2, 2]);
 		expect(changed?.groups[0]?.total).toBe(2);
 	});
 });
 
 describe("version helpers", () => {
-	test("diffSize adds the three lists", () => {
-		expect(
-			diffSize({
-				added: [change("boss", "A")],
-				changed: [change("boss", "B"), change("boss", "C")],
-				gameVersion: "2.0.0",
-				linked: {},
-				previousVersion: "1.0.0",
-				removed: [],
-			})
-		).toBe(3);
-	});
-
 	test("totals and per kind counts skip empty kinds", () => {
 		const info = version("1.0.0", { area: 0, boss: 2, weapon: 5 });
 		expect(versionTotal(info)).toBe(7);

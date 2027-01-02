@@ -1,19 +1,14 @@
 "use client";
 
-import type {
-	ChangeCounts,
-	DiffChange,
-	VersionDiff,
-	VersionInfo,
-} from "@mocodb/game-data/api";
+import type { ChangeCounts, VersionInfo } from "@mocodb/game-data/api";
 import { type EntityKind, KIND_INFO } from "@mocodb/game-data/kinds";
 import { CHANGE_TYPES, type ChangeType } from "@mocodb/game-data/records";
 import { cn } from "@mocodb/ui/lib/utils";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { startTransition, useEffect, useMemo, useState } from "react";
+import { memo, startTransition, useEffect, useMemo, useState } from "react";
 
 import { KindTile } from "@/components/game/bits";
-import { FieldChanges } from "@/components/game/field-changes";
+import { ShownChanges } from "@/components/game/field-changes";
 import {
 	LoadingShape,
 	ShapeBox,
@@ -21,15 +16,15 @@ import {
 } from "@/components/loading-shape";
 import { RecordStill } from "@/components/records/record-still";
 import { iconUrlOf } from "@/lib/asset";
+import { cutSections, drawSteps, type PatchView } from "@/lib/game/patch-view";
 import {
 	CHANGE_LABEL,
 	type ChangeSection,
-	changeSections,
 	countTotal,
-	diffSize,
 	importedOn,
 	kindCounts,
 	neighbours,
+	type PatchItem,
 	releaseDay,
 	versionTotal,
 } from "@/lib/game/patches";
@@ -73,7 +68,7 @@ const STEP_BUTTON =
  * The 2D icon of a change, the small fallback of its still. An icon that does
  * not load leaves only the name, also when it failed before the page was live.
  */
-function ChangeIcon({ item }: { item: DiffChange }) {
+function ChangeIcon({ item }: { item: PatchItem }) {
 	const icon = iconUrlOf(item, 96);
 	const [failed, setFailed] = useState<string>();
 	return icon && icon !== failed ? (
@@ -98,7 +93,7 @@ function ChangeIcon({ item }: { item: DiffChange }) {
 }
 
 /** The picture at the start of a change's chip: its 3D still, else its icon. */
-function ChangePicture({ item }: { item: DiffChange }) {
+function ChangePicture({ item }: { item: PatchItem }) {
 	if (useInShape()) {
 		return <ShapeBox className="size-6 rounded-md" />;
 	}
@@ -114,16 +109,17 @@ function ChangePicture({ item }: { item: DiffChange }) {
 	);
 }
 
+interface ChangeProps {
+	item: PatchItem;
+	onOpenRecord: (change: PatchItem) => void;
+}
+
 /** An added or removed record (struck through) as a chip that opens it. */
-function RecordChip({
+function RecordChipView({
 	item,
-	onOpen,
+	onOpenRecord,
 	removed,
-}: {
-	item: DiffChange;
-	onOpen: () => void;
-	removed: boolean;
-}) {
+}: ChangeProps & { removed: boolean }) {
 	return (
 		<button
 			className={cn(
@@ -132,7 +128,7 @@ function RecordChip({
 					? "text-muted-foreground line-through decoration-2"
 					: "text-foreground"
 			)}
-			onClick={onOpen}
+			onClick={() => onOpenRecord(item)}
 			type="button"
 		>
 			<ChangePicture item={item} />
@@ -145,20 +141,12 @@ function RecordChip({
 }
 
 /** A changed record with its field changes. */
-function ChangedItem({
-	item,
-	linked,
-	onOpen,
-}: {
-	item: DiffChange;
-	linked: VersionDiff["linked"];
-	onOpen: () => void;
-}) {
+function ChangedItemView({ item, onOpenRecord }: ChangeProps) {
 	return (
 		<li className="flex flex-col gap-2 rounded-xl bg-muted/45 p-2">
 			<button
 				className={cn(CHIP, "self-start text-foreground")}
-				onClick={onOpen}
+				onClick={() => onOpenRecord(item)}
 				type="button"
 			>
 				<ChangePicture item={item} />
@@ -167,23 +155,20 @@ function ChangedItem({
 					<span className="text-muted-foreground">{item.variant}</span>
 				) : null}
 			</button>
-			<FieldChanges
-				fields={item.fields ?? []}
-				kind={item.kind}
-				linked={linked}
-				moreFields={item.moreFields}
-			/>
+			{item.changes ? <ShownChanges changes={item.changes} /> : null}
 		</li>
 	);
 }
 
+// Each step of a long version leaves the changes drawn before it alone.
+const RecordChip = memo(RecordChipView);
+const ChangedItem = memo(ChangedItemView);
+
 function Changes({
-	linked,
 	onOpenRecord,
 	section: { count, groups, type },
 }: {
-	linked: VersionDiff["linked"];
-	onOpenRecord: (change: DiffChange) => void;
+	onOpenRecord: (change: PatchItem) => void;
 	section: ChangeSection;
 }) {
 	return (
@@ -205,8 +190,7 @@ function Changes({
 								<ChangedItem
 									item={item}
 									key={`${item.kind}:${item.key}`}
-									linked={linked}
-									onOpen={() => onOpenRecord(item)}
+									onOpenRecord={onOpenRecord}
 								/>
 							))}
 						</ul>
@@ -216,7 +200,7 @@ function Changes({
 								<li key={`${item.kind}:${item.key}`}>
 									<RecordChip
 										item={item}
-										onOpen={() => onOpenRecord(item)}
+										onOpenRecord={onOpenRecord}
 										removed={type === "removed"}
 									/>
 								</li>
@@ -291,30 +275,43 @@ function VersionFacts({
 /** Changes a version opens with: more than a screen of them. */
 const FIRST_CHANGES = 40;
 
-/** How long after it opened the rest of its changes are drawn. A version can have a thousand. */
+/** How long after it opened the rest of its changes start to be drawn. A version can have a thousand. */
 const REST_MS = 1500;
+
+/** Rows drawn in one step from then on. A thousand changes in one go is one long task on a slow phone. */
+const STEP_ROWS = 40;
+
+/** Between two steps a tap or a scroll gets its turn. */
+const STEP_MS = 20;
 
 /** What a version changed against the one before it, or why nothing is listed. */
 function VersionChanges({
-	diff,
+	diff: { previousVersion, sections },
 	onOpenRecord,
 }: {
-	diff: VersionDiff;
-	onOpenRecord: (change: DiffChange) => void;
+	diff: PatchView;
+	onOpenRecord: (change: PatchItem) => void;
 }) {
-	const [all, setAll] = useState(false);
+	const [step, setStep] = useState(0);
+	const steps = useMemo(
+		() => drawSteps(sections, FIRST_CHANGES, STEP_ROWS),
+		[sections]
+	);
+	const shown = useMemo(
+		() => cutSections(sections, steps[step]),
+		[sections, step, steps]
+	);
 	useEffect(() => {
+		if (step >= steps.length - 1) {
+			return;
+		}
 		const timer = setTimeout(
-			() => startTransition(() => setAll(true)),
-			REST_MS
+			() => startTransition(() => setStep(step + 1)),
+			step === 0 ? REST_MS : STEP_MS
 		);
 		return () => clearTimeout(timer);
-	}, []);
-	const sections = useMemo(
-		() => changeSections(diff, all ? undefined : FIRST_CHANGES),
-		[all, diff]
-	);
-	if (!diff.previousVersion) {
+	}, [step, steps]);
+	if (!previousVersion) {
 		return (
 			<p className={PLAIN_NOTE}>
 				This is the first version Megacharged read, so it is the one later
@@ -322,19 +319,18 @@ function VersionChanges({
 			</p>
 		);
 	}
-	if (diffSize(diff) === 0) {
+	if (sections.length === 0) {
 		return (
 			<p className={PLAIN_NOTE}>
-				No released content changed since {diff.previousVersion}.
+				No released content changed since {previousVersion}.
 			</p>
 		);
 	}
 	return (
 		<>
-			{sections.map((section) => (
+			{shown.map((section) => (
 				<Changes
 					key={section.type}
-					linked={diff.linked}
 					onOpenRecord={onOpenRecord}
 					section={section}
 				/>
@@ -345,6 +341,18 @@ function VersionChanges({
 
 const noop = () => undefined;
 
+/** What changed in a record of a loading shape. */
+const FILLER_CHANGES: PatchItem["changes"] = {
+	rows: [
+		{
+			after: { text: "New text" },
+			before: { text: "Old text" },
+			label: "Name",
+			path: "name",
+		},
+	],
+};
+
 /** Changes for a loading shape: the known counts, with as many rows as a version opens with. */
 function fillerSections(counts: ChangeCounts): ChangeSection[] {
 	const kind: EntityKind = "outfit";
@@ -354,11 +362,8 @@ function fillerSections(counts: ChangeCounts): ChangeSection[] {
 		const count = counts[type];
 		const items = Array.from(
 			{ length: Math.min(count, left) },
-			(_, index): DiffChange => ({
-				fields:
-					type === "changed"
-						? [{ after: "New text", before: "Old text", path: "name" }]
-						: undefined,
+			(_, index): PatchItem => ({
+				changes: type === "changed" ? FILLER_CHANGES : undefined,
 				key: `${type}-${index}`,
 				kind,
 				name: fillerName(kind, index),
@@ -388,7 +393,6 @@ function ChangesShape({ counts }: { counts?: ChangeCounts }) {
 				fillerSections(counts).map((section) => (
 					<Changes
 						key={section.type}
-						linked={{}}
 						onOpenRecord={noop}
 						section={section}
 					/>
@@ -493,10 +497,10 @@ export function VersionView({
 	latest?: string;
 	onBack: () => void;
 	onOpenKind: (kind: EntityKind) => void;
-	onOpenRecord: (change: DiffChange) => void;
+	onOpenRecord: (change: PatchItem) => void;
 	onOpenVersion: (version: string) => void;
 	/** The diff the page was opened with, when it is this version's. */
-	seed?: VersionDiff;
+	seed?: PatchView;
 	version: string;
 	versions: VersionInfo[];
 }) {

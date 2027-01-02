@@ -3,6 +3,8 @@
 import type { VersionDiff } from "@mocodb/game-data/api";
 import { diffApiPath } from "@mocodb/game-data/compact";
 
+import { type PatchView, patchView } from "@/lib/game/patch-view";
+
 import { type ApiStatus, seedStore, useApiValue } from "./use-api";
 
 /**
@@ -14,18 +16,18 @@ import { type ApiStatus, seedStore, useApiValue } from "./use-api";
 export type DiffStatus = ApiStatus;
 
 export interface DiffResult {
-	diff?: VersionDiff;
+	diff?: PatchView;
 	status: DiffStatus;
 }
 
-const kept = new Map<string, VersionDiff>();
+const kept = new Map<string, PatchView>();
 const pathOf = (version: string): string => `/api${diffApiPath(version)}`;
-const readDiff = (body: unknown): VersionDiff =>
-	(body as { diff: VersionDiff }).diff;
+const readDiff = (body: unknown): PatchView =>
+	patchView((body as { diff: VersionDiff }).diff);
 
 export function useDiff(
 	version: string | undefined,
-	seed?: VersionDiff
+	seed?: PatchView
 ): DiffResult {
 	const path = version ? pathOf(version) : undefined;
 	const seedPath = seed ? pathOf(seed.gameVersion) : undefined;

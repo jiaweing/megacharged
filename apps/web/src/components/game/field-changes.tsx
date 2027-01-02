@@ -11,7 +11,7 @@ import {
 	type ShownChange,
 	type ShownValue,
 } from "@/lib/game/history";
-import { tidyChanges } from "@/lib/game/history-tidy";
+import { type TidyChanges, tidyChanges } from "@/lib/game/history-tidy";
 
 /** One side of a change: a link when it names a released record. */
 function Value({ value, old }: { value: ShownValue; old: boolean }) {
@@ -63,23 +63,15 @@ function ChangeRow({ change }: { change: ShownChange }) {
 }
 
 /**
- * The field changes of one record in one version as a player reads them (see
- * `tidyChanges`): label, before and after in the words of the record page.
- * Past the first few they fold away, and one line sums up what the rows do
- * not list.
+ * What changed in one record in one version, already in a player's words:
+ * label, before and after. Past the first few the rows fold away, and one
+ * line sums up what they do not list.
  */
-export function FieldChanges({
-	fields,
-	kind,
-	linked,
-	moreFields = 0,
+export function ShownChanges({
+	changes: { note, rows: shown },
 }: {
-	fields: readonly FieldChange[];
-	kind: EntityKind;
-	linked: LinkedRefs;
-	moreFields?: number;
+	changes: TidyChanges;
 }) {
-	const { note, rows: shown } = tidyChanges(fields, kind, linked, moreFields);
 	const first = shown.slice(0, FIRST_FIELDS);
 	const rest = shown.slice(FIRST_FIELDS);
 	return (
@@ -105,5 +97,22 @@ export function FieldChanges({
 				<p className="font-semibold text-muted-foreground text-sm">{note}</p>
 			) : null}
 		</div>
+	);
+}
+
+/** The field changes of one record in one version as a player reads them (see `tidyChanges`). */
+export function FieldChanges({
+	fields,
+	kind,
+	linked,
+	moreFields = 0,
+}: {
+	fields: readonly FieldChange[];
+	kind: EntityKind;
+	linked: LinkedRefs;
+	moreFields?: number;
+}) {
+	return (
+		<ShownChanges changes={tidyChanges(fields, kind, linked, moreFields)} />
 	);
 }
