@@ -23,7 +23,9 @@ const launch = () =>
 		headless: true,
 	});
 
-async function audit() {
+// "simulate" loads the page at full speed and works out a slow phone's numbers;
+// "devtools" really slows the network and the processor down and times the page.
+async function audit(throttlingMethod = "simulate") {
 	const browser = await launch();
 	try {
 		const { lhr } = await lighthouse(ORIGIN + page, {
@@ -31,6 +33,7 @@ async function audit() {
 			onlyCategories: ["performance"],
 			output: "json",
 			port: Number(new URL(browser.wsEndpoint()).port),
+			throttlingMethod,
 		});
 		const items = lhr.audits["resource-summary"]?.details?.items ?? [];
 		const size = (type) => {
@@ -198,6 +201,15 @@ for (let i = 0; i < runs; i += 1) {
 		console.log(`run ${i + 1} failed: ${error}`);
 	}
 }
+const timed = [];
+for (let i = 0; i < 3; i += 1) {
+	try {
+		// biome-ignore lint/performance/noAwaitInLoops: one at a time, or the runs would slow each other
+		timed.push(await audit("devtools"));
+	} catch (error) {
+		console.log(`timed run ${i + 1} failed: ${error}`);
+	}
+}
 const inps = [];
 let slowest = [];
 for (let i = 0; i < 3; i += 1) {
@@ -212,9 +224,9 @@ for (let i = 0; i < 3; i += 1) {
 }
 const m = (key) => median(all.map((run) => run[key]));
 const s = (ms) => `${(ms / 1000).toFixed(2)} s`;
-const row = `| ${page} | ${Math.round(m("score"))} | ${s(m("lcp"))} | ${s(m("fcp"))} | ${Math.round(m("tbt"))} ms | ${m("cls").toFixed(3)} | ${median(inps)} ms | ${Math.round(m("ttfb"))} ms | ${Math.round(m("doc"))} KB | ${Math.round(m("js"))} KB | ${Math.round(m("images"))} KB (${m("imagesN")}) | ${Math.round(m("total"))} KB |`;
+const row = `| ${page} | ${Math.round(m("score"))} | ${s(m("lcp"))} | ${s(m("fcp"))} | ${Math.round(m("tbt"))} ms | ${m("cls").toFixed(3)} | ${median(inps)} ms | ${Math.round(m("ttfb"))} ms | ${Math.round(m("doc"))} KB | ${Math.round(m("js"))} KB | ${Math.round(m("images"))} KB (${m("imagesN")}) | ${Math.round(m("total"))} KB | ${s(median(timed.map((run) => run.lcp)))} |`;
 const head =
-	"| Page | Score | LCP | FCP | TBT | CLS | Slowest tap | Server | HTML | JS | Images | All |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|";
+	"| Page | Score | LCP | FCP | TBT | CLS | Slowest tap | Server | HTML | JS | Images | All | LCP, timed |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|";
 console.log(`ROW ${row}`);
 console.log(
 	`SPREAD lcp ${all.map((run) => s(run.lcp)).join(", ")}; taps ${inps.join(", ")}`
@@ -223,6 +235,11 @@ const mid = all.toSorted((a, b) => a.lcp - b.lcp)[
 	Math.floor((all.length - 1) / 2)
 ];
 console.log(`LCP ${mid.lcpNode}`);
+for (const run of timed) {
+	console.log(
+		`TIMED lcp ${s(run.lcp)} fcp ${s(run.fcp)} tbt ${Math.round(run.tbt)} ms ${run.lcpNode.slice(0, 420)}`
+	);
+}
 for (const [name, list] of Object.entries({
 	BIG: mid.big,
 	BOOT: mid.bootup,
