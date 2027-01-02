@@ -8,6 +8,7 @@ import {
 	CredenzaHeader,
 	CredenzaTrigger,
 } from "@mocodb/ui/components/credenza";
+import { PAGER_MARK } from "@mocodb/ui/hooks/use-pager";
 import { cn } from "@mocodb/ui/lib/utils";
 import {
 	ChevronDownIcon,
@@ -87,17 +88,19 @@ const TAB_BUTTON =
 const ICON_BUTTON =
 	"flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
 
-/** The tab beside `tab`: 1 for the one on its right, -1 for the one on its left. */
-export const tabBeside = (tab: PanelTab, step: -1 | 1): PanelTab | undefined =>
-	TABS[TABS.findIndex(([value]) => value === tab) + step]?.[0];
+/** The panel's tabs, from left to right. */
+export const PANEL_TABS: readonly PanelTab[] = TABS.map(([value]) => value);
 
 /** Legend, Jobs and Browse: the three things the panel beside the map shows. */
 export function Tabs({
 	className,
+	mark,
 	onPick,
 	tab,
 }: {
 	className?: string;
+	/** Phone: the capsule, which goes along with the pages (use-pager.ts). */
+	mark?: RefObject<HTMLSpanElement | null>;
 	onPick: (tab: PanelTab) => void;
 	tab: PanelTab;
 }) {
@@ -110,6 +113,7 @@ export function Tabs({
 			aria-label="Panel"
 			className={cn(
 				"group/tabs relative flex gap-1 rounded-full bg-muted p-1",
+				mark && "dark:bg-input",
 				className
 			)}
 			role="tablist"
@@ -118,8 +122,15 @@ export function Tabs({
 			    segmented control; it swells to clear glass while pressed. */}
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-full bg-card shadow-[0_1px_0_rgb(0_0_0/25%)] transition-[translate,scale,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.34,1.35,0.64,1)] group-has-[button:active]/tabs:scale-x-[1.06] group-has-[button:active]/tabs:scale-y-[1.12] group-has-[button:active]/tabs:bg-card/55 group-has-[button:active]/tabs:shadow-[inset_0_0_0_1px_rgb(255_255_255/60%),inset_0_2px_2px_rgb(255_255_255/45%),0_3px_10px_rgb(0_0_0/22%)] group-has-[button:active]/tabs:backdrop-blur-[2px] motion-reduce:transition-none"
-				style={{ translate: `calc(${at} * (100% + 0.25rem)) 0` }}
+				className={cn(
+					"pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-full bg-card shadow-[0_1px_0_rgb(0_0_0/25%)] transition-[translate,scale,background-color,box-shadow] duration-500 ease-[cubic-bezier(0.34,1.35,0.64,1)] group-has-[button:active]/tabs:scale-x-[1.06] group-has-[button:active]/tabs:scale-y-[1.12] group-has-[button:active]/tabs:bg-card/55 group-has-[button:active]/tabs:shadow-[inset_0_0_0_1px_rgb(255_255_255/60%),inset_0_2px_2px_rgb(255_255_255/45%),0_3px_10px_rgb(0_0_0/22%)] group-has-[button:active]/tabs:backdrop-blur-[2px] motion-reduce:transition-none",
+					// On a dark phone the card's own colour hardly shows on the bar.
+					mark && [PAGER_MARK, "dark:bg-accent"]
+				)}
+				ref={mark}
+				style={{
+					translate: `calc(var(--tab-at, ${at}) * (100% + 0.25rem)) 0`,
+				}}
 			/>
 			{TABS.map(([value, label, Icon]) => (
 				<button

@@ -49,6 +49,10 @@ const HEIGHT: Record<SheetStop, string> = {
 	peek: "h-[108px]",
 };
 
+/** What scrolls in the sheet. */
+export const SHEET_BODY =
+	"scroll-lane overflow-y-auto overscroll-contain px-4 pb-5";
+
 /** The next height for a tap on the handle. */
 function tapped(stop: SheetStop, phone: boolean): SheetStop {
 	if (stop === "half") {
@@ -82,6 +86,7 @@ export function Sheet({
 	onClose,
 	onStop,
 	onSwipe,
+	pages,
 	stop: asked,
 	title,
 }: {
@@ -89,7 +94,7 @@ export function Sheet({
 	actions?: ReactNode;
 	/** The scrolling body, for lists that load what is in view. */
 	bodyRef?: RefObject<HTMLDivElement | null>;
-	children: ReactNode;
+	children?: ReactNode;
 	className?: string;
 	/** Accessible name of the sheet. */
 	label: string;
@@ -97,6 +102,8 @@ export function Sheet({
 	onStop: (stop: SheetStop) => void;
 	/** Phone: a flick across the sheet, 1 to the next thing and -1 to the one before. */
 	onSwipe?: (step: -1 | 1) => void;
+	/** In place of the body: pages side by side that scroll by themselves (tab-sheet.tsx). */
+	pages?: ReactNode;
 	stop: SheetStop;
 	/** The row under the handle: a name or tabs. */
 	title: ReactNode;
@@ -165,12 +172,11 @@ export function Sheet({
 					<XIcon className="size-4 stroke-3" />
 				</button>
 			</div>
-			<div
-				className="scroll-lane min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5"
-				ref={bodyRef}
-			>
-				{children}
-			</div>
+			{pages ?? (
+				<div className={cn(SHEET_BODY, "min-h-0 flex-1")} ref={bodyRef}>
+					{children}
+				</div>
+			)}
 		</div>
 	);
 }

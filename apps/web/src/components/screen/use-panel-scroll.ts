@@ -16,6 +16,9 @@ const READER_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"];
 const places = new Map<string, number>();
 let lastName: string | undefined;
 
+/** How far down a panel was left; 0 for one that was not open yet. */
+export const placeOfPanel = (name: string): number => places.get(name) ?? 0;
+
 /**
  * Keeps the box at one place while its width still changes. Lines wrap
  * differently at every width, so the browser would drift from the place it
@@ -80,7 +83,7 @@ export function usePanelScroll(
 		}
 		if (lastName !== undefined) {
 			letGo.current?.();
-			const place = startsAtTop(lastName, name) ? 0 : (places.get(name) ?? 0);
+			const place = startsAtTop(lastName, name) ? 0 : placeOfPanel(name);
 			letGo.current = holdPlace(box, place);
 		}
 		lastName = name;

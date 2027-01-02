@@ -8,6 +8,14 @@ export interface UnderTouch {
 	upright: boolean;
 }
 
+/** Text picked inside the box: the finger moves its handles. */
+export function picksText(box: Element): boolean {
+	const picked = window.getSelection();
+	return Boolean(
+		picked && !picked.isCollapsed && box.contains(picked.anchorNode)
+	);
+}
+
 const SCROLLS = ["auto", "scroll"];
 
 /** Reads the parts from the one touched up to the drawer's card. */

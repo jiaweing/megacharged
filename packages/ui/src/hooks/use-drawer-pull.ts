@@ -4,9 +4,14 @@ import {
 	CLOSED,
 	pullsDrawer,
 	restingAt,
+	speedOf,
 	TAP_PX,
 } from "@mocodb/ui/lib/drawer-pull";
-import { type UnderTouch, underTouch } from "@mocodb/ui/lib/touch-owner";
+import {
+	picksText,
+	type UnderTouch,
+	underTouch,
+} from "@mocodb/ui/lib/touch-owner";
 import { useEffect, useRef } from "react";
 
 /**
@@ -25,8 +30,6 @@ const GRIP = "[data-drawer-grip]";
 /** The fields a phone's keyboard comes up for. */
 const TYPED_IN =
 	"textarea, [contenteditable='true'], input:not([type='button'], [type='checkbox'], [type='color'], [type='file'], [type='radio'], [type='range'], [type='reset'], [type='submit'])";
-/** The finger's speed is that of its last moves, this far back. */
-const SPEED_MS = 100;
 /** A mouse that lets go of the grab bar also clicks it, right after. */
 const CLICK_MS = 50;
 
@@ -35,7 +38,7 @@ interface Pull {
 	grip: boolean;
 	heights: readonly number[];
 	/** The last places of the finger, oldest first. */
-	moves: { time: number; y: number }[];
+	moves: { at: number; time: number }[];
 	/** It has moved further than a tap. */
 	pulled: boolean;
 	/** Undefined until the first move says whose touch it is. */
@@ -44,23 +47,6 @@ interface Pull {
 	x: number;
 	y: number;
 }
-
-/** Text picked inside the card: the finger moves its handles. */
-function picksText(card: Element): boolean {
-	const picked = window.getSelection();
-	return Boolean(
-		picked && !picked.isCollapsed && card.contains(picked.anchorNode)
-	);
-}
-
-const speedOf = (moves: Pull["moves"], now: number): number => {
-	const recent = moves.filter(({ time }) => now - time <= SPEED_MS);
-	const [first] = recent;
-	const last = recent.at(-1);
-	return first && last && last.time > first.time
-		? (first.y - last.y) / (last.time - first.time)
-		: 0;
-};
 
 export function useDrawerPull({
 	anywhere,
@@ -135,7 +121,7 @@ export function useDrawerPull({
 			);
 		};
 		const move = (at: Pull, y: number, time: number) => {
-			at.moves.push({ time, y });
+			at.moves.push({ at: y, time });
 			if (!at.pulled && Math.abs(y - at.y) < TAP_PX) {
 				return;
 			}
@@ -156,10 +142,10 @@ export function useDrawerPull({
 				return;
 			}
 			pulledAt.current = performance.now();
-			const y = at.moves.at(-1)?.y ?? at.y;
+			const y = at.moves.at(-1)?.at ?? at.y;
 			const rest = restingAt(
 				Math.min(at.heights.at(-1) ?? 0, at.from + at.y - y),
-				speedOf(at.moves, time),
+				-speedOf(at.moves, time),
 				at.heights
 			);
 			if (rest === CLOSED) {
@@ -181,31 +167,37 @@ export function useDrawerPull({
 			}
 			begin(event.target, touch.clientX, touch.clientY);
 		};
-		const onTouchMove = (event: TouchEvent) => {
-			const [touch] = event.touches;
-			if (!(pull && touch) || pull.takes === false) {
-				return;
-			}
-			const { clientX: x, clientY: y } = touch;
-			if (pull.takes === undefined) {
-				const moved = Math.max(Math.abs(x - pull.x), Math.abs(y - pull.y));
+		/** Whether the drawer has the finger; its first move decides. */
+		const has = (
+			at: Pull,
+			{ clientX: x, clientY: y }: Touch,
+			free: boolean
+		) => {
+			if (at.takes === undefined) {
+				const moved = Math.max(Math.abs(x - at.x), Math.abs(y - at.y));
 				// On a row that slides, a finger's first shake says nothing yet.
-				if (moved === 0 || (pull.under.sideways && moved < TAP_PX)) {
-					return;
+				if (moved === 0 || (at.under.sideways && moved < TAP_PX)) {
+					return false;
 				}
 				// The browser asks once, here: what is not stopped now scrolls.
-				pull.takes = event.cancelable && takes(pull, x, y);
-				if (!pull.takes) {
-					return;
+				at.takes = free && takes(at, x, y);
+				if (at.takes) {
+					// A browser may hold back the first few pixels; the drawer
+					// starts under the finger, without a jump.
+					at.y = y;
 				}
-				// A browser may hold back the first few pixels; the drawer
-				// starts under the finger, without a jump.
-				pull.y = y;
+			}
+			return at.takes;
+		};
+		const onTouchMove = (event: TouchEvent) => {
+			const [touch] = event.touches;
+			if (!(pull && touch && has(pull, touch, event.cancelable))) {
+				return;
 			}
 			if (event.cancelable) {
 				event.preventDefault();
 			}
-			move(pull, y, event.timeStamp);
+			move(pull, touch.clientY, event.timeStamp);
 		};
 		const onTouchEnd = (event: TouchEvent) => end(event.timeStamp);
 

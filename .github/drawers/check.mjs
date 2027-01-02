@@ -26,7 +26,11 @@ const say = (ok, what, more = "") => {
 };
 
 const browser = await puppeteer.launch({
-	args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"],
+	args: [
+		"--no-sandbox",
+		"--disable-dev-shm-usage",
+		"--enable-unsafe-swiftshader",
+	],
 	executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
 	headless: true,
 });
@@ -48,15 +52,23 @@ const shot = async (page, name) => {
 	await page.screenshot({ path: `shots/${name}-${THEME}.png` });
 };
 
-/** A finger from one place to another; `ms` short is a throw. */
-async function drag(page, [x1, y1], [x2, y2], ms = 500) {
+/** A finger from one place to another that stays on the screen. */
+async function hold(page, [x1, y1], [x2, y2], ms = 500) {
 	const steps = Math.max(4, Math.round(ms / 16));
 	await page.touchscreen.touchStart(x1, y1);
-	for (let step = 1; step <= steps; step++) {
+	for (let step = 1; step <= steps; step += 1) {
 		const part = step / steps;
-		await page.touchscreen.touchMove(x1 + (x2 - x1) * part, y1 + (y2 - y1) * part);
+		// biome-ignore lint/performance/noAwaitInLoops: a finger is at one place after the other
+		await page.touchscreen.touchMove(
+			x1 + (x2 - x1) * part,
+			y1 + (y2 - y1) * part
+		);
 		await wait(16);
 	}
+}
+/** The same, and then it lets go; `ms` short is a throw. */
+async function drag(page, from, to, ms) {
+	await hold(page, from, to, ms);
 	await page.touchscreen.touchEnd();
 	await wait(800);
 }
@@ -107,7 +119,7 @@ const press = async (page, words, inside = "body") => {
 	await page.touchscreen.tap(...spot);
 	await wait(1200);
 };
-const path = (page) => page.evaluate(() => window.location.pathname);
+const address = (page) => page.evaluate(() => window.location.pathname);
 const scrolled = (page, selector) =>
 	page.evaluate(
 		(query) =>
@@ -151,7 +163,9 @@ async function lists() {
 
 	// The first weapon, then the ones beside it.
 	const card = await page.evaluate((query) => {
-		const first = document.querySelector(`${query} [data-layout] li button, ${query} [data-layout] li a`);
+		const first = document.querySelector(
+			`${query} [data-layout] li button, ${query} [data-layout] li a`
+		);
 		first?.scrollIntoView({ block: "center" });
 		const { height, left, top, width } = first.getBoundingClientRect();
 		return [left + width / 2, top + height / 2];
@@ -159,12 +173,12 @@ async function lists() {
 	await wait(300);
 	await page.touchscreen.tap(...card);
 	await wait(3500);
-	const first = await path(page);
+	const first = await address(page);
 	at = await rests(page, SHEET, "half", `a weapon opens at half (${first})`);
 	await shot(page, "5-record-half");
 	await drag(page, [300, at.top + 45], [60, at.top + 50], 160);
 	await wait(2500);
-	const second = await path(page);
+	const second = await address(page);
 	say(second !== first, "a swipe opens the next weapon", second);
 	await shot(page, "6-record-next");
 	await drag(page, [MIDDLE, at.top + 12], [MIDDLE, 100]);
@@ -172,12 +186,12 @@ async function lists() {
 	await shot(page, "7-record-full");
 	await drag(page, [100, 110], [340, 115], 160);
 	await wait(1500);
-	say((await path(page)) === first, "a swipe back opens the first again");
+	say((await address(page)) === first, "a swipe back opens the first again");
 	await press(page, "Next record", SHEET);
-	say((await path(page)) === second, "the button does the same");
+	say((await address(page)) === second, "the button does the same");
 	await page.evaluate(() => window.history.back());
 	await wait(1500);
-	say((await path(page)) === "/db/weapons", "Back goes to the list");
+	say((await address(page)) === "/db/weapons", "Back goes to the list");
 	await page.close();
 }
 
@@ -200,7 +214,7 @@ async function footer(page) {
 	say((await box(page, DRAWER)) === null, "down once more they close");
 }
 
-async function tabs() {
+async function swipes() {
 	const page = await open("/db", PHONE);
 	const tab = () =>
 		page.evaluate(
@@ -211,7 +225,11 @@ async function tabs() {
 		);
 	const at = await box(page, SHEET);
 	await drag(page, [90, at.top + 130], [330, at.top + 135], 160);
-	say((await tab()) === "Jobs", "a swipe goes from Browse to Jobs", await tab());
+	say(
+		(await tab()) === "Jobs",
+		"a swipe goes from Browse to Jobs",
+		await tab()
+	);
 	await shot(page, "8-tab-swiped");
 	await drag(page, [90, at.top + 130], [330, at.top + 135], 160);
 	say((await tab()) === "Legend", "and on to the Legend", await tab());
@@ -220,6 +238,179 @@ async function tabs() {
 	await drag(page, [MIDDLE, at.top + 12], [MIDDLE, 840]);
 	say((await box(page, SHEET)) === null, "pulled off the bottom it closes");
 	await page.close();
+}
+
+/** Where the pages of the tab sheet and the mark on its tabs are now. */
+const pager = (page) =>
+	page.evaluate((query) => {
+		const sheet = document.querySelector(query);
+		const tabs = [...sheet.querySelectorAll("[role='tab']")];
+		const mark = sheet.querySelector("[role='tablist'] > span");
+		const left = (part) => part.getBoundingClientRect().left;
+		const panes = [...sheet.querySelectorAll("[data-pane]")];
+		const width = panes[0].clientWidth;
+		const rest = left(panes[0].parentElement.parentElement);
+		return {
+			/** The mark's place, in tabs from the left. */
+			mark: (left(mark) - left(tabs[0])) / (left(tabs[1]) - left(tabs[0])),
+			open: tabs.findIndex((tab) => tab.ariaSelected === "true"),
+			/** How far each page is from its place, in widths of a page. */
+			panes: Object.fromEntries(
+				panes.map((pane) => [pane.dataset.pane, (left(pane) - rest) / width])
+			),
+			scrolled: Object.fromEntries(
+				panes.map((pane) => [pane.dataset.pane, Math.round(pane.scrollTop)])
+			),
+			words: Object.fromEntries(
+				panes.map((pane) => [pane.dataset.pane, pane.innerText.slice(0, 60)])
+			),
+		};
+	}, SHEET);
+const near = (a, b, by = 0.06) => Math.abs(a - b) <= by;
+
+/** The tabs of the map's sheet slide with the finger: 0 Legend, 1 Jobs, 2 Browse. */
+async function slides() {
+	const page = await open("/db", PHONE);
+	const { top } = await box(page, SHEET);
+	const y = top + 150;
+	const told = (read) => JSON.stringify(read);
+
+	await hold(page, [330, y], [180, y], 400);
+	let at = await pager(page);
+	say(
+		at.panes.browse < -0.05 && at.panes.browse > -0.2 && near(at.mark, 2),
+		"past the last tab the page gives way a little",
+		told(at)
+	);
+	await page.touchscreen.touchEnd();
+	await wait(800);
+	at = await pager(page);
+	say(at.open === 2 && near(at.panes.browse, 0), "and comes back", told(at));
+
+	await hold(page, [70, y], [240, y + 6], 900);
+	at = await pager(page);
+	say(
+		near(at.panes.browse - at.panes.jobs, 1) &&
+			near(at.mark, 2 - at.panes.browse),
+		"held halfway, Jobs is beside Browse and the mark is between them",
+		told(at)
+	);
+	say(at.panes.browse > 0.3, "the page is under the finger", told(at));
+	await shot(page, "13-tab-held");
+	await page.touchscreen.touchMove(150, y + 6);
+	await wait(300);
+	await page.touchscreen.touchEnd();
+	await wait(800);
+	at = await pager(page);
+	say(
+		at.open === 2 && near(at.mark, 2) && Object.keys(at.panes).length === 1,
+		"let go too early it springs back",
+		told(at)
+	);
+
+	await hold(page, [60, y], [320, y], 1200);
+	await wait(200);
+	await page.touchscreen.touchEnd();
+	await wait(800);
+	at = await pager(page);
+	say(
+		at.open === 1 && near(at.mark, 1),
+		"a slow drag past half opens Jobs",
+		told(at)
+	);
+	await drag(page, [90, y], [200, y], 100);
+	at = await pager(page);
+	say(at.open === 0 && near(at.mark, 0), "a flick opens the Legend", told(at));
+	await shot(page, "14-tab-legend");
+	await drag(page, [60, y], [300, y], 400);
+	at = await pager(page);
+	say(at.open === 0 && near(at.mark, 0), "the first tab stays", told(at));
+
+	// Across two tabs, read while it slides.
+	await page.evaluate((query) => {
+		const tabs = document.querySelectorAll(`${query} [role='tab']`);
+		window.slide = [];
+		tabs[2].click();
+		const mark = document.querySelector(`${query} [role='tablist'] > span`);
+		const look = () => {
+			const panes = [...document.querySelectorAll(`${query} [data-pane]`)];
+			window.slide.push([
+				mark.getBoundingClientRect().left,
+				...panes.map((pane) => Math.round(pane.getBoundingClientRect().left)),
+			]);
+			if (window.slide.length < 40) {
+				requestAnimationFrame(look);
+			}
+		};
+		requestAnimationFrame(look);
+	}, SHEET);
+	await wait(1500);
+	const slide = await page.evaluate(() => window.slide);
+	at = await pager(page);
+	say(
+		at.open === 2 && near(at.mark, 2) && slide.some((row) => row.length === 3),
+		"a tap from Legend to Browse slides both",
+		told(at)
+	);
+	say(
+		new Set(slide.map(([mark]) => Math.round(mark))).size > 3,
+		"and the mark with them",
+		told(slide.map(([mark]) => Math.round(mark)))
+	);
+
+	// From the middle of a page and back to it.
+	await page.evaluate((query) => {
+		document.querySelector(`${query} [data-pane='browse']`).scrollTop = 500;
+	}, SHEET);
+	await wait(300);
+	await drag(page, [90, y], [330, y], 160);
+	at = await pager(page);
+	say(
+		at.open === 1 && at.scrolled.jobs === 0,
+		"from a scrolled page, Jobs starts at its top",
+		told(at)
+	);
+	await hold(page, [320, y], [150, y], 600);
+	at = await pager(page);
+	say(
+		at.scrolled.browse === 500,
+		"Browse comes in where it was left",
+		told(at)
+	);
+	await page.touchscreen.touchMove(60, y);
+	await page.touchscreen.touchEnd();
+	await wait(1200);
+	at = await pager(page);
+	say(at.open === 2 && at.scrolled.browse === 500, "and stays there", told(at));
+	await page.evaluate(() => window.history.back());
+	await wait(1000);
+	at = await pager(page);
+	say(
+		at.open !== 2 && near(at.mark, at.open),
+		"Back goes to the tab before",
+		told(at)
+	);
+	await page.close();
+
+	// Up and down still scrolls and pulls, and reduced motion does not slide.
+	const quiet = await open("/db/weapons", PHONE);
+	await quiet.emulateMediaFeatures([
+		{ name: "prefers-color-scheme", value: THEME },
+		{ name: "prefers-reduced-motion", value: "reduce" },
+	]);
+	await hold(quiet, [80, y], [200, y], 400);
+	at = await pager(quiet);
+	say(at.words.browse.includes("Weapons"), "a list slides as it is", told(at));
+	await quiet.touchscreen.touchMove(320, y);
+	await quiet.touchscreen.touchEnd();
+	await wait(80);
+	at = await pager(quiet);
+	say(
+		at.open === 1 && near(at.panes.jobs, 0) && near(at.mark, 1),
+		"with reduced motion the tab is there at once",
+		told(at)
+	);
+	await quiet.close();
 }
 
 async function cards() {
@@ -235,7 +426,11 @@ async function cards() {
 	);
 	await wait(800);
 	at = await rests(page, DRAWER, "full", "typing makes it full");
-	say(at.bottom <= 544 && at.top >= 0, "above the keyboard", JSON.stringify(at));
+	say(
+		at.bottom <= 544 && at.top >= 0,
+		"above the keyboard",
+		JSON.stringify(at)
+	);
 	await page.keyboard.type("ruins");
 	await shot(page, "10-maps-keyboard");
 	await page.evaluate(() => {
@@ -249,7 +444,11 @@ async function cards() {
 
 	await press(page, "Toggle theme");
 	const short = await box(page, DRAWER);
-	say(short?.height < 340, "a short menu keeps its height", JSON.stringify(short));
+	say(
+		short?.height < 340,
+		"a short menu keeps its height",
+		JSON.stringify(short)
+	);
 	await shot(page, "11-menu");
 	await drag(page, [MIDDLE, short.top + 12], [MIDDLE, 200]);
 	const after = await box(page, DRAWER);
@@ -272,13 +471,15 @@ async function bigger(name, viewport) {
 
 const parts = [
 	lists,
-	tabs,
+	swipes,
+	slides,
 	cards,
 	() => bigger("ipad", { ...PHONE, height: 1180, width: 820 }),
 	() => bigger("desktop", { deviceScaleFactor: 1, height: 900, width: 1440 }),
 ];
 for (const part of parts) {
 	try {
+		// biome-ignore lint/performance/noAwaitInLoops: one phone after the other
 		await part();
 	} catch (error) {
 		say(false, "stopped", error.stack);

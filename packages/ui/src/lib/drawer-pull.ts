@@ -4,6 +4,25 @@
  * hooks/use-drawer-pull.ts applies them.
  */
 
+/** The finger's speed is that of its last moves, this far back. */
+const SPEED_MS = 100;
+
+/**
+ * How fast a finger is when it lets go at `now`, in pixels per millisecond,
+ * from the places it went through, oldest first. One that rested first is still.
+ */
+export function speedOf(
+	moves: readonly { at: number; time: number }[],
+	now: number
+): number {
+	const recent = moves.filter(({ time }) => now - time <= SPEED_MS);
+	const [first] = recent;
+	const last = recent.at(-1);
+	return first && last && last.time > first.time
+		? (last.at - first.at) / (last.time - first.time)
+		: 0;
+}
+
 /** Less movement than this is a tap, not a pull. */
 export const TAP_PX = 6;
 /** Where `restingAt` says the drawer closes. */

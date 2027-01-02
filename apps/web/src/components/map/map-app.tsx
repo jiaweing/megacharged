@@ -15,11 +15,10 @@ import {
 	PhoneBar,
 	RecordAside,
 	RecordSteps,
-	Tabs,
-	tabBeside,
 } from "@/components/screen/screen-parts";
 import { ScreenSearch } from "@/components/screen/screen-search";
 import { Sheet } from "@/components/screen/sheet";
+import { TabSheet } from "@/components/screen/tab-sheet";
 import { TopBar } from "@/components/screen/top-bar";
 import { splitQuiet } from "@/lib/game/patches";
 import type { KindGlyphs } from "@/lib/map/glyphs";
@@ -33,7 +32,7 @@ import {
 } from "@/lib/map/model";
 import type { KindFaces } from "@/lib/screen/faces";
 import type { ScreenSeed } from "@/lib/screen/load";
-import { isVersionRoute } from "@/lib/screen/panel-state";
+import { isVersionRoute, type PanelTab } from "@/lib/screen/panel-state";
 
 import { AreaAtlas } from "./area-atlas";
 import { FilterPanel } from "./filter-panel";
@@ -236,16 +235,17 @@ export function MapApp({
 		/>
 	);
 
-	/** What the panel shows for the tab that is open. */
+	/** What the panel shows for a tab. */
 	const panelBody = (
+		of: PanelTab,
 		compact: boolean,
 		gridClassName: string,
 		scrollRoot: RefObject<HTMLDivElement | null>
 	): ReactNode => {
-		if (browsing) {
+		if (of === "browse") {
 			return browse(gridClassName, scrollRoot);
 		}
-		return tab === "jobs" ? jobsPanel() : legend(compact);
+		return of === "jobs" ? jobsPanel() : legend(compact);
 	};
 
 	const versionsBody = (): ReactNode =>
@@ -382,27 +382,20 @@ export function MapApp({
 		/>
 	);
 
-	/** Phone: legend and browse in one sheet. */
+	/** Phone: legend, jobs and browse in one sheet, side by side. */
 	const panelSheet = () => (
-		<Sheet
+		<TabSheet
 			bodyRef={sheetScroll}
 			className="lg:hidden"
 			label="Legend, jobs and browse"
 			onClose={closePanel}
+			onPick={pickTab}
 			onStop={setPanelStop}
-			onSwipe={(step) => {
-				const next = tabBeside(tab, step);
-				if (next) {
-					pickTab(next);
-				}
-			}}
 			stop={panelStop}
-			title={<Tabs onPick={pickTab} tab={tab} />}
+			tab={tab}
 		>
-			{browsing || tab === "jobs"
-				? panelBody(true, "grid-cols-3!", sheetScroll)
-				: legend(true)}
-		</Sheet>
+			{(of) => panelBody(of, true, "grid-cols-3!", sheetScroll)}
+		</TabSheet>
 	);
 
 	/** Phone: the open record as a sheet, with the records beside it in its list. */
@@ -513,7 +506,7 @@ export function MapApp({
 					tab={tab}
 					wide={widePanel}
 				>
-					{panelBody(false, gridOf(widePanel), panelScroll)}
+					{panelBody(tab, false, gridOf(widePanel), panelScroll)}
 				</PanelAside>
 
 				<div className="relative min-w-0 flex-1">
