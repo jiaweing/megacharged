@@ -1,0 +1,32 @@
+# Pictures of pages of the live site at desktop and phone width, taken by hand
+# from a GitHub runner, as proof for an issue. Reads only. Never runs on a push.
+name: looks
+on:
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: Addresses on the site, with a space between them
+        default: /
+      find:
+        description: Words that each page must show; the picture is taken there
+        default: ""
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/looks
+      - run: npm install --no-save --no-audit --no-fund --prefix .github/looks puppeteer-core@24
+      - run: node .github/looks/look.mjs
+        env:
+          FIND: ${{ inputs.find }}
+          PAGES: ${{ inputs.pages }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: looks
+          path: shots
