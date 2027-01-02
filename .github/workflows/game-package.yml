@@ -80,31 +80,51 @@ jobs:
           test -x "$shell"
           printf '#!/bin/sh\nexec "%s" --no-sandbox --disable-dev-shm-usage "$@"\n' "$shell" > /opt/astcenc/chrome.sh
           chmod +x /opt/astcenc/chrome.sh
-      # A refusal or a bot check ends the run here; it is never worked around.
+      # The site owner's yes of 2 Jan 2027 is for version 14.4.8 from this one
+      # address, which gave the file of 18 Dec (issue 22). One request: a refusal,
+      # a bot check or another version ends the run; it is never worked around.
       - name: Fetch the game file
+        env:
+          SOURCE: https://d.apkpure.net/b/XAPK/com.supercell.moco?version=latest
+          WANTED: 14.4.8
         run: |
+          cd /mnt/mc
           rc=0
-          bun tools/extract/update.ts fetch > /mnt/mc/log/fetch.log 2>&1 || rc=$?
-          tail -n 1 /mnt/mc/log/fetch.log | jq -c '{result, exitCode, storeVersion, liveVersion, note, error}' || true
-          echo "exit $rc"
-          ls -l "$MOCODB_UPDATE_INBOX"
-          exit "$rc"
+          curl -sS -f -L --proto '=https' --proto-redir '=https' --max-redirs 5 --max-time 7200 --max-filesize 8589934592 \
+            -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+            -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" -H "Accept-Language: en-US,en;q=0.9" \
+            -D log/headers.log -o game.part -w 'status %{http_code}, %{size_download} bytes, %{num_redirects} redirects\n' "$SOURCE" || rc=$?
+          # Hosts only: the addresses can hold a token, and this log is public.
+          tr -d '\r' < log/headers.log | sed -nE 's#^[Ll]ocation: https://([^/?]+).*#redirect to \1#p'
+          tr -d '\r' < log/headers.log | grep -iE '^(HTTP/|content-length:|content-type:)' || true
+          test "$rc" = 0 || { echo "STOP: the address refused or the download broke (curl $rc)"; exit 1; }
+          unzip -l game.part > log/files.log || { echo "STOP: not a whole zip"; exit 1; }
+          name=$(unzip -p game.part manifest.json | jq -r '"\(.package_name) \(.version_name)"')
+          echo "the file says $name"
+          test "$name" = "com.supercell.moco $WANTED" || { echo "STOP: not version $WANTED"; exit 1; }
+          mv game.part "inbox/mo.co-$WANTED.xapk"
+      # Nothing of the game is read before every APK's signature is checked
+      # against its bytes and Supercell's certificate (issue 41).
       - name: Check the signature and extract
         run: |
-          test -n "$(ls "$MOCODB_UPDATE_INBOX"/*.xapk)"
           export MOCODB_MODELS_DECODER=/opt/astcenc/conv MOCODB_MODELS_PYTHON=/opt/astcenc/venv/bin/python MOCODB_STILLS_BROWSER=/opt/astcenc/chrome.sh
           rc=0
-          bun tools/extract/update.ts extract > /mnt/mc/log/extract.log 2>&1 || rc=$?
-          grep -E '^signature and version [0-9.]+ checked$' /mnt/mc/log/extract.log || true
-          tail -n 1 /mnt/mc/log/extract.log | jq -c '{result, exitCode, storeVersion, gameVersion, bundle, steps}' || true
+          bun tools/extract/update.ts extract --apk "$MOCODB_UPDATE_INBOX/mo.co-14.4.8.xapk" > /mnt/mc/log/extract.log 2>&1 || rc=$?
+          tail -n 1 /mnt/mc/log/extract.log | jq -c '{result, exitCode, error, storeVersion, gameVersion, bundle, steps}' || true
           echo "exit $rc"
+          grep -xF 'signature and version 14.4.8 checked' /mnt/mc/log/extract.log
           exit "$rc"
+      # For issues 33 and 35: which rigs, clips and models the game names.
+      - name: List the model names
+        run: |
+          bun tools/extract/model-names.ts --apk "$MOCODB_UPDATE_INBOX/mo.co-14.4.8.xapk" --work /mnt/mc/names-apks --out /mnt/mc/names
+          tar -C /mnt/mc -czf /mnt/mc/log/names.tar.gz names
       - name: Encrypt
         if: always()
         run: |
           printf '%s' "$PACKAGE_CERT" > /tmp/cert.pem
           shopt -s nullglob
-          for f in /mnt/mc/log/*.log "$MOCODB_UPDATE_WORK_DIR"/handover/*; do
+          for f in /mnt/mc/log/*.log /mnt/mc/log/*.tar.gz "$MOCODB_UPDATE_WORK_DIR"/handover/*; do
             openssl cms -encrypt -binary -stream -aes-256-cbc -outform DER -in "$f" -out "/mnt/mc/out/$(basename "$f").cms" /tmp/cert.pem
           done
           ls -l /mnt/mc/out
