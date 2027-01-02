@@ -91,7 +91,6 @@ function extraItems(data: ExtractedData): ExtraItem[] {
 			facts,
 			key: entry.name,
 			kind,
-			// As the game writes it: the few in capitals are short forms ("GG!").
 			name: cleanGameText(english ?? entry.name),
 			nameKey,
 			rank: found.length > 0 ? 1 : 0,
@@ -121,6 +120,8 @@ export function buildCosmeticExtras(data: ExtractedData): DraftEntity[] {
 				rarity: cosmeticRarity(item.row),
 				...(item.sources.length > 0 ? { sources: item.sources } : {}),
 			} satisfies CosmeticData,
+			// The few names in capitals are short forms ("GG!", "MVP").
+			gameCase: true,
 			gameVersion: data.manifest.gameVersion,
 			key: item.key,
 			keywords: [

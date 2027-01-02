@@ -63,10 +63,10 @@ export class Table {
 const readJson = <T>(path: string): T =>
 	JSON.parse(readFileSync(path, "utf8")) as T;
 
-/** Everything `run.ts` wrote for one game version, read lazily. */
 /** What the game's text files hold for a text that nobody wrote. */
 const EMPTY_TEXT = "<EMPTY>";
 
+/** Everything `run.ts` wrote for one game version, read lazily. */
 export class ExtractedData {
 	readonly dir: string;
 	readonly manifest: ExtractManifest;

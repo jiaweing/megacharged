@@ -36,6 +36,8 @@ interface DraftInput {
 	data: EntityData;
 	description?: string;
 	descriptionKey?: string;
+	/** Keep the name's capitals; otherwise one in capitals gets title case. */
+	gameCase?: boolean;
 	gameVersion: string;
 	key: string;
 	/** Extra words for search, such as the zone names an entity spawns in. */
@@ -103,7 +105,9 @@ export function rehash(entity: DraftEntity): void {
 }
 
 export function draftEntity(input: DraftInput): DraftEntity {
-	const name = displayName(input.name);
+	const name = input.gameCase
+		? cleanGameText(input.name)
+		: displayName(input.name);
 	const description = input.description
 		? cleanGameText(input.description)
 		: undefined;
